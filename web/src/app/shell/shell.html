@@ -1,0 +1,66 @@
+<nav class="sidenav" i18n-aria-label="@@nav.main" aria-label="Main navigation">
+  <ws-brand />
+  <div class="popover-anchor"><ws-wallet-switcher /></div>
+  @for (d of destinations; track d.path) {
+    <a
+      class="navlink"
+      [routerLink]="['/', d.path]"
+      [class.active]="active() === d.path"
+      [attr.aria-current]="active() === d.path ? 'page' : null"
+      [attr.aria-label]="d.label"
+    >
+      <ws-icon [name]="d.icon" [size]="20" />
+      <span>{{ d.label }}</span>
+    </a>
+  }
+</nav>
+
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-wallet popover-anchor">
+      @if (back(); as b) {
+        <a class="icon-btn" [routerLink]="b.link" [attr.aria-label]="backLabel(b.label)">
+          <ws-icon name="back" />
+        </a>
+      } @else {
+        <ws-wallet-switcher />
+      }
+    </div>
+    <div class="topbar-title" [class.has-back]="back()" [class.is-shown]="back()">
+      @if (back(); as b) {
+        <a class="topbar-back" [routerLink]="b.link">{{ b.label }}</a>
+      }
+      <h1>{{ title() }}</h1>
+    </div>
+    <span class="topbar-spacer"></span>
+    <div class="topbar-actions">
+      <button type="button" wsButton="primary" class="new-entry" (click)="addEntry()">
+        <ws-icon name="plus" [size]="16" [stroke]="2" />
+        <span i18n="@@entry.new">New entry</span>
+      </button>
+      <ws-user-menu />
+    </div>
+  </header>
+
+  <main class="scroll-area">
+    <router-outlet />
+  </main>
+</div>
+
+<nav class="bottombar" i18n-aria-label="@@nav.main" aria-label="Main navigation">
+  @for (d of phoneDestinations; track d.path) {
+    <a
+      class="navlink"
+      [routerLink]="['/', d.path]"
+      [class.active]="active() === d.path"
+      [attr.aria-current]="active() === d.path ? 'page' : null"
+    >
+      <ws-icon [name]="d.icon" [size]="22" />
+      <span>{{ d.label }}</span>
+    </a>
+  }
+</nav>
+<button type="button" class="fab" (click)="addEntry()">
+  <ws-icon name="plus" [stroke]="2" />
+  <span i18n="@@entry.new">New entry</span>
+</button>

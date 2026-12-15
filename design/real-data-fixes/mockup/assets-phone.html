@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Активи · 375</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+a{color:var(--accent-2)}a:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<div data-theme="light" style="width: 375px; height: 980px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 980px;">
+<div class="main">
+<header class="topbar"><div class="topbar-title" style="display: flex; align-items: center; gap: var(--sp-2); min-width: 0;"><h1>Активи</h1></div><span class="topbar-spacer"></span><div class="topbar-actions"><button class="avatar" type="button" aria-label="Меню користувача">L</button></div></header>
+<div class="scroll-area"><div class="page" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+<div class="card"><div class="row"><div class="row-main"><label class="row-title" for="rc">Валюта звітності</label><div class="row-sub">У ній показано підсумки й аналітику гаманця.</div></div><select class="select" id="rc"><option>UAH · Hryvnia</option></select></div></div><div class="toolbar" style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3);"><label class="row-check" style="flex: 1; font-size: 13.5px; color: var(--text-2);"><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Показати вимкнені"></button>Показати вимкнені</label><button class="btn btn-ghost" type="button">Нова папка</button><button class="btn btn-ghost" type="button">Створити свій актив</button><button class="btn btn-soft" type="button">Додати з каталогу</button></div><div class="card" style="padding: var(--sp-2);"><div class="tree" role="tree" aria-label="Активи гаманця">
+<div class="tree-item" role="treeitem" style="--depth: 0;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-body"><span class="tree-label">Main</span></span></div>
+<div class="tree-item tree-leaf" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-sm chip-asset" style="background: var(--surface-hi); color: var(--text-2);">₴</span><span class="tree-body"><a class="tree-label" href="#">Hryvnia</a><span class="tree-details"><span class="tree-meta"><span class="tree-tickers">UAH</span><span class="pill">Валюта звітності</span></span></span></span></div>
+<div class="tree-item tree-leaf" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-sm chip-asset" style="background: var(--surface-hi); color: var(--text-2);">$</span><span class="tree-body"><a class="tree-label" href="#">US Dollar</a><span class="tree-details"><span class="tree-meta"><span class="tree-tickers">USD</span></span></span></span></div>
+<div class="tree-item" role="treeitem" style="--depth: 0;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-body"><span class="tree-label">Crypto</span></span></div>
+<div class="tree-item tree-leaf" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-sm chip-asset" style="background: var(--surface-hi); color: var(--text-2);">₿</span><span class="tree-body"><a class="tree-label" href="#">Bitcoin</a><span class="tree-details"><span class="tree-meta"><span class="tree-tickers">BTC</span></span></span></span></div>
+<div class="tree-item tree-leaf" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-sm chip-asset" style="background: var(--surface-hi); color: var(--text-2);">Ξ</span><span class="tree-body"><a class="tree-label" href="#">Ethereum</a><span class="tree-details"><span class="tree-meta"><span class="tree-tickers">ETH</span></span></span></span></div>
+<div class="tree-item tree-leaf is-retired" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-sm chip-asset" style="background: var(--surface-hi); color: var(--text-2);">NE</span><span class="tree-body"><a class="tree-label" href="#">NEAR Protocol</a><span class="tree-details"><span class="tree-meta"><span class="tree-tickers">NEAR</span><span class="pill">Вимкнено</span></span></span></span></div>
+<div class="tree-item tree-leaf" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-sm chip-asset" style="background: var(--surface-hi); color: var(--text-2);">DO</span><span class="tree-body"><a class="tree-label" href="#">Polkadot</a><span class="tree-details"><span class="tree-meta"><span class="tree-tickers">DOT</span></span></span></span></div>
+<div class="tree-item" role="treeitem" style="--depth: 0;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-body"><span class="tree-label">Облігації</span></span></div>
+<div class="tree-item tree-leaf" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-sm chip-asset" style="background: var(--surface-hi); color: var(--text-2);">ОВ</span><span class="tree-body"><a class="tree-label" href="#">ОВДП UA4000238968 — 18.03.2026, 16,5 %, гривня</a><span class="tree-details"><span class="tree-meta"><span class="tree-tickers">UA4000238968</span><span class="pill pill-accent">Свій</span></span></span></span></div>
+</div></div>
+</div></div>
+</div>
+</div>
+</div>
+</body>
+</html>

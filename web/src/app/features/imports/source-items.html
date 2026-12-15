@@ -1,0 +1,193 @@
+<section class="card">
+  <div class="card-head">
+    <div class="card-head-main">
+      <h2 class="src-h" i18n="@@source.items">Items</h2>
+    </div>
+    <div class="si-actions">
+      <button type="button" wsButton="ghost" size="sm" [disabled]="feed.busy()" (click)="remap()">
+        <ws-icon name="refresh" [size]="16" />
+        <span i18n="@@source.remap">Re-map</span>
+      </button>
+      @if (pending() > 0) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          [disabled]="feed.busy()"
+          (click)="discardAll()"
+        >
+          <ws-icon name="x" [size]="16" />
+          <span i18n="@@item.discardAll">Reject all</span>
+        </button>
+        <button
+          type="button"
+          wsButton="soft"
+          size="sm"
+          [disabled]="feed.busy()"
+          (click)="commit(null)"
+        >
+          <ws-icon name="check" [size]="16" />
+          <span i18n="@@item.commitAll">Write all</span>
+        </button>
+      }
+    </div>
+  </div>
+  <div class="si-filter">
+    <div class="pill-group" role="group" i18n-aria-label="@@item.filter" aria-label="Status">
+      @for (f of filters; track f) {
+        <button
+          type="button"
+          class="pill pill-filter"
+          [attr.aria-pressed]="feed.filter() === f"
+          (click)="setFilter(f)"
+        >
+          {{ filterText(f) }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (selectedCount() > 0) {
+    <div class="sel-bar" role="region" i18n-aria-label="@@item.selection" aria-label="Selection">
+      <b i18n="@@item.selected">Selected {{ selectedCount() }}</b>
+      <span class="topbar-spacer"></span>
+      <button
+        type="button"
+        wsButton="ghost"
+        size="sm"
+        [disabled]="feed.busy()"
+        (click)="discardSelected()"
+      >
+        <ws-icon name="x" [size]="16" />
+        <span i18n="@@item.discard">Reject</span>
+      </button>
+      <button
+        type="button"
+        wsButton="primary"
+        size="sm"
+        [disabled]="feed.busy() || !feed.canCommitSelection()"
+        (click)="commitSelected()"
+      >
+        <ws-icon name="check" [size]="16" />
+        <span i18n="@@item.commit">Write</span>
+      </button>
+    </div>
+  }
+  @switch (feed.itemsStatus()) {
+    @case ('failed') {
+      @if (feed.itemsFailure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@item.loadFailed"
+          heading="Could not load the items"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    }
+    @case ('ready') {
+      @if (rows().length === 0) {
+        <p class="card-pad form-note" i18n="@@item.none">No items with this status.</p>
+      } @else {
+        <div class="si-wrap">
+          <table class="it-table">
+            <thead>
+              <tr>
+                <th class="c-chk">
+                  @if (feed.pending().length > 0) {
+                    <ws-checkbox [checked]="allSelected()" (checkedChange)="feed.toggleAll()">
+                      <span class="visually-hidden" i18n="@@item.selectAll">Select all</span>
+                    </ws-checkbox>
+                  }
+                </th>
+                <th i18n="@@item.colTime">Time</th>
+                <th i18n="@@item.colDescription">Description · key</th>
+                <th i18n="@@item.colAccount">Account</th>
+                <th class="num" i18n="@@item.colAmount">Amount</th>
+                <th i18n="@@item.colCounterpart">Counterparty</th>
+                <th i18n="@@item.colStatus">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.id) {
+                <tr>
+                  <td class="c-chk">
+                    @if (row.selectable) {
+                      <ws-checkbox
+                        [checked]="feed.isSelected(row.id)"
+                        (checkedChange)="feed.toggle(row.id)"
+                      >
+                        <span class="visually-hidden" i18n="@@item.select">Select</span>
+                      </ws-checkbox>
+                    }
+                  </td>
+                  <td class="c-when">{{ row.when }}</td>
+                  <td class="c-desc">
+                    <div class="it-title">{{ row.title }}</div>
+                    @if (row.key) {
+                      <div class="it-key" [attr.title]="row.key">{{ row.key }}</div>
+                    }
+                    @for (fee of row.fees; track $index) {
+                      <div class="it-note">
+                        <span i18n="@@item.fee">+ fee</span>
+                        <ws-amount direction [value]="fee.amount" [asset]="assetOf(fee.asset)" />
+                        → {{ fee.category }}
+                      </div>
+                    }
+                    @for (note of row.notes; track note.text) {
+                      <div class="it-note" [class.neg]="note.problem">{{ note.text }}</div>
+                    }
+                    @if (statusNote(row); as note) {
+                      <div class="it-note">{{ note }}</div>
+                    }
+                    @if (row.entry; as entry) {
+                      <div class="it-note">
+                        <a
+                          class="it-link"
+                          [routerLink]="['/entries', entry]"
+                          i18n="@@item.openEntry"
+                          >Open the entry ›</a
+                        >
+                      </div>
+                    }
+                  </td>
+                  <td class="c-acc">{{ row.account ?? '—' }}</td>
+                  <td class="c-amt num">
+                    @if (row.amount !== null && row.asset) {
+                      <ws-amount direction plus [value]="row.amount" [asset]="assetOf(row.asset)" />
+                    }
+                  </td>
+                  <td class="c-cp">
+                    @if (row.unsorted) {
+                      <ws-pill>{{ row.counterpart }}</ws-pill>
+                    } @else {
+                      {{ row.counterpart ?? '—' }}
+                    }
+                  </td>
+                  <td class="c-st">
+                    <ws-pill [tone]="tone(row.status)">{{ statusText(row.status) }}</ws-pill>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (feed.next()) {
+          <div class="list-more card-pad">
+            <button
+              type="button"
+              wsButton="ghost"
+              size="sm"
+              [disabled]="feed.loadingMore()"
+              (click)="more()"
+              i18n="@@common.showMore"
+            >
+              Show more
+            </button>
+          </div>
+        }
+      }
+    }
+    @default {
+      <ws-skeleton-rows [count]="3" />
+    }
+  }
+</section>

@@ -1,0 +1,648 @@
+@switch (status()) {
+  @case ('failed') {
+    <div class="page page-form page-stack">
+      @if (loadFailure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@mapper.loadFailed"
+          heading="Could not load the mapper"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    </div>
+  }
+  @case ('ready') {
+    <div class="mp-tabs">
+      <ws-tabs
+        i18n-label="@@mapper.panesLabel"
+        label="Mapper and check"
+        [tabs]="panes()"
+        [value]="pane()"
+        (valueChange)="pane.set($event)"
+      />
+    </div>
+    <div class="mp-grid">
+      <form
+        id="mapper-form"
+        class="mp-col"
+        [class.mp-off]="pane() === 'preview'"
+        (submit)="save($event)"
+        novalidate
+      >
+        <section class="card">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 i18n="@@mapper.formatHeading">Format and rows</h3>
+            </div>
+          </div>
+          <div class="card-pad page-stack">
+            <div class="form-grid">
+              <ws-field i18n-label="@@mapper.name" label="Name" for="mp-name" [field]="form.name">
+                <input
+                  wsInput
+                  id="mp-name"
+                  autocomplete="off"
+                  [formField]="form.name"
+                  [wsInvalid]="form.name().touched() && form.name().invalid()"
+                />
+              </ws-field>
+              <ws-field i18n-label="@@mapper.format" label="Format" for="mp-format">
+                <ws-segmented
+                  i18n-label="@@mapper.format"
+                  label="Format"
+                  [options]="formats"
+                  [value]="model().format"
+                  (valueChange)="setFormat($event)"
+                />
+              </ws-field>
+              @if (isJson()) {
+                <ws-field
+                  class="form-wide"
+                  i18n-label="@@mapper.itemsPath"
+                  label="Path to the rows"
+                  for="mp-path"
+                  i18n-hint="@@mapper.itemsPathHint"
+                  hint="An array: each element is a row; an object: one row. For example data.statementItem or result.list."
+                  [field]="form.itemsPath"
+                >
+                  <input
+                    wsInput
+                    id="mp-path"
+                    class="mono"
+                    autocomplete="off"
+                    i18n-placeholder="@@mapper.itemsPathPlaceholder"
+                    placeholder="empty: the root"
+                    [formField]="form.itemsPath"
+                    [wsInvalid]="form.itemsPath().touched() && form.itemsPath().invalid()"
+                  />
+                </ws-field>
+              } @else {
+                <ws-field
+                  i18n-label="@@mapper.delimiter"
+                  label="Delimiter"
+                  for="mp-delimiter"
+                  [field]="form.delimiter"
+                >
+                  <select wsSelect id="mp-delimiter" [formField]="form.delimiter">
+                    @for (d of delimiters; track d.value) {
+                      <option [value]="d.value">{{ d.label }}</option>
+                    }
+                  </select>
+                </ws-field>
+                <ws-field
+                  i18n-label="@@mapper.skipRows"
+                  label="Rows to skip at the start"
+                  for="mp-skip"
+                  [field]="form.skipRows"
+                >
+                  <input
+                    wsInput
+                    id="mp-skip"
+                    class="mono"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    [formField]="form.skipRows"
+                    [wsInvalid]="form.skipRows().touched() && form.skipRows().invalid()"
+                  />
+                </ws-field>
+                <div class="field form-wide">
+                  <ws-checkbox [formField]="form.header" i18n="@@mapper.header"
+                    >The first row holds the column names</ws-checkbox
+                  >
+                  <p class="field-hint" i18n="@@mapper.headerHint">
+                    A field takes a column by its name, such as Amount; without names, by its
+                    number, such as 3.
+                  </p>
+                </div>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 i18n="@@mapper.fieldsHeading">Fields</h3>
+            </div>
+            <span class="pill">{{ model().fields.length }} / {{ maxFields }}</span>
+          </div>
+          <div class="card-pad page-stack">
+            <table class="mp-t">
+              <thead>
+                <tr>
+                  <th i18n="@@mapper.colField">Field</th>
+                  <th i18n="@@mapper.colSource">Source</th>
+                  <th i18n="@@mapper.colType">Type</th>
+                  <th i18n="@@mapper.colTransform">Transform</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of form.fields; track f; let i = $index) {
+                  <tr>
+                    <td>
+                      <input
+                        wsInput
+                        class="mono"
+                        autocomplete="off"
+                        [attr.aria-label]="rowLabel('name', i + 1)"
+                        [formField]="f.name"
+                        [wsInvalid]="f.name().touched() && f.name().invalid()"
+                      />
+                      @if (f.name().touched() && f.name().errors()[0]; as e) {
+                        <span class="field-error" role="alert">{{ e.message }}</span>
+                      }
+                    </td>
+                    <td>
+                      <input
+                        wsInput
+                        [class.mono]="isJson()"
+                        autocomplete="off"
+                        [attr.aria-label]="rowLabel('source', i + 1)"
+                        [formField]="f.source"
+                        [wsInvalid]="f.source().touched() && f.source().invalid()"
+                      />
+                      @if (f.source().touched() && f.source().errors()[0]; as e) {
+                        <span class="field-error" role="alert">{{ e.message }}</span>
+                      }
+                    </td>
+                    <td>
+                      <select
+                        wsSelect
+                        [attr.aria-label]="rowLabel('type', i + 1)"
+                        [formField]="f.type"
+                      >
+                        @for (t of fieldTypes; track t.value) {
+                          <option [value]="t.value">{{ t.label }}</option>
+                        }
+                      </select>
+                    </td>
+                    <td>
+                      @switch (f.type().value()) {
+                        @case ('Number') {
+                          <div class="mp-transform">
+                            <input
+                              wsInput
+                              class="mono"
+                              inputmode="numeric"
+                              autocomplete="off"
+                              [attr.aria-label]="rowLabel('scale', i + 1)"
+                              [formField]="f.scale"
+                              [wsInvalid]="f.scale().touched() && f.scale().invalid()"
+                            />
+                            <ws-checkbox [formField]="f.negate" i18n="@@mapper.negate"
+                              >±</ws-checkbox
+                            >
+                            <ws-checkbox [formField]="f.decimalComma" i18n="@@mapper.decimalComma"
+                              >Decimal comma</ws-checkbox
+                            >
+                          </div>
+                          @if (f.scale().touched() && f.scale().errors()[0]; as e) {
+                            <span class="field-error" role="alert">{{ e.message }}</span>
+                          }
+                        }
+                        @case ('DateTime') {
+                          <input
+                            wsInput
+                            class="mono"
+                            list="mp-date-formats"
+                            autocomplete="off"
+                            [attr.aria-label]="rowLabel('format', i + 1)"
+                            [formField]="f.format"
+                            [wsInvalid]="f.format().touched() && f.format().invalid()"
+                          />
+                          @if (f.format().touched() && f.format().errors()[0]; as e) {
+                            <span class="field-error" role="alert">{{ e.message }}</span>
+                          }
+                        }
+                        @default {
+                          <span class="detail-muted">—</span>
+                        }
+                      }
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        wsIconButton
+                        [label]="rowLabel('remove', i + 1)"
+                        (click)="removeField(i)"
+                      >
+                        <ws-icon name="trash" [size]="16" />
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <datalist id="mp-date-formats">
+              <option value="EpochSeconds"></option>
+              <option value="EpochMillis"></option>
+              <option value="Iso"></option>
+            </datalist>
+            @if (form.fields().touched() && form.fields().errors()[0]; as e) {
+              <span class="field-error" role="alert">{{ e.message }}</span>
+            }
+            <div class="toolbar">
+              <button
+                type="button"
+                wsButton="soft"
+                size="sm"
+                [disabled]="model().fields.length >= maxFields"
+                (click)="addField()"
+              >
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@mapper.addField">Add field</span>
+              </button>
+            </div>
+            <p class="field-hint" i18n="@@mapper.fieldsHint">
+              “Source” is a path from the row; with $. it is from the root. Decimal places divide an
+              integer: −81074 becomes −810.74. A date without a zone is read in the wallet's time
+              zone: EpochSeconds, EpochMillis, Iso or a pattern such as dd.MM.yyyy HH:mm.
+            </p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 i18n="@@mapper.operationHeading">Operation</h3>
+            </div>
+          </div>
+          <div class="card-pad page-stack">
+            <div class="mp-bind">
+              <span class="mp-label" i18n="@@mapper.account">Account</span>
+              <div class="page-stack">
+                <div class="mp-pair">
+                  <ws-segmented
+                    i18n-label="@@mapper.account"
+                    label="Account"
+                    [options]="accountModes"
+                    [value]="model().accountMode"
+                    (valueChange)="setAccountMode($event)"
+                  />
+                </div>
+                @if (model().accountMode === 'lookup') {
+                  <div class="mp-pair">
+                    <select
+                      wsSelect
+                      i18n-aria-label="@@mapper.accountLookup"
+                      aria-label="Lookup of accounts"
+                      [wsInvalid]="form.accountLookup().touched() && form.accountLookup().invalid()"
+                      [formField]="form.accountLookup"
+                    >
+                      <option value="">{{ notSelected }}</option>
+                      @for (l of accountLookups(); track l.id) {
+                        <option [value]="l.id">{{ l.name }}</option>
+                      }
+                    </select>
+                    <span class="detail-muted" i18n="@@mapper.byField">by field</span>
+                    <ws-field-select
+                      i18n-label="@@mapper.accountField"
+                      label="Field with the account"
+                      [none]="notSelected"
+                      [fields]="labelFields()"
+                      [wsInvalid]="form.accountField().touched() && form.accountField().invalid()"
+                      [formField]="form.accountField"
+                    />
+                  </div>
+                  @if (form.accountLookup().touched() && form.accountLookup().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                  @if (form.accountField().touched() && form.accountField().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                } @else {
+                  <ws-target-select
+                    kind="account"
+                    i18n-label="@@mapper.accountFixed"
+                    label="Account"
+                    [types]="balanceTypes"
+                    [none]="notSelected"
+                    [wsInvalid]="form.accountFixed().touched() && form.accountFixed().invalid()"
+                    [formField]="form.accountFixed"
+                  />
+                  @if (form.accountFixed().touched() && form.accountFixed().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                }
+              </div>
+
+              <span class="mp-label" i18n="@@mapper.amount">Amount</span>
+              <div class="page-stack">
+                <div class="mp-pair">
+                  <ws-field-select
+                    i18n-label="@@mapper.amountField"
+                    label="Field with the amount"
+                    [none]="notSelected"
+                    [fields]="numberFields()"
+                    [wsInvalid]="form.amount().touched() && form.amount().invalid()"
+                    [formField]="form.amount"
+                  />
+                  <span class="field-hint" i18n="@@mapper.amountHint"
+                    >Negative: money leaves the account.</span
+                  >
+                </div>
+                @if (form.amount().touched() && form.amount().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+
+              <span class="mp-label" i18n="@@mapper.asset">Asset</span>
+              <div class="page-stack">
+                <ws-segmented
+                  i18n-label="@@mapper.asset"
+                  label="Asset"
+                  [options]="assetModes"
+                  [value]="model().assetMode"
+                  (valueChange)="setAssetMode($event)"
+                />
+                @if (model().assetMode === 'lookup') {
+                  <div class="mp-pair">
+                    <select
+                      wsSelect
+                      i18n-aria-label="@@mapper.assetLookup"
+                      aria-label="Lookup of assets"
+                      [wsInvalid]="form.assetLookup().touched() && form.assetLookup().invalid()"
+                      [formField]="form.assetLookup"
+                    >
+                      <option value="">{{ notSelected }}</option>
+                      @for (l of assetLookups(); track l.id) {
+                        <option [value]="l.id">{{ l.name }}</option>
+                      }
+                    </select>
+                    <span class="detail-muted" i18n="@@mapper.byField">by field</span>
+                    <ws-field-select
+                      i18n-label="@@mapper.assetField"
+                      label="Field with the asset"
+                      [none]="notSelected"
+                      [fields]="labelFields()"
+                      [wsInvalid]="form.assetField().touched() && form.assetField().invalid()"
+                      [formField]="form.assetField"
+                    />
+                  </div>
+                  @if (form.assetLookup().touched() && form.assetLookup().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                  @if (form.assetField().touched() && form.assetField().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                  <span class="field-hint" i18n="@@mapper.assetLookupHint"
+                    >Not found: the first asset of the account.</span
+                  >
+                } @else if (model().assetMode === 'fixed') {
+                  <ws-target-select
+                    kind="asset"
+                    i18n-label="@@mapper.assetFixed"
+                    label="Asset"
+                    [none]="notSelected"
+                    [wsInvalid]="form.assetFixed().touched() && form.assetFixed().invalid()"
+                    [formField]="form.assetFixed"
+                  />
+                  @if (form.assetFixed().touched() && form.assetFixed().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                } @else {
+                  <span class="field-hint" i18n="@@mapper.assetNoneHint"
+                    >The first asset of the account.</span
+                  >
+                }
+              </div>
+
+              <span class="mp-label" i18n="@@mapper.datetime">Date and time</span>
+              <div class="page-stack">
+                <ws-field-select
+                  i18n-label="@@mapper.datetimeField"
+                  label="Field with the date"
+                  [none]="notSelected"
+                  [fields]="dateFields()"
+                  [wsInvalid]="form.datetime().touched() && form.datetime().invalid()"
+                  [formField]="form.datetime"
+                />
+                @if (form.datetime().touched() && form.datetime().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+
+              <span class="mp-label" i18n="@@mapper.description">Description</span>
+              <ws-field-select
+                i18n-label="@@mapper.descriptionField"
+                label="Field with the description"
+                [none]="notSelected"
+                [fields]="textFields()"
+                [formField]="form.description"
+              />
+
+              <span class="mp-label" i18n="@@mapper.counterpart">Counterparty</span>
+              <div class="page-stack">
+                <div class="mp-pair">
+                  <select
+                    wsSelect
+                    i18n-aria-label="@@mapper.counterpartLookup"
+                    aria-label="Lookup of counterparties"
+                    [formField]="form.counterpartLookup"
+                  >
+                    <option value="">{{ noLookup }}</option>
+                    @for (l of accountLookups(); track l.id) {
+                      <option [value]="l.id">{{ l.name }}</option>
+                    }
+                  </select>
+                  @if (model().counterpartLookup) {
+                    <span class="detail-muted" i18n="@@mapper.byFields">by fields</span>
+                    @for (name of model().counterpartFields; track name; let i = $index) {
+                      <span class="tag">
+                        <b class="mono">{{ i + 1 }}</b>{{ name }}
+                        <button
+                          type="button"
+                          class="tag-remove"
+                          [attr.aria-label]="removeFieldLabel(name)"
+                          (click)="removeCounterpartField(i)"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    }
+                    @if (
+                      freeCounterpartFields().length &&
+                      model().counterpartFields.length < maxCounterpartFields
+                    ) {
+                      <select
+                        wsSelect
+                        i18n-aria-label="@@mapper.addCounterpartField"
+                        aria-label="Add a field"
+                        (change)="
+                          addCounterpartField($any($event.target).value);
+                          $any($event.target).value = ''
+                        "
+                      >
+                        <option value="" i18n="@@mapper.addFieldOption">+ Field</option>
+                        @for (n of freeCounterpartFields(); track n) {
+                          <option [value]="n">{{ n }}</option>
+                        }
+                      </select>
+                    }
+                  }
+                </div>
+                @if (
+                  form.counterpartLookup().touched() && form.counterpartLookup().errors()[0];
+                  as e
+                ) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+                @if (
+                  form.counterpartFields().touched() && form.counterpartFields().errors()[0];
+                  as e
+                ) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+                <span class="field-hint" i18n="@@mapper.counterpartHint"
+                  >All records by the first field, then by the next one; not found:
+                  “Unsorted”.</span
+                >
+              </div>
+
+              <span class="mp-label" i18n="@@mapper.fees">Fees</span>
+              <div class="page-stack">
+                @for (fee of form.fees; track fee; let i = $index) {
+                  <div class="mp-pair">
+                    <ws-field-select
+                      [label]="itemLabel('fee', i + 1)"
+                      [none]="notSelected"
+                      [fields]="numberFields()"
+                      [wsInvalid]="fee.field().touched() && fee.field().invalid()"
+                      [formField]="fee.field"
+                    />
+                    <span class="detail-muted">→</span>
+                    <ws-target-select
+                      kind="account"
+                      [label]="itemLabel('feeCategory', i + 1)"
+                      [types]="expenseTypes"
+                      [none]="notSelected"
+                      [wsInvalid]="fee.category().touched() && fee.category().invalid()"
+                      [formField]="fee.category"
+                    />
+                    <button
+                      type="button"
+                      wsIconButton
+                      [label]="itemLabel('feeRemove', i + 1)"
+                      (click)="removeFee(i)"
+                    >
+                      <ws-icon name="x" [size]="16" />
+                    </button>
+                  </div>
+                  @if (fee.field().touched() && fee.field().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                  @if (fee.category().touched() && fee.category().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                }
+                @if (model().fees.length < maxFees) {
+                  <div class="toolbar">
+                    <button type="button" wsButton="ghost" size="sm" (click)="addFee()">
+                      <ws-icon name="plus" [size]="14" [stroke]="2" />
+                      <span i18n="@@mapper.addFee">Fee</span>
+                    </button>
+                  </div>
+                }
+              </div>
+
+              <span class="mp-label" i18n="@@mapper.tags">Tags</span>
+              <div class="page-stack">
+                @for (tag of form.tags; track tag; let i = $index) {
+                  <div class="mp-pair">
+                    <input
+                      wsInput
+                      class="mono"
+                      autocomplete="off"
+                      [attr.aria-label]="itemLabel('tagKey', i + 1)"
+                      [wsInvalid]="tag.key().touched() && tag.key().invalid()"
+                      [formField]="tag.key"
+                    />
+                    <span class="detail-muted">=</span>
+                    <ws-field-select
+                      [label]="itemLabel('tagField', i + 1)"
+                      [none]="notSelected"
+                      [fields]="anyFields()"
+                      [wsInvalid]="tag.field().touched() && tag.field().invalid()"
+                      [formField]="tag.field"
+                    />
+                    <button
+                      type="button"
+                      wsIconButton
+                      [label]="itemLabel('tagRemove', i + 1)"
+                      (click)="removeTag(i)"
+                    >
+                      <ws-icon name="x" [size]="16" />
+                    </button>
+                  </div>
+                  @if (tag.key().touched() && tag.key().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                  @if (tag.field().touched() && tag.field().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                }
+                @if (model().tags.length < maxTags) {
+                  <div class="toolbar">
+                    <button type="button" wsButton="ghost" size="sm" (click)="addTag()">
+                      <ws-icon name="plus" [size]="14" [stroke]="2" />
+                      <span i18n="@@mapper.addTag">Tag</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+        </section>
+
+        @if (inUse(); as message) {
+          <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+        }
+        @if (formError(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
+        }
+        <div class="form-actions">
+          @if (!isNew()) {
+            <button type="button" wsButton="ghost" [style.color]="'var(--neg)'" (click)="remove()">
+              <ws-icon name="trash" [size]="16" />
+              <span i18n="@@mapper.delete">Delete mapper</span>
+            </button>
+          }
+          <span class="topbar-spacer"></span>
+          <a wsButton="ghost" routerLink="/imports/mappers" i18n="@@common.cancel">Cancel</a>
+          <button
+            wsButton="primary"
+            type="submit"
+            [disabled]="form().submitting()"
+            i18n="@@mapper.save"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+      <div class="mp-side" [class.mp-off]="pane() === 'form'">
+        <ws-mapper-preview
+          [mapper]="body()"
+          [accountLookup]="accountLookupName()"
+          [(sample)]="sample"
+        />
+        <button
+          type="submit"
+          form="mapper-form"
+          wsButton="primary"
+          size="lg"
+          class="mp-phone-save"
+          [disabled]="form().submitting()"
+          i18n="@@mapper.save"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  }
+  @default {
+    <div class="page page-form page-stack">
+      <ws-skeleton-rows [count]="3" />
+    </div>
+  }
+}

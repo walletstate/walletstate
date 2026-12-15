@@ -1,0 +1,205 @@
+@if (terms(); as t) {
+  <section
+    class="card card-pad detail-grid detail-grid-4"
+    i18n-aria-label="@@deposit.termsLabel"
+    aria-label="Deposit terms"
+  >
+    <div class="detail-item">
+      <span class="stat-label" i18n="@@deposit.statRate">Rate</span>
+      @if (rate(); as r) {
+        <span class="amount stat-value report-figure">{{ r.text }}</span>
+        <span class="detail-sub">{{ r.note }}</span>
+      } @else {
+        <span class="detail-value amt-muted" i18n="@@deposit.noRateLong">no rate</span>
+        <span class="detail-sub" i18n="@@deposit.noRateNote2">enter interest by hand</span>
+      }
+    </div>
+    <div class="detail-item">
+      <span class="stat-label" i18n="@@deposit.statTerm">Term</span>
+      <span class="detail-value">{{ termLine() }}</span>
+      <span class="detail-sub">{{ termNote() }}</span>
+    </div>
+    <div class="detail-item">
+      <span class="stat-label" i18n="@@deposit.statInterest">Interest</span>
+      <span class="detail-value">{{ interestLine() }}</span>
+      <span class="detail-sub" i18n="@@deposit.incomeNote">category “{{ incomeName() }}”</span>
+    </div>
+    <div class="detail-item">
+      <span class="stat-label" i18n="@@deposit.statTaxes">Taxes</span>
+      <span class="detail-value">{{ taxLine() }}</span>
+      <span class="detail-sub">{{ taxNote() }}</span>
+    </div>
+  </section>
+
+  @if (failure(); as failure) {
+    <ws-error-state
+      i18n-heading="@@deposit.scheduleFailed"
+      heading="Could not load the schedule"
+      [failure]="failure"
+      (retry)="retry()"
+    />
+  } @else if (periods() === null) {
+    <ws-skeleton-rows [count]="3" />
+  } @else {
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-main">
+          <h3 i18n="@@deposit.schedule">Accrual schedule</h3>
+          <span class="form-note">{{ scheduleNote() }}</span>
+        </div>
+      </div>
+      @if (empty()) {
+        <p class="form-note report-empty" i18n="@@deposit.scheduleEmpty">
+          No periods yet: the first interest credit comes after the opening date.
+        </p>
+      } @else if (phone()) {
+        <div class="page-stack row-line-pad">
+          @for (p of due(); track p.to) {
+            <div class="card card-pad card-due page-stack">
+              <div class="toolbar">
+                <span class="row-title toolbar-spacer">{{ period(p) }}</span>
+                @if (p.net) {
+                  <ws-amount plus class="amt-pos" [value]="p.net" [asset]="asset()" />
+                }
+              </div>
+              <span class="row-sub">
+                @if (p.gross) {
+                  <ws-amount [value]="p.gross" [asset]="asset()" />
+                  <span i18n="@@deposit.grossMinusTaxes">minus taxes</span>
+                } @else {
+                  <span>{{ notComputed }}</span>
+                }
+              </span>
+              <button type="button" wsButton="primary" (click)="record(p)">
+                <span i18n="@@deposit.record">Record</span>
+              </button>
+            </div>
+          }
+        </div>
+        <div class="list">
+          @for (p of forecast(); track p.to) {
+            <div class="row is-forecast">
+              <div class="row-main">{{ period(p) }}</div>
+              @if (p.net) {
+                <ws-amount plus class="amt-muted" [value]="p.net" [asset]="asset()" />
+              }
+              <span class="sched-status" i18n="@@deposit.forecast">forecast</span>
+            </div>
+          }
+          @for (p of shownRecorded(); track p.to) {
+            <div class="row">
+              <div class="row-main">{{ period(p) }}</div>
+              @if (p.net) {
+                <ws-amount plus [value]="p.net" [asset]="asset()" />
+              }
+              <a class="pill pill-pos pill-link" [routerLink]="['/entries', p.entry]">
+                <span i18n="@@deposit.recordedShort">recorded</span>
+              </a>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="report-table-wrap">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th scope="col" i18n="@@deposit.colPeriod">Period</th>
+                <th scope="col" i18n="@@deposit.colGross">Accrued</th>
+                @for (tax of t.taxes; track $index) {
+                  <th scope="col">{{ tax.name }}</th>
+                }
+                <th scope="col">{{ netHeading() }}</th>
+                <th scope="col" i18n="@@deposit.colStatus">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of due(); track p.to) {
+                <tr>
+                  <th scope="row">{{ period(p) }}</th>
+                  @if (p.gross) {
+                    <td><ws-amount [value]="p.gross" [asset]="asset()" /></td>
+                    @for (tax of t.taxes; track $index) {
+                      <td><ws-amount [value]="taxOf(p, $index) ?? '0'" [asset]="asset()" /></td>
+                    }
+                    <td>
+                      <ws-amount plus class="amt-pos" [value]="p.net ?? '0'" [asset]="asset()" />
+                    </td>
+                  } @else {
+                    <td [attr.colspan]="t.taxes.length + 2" class="sched-status">
+                      {{ notComputed }}
+                    </td>
+                  }
+                  <td>
+                    <button type="button" wsButton="soft" size="sm" (click)="record(p)">
+                      <span i18n="@@deposit.record">Record</span>
+                    </button>
+                  </td>
+                </tr>
+              }
+              @for (p of forecast(); track p.to) {
+                <tr class="is-forecast">
+                  <th scope="row">{{ period(p) }}</th>
+                  @if (p.gross) {
+                    <td><ws-amount class="amt-muted" [value]="p.gross" [asset]="asset()" /></td>
+                    @for (tax of t.taxes; track $index) {
+                      <td>
+                        <ws-amount
+                          class="amt-muted"
+                          [value]="taxOf(p, $index) ?? '0'"
+                          [asset]="asset()"
+                        />
+                      </td>
+                    }
+                    <td>
+                      <ws-amount plus class="amt-muted" [value]="p.net ?? '0'" [asset]="asset()" />
+                    </td>
+                  } @else {
+                    <td [attr.colspan]="t.taxes.length + 2"><span class="amt-muted">—</span></td>
+                  }
+                  <td><span class="sched-status" i18n="@@deposit.forecast">forecast</span></td>
+                </tr>
+              }
+              @if (moreForecast() > 0) {
+                <tr>
+                  <td [attr.colspan]="t.taxes.length + 4" class="sched-status">
+                    <ng-container i18n="@@deposit.moreForecast"
+                      >{{ moreForecast() }} more forecast periods</ng-container
+                    >
+                  </td>
+                </tr>
+              }
+              @for (p of shownRecorded(); track p.to) {
+                <tr>
+                  <th scope="row">{{ period(p) }}</th>
+                  @if (p.gross) {
+                    <td><ws-amount [value]="p.gross" [asset]="asset()" /></td>
+                    @for (tax of t.taxes; track $index) {
+                      <td><ws-amount [value]="taxOf(p, $index) ?? '0'" [asset]="asset()" /></td>
+                    }
+                    <td><ws-amount plus [value]="p.net ?? '0'" [asset]="asset()" /></td>
+                  } @else {
+                    <td [attr.colspan]="t.taxes.length + 2"><span class="amt-muted">—</span></td>
+                  }
+                  <td>
+                    <a class="pill pill-pos pill-link" [routerLink]="['/entries', p.entry]">
+                      <span i18n="@@deposit.recordedLink">recorded ›</span>
+                    </a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @if (hiddenRecorded() > 0) {
+        <div class="list-more row-line-pad">
+          <button type="button" wsButton="ghost" size="sm" (click)="showAllRecorded.set(true)">
+            <span i18n="@@deposit.showMore">Show {{ hiddenRecorded() }} more recorded</span>
+          </button>
+        </div>
+      }
+    </div>
+  }
+} @else if (deposits.status() === 'loading') {
+  <ws-skeleton-rows [count]="2" />
+}

@@ -1,0 +1,4 @@
+/* WalletState — webfonts.
+   Hanken Grotesk (UI) + IBM Plex Mono (figures & tickers), via Google Fonts.
+   The @import below pulls the @font-face declarations consumers need. */
+@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");

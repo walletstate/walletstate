@@ -1,0 +1,1100 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "WalletState API",
+    "version" : "snapshot"
+  },
+  "paths" : {
+    "/probe" : {
+      "description" : "- Probe\n- Probe\n",
+      "get" : {
+        "tags" : [
+          "Probe"
+        ],
+        "description" : "- Probe\n",
+        "parameters" : [
+          {
+            "name" : "q",
+            "in" : "query",
+            "schema" : {
+              "type" : "string"
+            },
+            "allowReserved" : false,
+            "style" : "form"
+          },
+          {
+            "name" : "kind",
+            "in" : "query",
+            "schema" : {
+              "type" : "string"
+            },
+            "allowReserved" : false,
+            "style" : "form"
+          },
+          {
+            "name" : "limit",
+            "in" : "query",
+            "schema" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "allowReserved" : false,
+            "style" : "form"
+          },
+          {
+            "name" : "cursor",
+            "in" : "query",
+            "schema" : {
+              "type" : "string"
+            },
+            "allowReserved" : false,
+            "style" : "form"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProbePage"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ValidationFailedError"
+                },
+                "examples" : {
+                  "ValidationFailed" : {
+                    "value" : {
+                      "error" : "ValidationFailed",
+                      "message" : "Invalid fields: q, kind[], limit, cursor",
+                      "details" : {
+                        "fields" : [
+                          {
+                            "field" : "q",
+                            "rule" : {
+                              "kind" : "required"
+                            }
+                          },
+                          {
+                            "field" : "q",
+                            "rule" : {
+                              "kind" : "maxLength",
+                              "maxLength" : 32
+                            }
+                          },
+                          {
+                            "field" : "kind[]",
+                            "rule" : {
+                              "kind" : "oneOf",
+                              "values" : [
+                                "Small",
+                                "Large"
+                              ]
+                            }
+                          },
+                          {
+                            "field" : "limit",
+                            "rule" : {
+                              "kind" : "min",
+                              "min" : 1
+                            }
+                          },
+                          {
+                            "field" : "limit",
+                            "rule" : {
+                              "kind" : "max",
+                              "max" : 50
+                            }
+                          },
+                          {
+                            "field" : "cursor",
+                            "rule" : {
+                              "kind" : "pattern",
+                              "format" : "cursor"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [
+          "Probe"
+        ],
+        "description" : "- Probe\n",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateProbe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Probe"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/probe/session" : {
+      "description" : "- Probe\n",
+      "post" : {
+        "tags" : [
+          "Probe"
+        ],
+        "description" : "- Probe\n",
+        "parameters" : [
+          {
+            "name" : "x-forwarded-proto",
+            "in" : "header",
+            "schema" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            },
+            "style" : "simple"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "headers" : {
+              "set-cookie" : {
+                "required" : true,
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Probe"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/probe/{id}" : {
+      "description" : "- Probe\n- Probe\n",
+      "get" : {
+        "tags" : [
+          "Probe"
+        ],
+        "description" : "- Probe\n",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            },
+            "examples" : {
+              "ProbeId" : {
+                "value" : "118079435134992384"
+              }
+            },
+            "style" : "simple"
+          }
+        ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Probe"
+                }
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProbeNotFoundError"
+                },
+                "examples" : {
+                  "ProbeNotFound" : {
+                    "value" : {
+                      "error" : "ProbeNotFound",
+                      "message" : "Probe 118079435134992384 not found",
+                      "details" : {
+                        "id" : "118079435134992384"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [
+          "Probe"
+        ],
+        "description" : "- Probe\n",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            },
+            "examples" : {
+              "ProbeId" : {
+                "value" : "118079435134992384"
+              }
+            },
+            "style" : "simple"
+          }
+        ],
+        "responses" : {
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "anyOf" : [
+                    {
+                      "$ref" : "#/components/schemas/ProbeLockedError"
+                    },
+                    {
+                      "$ref" : "#/components/schemas/ProbeOwnedByOtherError"
+                    }
+                  ],
+                  "description" : ""
+                },
+                "examples" : {
+                  "ProbeLocked" : {
+                    "value" : {
+                      "error" : "ProbeLocked",
+                      "message" : "Probe is locked",
+                      "details" : {}
+                    }
+                  },
+                  "ProbeOwnedByOther" : {
+                    "value" : {
+                      "error" : "ProbeOwnedByOther",
+                      "message" : "Probe belongs to user 118079435134992384",
+                      "details" : {
+                        "owner" : "118079435134992384"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProbeNotFoundError"
+                },
+                "examples" : {
+                  "ProbeNotFound" : {
+                    "value" : {
+                      "error" : "ProbeNotFound",
+                      "message" : "Probe 118079435134992384 not found",
+                      "details" : {
+                        "id" : "118079435134992384"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "204" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "null"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/probe/{id}/label" : {
+      "description" : "- Probe\n",
+      "put" : {
+        "tags" : [
+          "Probe"
+        ],
+        "description" : "- Probe\n",
+        "parameters" : [
+          {
+            "name" : "id",
+            "in" : "path",
+            "required" : true,
+            "schema" : {
+              "type" : "string"
+            },
+            "examples" : {
+              "ProbeId" : {
+                "value" : "118079435134992384"
+              }
+            },
+            "style" : "simple"
+          }
+        ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LabelProbe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProbeItem"
+                }
+              }
+            }
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProbeNotFoundError"
+                },
+                "examples" : {
+                  "ProbeNotFound" : {
+                    "value" : {
+                      "error" : "ProbeNotFound",
+                      "message" : "Probe 118079435134992384 not found",
+                      "details" : {
+                        "id" : "118079435134992384"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ValidationFailedError"
+                },
+                "examples" : {
+                  "ValidationFailed" : {
+                    "value" : {
+                      "error" : "ValidationFailed",
+                      "message" : "Invalid fields: code, name, tags, tags[].key, tags[].value",
+                      "details" : {
+                        "fields" : [
+                          {
+                            "field" : "code",
+                            "rule" : {
+                              "kind" : "required"
+                            }
+                          },
+                          {
+                            "field" : "code",
+                            "rule" : {
+                              "kind" : "maxLength",
+                              "maxLength" : 12
+                            }
+                          },
+                          {
+                            "field" : "code",
+                            "rule" : {
+                              "kind" : "pattern",
+                              "format" : "probeCode"
+                            }
+                          },
+                          {
+                            "field" : "name",
+                            "rule" : {
+                              "kind" : "required"
+                            }
+                          },
+                          {
+                            "field" : "name",
+                            "rule" : {
+                              "kind" : "minLength",
+                              "minLength" : 3
+                            }
+                          },
+                          {
+                            "field" : "name",
+                            "rule" : {
+                              "kind" : "maxLength",
+                              "maxLength" : 20
+                            }
+                          },
+                          {
+                            "field" : "tags",
+                            "rule" : {
+                              "kind" : "maxLength",
+                              "maxLength" : 20
+                            }
+                          },
+                          {
+                            "field" : "tags[].key",
+                            "rule" : {
+                              "kind" : "required"
+                            }
+                          },
+                          {
+                            "field" : "tags[].key",
+                            "rule" : {
+                              "kind" : "maxLength",
+                              "maxLength" : 50
+                            }
+                          },
+                          {
+                            "field" : "tags[].value",
+                            "rule" : {
+                              "kind" : "required"
+                            }
+                          },
+                          {
+                            "field" : "tags[].value",
+                            "rule" : {
+                              "kind" : "maxLength",
+                              "maxLength" : 50
+                            }
+                          },
+                          {
+                            "field" : "tags[].key",
+                            "rule" : {
+                              "kind" : "unique"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "Conflicts" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "conflicts"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "field"
+        ],
+        "description" : "The value must not be given together with `field`."
+      },
+      "CreateProbe" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "name"
+        ]
+      },
+      "FieldViolation" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "rule" : {
+            "$ref" : "#/components/schemas/Rule"
+          }
+        },
+        "required" : [
+          "field",
+          "rule"
+        ]
+      },
+      "LabelProbe" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TagInput"
+            }
+          }
+        },
+        "required" : [
+          "code",
+          "name",
+          "tags"
+        ]
+      },
+      "Matches" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "matches"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "field"
+        ],
+        "description" : "The value must equal the value of `field` (a rule over two fields)."
+      },
+      "Max" : {
+        "type" : "object",
+        "properties" : {
+          "max" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "max"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "max"
+        ]
+      },
+      "MaxLength" : {
+        "type" : "object",
+        "properties" : {
+          "maxLength" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "maxLength"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "maxLength"
+        ]
+      },
+      "Min" : {
+        "type" : "object",
+        "properties" : {
+          "min" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "min"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "min"
+        ]
+      },
+      "MinLength" : {
+        "type" : "object",
+        "properties" : {
+          "minLength" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "minLength"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "minLength"
+        ]
+      },
+      "Negative" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "negative"
+            ]
+          }
+        },
+        "required" : [
+          "kind"
+        ]
+      },
+      "NonZero" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "nonZero"
+            ]
+          }
+        },
+        "required" : [
+          "kind"
+        ]
+      },
+      "NotBefore" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "notBefore"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "field"
+        ],
+        "description" : "The value must not be less than the value of `field`."
+      },
+      "OneOf" : {
+        "type" : "object",
+        "properties" : {
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "oneOf"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "values"
+        ]
+      },
+      "Pattern" : {
+        "type" : "object",
+        "properties" : {
+          "format" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "pattern"
+            ]
+          }
+        },
+        "required" : [
+          "kind",
+          "format"
+        ],
+        "description" : "`format` names the expected shape (`username`, `ticker`); the client explains it."
+      },
+      "Positive" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "positive"
+            ]
+          }
+        },
+        "required" : [
+          "kind"
+        ]
+      },
+      "Probe" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id",
+          "name"
+        ]
+      },
+      "ProbeItem" : {
+        "type" : "object",
+        "properties" : {
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Tag"
+            }
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "owner" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "kind" : {
+            "$ref" : "#/components/schemas/ProbeKind"
+          }
+        },
+        "required" : [
+          "id",
+          "code",
+          "kind",
+          "tags"
+        ]
+      },
+      "ProbeKind" : {
+        "type" : "string",
+        "enum" : [
+          "Small",
+          "Large"
+        ]
+      },
+      "ProbeLocked" : {
+        "type" : "object",
+        "properties" : {}
+      },
+      "ProbeLockedError" : {
+        "type" : "object",
+        "properties" : {
+          "error" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/ProbeLocked"
+          }
+        },
+        "required" : [
+          "error",
+          "message",
+          "details"
+        ]
+      },
+      "ProbeNotFound" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "id"
+        ]
+      },
+      "ProbeNotFoundError" : {
+        "type" : "object",
+        "properties" : {
+          "error" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/ProbeNotFound"
+          }
+        },
+        "required" : [
+          "error",
+          "message",
+          "details"
+        ]
+      },
+      "ProbeOwnedByOther" : {
+        "type" : "object",
+        "properties" : {
+          "owner" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "owner"
+        ]
+      },
+      "ProbeOwnedByOtherError" : {
+        "type" : "object",
+        "properties" : {
+          "error" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/ProbeOwnedByOther"
+          }
+        },
+        "required" : [
+          "error",
+          "message",
+          "details"
+        ]
+      },
+      "ProbePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProbeItem"
+            }
+          },
+          "next" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          },
+          "prev" : {
+            "type" : [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required" : [
+          "items"
+        ]
+      },
+      "Required" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "required"
+            ]
+          }
+        },
+        "required" : [
+          "kind"
+        ]
+      },
+      "Rule" : {
+        "oneOf" : [
+          {
+            "$ref" : "#/components/schemas/Required"
+          },
+          {
+            "$ref" : "#/components/schemas/MinLength"
+          },
+          {
+            "$ref" : "#/components/schemas/MaxLength"
+          },
+          {
+            "$ref" : "#/components/schemas/Pattern"
+          },
+          {
+            "$ref" : "#/components/schemas/Min"
+          },
+          {
+            "$ref" : "#/components/schemas/Max"
+          },
+          {
+            "$ref" : "#/components/schemas/Unique"
+          },
+          {
+            "$ref" : "#/components/schemas/Positive"
+          },
+          {
+            "$ref" : "#/components/schemas/Negative"
+          },
+          {
+            "$ref" : "#/components/schemas/NonZero"
+          },
+          {
+            "$ref" : "#/components/schemas/OneOf"
+          },
+          {
+            "$ref" : "#/components/schemas/Matches"
+          },
+          {
+            "$ref" : "#/components/schemas/Conflicts"
+          },
+          {
+            "$ref" : "#/components/schemas/NotBefore"
+          }
+        ],
+        "discriminator" : {
+          "propertyName" : "kind",
+          "mapping" : {
+            "pattern" : "#/components/schemas/Pattern",
+            "negative" : "#/components/schemas/Negative",
+            "min" : "#/components/schemas/Min",
+            "max" : "#/components/schemas/Max",
+            "notBefore" : "#/components/schemas/NotBefore",
+            "minLength" : "#/components/schemas/MinLength",
+            "matches" : "#/components/schemas/Matches",
+            "oneOf" : "#/components/schemas/OneOf",
+            "conflicts" : "#/components/schemas/Conflicts",
+            "nonZero" : "#/components/schemas/NonZero",
+            "positive" : "#/components/schemas/Positive",
+            "required" : "#/components/schemas/Required",
+            "unique" : "#/components/schemas/Unique",
+            "maxLength" : "#/components/schemas/MaxLength"
+          }
+        }
+      },
+      "Tag" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "key",
+          "value"
+        ],
+        "description" : "One tag as the API returns it."
+      },
+      "TagInput" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [
+          "key",
+          "value"
+        ],
+        "description" : "One tag in a request body; the list keeps the order the client sent, so violations point at the right row."
+      },
+      "Unique" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [
+              "unique"
+            ]
+          }
+        },
+        "required" : [
+          "kind"
+        ]
+      },
+      "ValidationFailed" : {
+        "type" : "object",
+        "properties" : {
+          "fields" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldViolation"
+            }
+          }
+        },
+        "required" : [
+          "fields"
+        ],
+        "description" : "Request fields that break their rules; business errors are separate codes."
+      },
+      "ValidationFailedError" : {
+        "type" : "object",
+        "properties" : {
+          "error" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "details" : {
+            "$ref" : "#/components/schemas/ValidationFailed"
+          }
+        },
+        "required" : [
+          "error",
+          "message",
+          "details"
+        ]
+      }
+    }
+  }
+}

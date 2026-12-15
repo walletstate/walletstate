@@ -1,0 +1,256 @@
+@switch (status()) {
+  @case ('failed') {
+    <div class="page page-form page-stack">
+      @if (failure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@source.loadFailed"
+          heading="Could not load the source"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    </div>
+  }
+  @case ('ready') {
+    <form
+      class="page"
+      [class.page-form]="isNew()"
+      [class.page-stack]="isNew()"
+      [class.page-detail]="!isNew()"
+      (submit)="save($event)"
+      novalidate
+    >
+      @if (!isNew()) {
+        <div class="card card-pad sp-summary" [class.sp-summary-hidden]="editing()">
+          <div>
+            <div class="sp-title">
+              <b>{{ summaryHead() }}</b>
+            </div>
+            <div class="sp-sub">{{ summary() }}</div>
+          </div>
+          <button type="button" wsButton="ghost" size="sm" (click)="editing.set(true)">
+            <span i18n="@@source.change">Change</span>
+          </button>
+        </div>
+      }
+      <div
+        class="card card-pad page-stack"
+        [class.detail-main]="!isNew()"
+        [class.sp-off]="!isNew() && !editing()"
+      >
+        <ng-container [ngTemplateOutlet]="settings" />
+        @if (isNew()) {
+          <ng-container [ngTemplateOutlet]="formErrors" />
+        }
+      </div>
+      @if (isNew()) {
+        <div class="card card-pad sp-state">
+          <ws-icon name="info" [size]="16" />
+          <span i18n="@@source.urlAfterSave">The webhook address appears after saving.</span>
+        </div>
+        <div class="form-actions">
+          <a wsButton="ghost" routerLink="/imports" i18n="@@common.cancel">Cancel</a>
+          <button
+            wsButton="primary"
+            type="submit"
+            [disabled]="form().submitting()"
+            i18n="@@source.create"
+          >
+            Create
+          </button>
+        </div>
+      } @else {
+        <section class="card card-pad detail-aside" [class.sp-off]="!editing()">
+          <div class="sp-head">
+            <ws-icon name="webhook" [size]="18" />
+            <h2 i18n="@@source.urlHeading">Webhook address</h2>
+          </div>
+          @if (url(); as address) {
+            <div class="sp-url">
+              <input
+                class="input"
+                readonly
+                i18n-aria-label="@@source.urlHeading"
+                aria-label="Webhook address"
+                [value]="address"
+              />
+              <button type="button" wsButton="soft" size="sm" (click)="copyUrl()">
+                <ws-icon name="copy" [size]="16" />
+                <span i18n="@@source.copy">Copy</span>
+              </button>
+              <button type="button" wsButton="ghost" size="sm" (click)="rotate()">
+                <ws-icon name="key" [size]="16" />
+                <span i18n="@@source.rotate">New secret</span>
+              </button>
+            </div>
+            <p class="field-hint" i18n="@@source.urlHint">
+              Give this address to the bank. Whoever knows it can send data to the source, so keep
+              it secret; if it got to the wrong hands, generate a new secret.
+            </p>
+          }
+        </section>
+        <ws-tabs
+          class="sp-tabs"
+          i18n-label="@@source.panes"
+          label="Items and deliveries"
+          [tabs]="panes()"
+          [value]="pane()"
+          (valueChange)="pane.set($event)"
+        />
+        <ws-source-items [class.sp-off]="pane() !== 'items'" />
+        <ws-source-deliveries [class.sp-off]="pane() !== 'deliveries'" />
+        <div class="sp-bottom">
+          @if (blocked()) {
+            <div class="sp-blocked card card-pad" role="alert">
+              <p class="form-error">
+                <ws-icon name="alert" [size]="16" />
+                <span i18n="@@source.hasEntries"
+                  >Entries were already written from this source, so it cannot be deleted. Turn it
+                  off: the address stops receiving data and the history stays.</span
+                >
+              </p>
+              @if (source()?.isActive) {
+                <div>
+                  <button type="button" wsButton="soft" size="sm" (click)="deactivate()">
+                    <span i18n="@@source.deactivate">Turn the source off</span>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+          <ng-container [ngTemplateOutlet]="formErrors" />
+          <div class="form-actions sp-actions">
+            <button type="button" wsButton="ghost" [style.color]="'var(--neg)'" (click)="remove()">
+              <ws-icon name="trash" [size]="16" />
+              <span i18n="@@source.delete">Delete the source</span>
+            </button>
+            <span class="topbar-spacer"></span>
+            <a wsButton="ghost" routerLink="/imports" i18n="@@common.cancel">Cancel</a>
+            <button
+              wsButton="primary"
+              type="submit"
+              [disabled]="form().submitting()"
+              i18n="@@source.save"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      }
+    </form>
+  }
+  @default {
+    <div class="page page-form page-stack"><ws-skeleton-rows [count]="3" /></div>
+  }
+}
+
+<ng-template #formErrors>
+  @if (formError(); as message) {
+    <p class="form-error" role="alert">{{ message }}</p>
+  }
+</ng-template>
+
+<ng-template #settings>
+  <div class="form-grid">
+    <ws-field i18n-label="@@source.name" label="Name" for="sf-name" [field]="form.name">
+      <input
+        wsInput
+        id="sf-name"
+        autocomplete="off"
+        [formField]="form.name"
+        [wsInvalid]="form.name().touched() && form.name().invalid()"
+      />
+    </ws-field>
+    <ws-field i18n-label="@@source.mapper" label="Mapper" for="sf-mapper" [field]="form.mapper">
+      <select
+        wsSelect
+        id="sf-mapper"
+        [formField]="form.mapper"
+        [wsInvalid]="form.mapper().touched() && form.mapper().invalid()"
+      >
+        <option value="">{{ chooseMapper }}</option>
+        @for (m of store.mappers(); track m.id) {
+          <option [value]="m.id">{{ m.name }}</option>
+        }
+      </select>
+    </ws-field>
+  </div>
+  <ws-field i18n-label="@@source.dedup" label="Dedup key">
+    <ws-segmented
+      i18n-label="@@source.dedup"
+      label="Dedup key"
+      [options]="kinds"
+      [value]="model().dedupKind"
+      (valueChange)="setKind($event)"
+    />
+    <p class="field-hint">
+      <span i18n="@@source.dedupHint"
+        >A row whose key the source already has is not written twice.</span
+      >
+      @if (!isNew()) {
+        <span i18n="@@source.dedupChange">
+          A change applies to new deliveries; existing items keep their keys.
+        </span>
+      }
+    </p>
+    <p class="field-hint">{{ kindHint() }}</p>
+  </ws-field>
+  @if (model().dedupKind === 'Field') {
+    <ws-field
+      class="sp-key"
+      i18n-label="@@source.keyField"
+      label="Field"
+      for="sf-key"
+      [field]="form.dedupField"
+    >
+      <ws-field-select
+        inputId="sf-key"
+        i18n-label="@@source.keyField"
+        label="Field"
+        [none]="notSelected"
+        [fields]="fields()"
+        [wsInvalid]="form.dedupField().touched() && form.dedupField().invalid()"
+        [formField]="form.dedupField"
+      />
+    </ws-field>
+  } @else if (model().dedupKind === 'Fields') {
+    <ws-field
+      i18n-label="@@source.keyFields"
+      label="Fields"
+      for="sf-keys"
+      [hint]="keysHint()"
+      [field]="form.dedupFields"
+    >
+      <div
+        class="sp-keys"
+        role="group"
+        id="sf-keys"
+        i18n-aria-label="@@source.keyFields"
+        aria-label="Fields"
+      >
+        @for (f of everyField(); track f) {
+          <ws-checkbox [checked]="inKey(f)" (checkedChange)="toggleKeyField(f)">
+            <span class="mono">{{ f }}</span>
+          </ws-checkbox>
+        }
+      </div>
+    </ws-field>
+  }
+  <div class="form-grid">
+    <ws-field i18n-label="@@source.mode" label="When to write" for="sf-mode" [hint]="modeHint()">
+      <ws-segmented
+        i18n-label="@@source.mode"
+        label="When to write"
+        [options]="modes"
+        [value]="model().commitMode"
+        (valueChange)="setMode($event)"
+      />
+    </ws-field>
+    <ws-field i18n-label="@@source.active" label="Active" for="sf-active">
+      <div class="sp-state">
+        <ws-switch i18n-label="@@source.active" label="Active" [formField]="form.isActive" />
+        <span i18n="@@source.activeText">Accepts deliveries</span>
+      </div>
+    </ws-field>
+  </div>
+</ng-template>

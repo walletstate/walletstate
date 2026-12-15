@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аналітика — погоджений макет</title>
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../components/_ref.css">
+<style>
+  .frames { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: 0 var(--sp-7) var(--sp-9); align-items: flex-start; }
+  figure { margin: 0; } figcaption { font-size: 12.5px; color: var(--text-2); margin-bottom: var(--sp-2); }
+  iframe { border: 1px solid var(--border-hi); border-radius: var(--r-md); background: var(--bg); }
+</style>
+</head>
+<body class="ref">
+<header class="ref-head"><a href="../README.md">← Аналітика</a><h1>Аналітика — погоджений макет</h1>
+<p>Знімок Design-артефакту, погодженого 13.12.2026. Кожна артборда у фреймі своєї ширини.</p></header>
+<main class="frames">
+    <figure><figcaption>Аналітика · 1600 · з колонкою фільтрів</figcaption><iframe src="analytics-1600.html" width="1600" height="1730" title="Аналітика · 1600 · з колонкою фільтрів"></iframe></figure>
+    <figure><figcaption>Аналітика · 1280 · без порівняння</figcaption><iframe src="analytics-1280-no-comparison.html" width="1280" height="1475" title="Аналітика · 1280 · без порівняння"></iframe></figure>
+    <figure><figcaption>Аналітика · 1280 · свої дати · темна</figcaption><iframe src="analytics-1280-dark-custom-dates.html" width="1280" height="1735" title="Аналітика · 1280 · свої дати · темна"></iframe></figure>
+    <figure><figcaption>Аналітика · телефон</figcaption><iframe src="analytics-phone.html" width="390" height="2560" title="Аналітика · телефон"></iframe></figure>
+    <figure><figcaption>Аналітика · 1280 · порожньо</figcaption><iframe src="analytics-empty.html" width="1280" height="620" title="Аналітика · 1280 · порожньо"></iframe></figure>
+    <figure><figcaption>Аналітика · 1280 · немає попереднього періоду</figcaption><iframe src="analytics-no-previous.html" width="1280" height="620" title="Аналітика · 1280 · немає попереднього періоду"></iframe></figure>
+</main>
+</body>
+</html>

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Без ставки · записати · телефон · світла</title>
+    <link rel="stylesheet" href="../../styles.css" />
+    <style>
+      body {
+        margin: 0;
+      }
+      a {
+        color: var(--accent-2);
+      }
+      a:hover {
+        color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      data-theme="light"
+      style="
+        width: 390px;
+        height: 844px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-ui);
+        position: relative;
+        overflow: hidden;
+      "
+    >
+      <div class="app" style="height: 844px">
+        <div class="main">
+          <header class="topbar">
+            <div
+              class="topbar-title"
+              style="display: flex; align-items: center; gap: var(--sp-2)"
+            >
+              <a
+                class="icon-btn"
+                href="deposits-tab-phone.html"
+                aria-label="Назад до об'єктів"
+                ><svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="M15 6l-6 6 6 6"></path></svg
+              ></a>
+              <h1>Скарбничка</h1>
+            </div>
+          </header>
+          <div class="scroll-area">
+            <div
+              class="page"
+              style="display: flex; flex-direction: column; gap: var(--sp-3)"
+            >
+              <section
+                class="card card-pad"
+                style="display: flex; flex-direction: column; gap: 4px"
+              >
+                <span style="font-size: 16px; font-weight: 600"
+                  >Без строку · ставку не задано</span
+                >
+                <span style="font-size: 13px; color: var(--text-2)"
+                  >Щомісяця з 1 числа, капіталізація · без податків</span
+                >
+              </section>
+              <div
+                class="card card-pad"
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: baseline;
+                "
+              >
+                <span style="font-weight: 600">1 жов – 1 лис</span
+                ><span style="font-size: 12.5px; color: var(--text-3)"
+                  >суму не пораховано</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div
+        style="position: absolute; inset: 0; background: rgba(10, 12, 20, 0.45)"
+      ></div>
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="nr-title"
+        style="
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: var(--surface);
+          border-radius: 18px 18px 0 0;
+          padding: var(--sp-5) var(--sp-4) var(--sp-6);
+          display: flex;
+          flex-direction: column;
+          gap: var(--sp-4);
+          box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18);
+        "
+      >
+        <div style="display: flex; align-items: center; gap: var(--sp-2)">
+          <div style="display: flex; flex-direction: column; flex: 1">
+            <h2 id="nr-title" style="margin: 0; font-size: 18px">
+              Записати нарахування
+            </h2>
+            <span style="font-size: 12.5px; color: var(--text-3)"
+              >Скарбничка · 1 жов – 1 лис 2026</span
+            >
+          </div>
+          <button class="icon-btn" type="button" aria-label="Закрити">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+        <p class="form-note" style="margin: 0">
+          Ставку для цього періоду не задано, тож суму не пораховано. Впишіть,
+          скільки нарахував банк.
+        </p>
+        <div class="field">
+          <label for="nr-gross">Нараховано</label>
+          <div class="amount-field">
+            <input
+              class="amount-input"
+              id="nr-gross"
+              value=""
+              placeholder="0,00"
+              inputmode="decimal"
+              aria-describedby="nr-hint"
+            /><span
+              style="
+                padding: 0 var(--sp-3);
+                color: var(--text-2);
+                font-family: var(--font-mono);
+              "
+              >₴</span
+            >
+          </div>
+          <span class="field-hint" id="nr-hint"
+            >Обов'язково, коли немає ставки.</span
+          >
+        </div>
+        <div class="field">
+          <label for="nr-desc">Опис</label
+          ><input
+            class="input"
+            id="nr-desc"
+            value="Відсотки · Скарбничка · жовтень 2026"
+          />
+        </div>
+        <div style="display: flex; gap: var(--sp-2)">
+          <button class="btn btn-ghost" type="button" style="flex: 1">
+            Скасувати</button
+          ><button class="btn btn-primary" type="submit" style="flex: 2">
+            Записати
+          </button>
+        </div>
+      </form>
+    </div>
+  </body>
+</html>

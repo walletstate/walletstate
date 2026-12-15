@@ -1,0 +1,44 @@
+/* ============================================================
+   WalletState — colour tokens
+   One definition per token: light-dark(<light>, <dark>).
+   The theme follows the operating system until the app sets
+   data-theme="light" or "dark" on <html>. Semantic names only —
+   raw colours live in this file and nowhere else.
+   ============================================================ */
+:root { color-scheme: light dark; }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"]  { color-scheme: dark; }
+
+:root {
+  /* surfaces */
+  --bg:           light-dark(oklch(0.985 0.004 255), oklch(0.165 0.013 264));
+  --bg-sunken:    light-dark(oklch(0.965 0.005 255), oklch(0.14 0.013 264));
+  --surface:      light-dark(oklch(1 0 0),           oklch(0.205 0.016 264));
+  --surface-2:    light-dark(oklch(0.975 0.004 255), oklch(0.232 0.017 264));
+  --surface-hi:   light-dark(oklch(0.945 0.006 255), oklch(0.27 0.019 264));
+  --border:       light-dark(oklch(0.915 0.006 255), oklch(0.30 0.018 264));
+  --border-hi:    light-dark(oklch(0.86 0.008 255),  oklch(0.38 0.02 264));
+  --scrim:        light-dark(oklch(0.15 0.02 264 / 0.42), oklch(0.05 0.01 264 / 0.6));
+
+  /* text */
+  --text:         light-dark(oklch(0.24 0.013 265),  oklch(0.96 0.005 264));
+  --text-2:       light-dark(oklch(0.46 0.012 265),  oklch(0.74 0.012 264));
+  --text-3:       light-dark(oklch(0.52 0.012 265),  oklch(0.66 0.014 264));
+
+  /* accent */
+  --accent:       light-dark(oklch(0.55 0.17 264),   oklch(0.7 0.15 264));
+  --accent-2:     light-dark(oklch(0.49 0.18 264),   oklch(0.76 0.14 264));
+  --accent-text:  light-dark(oklch(0.99 0.005 264),  oklch(0.16 0.02 264));
+  --accent-soft:  light-dark(oklch(0.95 0.035 264),  oklch(0.32 0.07 264));
+  --accent-ghost: light-dark(oklch(0.55 0.17 264 / 0.16), oklch(0.7 0.15 264 / 0.22));
+  --knob:         light-dark(oklch(1 0 0),           oklch(0.98 0.003 264));
+
+  /* meaning */
+  --pos:          light-dark(oklch(0.5 0.13 158),    oklch(0.74 0.15 158));
+  --pos-soft:     light-dark(oklch(0.95 0.04 158),   oklch(0.30 0.06 158));
+  --neg:          light-dark(oklch(0.54 0.17 25),    oklch(0.72 0.16 25));
+  --neg-soft:     light-dark(oklch(0.95 0.035 25),   oklch(0.32 0.07 25));
+  --warn:         light-dark(oklch(0.52 0.12 70),    oklch(0.8 0.13 75));
+  --warn-soft:    light-dark(oklch(0.95 0.05 80),    oklch(0.32 0.06 75));
+  --crypto:       light-dark(oklch(0.62 0.16 50),    oklch(0.76 0.14 55));
+}

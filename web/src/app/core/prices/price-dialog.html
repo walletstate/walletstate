@@ -1,0 +1,76 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading">
+    <ws-field
+      i18n-label="@@price.counter"
+      label="Other asset"
+      for="price-counter"
+      [hint]="data.market ? marketHint : walletHint"
+      [field]="form.counter"
+    >
+      <select
+        wsSelect
+        id="price-counter"
+        [formField]="form.counter"
+        [wsInvalid]="form.counter().touched() && form.counter().invalid()"
+      >
+        @for (c of data.choices; track c.id) {
+          <option [value]="c.id">{{ c.ticker }} · {{ c.name }}</option>
+        }
+      </select>
+    </ws-field>
+    <div class="field">
+      <span class="stat-label" id="price-direction">{{ directionLabel }}</span>
+      <ws-segmented
+        [options]="directions()"
+        [value]="model().direction"
+        [label]="directionLabel"
+        (valueChange)="setDirection($event)"
+      />
+    </div>
+    <div class="form-grid">
+      <ws-field i18n-label="@@price.at" label="Date and time" for="price-at" [field]="form.at">
+        <input
+          wsInput
+          id="price-at"
+          type="datetime-local"
+          [formField]="form.at"
+          [wsInvalid]="form.at().touched() && form.at().invalid()"
+        />
+      </ws-field>
+      <ws-field [label]="valueLabel()" for="price-value" [field]="form.value">
+        <div
+          class="amount-field"
+          [class.is-error]="form.value().touched() && form.value().invalid()"
+        >
+          <input
+            class="amount-input"
+            id="price-value"
+            inputmode="decimal"
+            autocomplete="off"
+            [formField]="form.value"
+          />
+          <span class="mono">{{ valueUnit() }}</span>
+        </div>
+      </ws-field>
+    </div>
+    <p class="form-note" i18n="@@price.note">
+      The price applies from this moment until a newer one appears.
+    </p>
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button dialogActions wsButton="primary" type="submit" [disabled]="form().submitting()">
+      @if (data.price) {
+        <span i18n="@@price.save">Save</span>
+      } @else {
+        <span i18n="@@price.add">Add</span>
+      }
+    </button>
+  </ws-dialog>
+</form>

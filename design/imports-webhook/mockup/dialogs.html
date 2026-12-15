@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Діалоги: новий секрет, доставка, перемапити, видалення</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1440px; height: 760px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow: hidden;">
+<div style="display: flex; gap: 40px; padding: 48px; align-items: flex-start; box-sizing: border-box; background: var(--bg-2, var(--bg)); height: 760px;"><div style="display: flex; flex-direction: column; gap: 32px;"><div class="modal" role="dialog" aria-label="Новий секрет?" style="position: static; width: 420px; max-width: none;"><div class="modal-head"><h2>Новий секрет?</h2><span style="flex:1"></span><button class="icon-btn" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div><div class="modal-body"><p style="margin: 0; font-size: 14px;">Стара адреса одразу перестане приймати дані. Вкажіть нову адресу в банку, інакше доставки загубляться.</p></div><div class="modal-foot"><span style="flex:1"></span><button class="btn btn-ghost">Скасувати</button><button class="btn btn-primary">Згенерувати</button></div></div><div class="modal" role="dialog" aria-label="Перемапити джерело?" style="position: static; width: 420px; max-width: none;"><div class="modal-head"><h2>Перемапити джерело?</h2><span style="flex:1"></span><button class="icon-btn" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div><div class="modal-body"><p style="margin: 0; font-size: 14px;">Пропущені, помилкові, дублікати й ті, що очікують, буде розібрано заново поточним мапером. Вони стануть «Очікують» — запишете їх самі. Записані й відхилені не зміняться.</p></div><div class="modal-foot"><span style="flex:1"></span><button class="btn btn-ghost">Скасувати</button><button class="btn btn-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"></path><path d="M20 4v5h-5"></path><path d="M20 12a8 8 0 0 1-14 5.3L4 15"></path><path d="M4 20v-5h5"></path></svg>Перемапити</button></div></div></div><div class="modal" role="dialog" aria-label="Доставка · сьогодні 14:05" style="position: static; width: 520px; max-width: none;"><div class="modal-head"><h2>Доставка · сьогодні 14:05</h2><span style="flex:1"></span><button class="icon-btn" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div><div class="modal-body"><pre class="mono" style="margin: 0; padding: var(--sp-3); background: var(--surface-2); border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre; overflow: auto; max-height: 330px;">{
+  "type": "StatementItem",
+  "data": {
+    "account": "7aKwF2…Q2",
+    "statementItem": {
+      "id": "Zx12",
+      "time": 1765454700,
+      "description": "Сільпо",
+      "mcc": 5411,
+      "amount": -81074,
+      "currencyCode": 980,
+      "commissionRate": 0
+    }
+  }
+}</pre><p class="field-hint" style="margin: 0;">Отримано сьогодні о 14:05 · 1,1 КБ · показано як отримано, відформатовано</p></div><div class="modal-foot"><span style="flex:1"></span><button class="btn btn-ghost"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a1 1 0 0 1 1-1h10"></path></svg>Копіювати</button><button class="btn btn-primary">Закрити</button></div></div><div style="display: flex; flex-direction: column; gap: 16px;"><div class="card card-pad" style="width: 420px; display: flex; flex-direction: column; gap: var(--sp-3);"><p class="form-error" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>З цього джерела вже записано операції, тож видалити його не можна. Вимкніть його — адреса перестане приймати дані, а історія лишиться.</p><div style="display: flex; gap: var(--sp-2); justify-content: flex-end;"><button class="btn btn-soft btn-sm">Вимкнути джерело</button></div></div><div class="toast toast-ok" style="width: 420px;"><span class="toast-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><div class="toast-body"><b>Адресу скопійовано</b><span>Вставте її в налаштуваннях вебхука банку</span></div></div><div class="toast toast-info" style="width: 420px;"><span class="toast-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg></span><div class="toast-body"><b>Секрет змінено</b><span>Оновіть адресу в банку</span></div></div></div></div>
+</div>
+</body>
+</html>

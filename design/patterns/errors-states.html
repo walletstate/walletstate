@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Помилки, стани, догрузка — WalletState design system</title>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../components/_ref.css">
+</head>
+<body class="ref">
+<header class="ref-head"><a href="index.html">← Патерни</a><h1>Помилки, стани, догрузка</h1><p>Помилки API показуються українською за кодом error, невідомі — загальним текстом з ідентифікатором запиту.</p></header>
+<main class="ref-themes">
+<section class="ref-panel" data-theme="light"><h2>Світла тема</h2><div class="ref-group"><h3>Відома помилка API — текст за кодом</h3><div class="ref-stack" style="max-width:none"><div class="toast toast-err" style="max-width:none"><span class="toast-mark">!</span><div class="toast-body"><b>Гаманець не знайдено</b><span>Можливо, його видалили або вас прибрали з учасників.</span></div></div></div></div><div class="ref-group"><h3>Невідома помилка — загальний текст і ідентифікатор</h3><div class="ref-stack" style="max-width:none"><div class="toast toast-err" style="max-width:none"><span class="toast-mark">!</span><div class="toast-body"><b>Щось пішло не так</b><span>Спробуйте ще раз. Якщо повториться — повідомте ідентифікатор <span class="request-id">7d03d0f9-8915-48cc-95d6-061b16243243</span></span></div></div></div></div><div class="ref-group"><h3>Тексти помилок за кодом (приклад)</h3><div class="ref-stack" style="max-width:none"><table style="border-collapse:collapse;font-size:13.5px"><tr><th style="text-align:left;padding:4px 12px 4px 0">Код <code>error</code></th><th style="text-align:left">Текст</th></tr><tr><td class="mono" style="padding:4px 12px 4px 0">WalletNotFound</td><td>Гаманець не знайдено</td></tr><tr><td class="mono" style="padding:4px 12px 4px 0">InviteExpired</td><td>Запрошення прострочене — попросіть новий код</td></tr><tr><td class="mono" style="padding:4px 12px 4px 0">NotWalletOwner</td><td>Це може зробити лише власник гаманця</td></tr><tr><td class="mono" style="padding:4px 12px 4px 0">(невідомий)</td><td>Щось пішло не так + ідентифікатор запиту</td></tr></table></div></div><div class="ref-group"><h3>Догрузка списку</h3><div class="ref-stack" style="max-width:none"><div class="ref-row" style="justify-content:center"><button class="btn btn-ghost">Показати ще</button></div><p class="ref-caption">Списки догружаються кнопкою «Показати ще» (keyset-сторінки), без номерів сторінок; під час догрузки кнопка показує стан завантаження.</p></div></div><p class="ref-caption">Порожній стан, скелетон і помилку списку див. у <a href="../components/states.html">компоненті станів</a>.</p></section>
+<section class="ref-panel" data-theme="dark"><h2>Темна тема</h2><div class="ref-group"><h3>Відома помилка API — текст за кодом</h3><div class="ref-stack" style="max-width:none"><div class="toast toast-err" style="max-width:none"><span class="toast-mark">!</span><div class="toast-body"><b>Гаманець не знайдено</b><span>Можливо, його видалили або вас прибрали з учасників.</span></div></div></div></div><div class="ref-group"><h3>Невідома помилка — загальний текст і ідентифікатор</h3><div class="ref-stack" style="max-width:none"><div class="toast toast-err" style="max-width:none"><span class="toast-mark">!</span><div class="toast-body"><b>Щось пішло не так</b><span>Спробуйте ще раз. Якщо повториться — повідомте ідентифікатор <span class="request-id">7d03d0f9-8915-48cc-95d6-061b16243243</span></span></div></div></div></div><div class="ref-group"><h3>Тексти помилок за кодом (приклад)</h3><div class="ref-stack" style="max-width:none"><table style="border-collapse:collapse;font-size:13.5px"><tr><th style="text-align:left;padding:4px 12px 4px 0">Код <code>error</code></th><th style="text-align:left">Текст</th></tr><tr><td class="mono" style="padding:4px 12px 4px 0">WalletNotFound</td><td>Гаманець не знайдено</td></tr><tr><td class="mono" style="padding:4px 12px 4px 0">InviteExpired</td><td>Запрошення прострочене — попросіть новий код</td></tr><tr><td class="mono" style="padding:4px 12px 4px 0">NotWalletOwner</td><td>Це може зробити лише власник гаманця</td></tr><tr><td class="mono" style="padding:4px 12px 4px 0">(невідомий)</td><td>Щось пішло не так + ідентифікатор запиту</td></tr></table></div></div><div class="ref-group"><h3>Догрузка списку</h3><div class="ref-stack" style="max-width:none"><div class="ref-row" style="justify-content:center"><button class="btn btn-ghost">Показати ще</button></div><p class="ref-caption">Списки догружаються кнопкою «Показати ще» (keyset-сторінки), без номерів сторінок; під час догрузки кнопка показує стан завантаження.</p></div></div><p class="ref-caption">Порожній стан, скелетон і помилку списку див. у <a href="../components/states.html">компоненті станів</a>.</p></section>
+</main>
+<script type="module">
+import { renderAmounts } from "../components/amount.js";
+renderAmounts();
+for (const panel of document.querySelectorAll(".ref-panel")) {
+  const input = panel.querySelector("[data-confirm-input]");
+  const button = panel.querySelector("[data-confirm-button]");
+  if (input && button) input.addEventListener("input", () => (button.disabled = input.value !== input.placeholder));
+}
+</script>
+</body>
+</html>

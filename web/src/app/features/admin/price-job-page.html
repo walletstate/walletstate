@@ -1,0 +1,315 @@
+<div class="page page-detail">
+  @switch (status()) {
+    @case ('loading') {
+      <ws-skeleton-rows [count]="4" />
+    }
+    @case ('failed') {
+      @if (failure(); as f) {
+        <ws-error-state
+          i18n-heading="@@priceJob.loadFailed"
+          heading="Could not load the job"
+          [failure]="f"
+          (retry)="load()"
+        />
+      }
+    }
+    @default {
+      @if (view(); as v) {
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 i18n="@@priceJob.about">About the job</h3>
+              <span class="form-note">{{ text().summary }}</span>
+            </div>
+            <span class="topbar-spacer"></span>
+            <button type="button" wsButton="primary" size="sm" (click)="start()">
+              <ws-icon name="play" [size]="14" [stroke]="2" />
+              <span i18n="@@priceJob.run">Run</span>
+            </button>
+          </div>
+          <div class="card-pad detail-grid">
+            <div class="detail-item">
+              <span class="stat-label" i18n="@@priceJob.source">Source</span>
+              <span>{{ text().source }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="stat-label" i18n="@@priceJob.schedule">Schedule</span>
+              <span i18n="@@priceJob.scheduleText">Every day at 03:00 Kyiv time</span>
+            </div>
+            <div class="detail-item">
+              <span class="stat-label" i18n="@@priceJob.loads">What it loads</span>
+              <span>{{ text().loads }}</span>
+            </div>
+            <div class="detail-item">
+              <span class="stat-label" i18n="@@priceJob.history">Can be reloaded</span>
+              <span>{{ history(v) }}</span>
+            </div>
+          </div>
+        </div>
+
+        @switch (runsStatus()) {
+          @case ('loading') {
+            <ws-skeleton-rows [count]="3" />
+          }
+          @case ('failed') {
+            @if (runsFailure(); as f) {
+              <ws-error-state
+                i18n-heading="@@priceJob.runsFailed"
+                heading="Could not load the runs"
+                [failure]="f"
+                (retry)="loadRuns()"
+              />
+            }
+          }
+          @default {
+            @if (runs().length === 0) {
+              <ws-empty
+                icon="sync"
+                i18n-heading="@@priceJob.noRuns"
+                heading="No runs yet"
+                i18n-text="@@priceJob.noRunsText"
+                text="The job runs every day at 03:00, or when you press “Run”."
+              />
+            } @else {
+              <div class="card">
+                <div class="card-head">
+                  <div class="card-head-main">
+                    <h3 i18n="@@priceJob.runs">Runs</h3>
+                    <span class="form-note" i18n="@@priceJob.runsNote">Newest first</span>
+                  </div>
+                </div>
+                <div class="report-table-wrap">
+                  <table class="report-table report-table-records runs">
+                    <thead>
+                      <tr>
+                        <th scope="col" i18n="@@priceRun.colRun">Run</th>
+                        <th scope="col" i18n="@@priceRun.colDates">Dates</th>
+                        <th scope="col" i18n="@@priceRun.colStarted">Started</th>
+                        <th scope="col" i18n="@@priceRun.colTook">Duration</th>
+                        <th scope="col" i18n="@@priceRun.colStatus">Status</th>
+                        <th scope="col" class="num" i18n="@@priceRun.colPrices">Prices</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (run of runs(); track run.id) {
+                        <tr [class.is-open]="isOpen(run)">
+                          <td>
+                            <button
+                              type="button"
+                              class="run-who"
+                              [attr.aria-expanded]="isOpen(run)"
+                              (click)="toggle(run)"
+                            >
+                              <ws-icon
+                                [name]="isOpen(run) ? 'caret' : 'caret-right'"
+                                [size]="14"
+                                [stroke]="2"
+                              />
+                              {{ who(run) }}
+                            </button>
+                          </td>
+                          <td>{{ dates(run.from, run.to) }}</td>
+                          <td>{{ when(run.startedAt) }}</td>
+                          <td>{{ duration(run.startedAt, run.finishedAt) }}</td>
+                          <td>
+                            @let s = look(run.status);
+                            <ws-pill [tone]="s.tone" [dot]="s.dot">{{ s.label }}</ws-pill>
+                          </td>
+                          <td class="num">
+                            @if (run.status === 'Running') {
+                              —
+                            } @else {
+                              {{ run.pricesWritten.toLocaleString('uk-UA') }}
+                            }
+                          </td>
+                        </tr>
+                        @if (isOpen(run)) {
+                          <tr class="problems">
+                            <td colspan="6">
+                              @if (problems(run); as list) {
+                                @if (list.length === 0) {
+                                  <p class="form-note" i18n="@@priceRun.noProblems">No problems.</p>
+                                } @else {
+                                  <ul class="problem-list">
+                                    @for (p of list; track $index) {
+                                      <li>
+                                        <span class="mono">{{ ticker(p.asset) }}</span>
+                                        <span class="problem-date">{{
+                                          p.date ? dates(p.date, p.date) : ''
+                                        }}</span>
+                                        <span>{{ p.message }}</span>
+                                      </li>
+                                    }
+                                  </ul>
+                                  @if (more(run) > 0) {
+                                    <p class="form-note">
+                                      <span i18n="@@priceRun.moreProblems">{more(run), plural,
+                                        one {and {{ more(run) }} more problem}
+                                        other {and {{ more(run) }} more problems}
+                                      }</span>
+                                    </p>
+                                  }
+                                }
+                              } @else {
+                                <p class="form-note" i18n="@@state.loading">Loading</p>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                @if (next()) {
+                  <div class="card-pad">
+                    <button
+                      type="button"
+                      wsButton="ghost"
+                      size="sm"
+                      [disabled]="loadingMore()"
+                      (click)="showMore()"
+                      i18n="@@common.showMore"
+                    >
+                      Show more
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+          }
+        }
+
+        @if (v.hasMapping) {
+          @switch (assetsStatus()) {
+            @case ('loading') {
+              <ws-skeleton-rows [count]="3" />
+            }
+            @case ('failed') {
+              @if (assetsFailure(); as f) {
+                <ws-error-state
+                  i18n-heading="@@priceJob.assetsFailed"
+                  heading="Could not load the assets"
+                  [failure]="f"
+                  (retry)="loadAssets()"
+                />
+              }
+            }
+            @default {
+              @if (assets().length === 0) {
+                <ws-empty
+                  icon="assets"
+                  i18n-heading="@@priceJob.noAssets"
+                  heading="No assets yet"
+                  [text]="text().addText"
+                >
+                  <button type="button" wsButton="primary" (click)="add()">
+                    <ws-icon name="plus" [size]="16" [stroke]="2" />
+                    <span i18n="@@priceJob.addAsset">Add an asset</span>
+                  </button>
+                </ws-empty>
+              } @else {
+                <div class="card">
+                  <div class="card-head">
+                    <div class="card-head-main">
+                      <h3 i18n="@@priceJob.assets">Assets</h3>
+                      <span class="form-note"
+                        ><span i18n="@@priceJob.assetCount">{assets().length, plural,
+                          one {{{ assets().length }} asset}
+                          other {{{ assets().length }} assets}
+                        }</span>
+                        @if (text().keyNote) {
+                          · {{ text().keyNote }}
+                        }
+                      </span>
+                    </div>
+                    <span class="topbar-spacer"></span>
+                    <button type="button" wsButton="soft" size="sm" (click)="add()">
+                      <ws-icon name="plus" [size]="14" [stroke]="2" />
+                      <span i18n="@@priceJob.addAsset">Add an asset</span>
+                    </button>
+                  </div>
+                  <div class="report-table-wrap">
+                    <table class="report-table report-table-records">
+                      <thead>
+                        <tr>
+                          <th scope="col" i18n="@@priceJob.colAsset">Asset</th>
+                          @if (v.hasKey) {
+                            <th scope="col" i18n="@@priceJob.mapKey">Source key</th>
+                          }
+                          <th scope="col">
+                            <span class="visually-hidden" i18n="@@priceJobs.colActions"
+                              >Actions</span
+                            >
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (m of assets(); track m.asset) {
+                          <tr>
+                            <td>
+                              <div class="asset-cell">
+                                <ws-chip size="sm">{{
+                                  m.ticker.slice(0, 3).toUpperCase()
+                                }}</ws-chip>
+                                <div>
+                                  <div>{{ m.name }}</div>
+                                  <span class="cell-sub mono">{{ m.ticker }}</span>
+                                </div>
+                              </div>
+                            </td>
+                            @if (v.hasKey) {
+                              <td class="mono">{{ m.key }}</td>
+                            }
+                            <td class="num">
+                              <button
+                                type="button"
+                                wsIconButton
+                                [label]="actionsLabel(m)"
+                                [cdkMenuTriggerFor]="menu"
+                              >
+                                <ws-icon name="more" [size]="16" />
+                              </button>
+                              <ng-template #menu>
+                                <div class="menu" cdkMenu [attr.aria-label]="actionsLabel(m)">
+                                  @if (v.hasKey) {
+                                    <button
+                                      type="button"
+                                      class="menu-item"
+                                      cdkMenuItem
+                                      (cdkMenuItemTriggered)="edit(m)"
+                                    >
+                                      <ws-icon name="edit" [size]="16" />
+                                      <span i18n="@@priceJob.editKey">Change the key</span>
+                                    </button>
+                                  }
+                                  <button
+                                    type="button"
+                                    class="menu-item danger"
+                                    cdkMenuItem
+                                    (cdkMenuItemTriggered)="remove(m)"
+                                  >
+                                    <ws-icon name="trash" [size]="16" />
+                                    <span i18n="@@priceJob.remove">Remove</span>
+                                  </button>
+                                </div>
+                              </ng-template>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+            }
+          }
+        } @else {
+          <p class="form-note" i18n="@@priceJob.noMappingNote">
+            Currencies come from the catalogue by their ISO 4217 code, so there is no need to add
+            assets here.
+          </p>
+        }
+      }
+    }
+  }
+</div>

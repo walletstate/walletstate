@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Рахунки · телефон</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 390px; height: 844px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 844px;">
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet">
+        <button class="wallet-switch" aria-label="Гаманець: Домашній. Змінити гаманець"><span class="chip chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">ДО</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+      </div>
+      <div class="topbar-title"><h1>Рахунки</h1></div>
+      <div class="topbar-actions">
+        <button class="avatar" aria-label="Меню користувача">J</button>
+      </div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+        <div style="display: flex; align-items: center; gap: var(--sp-2);">
+          <button class="btn btn-soft" style="flex: 1; justify-content: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Новий рахунок</button>
+          <button class="btn btn-ghost" style="flex: 1; justify-content: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M12 10v6M9 13h6"></path></svg>Нова папка</button>
+        </div>
+        <div class="card" style="padding: 4px;">
+          <div class="tree" role="tree" aria-label="Рахунки">
+            <div class="tree-item" role="treeitem" aria-expanded="true" style="--depth: 0; padding-right: 2px;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Банки</span><button class="icon-btn tree-action" aria-label="Дії з папкою Банки"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" aria-expanded="true" style="--depth: 1; padding-right: 2px;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">[A] Monobank</span><button class="icon-btn tree-action" aria-label="Дії з папкою [A] Monobank"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 2; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: var(--accent-2);"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span class="tree-label" style="display: flex; flex-direction: column;"><span>Mono Black</span><span class="mono" style="font-size: 11.5px; color: var(--text-3);">UAH · USD</span></span><button class="icon-btn tree-action" aria-label="Дії з рахунком Mono Black"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 2; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: var(--accent-2);"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span class="tree-label" style="display: flex; flex-direction: column;"><span>Mono White</span><span class="mono" style="font-size: 11.5px; color: var(--text-3);">UAH</span></span><button class="icon-btn tree-action" aria-label="Дії з рахунком Mono White"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item collapsed" role="treeitem" aria-expanded="false" style="--depth: 1; padding-right: 2px;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">[B] Monobank</span><button class="icon-btn tree-action" aria-label="Дії з папкою [B] Monobank"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 1; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: var(--accent-2);"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span class="tree-label" style="display: flex; flex-direction: column;"><span>ПриватБанк</span><span class="mono" style="font-size: 11.5px; color: var(--text-3);">UAH · USD · EUR</span></span><button class="icon-btn tree-action" aria-label="Дії з рахунком ПриватБанк"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item collapsed" role="treeitem" aria-expanded="false" style="--depth: 0; padding-right: 2px;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Готівка</span><button class="icon-btn tree-action" aria-label="Дії з папкою Готівка"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 0; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="color: var(--warn);"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18M7 14h4"></path></svg><span class="tree-label" style="display: flex; flex-direction: column;"><span>Кредитка Mono</span><span style="font-size: 11.5px; color: var(--text-3);">Зобов'язання · <span class="mono">UAH</span></span></span><button class="icon-btn tree-action" aria-label="Дії з рахунком Кредитка Mono"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+          </div>
+        </div>
+        <label class="row-check" style="font-size: 13.5px; color: var(--text-2);"><button class="switch" role="switch" aria-checked="false" aria-label="Показати архівні"></button>Показати архівні</label>
+        <div class="card">
+          <div class="card-head"><div class="card-head-main"><h3 style="margin: 0; font-size: 15px;">Системні рахунки</h3></div></div>
+          <div class="list">
+            <div class="row"><div class="row-main"><div class="row-title">Конвертація</div></div></div>
+            <div class="row"><div class="row-main"><div class="row-title">Початкові залишки</div></div></div>
+            <div class="row"><div class="row-main"><div class="row-title">Нерозібране</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <button class="fab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Нова операція</button>
+  <nav class="bottombar" aria-label="Основна навігація">
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"></path></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg><span>Операції</span></a>
+    <a class="navlink active" href="#" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg><span>Аналітика</span></a>
+  </nav>
+</div>
+</div>
+</body>
+</html>

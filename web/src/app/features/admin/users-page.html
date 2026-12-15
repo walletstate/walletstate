@@ -1,0 +1,100 @@
+<div class="page page-list page-stack">
+  <p class="form-note" i18n="@@users.intro">
+    All accounts on this server. Administrators manage global assets, icons and users; the role
+    gives nothing inside wallets.
+  </p>
+  @switch (status()) {
+    @case ('loading') {
+      <ws-skeleton-rows [count]="4" />
+    }
+    @case ('failed') {
+      @if (failure(); as f) {
+        <ws-error-state
+          i18n-heading="@@users.loadFailed"
+          heading="Could not load users"
+          [failure]="f"
+          (retry)="load()"
+        />
+      }
+    }
+    @default {
+      <div class="list-box">
+        <div class="card list">
+          @for (user of users(); track user.id) {
+            <div class="row">
+              <div class="row-main user-name">
+                <span class="user-av" aria-hidden="true">{{ initials(user) }}</span>
+                <div class="user-name-text">
+                  <div class="row-title" [attr.title]="user.displayName">
+                    {{ user.displayName }}
+                    @if (isOwn(user)) {
+                      <ws-pill i18n="@@users.you">You</ws-pill>
+                    }
+                  </div>
+                  <div class="row-sub mono">{{ user.username }}</div>
+                </div>
+              </div>
+              <div class="user-role">
+                @if (user.role === 'Admin') {
+                  <ws-pill tone="accent" i18n="@@users.roleAdmin">Administrator</ws-pill>
+                } @else {
+                  <span class="user-role-plain" i18n="@@users.roleUser">User</span>
+                }
+              </div>
+              <div class="user-date">{{ since(user) }}</div>
+              <div class="row-actions">
+                <button
+                  type="button"
+                  wsIconButton
+                  [label]="actionsLabel(user)"
+                  [cdkMenuTriggerFor]="menu"
+                >
+                  <ws-icon name="more" />
+                </button>
+              </div>
+              <ng-template #menu>
+                <div class="menu" cdkMenu [attr.aria-label]="actionsLabel(user)">
+                  @if (user.role === 'Admin') {
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="revoke(user)"
+                    >
+                      <ws-icon name="shield" [size]="16" />
+                      <span i18n="@@users.revoke">Revoke the administrator role</span>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="grant(user)"
+                    >
+                      <ws-icon name="shield" [size]="16" />
+                      <span i18n="@@users.grant">Make administrator</span>
+                    </button>
+                  }
+                  @if (!isOwn(user)) {
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="setPassword(user)"
+                    >
+                      <ws-icon name="lock" [size]="16" />
+                      <span i18n="@@users.setPasswordItem">Set password</span>
+                    </button>
+                  }
+                </div>
+              </ng-template>
+            </div>
+          }
+        </div>
+      </div>
+      <p class="page-note" i18n="@@users.ownPasswordNote">
+        You change your own password in the profile.
+      </p>
+    }
+  }
+</div>

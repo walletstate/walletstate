@@ -1,0 +1,241 @@
+@switch (status()) {
+  @case ('failed') {
+    @if (failure(); as failure) {
+      <ws-error-state
+        i18n-heading="@@subjects.loadFailed"
+        heading="Could not load the list"
+        [failure]="failure"
+        (retry)="reload()"
+      />
+    }
+  }
+  @case ('ready') {
+    @if (nothingAtAll()) {
+      <ws-empty icon="folder" [heading]="emptyHeading" [text]="emptyText">
+        <div class="toolbar">
+          <button type="button" wsButton="soft" (click)="addSubject(null)">
+            <ws-icon name="plus" [size]="16" [stroke]="2" />
+            <span i18n="@@subject.new">New subject</span>
+          </button>
+          <button type="button" wsButton="ghost" (click)="add(null)">
+            <ws-icon name="folder" [size]="16" />
+            <span i18n="@@folders.add">New folder</span>
+          </button>
+        </div>
+      </ws-empty>
+    } @else {
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <ws-tag-filter [kinds]="['Subject']" [value]="filter()" (changed)="setFilter($event)" />
+          <div class="row-check">
+            <ws-switch
+              i18n-label="@@subjects.showArchived"
+              label="Show archived"
+              [checked]="showRetired()"
+              (checkedChange)="setArchived($event)"
+            />
+            <span i18n="@@subjects.showArchived">Show archived</span>
+          </div>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" wsButton="ghost" (click)="add(null)">
+            <ws-icon name="folder" [size]="16" />
+            <span i18n="@@folders.add">New folder</span>
+          </button>
+          <button type="button" wsButton="soft" (click)="addSubject(null)">
+            <ws-icon name="plus" [size]="16" [stroke]="2" />
+            <span i18n="@@subject.new">New subject</span>
+          </button>
+        </div>
+      </div>
+      <ws-active-filters
+        [filters]="activeFilters()"
+        (remove)="setFilter(null)"
+        (resetAll)="setFilter(null)"
+      />
+      @if (nodes().length === 0 && filter()) {
+        <ws-empty
+          icon="folder"
+          [heading]="noTaggedHeading"
+          [text]="archivedMatches ? noTaggedText + ' ' + archivedHint : noTaggedText"
+        >
+          <button
+            type="button"
+            wsButton="soft"
+            (click)="setFilter(null)"
+            i18n="@@tagFilter.resetFilter"
+          >
+            Reset filter
+          </button>
+        </ws-empty>
+      } @else if (nodes().length === 0) {
+        <ws-empty
+          icon="folder"
+          [heading]="archivedOnly ? archivedHeading : emptyHeading"
+          [text]="archivedOnly ? archivedText : emptyText"
+        />
+      } @else {
+        <div class="card">
+          <ws-tree
+            [label]="treeLabel"
+            [nodes]="nodes()"
+            [draggable]="canDrag()"
+            [canDrop]="canDrop"
+            (move)="drop($event)"
+            (tagApply)="applyTag($event)"
+          >
+            <ng-template wsTreeActions let-node let-active="active">
+              @if (folder(node); as f) {
+                <button
+                  type="button"
+                  wsTreeAction
+                  [active]="active"
+                  [label]="actionsLabel(node)"
+                  [cdkMenuTriggerFor]="folderMenu"
+                >
+                  <ws-icon name="more" [size]="16" />
+                </button>
+                <ng-template #folderMenu>
+                  <div class="menu" cdkMenu [attr.aria-label]="actionsLabel(node)">
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="addSubject(f)"
+                    >
+                      <ws-icon name="plus" [size]="16" />
+                      <span i18n="@@subject.newHere">New subject here</span>
+                    </button>
+                    @if (canAddSub(f)) {
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="add(f)"
+                      >
+                        <ws-icon name="folder" [size]="16" />
+                        <span i18n="@@folder.newSub">New subfolder</span>
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="rename(f)"
+                    >
+                      <ws-icon name="edit" [size]="16" />
+                      <span i18n="@@folder.rename">Rename</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="moveFolderDialog(f)"
+                    >
+                      <ws-icon name="folder" [size]="16" />
+                      <span i18n="@@folder.move">Move…</span>
+                    </button>
+                    <div class="menu-sep"></div>
+                    <button
+                      type="button"
+                      class="menu-item danger"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="confirmDelete(f)"
+                    >
+                      <ws-icon name="trash" [size]="16" />
+                      <span i18n="@@folder.delete">Delete</span>
+                    </button>
+                  </div>
+                </ng-template>
+              } @else if (subject(node); as a) {
+                <button
+                  type="button"
+                  wsTreeAction
+                  [active]="active"
+                  [label]="subjectActionsLabel(node)"
+                  [cdkMenuTriggerFor]="accountMenu"
+                >
+                  <ws-icon name="more" [size]="16" />
+                </button>
+                <ng-template #accountMenu>
+                  <div class="menu" cdkMenu [attr.aria-label]="subjectActionsLabel(node)">
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="edit(a, node.id)"
+                    >
+                      <ws-icon name="edit" [size]="16" />
+                      <span i18n="@@subject.edit">Edit</span>
+                    </button>
+                    @if (payable(a)) {
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="openPayout(a, node.id)"
+                      >
+                        <ws-icon name="target" [size]="16" />
+                        <span i18n="@@holding.menuSettings">Payout settings…</span>
+                      </button>
+                    } @else if (a.link?.type !== 'Asset') {
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="openTerms(a, node.id)"
+                      >
+                        <ws-icon name="target" [size]="16" />
+                        <span i18n="@@deposit.menuTerms">Deposit terms…</span>
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="moveSubjectDialog(a, node.id)"
+                    >
+                      <ws-icon name="folder" [size]="16" />
+                      <span i18n="@@subject.move">Move…</span>
+                    </button>
+                    <div class="menu-sep"></div>
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="setActive(a, !a.isActive)"
+                    >
+                      <ws-icon name="inbox" [size]="16" />
+                      @if (a.isActive) {
+                        <span i18n="@@subject.archive">Archive</span>
+                      } @else {
+                        <span i18n="@@subject.restore">Restore</span>
+                      }
+                    </button>
+                  </div>
+                </ng-template>
+              }
+            </ng-template>
+          </ws-tree>
+        </div>
+      }
+      @if (!canDrag()) {
+        <p class="page-note" i18n="@@subjects.moveHint">
+          To change the order, choose “Move…” in the row menu.
+        </p>
+      }
+    }
+  }
+  @default {
+    <div class="card" aria-busy="true" [attr.aria-label]="loadingLabel">
+      <div class="tree">
+        @for (row of skeleton; track row.id) {
+          <div class="tree-item" [style.--depth]="row.depth">
+            <span class="skeleton skeleton-mark"></span>
+            <span class="skeleton skeleton-title" [style.width.%]="row.width"></span>
+          </div>
+        }
+      </div>
+    </div>
+  }
+}

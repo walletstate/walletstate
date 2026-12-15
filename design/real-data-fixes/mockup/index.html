@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Виправлення на реальних даних — погоджений макет</title>
+    <link rel="stylesheet" href="../../styles.css" />
+    <link rel="stylesheet" href="../../components/_ref.css" />
+    <style>
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--sp-6);
+        padding: 0 var(--sp-7) var(--sp-9);
+        align-items: flex-start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 12.5px;
+        color: var(--text-2);
+        margin-bottom: var(--sp-2);
+      }
+      iframe {
+        border: 1px solid var(--border-hi);
+        border-radius: var(--r-md);
+        background: var(--bg);
+      }
+    </style>
+  </head>
+  <body class="ref">
+    <header class="ref-head">
+      <a href="../README.md">← Виправлення на реальних даних</a>
+      <h1>Виправлення на реальних даних — погоджений макет</h1>
+      <p>
+        Знімок Design-артефакту, погодженого 03.12.2026. Кожна артборда у фреймі
+        своєї ширини.
+      </p>
+    </header>
+    <main class="frames">
+      <figure>
+        <figcaption>Рахунки · 1024 · світла</figcaption>
+        <iframe src="main.html" width="1024" height="1180" title="Рахунки · 1024 · світла"></iframe>
+      </figure>
+      <figure>
+        <figcaption>Рахунки · 375 · темна</figcaption>
+        <iframe src="accounts-phone.html" width="375" height="1500" title="Рахунки · 375 · темна"></iframe>
+      </figure>
+      <figure>
+        <figcaption>Доходи і сторінка категорії · 1024</figcaption>
+        <iframe src="income.html" width="1024" height="1000" title="Доходи і сторінка категорії · 1024"></iframe>
+      </figure>
+      <figure>
+        <figcaption>Активи · 1024</figcaption>
+        <iframe src="assets.html" width="1024" height="900" title="Активи · 1024"></iframe>
+      </figure>
+      <figure>
+        <figcaption>Активи · 375</figcaption>
+        <iframe src="assets-phone.html" width="375" height="980" title="Активи · 375"></iframe>
+      </figure>
+      <figure>
+        <figcaption>Розширена · 1024 · заповнені рухи</figcaption>
+        <iframe src="advanced.html" width="1024" height="980" title="Розширена · 1024 · заповнені рухи"></iframe>
+      </figure>
+      <figure>
+        <figcaption>Розширена · 375 · темна · порожня</figcaption>
+        <iframe src="advanced-phone.html" width="375" height="1100" title="Розширена · 375 · темна · порожня"></iframe>
+      </figure>
+    </main>
+  </body>
+</html>

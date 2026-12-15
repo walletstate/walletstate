@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Налаштувати актив · телефон · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 390px; height: 844px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 844px;">
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title"><h1>Активи</h1></div>
+    </header>
+    <div class="scroll-area"><div class="page"></div></div>
+  </div>
+</div>
+<div class="overlay" style="position: absolute; align-items: flex-end;">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="ws-title" aria-describedby="ws-sub" style="width: 100%; max-width: none; border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
+    <div class="modal-head"><div style="display: flex; flex-direction: column; gap: 2px;"><h2 id="ws-title">Налаштувати актив</h2><span id="ws-sub" style="font-size: 13px; color: var(--text-2);"><span class="mono">USD</span> · Долар США · глобальний</span></div><span style="flex: 1;"></span><button class="icon-btn" type="button" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+    <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-4); max-width: none;">
+      <div class="field"><label for="ws-name">Назва в гаманці <span class="field-optional">необов'язково</span></label><input class="input" id="ws-name" value="Долар" placeholder="Долар США"><span class="field-hint">Порожньо — назва з каталогу.</span></div>
+      <div class="field"><label for="ws-folder">Папка</label><select class="select" id="ws-folder"><option>Валюти</option></select></div>
+      <div class="field"><span style="font-size: 13px; font-weight: 600;">Іконка</span><span style="font-size: 14px; color: var(--text-2);">Позначка з тікера — вибір іконок з'явиться пізніше.</span></div>
+    </div>
+    <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost" type="button">Скасувати</button><button class="btn btn-primary" type="submit">Зберегти</button></div>
+  </form>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading" [subheading]="subheading">
+    <div class="page-stack">
+      <p class="form-note">{{ note }}</p>
+      <div class="card card-pad page-stack card-soft">
+        <div class="kv">
+          <span class="form-note" i18n="@@holding.holdingAccount">Account with the securities</span>
+          <span>{{ holdingAccount }} · {{ unitsHeld }}</span>
+        </div>
+        @if (perUnitText) {
+          <div class="kv">
+            <span class="form-note" i18n="@@holding.perUnitLabel">Per unit</span>
+            <span class="amount">{{ perUnitText }}</span>
+          </div>
+        }
+        @if (redemption) {
+          <div class="kv">
+            <span class="form-note" i18n="@@holding.writeOff">Bonds written off</span>
+            <span class="amount mono">−{{ data.part.units }} {{ bond.ticker }}</span>
+          </div>
+        }
+      </div>
+      <ws-field
+        [label]="grossLabel"
+        for="record-gross"
+        i18n-hint="@@holding.grossHint"
+        hint="Before taxes."
+        [field]="form.gross"
+      >
+        <div
+          class="amount-field"
+          [class.is-error]="form.gross().touched() && form.gross().invalid()"
+        >
+          <input
+            class="amount-input"
+            id="record-gross"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="0,00"
+            [formField]="form.gross"
+          />
+          <span class="mono">{{ unit }}</span>
+        </div>
+      </ws-field>
+      @if (form.taxes.length) {
+        <div class="form-grid">
+          @for (tax of form.taxes; track $index; let i = $index) {
+            <ws-field [label]="taxLabels[i] ?? ''" [for]="'record-tax-' + i" [field]="tax.amount">
+              <div
+                class="amount-field"
+                [class.is-error]="tax.amount().touched() && tax.amount().invalid()"
+              >
+                <input
+                  class="amount-input"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [id]="'record-tax-' + i"
+                  [formField]="tax.amount"
+                  (input)="editTax()"
+                />
+                <span class="mono">{{ unit }}</span>
+              </div>
+            </ws-field>
+          }
+        </div>
+      }
+      <div class="net-box" role="status">
+        <span class="form-note">{{ toLabel }}</span>
+        @if (net(); as value) {
+          <ws-amount plus class="amt-pos net-figure" [value]="value" [asset]="asset" />
+        } @else {
+          <span class="amt-muted net-figure">—</span>
+        }
+      </div>
+      @if (reinvestable) {
+        <div class="card card-pad page-stack">
+          <div class="row-check">
+            <ws-switch
+              i18n-label="@@holding.reinvest"
+              label="Reinvest"
+              [formField]="form.reinvest"
+            />
+            <span class="row-title" i18n="@@holding.reinvest">Reinvest</span>
+          </div>
+          @if (form.reinvest().errors()[0]; as e) {
+            <span class="field-error" role="alert">{{ e.message }}</span>
+          }
+          @if (model().reinvest) {
+            <div class="form-grid-3">
+              <ws-field
+                i18n-label="@@holding.reinvestUnits"
+                label="Units bought"
+                for="record-units"
+                [field]="form.units"
+              >
+                <div
+                  class="amount-field"
+                  [class.is-error]="form.units().touched() && form.units().invalid()"
+                >
+                  <input
+                    class="amount-input"
+                    id="record-units"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    [formField]="form.units"
+                  />
+                  <span class="mono">{{ bond.ticker }}</span>
+                </div>
+              </ws-field>
+              <ws-field
+                i18n-label="@@holding.reinvestCost"
+                label="Cost"
+                for="record-cost"
+                [hint]="costHint()"
+                [field]="form.cost"
+              >
+                <div
+                  class="amount-field"
+                  [class.is-error]="form.cost().touched() && form.cost().invalid()"
+                >
+                  <input
+                    class="amount-input"
+                    id="record-cost"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    [placeholder]="net() ?? ''"
+                    [formField]="form.cost"
+                  />
+                  <span class="mono">{{ unit }}</span>
+                </div>
+              </ws-field>
+              <ws-field
+                i18n-label="@@holding.reinvestAccount"
+                label="To account"
+                for="record-account"
+                [field]="form.account"
+              >
+                <select
+                  wsSelect
+                  id="record-account"
+                  [formField]="form.account"
+                  [wsInvalid]="form.account().touched() && form.account().invalid()"
+                >
+                  <option value="" i18n="@@subject.choose">Choose…</option>
+                  @for (o of accountChoices(); track o.id) {
+                    <option [value]="o.id">{{ o.label }}</option>
+                  }
+                </select>
+              </ws-field>
+            </div>
+            @if (reinvestNote(); as text) {
+              <span class="form-note">{{ text }}</span>
+            }
+          }
+        </div>
+      }
+      <ws-field
+        i18n-label="@@deposit.descriptionLabel"
+        label="Description"
+        for="record-description"
+      >
+        <input wsInput id="record-description" autocomplete="off" [formField]="form.description" />
+      </ws-field>
+      <p class="form-note">{{ recordNote() }}</p>
+      @if (formError(); as message) {
+        <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+      }
+    </div>
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button dialogActions wsButton="primary" type="submit" [disabled]="form().submitting()">
+      <span i18n="@@deposit.record">Record</span>
+    </button>
+  </ws-dialog>
+</form>

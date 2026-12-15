@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Операції · фільтр за тегом · світла</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 900px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow: hidden;">
+<div class="app" style="height: 900px;">
+  <nav class="sidenav" aria-label="Основна навігація">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"></path><path d="M4 7l11-3v3M16 13h1"></path></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"></path></svg><span>Головна</span></a>
+    <a class="navlink active" href="#" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg><span>Категорії</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle></svg><span>Об'єкти</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5"></circle><path d="M14.5 6.5a5 5 0 1 1-4 9"></path></svg><span>Активи</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg><span>Аналітика</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z"></path></svg><span>Імпорт</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path></svg><span>Налаштування</span></a>
+  </nav>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title"><h1>Операції</h1></div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions"><button class="btn btn-primary new-entry"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Нова операція</button><button class="avatar" aria-label="Меню користувача">J</button></div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="display: flex; flex-direction: column; gap: var(--sp-5); max-width: 760px;">
+        <div class="tag-filter-bar" style="position: relative;">
+          <button class="btn btn-soft btn-sm" aria-expanded="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"></path><circle cx="7.5" cy="8" r="1.2"></circle></svg>Тег</button>
+          <span class="tag-filter-chip">Тег <span class="tag-value">trip=lviv</span><button aria-label="Скинути фільтр"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span>
+          <span style="font-size: 12.5px; color: var(--text-3);">Тег на операції або на будь-якому її русі</span>
+          <div class="menu tag-filter-pop" role="dialog" aria-label="Фільтр за тегом" style="top: 40px; left: 0;">
+            <div class="field"><label for="f-key">Ключ</label><input id="f-key" class="input" value="trip"></div>
+            <div role="listbox" aria-label="Значення ключа trip" style="display: flex; flex-direction: column;">
+              <div class="menu-label">Значення</div>
+              <button class="menu-item" role="option">Будь-яке</button>
+              <button class="menu-item is-hover" role="option" aria-selected="true"><span class="tag-value">lviv</span></button>
+              <button class="menu-item" role="option"><span class="tag-value">odesa</span></button>
+              <button class="menu-item" role="option"><span class="tag-value">japan-2026</span></button>
+            </div>
+          </div>
+        </div>
+        <section style="display: flex; flex-direction: column; gap: var(--sp-2);">
+          <h2 class="stat-label" style="margin: 0;">14 листопада</h2>
+          <div class="card list">
+            <a class="row row-link clickable" href="#"><span class="chip chip-sm" style="background: var(--surface-hi); color: var(--text-2);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h2l2 10h10l2-7H7"></path><circle cx="9" cy="19" r="1"></circle><circle cx="17" cy="19" r="1"></circle></svg></span><div class="row-main"><div class="row-title">Ресторан «Бачевських»</div><div class="row-sub">Витрата · Mono Black → Кафе · 20:15</div><div class="tag-list"><span class="tag"><b>trip</b>lviv</span><span class="tag"><b>with</b>family</span></div></div><div class="row-amt"><span class="amount amt-neg">−2 340,00 ₴</span></div></a>
+            <a class="row row-link clickable" href="#"><span class="chip chip-sm" style="background: var(--surface-hi); color: var(--text-2);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg></span><div class="row-main"><div class="row-title">Сільпо</div><div class="row-sub">3 рухи · Mono Black → Продукти, Побут · 11:02</div><div class="tag-list"><span class="tag" title="На русі «Продукти»"><b>trip</b>lviv</span><span style="font-size: 12px; color: var(--text-3);">на русі «Продукти»</span></div></div><div class="row-amt"><span class="amount amt-neg">−1 106,40 ₴</span></div></a>
+          </div>
+        </section>
+        <section style="display: flex; flex-direction: column; gap: var(--sp-2);">
+          <h2 class="stat-label" style="margin: 0;">13 листопада</h2>
+          <div class="card list">
+            <a class="row row-link clickable" href="#"><span class="chip chip-sm" style="background: var(--surface-hi); color: var(--text-2);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h2l2 10h10l2-7H7"></path><circle cx="9" cy="19" r="1"></circle><circle cx="17" cy="19" r="1"></circle></svg></span><div class="row-main"><div class="row-title">Інтерсіті Київ — Львів</div><div class="row-sub">Витрата · Mono Black → Транспорт · 07:40</div><div class="tag-list"><span class="tag"><b>trip</b>lviv</span></div></div><div class="row-amt"><span class="amount amt-neg">−1 480,00 ₴</span></div></a>
+          </div>
+        </section>
+        <div class="list-more"><button class="btn btn-ghost">Показати ще</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>

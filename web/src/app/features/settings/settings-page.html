@@ -1,0 +1,112 @@
+<div class="page page-form page-stack">
+  @switch (status()) {
+    @case ('failed') {
+      @if (failure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@settings.loadFailed"
+          heading="Could not load the settings"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    }
+    @case ('ready') {
+      <section class="card">
+        <div class="card-head">
+          <h3 i18n="@@settings.walletHeading">Wallet</h3>
+        </div>
+        <form class="card-pad page-stack" (submit)="save($event)" novalidate>
+          <ws-field
+            i18n-label="@@settings.name"
+            label="Name"
+            for="settings-name"
+            [field]="form.name"
+            [hint]="isOwner() ? undefined : ownerOnlyHint"
+          >
+            <input
+              wsInput
+              id="settings-name"
+              autocomplete="off"
+              [attr.aria-describedby]="isOwner() ? null : 'settings-name-hint'"
+              [formField]="form.name"
+              [wsInvalid]="form.name().touched() && form.name().invalid()"
+            />
+          </ws-field>
+          <ws-field
+            i18n-label="@@settings.zone"
+            label="Time zone"
+            for="settings-zone"
+            i18n-hint="@@settings.zoneHint"
+            hint="Dates and times are shown in this zone, and days in reports, deposits and payments are counted in it."
+            [field]="form.zone"
+          >
+            <ws-zone-picker
+              inputId="settings-zone"
+              [zones]="zones()"
+              [formField]="form.zone"
+              [wsInvalid]="form.zone().touched() && form.zone().invalid()"
+              [describedBy]="
+                form.zone().touched() && form.zone().invalid() ? 'settings-zone-error' : undefined
+              "
+            />
+          </ws-field>
+          <ws-field
+            i18n-label="@@walletAsset.reporting"
+            label="Reporting currency"
+            for="settings-reporting"
+            i18n-hint="@@settings.reportingHint"
+            hint="Account values and net worth are counted in it."
+            [field]="form.displayAsset"
+          >
+            <select
+              wsSelect
+              id="settings-reporting"
+              [formField]="form.displayAsset"
+              [wsInvalid]="form.displayAsset().touched() && form.displayAsset().invalid()"
+            >
+              <option value="">{{ notSelected }}</option>
+              @for (group of choices(); track group.key) {
+                <optgroup [label]="group.label ?? topLevel">
+                  @for (choice of group.items; track choice.id) {
+                    <option [value]="choice.id">{{ choice.label }}</option>
+                  }
+                </optgroup>
+              }
+            </select>
+          </ws-field>
+          @if (notice() ?? formError(); as message) {
+            <p class="form-error" role="alert">{{ message }}</p>
+          }
+          <div class="form-actions">
+            <button
+              wsButton="primary"
+              type="submit"
+              [disabled]="form().submitting() || !changed()"
+              i18n="@@settings.save"
+            >
+              Save
+            </button>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <div class="card-head">
+          <h3 i18n="@@settings.shareHeading">Sharing</h3>
+        </div>
+        <div class="card-pad share-row">
+          <p i18n="@@settings.shareText">
+            Invite someone to keep this wallet together. They will see and change everything in it:
+            accounts, entries, imports.
+          </p>
+          <button wsButton="ghost" type="button" [disabled]="inviting()" (click)="invite()">
+            <ws-icon name="people" [size]="16" [stroke]="2" />
+            <span i18n="@@settings.invite">Invite</span>
+          </button>
+        </div>
+      </section>
+    }
+    @default {
+      <ws-skeleton-rows [count]="3" />
+    }
+  }
+</div>

@@ -1,0 +1,135 @@
+<div class="page page-list page-stack">
+  <ws-asset-filters [list]="list">
+    @if (!isEmpty()) {
+      <button type="button" wsButton="primary" (click)="add()">
+        <ws-icon name="plus" [size]="16" [stroke]="2" />
+        <span i18n="@@admin.addGlobal">Add global asset</span>
+      </button>
+    }
+  </ws-asset-filters>
+
+  @switch (list.status()) {
+    @case ('failed') {
+      @if (list.failure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@assets.loadFailed"
+          heading="Could not load assets"
+          [failure]="failure"
+          (retry)="list.reload()"
+        />
+      }
+    }
+    @case ('ready') {
+      @if (isEmpty()) {
+        <ws-empty
+          i18n-heading="@@admin.empty"
+          heading="No global assets yet"
+          i18n-text="@@admin.emptyText"
+          text="Add the currencies and crypto that all wallets will use: hryvnia, dollar, euro, bitcoin."
+        >
+          <button type="button" wsButton="primary" (click)="add()">
+            <ws-icon name="plus" [size]="16" [stroke]="2" />
+            <span i18n="@@admin.addGlobal">Add global asset</span>
+          </button>
+        </ws-empty>
+      } @else if (noResults()) {
+        <ws-empty
+          i18n-heading="@@assets.noResults"
+          heading="Nothing found"
+          i18n-text="@@assets.noResultsText"
+          text="No assets match the search and filters. Change them or reset."
+        >
+          <button type="button" wsButton="ghost" (click)="list.resetFilters()">
+            <span i18n="@@assets.resetFilters">Reset filters</span>
+          </button>
+        </ws-empty>
+      } @else {
+        <div class="list-box">
+          <div class="card list">
+            @for (asset of list.items(); track asset.id) {
+              <div class="row" [class.is-archived]="!asset.isActive">
+                <div class="row-main user-name">
+                  <ws-entity-icon global [iconId]="asset.icon" size="lg" round>
+                    <ws-chip asset [tone]="chip(asset).tone">{{ chip(asset).text }}</ws-chip>
+                  </ws-entity-icon>
+                  <div class="user-name-text">
+                    <a
+                      class="row-title"
+                      [attr.title]="asset.name"
+                      [routerLink]="['/admin/assets', asset.id]"
+                      >{{ asset.name }}</a
+                    >
+                    <div class="row-sub">
+                      <span class="mono">{{ asset.ticker }}</span><span>{{ details(asset) }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="row-tags">
+                  <ws-pill>{{ typeLabel(asset.type) }}</ws-pill>
+                </div>
+                <div class="row-value">
+                  @if (!asset.isActive) {
+                    <ws-pill i18n="@@asset.archived">Archived</ws-pill>
+                  }
+                </div>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    wsButton="ghost"
+                    size="sm"
+                    i18n="@@admin.editRow"
+                    [attr.aria-label]="editLabel(asset)"
+                    (click)="edit(asset)"
+                  >
+                    Edit
+                  </button>
+                  @if (asset.isActive) {
+                    <button
+                      type="button"
+                      wsButton="ghost"
+                      size="sm"
+                      [disabled]="busy() === asset.id"
+                      i18n="@@admin.archiveRow"
+                      [attr.aria-label]="archiveLabel(asset)"
+                      (click)="setActive(asset, false)"
+                    >
+                      Archive
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      wsButton="ghost"
+                      size="sm"
+                      [disabled]="busy() === asset.id"
+                      i18n="@@admin.restoreRow"
+                      [attr.aria-label]="restoreLabel(asset)"
+                      (click)="setActive(asset, true)"
+                    >
+                      Restore
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+        @if (list.next()) {
+          <div class="list-more">
+            <button
+              type="button"
+              wsButton="ghost"
+              [disabled]="list.loadingMore()"
+              (click)="more()"
+              i18n="@@assets.more"
+            >
+              Show more
+            </button>
+          </div>
+        }
+      }
+    }
+    @default {
+      <ws-skeleton-rows [count]="5" />
+    }
+  }
+</div>

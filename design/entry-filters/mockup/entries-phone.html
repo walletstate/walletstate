@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Операції · телефон · нижня шторка</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+a{color:var(--accent-2)}a:hover{color:var(--accent)}
+.page-list.has-filter-column{display:grid;grid-template-columns:272px minmax(0,1fr);column-gap:var(--sp-5);align-items:start}
+.list-area{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.filter-panel{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--sp-4) var(--sp-4) var(--sp-2)}
+.filter-panel-head{display:flex;align-items:center;justify-content:space-between;min-height:32px;padding-bottom:var(--sp-3)}
+.filter-panel-head h2{margin:0;font-size:15px;font-weight:700}
+.filter-section{border-top:1px solid var(--border);padding:var(--sp-3) 0}
+.filter-section-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:28px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--text)}
+.filter-section-head .filter-count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--accent-soft);color:var(--accent-2);font-size:12px;display:grid;place-items:center;box-sizing:border-box}
+.filter-section-head svg.chev{color:var(--text-3)}
+.filter-section-head .filter-count+svg.chev{margin-left:0}
+.filter-section-head span+svg.chev{margin-left:auto}
+.filter-section-body{display:flex;flex-direction:column;gap:6px;padding-top:var(--sp-2)}
+.period-choice{display:flex;flex-wrap:wrap;gap:6px}
+.period-opt{border:1px solid var(--border);background:var(--surface);color:var(--text-2);border-radius:99px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.period-opt[aria-pressed="true"]{background:var(--accent-soft);border-color:transparent;color:var(--accent-2)}
+.check-tree{display:flex;flex-direction:column}
+.check-row{display:flex;align-items:center;gap:8px;min-height:30px;padding-left:calc(var(--depth,0)*18px);font-size:13.5px;color:var(--text);cursor:pointer}
+.check-row .checkbox{width:17px;height:17px;flex:none}
+.check-row.is-folder{font-weight:600}
+.check-row.is-inherited{color:var(--text-2)}
+.check-row.is-inherited .checkbox{opacity:.55}
+.check-row.is-retired{color:var(--text-3)}
+.check-row .muted{margin-left:auto;font-size:12px;color:var(--text-3);font-weight:500}
+.check-group{margin:6px 0 2px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.amount-range{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.amount-range .input,.period-dates .input{height:34px;min-width:0;width:100%;box-sizing:border-box}
+.period-dates{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px}
+.filters-btn{display:inline-flex;align-items:center;gap:8px}
+.filters-badge{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--accent);color:var(--accent-text);font-size:12px;font-weight:700;display:grid;place-items:center;box-sizing:border-box}
+.filter-scrim{position:absolute;inset:0;background:var(--scrim);z-index:30}
+.filter-sheet{position:absolute;z-index:31;background:var(--surface);display:flex;flex-direction:column;box-shadow:var(--shadow-lg)}
+.filter-sheet-side{top:0;bottom:0;left:0;width:360px;border-right:1px solid var(--border)}
+.filter-sheet-bottom{left:0;right:0;bottom:0;max-height:90%;border-radius:var(--r-xl) var(--r-xl) 0 0}
+.filter-sheet-scroll{flex:1;overflow:hidden;padding:0 var(--sp-4)}
+.filter-sheet-scroll .filter-panel{border:0;border-radius:0;padding:0}
+.filter-sheet-foot{display:flex;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--border)}
+.filter-sheet-foot .btn-primary{flex:1;justify-content:center}
+.sheet-grab{width:40px;height:4px;border-radius:99px;background:var(--border-hi);align-self:center;margin:10px 0 2px}
+.ent-rows{display:grid;grid-template-columns:minmax(16rem,1fr) minmax(0,.7fr) fit-content(22rem);row-gap:1px}
+.ent-row{display:grid;grid-template-columns:subgrid;grid-column:1/-1;align-items:center;column-gap:var(--sp-4);padding:8px var(--sp-3);min-height:52px;border-radius:var(--r-sm);color:inherit;text-decoration:none}
+.ent-row:hover{background:var(--surface-2)}
+.ent-name{display:flex;align-items:center;gap:var(--sp-3);min-width:0}
+.ent-name>span{display:flex;flex-direction:column;min-width:0}
+.ent-tags{display:flex;gap:6px;min-width:0;overflow:hidden}
+.ent-amts{display:flex;flex-wrap:wrap;justify-content:flex-end;font-weight:600}
+.ent-amts .amount+.amount::before{content:"·";color:var(--text-3);margin:0 6px;font-weight:400}
+.day-head{margin:0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mock-note{font-size:12.5px;color:var(--text-3);margin:0}
+</style>
+</head>
+<body>
+<div data-theme="light" style="width: 390px; height: 844px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow: hidden;">
+<header class="topbar" style="padding:0 var(--sp-4)"><div class="topbar-title"><h1>Операції</h1></div></header><div class="page page-list" style="padding:var(--sp-4)"><div class="list-area"><div class="toolbar"><div class="toolbar-filters"><button class="btn btn-soft filters-btn" type="button" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>Фільтри<span class="filters-badge">1</span></button></div></div><div class="active-filters" role="group" aria-label="Активні фільтри"><span class="filter-chip"><span>Період: <span class="tag-value">Цей місяць</span></span><button type="button" aria-label="Прибрати фільтр Період: Цей місяць"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span></div><section style="display:flex;flex-direction:column;gap:var(--sp-2)"><h2 class="day-head">Сьогодні · 5 грудня</h2><div class="card list"><a class="row" href="#"><div class="row-main"><span class="row-title">Сільпо</span><span class="row-sub">Mono Black (A) → Продукти</span></div><span class="row-amt amount amount-neg">−1 245,30 ₴</span></a><a class="row" href="#"><div class="row-main"><span class="row-title">Bolt</span><span class="row-sub">Mono Black (A) → Транспорт</span></div><span class="row-amt amount amount-neg">−186,00 ₴</span></a></div></section></div></div><div class="filter-scrim"></div><div class="filter-sheet filter-sheet-bottom" role="dialog" aria-modal="true" aria-label="Фільтри"><span class="sheet-grab"></span><div class="filter-panel-head" style="padding:var(--sp-2) var(--sp-4) var(--sp-3)"><h2>Фільтри</h2><button class="btn btn-ghost btn-sm" type="button" style="margin-left:auto">Скинути</button></div><div class="filter-sheet-scroll"><aside class="filter-panel" aria-label="Фільтри"><div style="padding-bottom:var(--sp-3)"><div class="search-box" style="max-width:none;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"></path></svg><input class="input" style="height:36px" aria-label="Пошук в описі" placeholder="Пошук в описі"></div></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="true"><span>Період</span><span class="filter-count">1</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><div class="filter-section-body"><div class="period-choice" role="group" aria-label="Період"><button class="period-opt" type="button" aria-pressed="false">Сьогодні</button><button class="period-opt" type="button" aria-pressed="false">Цей тиждень</button><button class="period-opt" type="button" aria-pressed="true">Цей місяць</button><button class="period-opt" type="button" aria-pressed="false">Минулий місяць</button><button class="period-opt" type="button" aria-pressed="false">30 днів</button><button class="period-opt" type="button" aria-pressed="false">Цей рік</button><button class="period-opt" type="button" aria-pressed="false">Минулий рік</button><button class="period-opt" type="button" aria-pressed="false">Свій період</button></div></div></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="false"><span>Тип</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="false"><span>Рахунки</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="false"><span>Категорії</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="false"><span>Активи</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="false"><span>Об'єкти</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="false"><span>Теги</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button></div><div class="filter-section"><button class="filter-section-head" type="button" aria-expanded="false"><span>Сума</span><svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button></div></aside></div><div class="filter-sheet-foot"><button class="btn btn-primary btn-lg" type="button">Готово</button></div></div>
+</div>
+</body>
+</html>

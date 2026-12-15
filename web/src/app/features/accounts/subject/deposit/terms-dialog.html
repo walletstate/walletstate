@@ -1,0 +1,334 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading" [subheading]="data.subject.name" wide>
+    @if (loading()) {
+      <ws-skeleton-rows [count]="4" />
+    } @else if (loadFailure(); as failure) {
+      <ws-error-state [heading]="loadHeading" [failure]="failure" (retry)="loadTerms()" />
+    } @else {
+      <div class="page-stack">
+        <ws-field
+          i18n-label="@@deposit.account"
+          label="Deposit account"
+          for="terms-account"
+          [hint]="model().pickAccount ? pickHint : lockedHint"
+          [field]="form.account"
+        >
+          @if (model().pickAccount) {
+            <select
+              wsSelect
+              id="terms-account"
+              [formField]="form.account"
+              [wsInvalid]="form.account().touched() && form.account().invalid()"
+            >
+              <option value="" i18n="@@subject.choose">Choose…</option>
+              @for (o of accountChoices(); track o.id) {
+                <option [value]="o.id">{{ o.label }}</option>
+              }
+            </select>
+          } @else {
+            <input wsInput id="terms-account" readonly [value]="accountName()" />
+          }
+        </ws-field>
+        <div class="form-grid">
+          <ws-field
+            i18n-label="@@deposit.asset"
+            label="Currency"
+            for="terms-asset"
+            [field]="form.asset"
+          >
+            <select
+              wsSelect
+              id="terms-asset"
+              [formField]="form.asset"
+              [wsInvalid]="form.asset().touched() && form.asset().invalid()"
+            >
+              @for (o of assetChoices(); track o.id) {
+                <option [value]="o.id">{{ o.label }}</option>
+              }
+            </select>
+          </ws-field>
+          <ws-field
+            i18n-label="@@deposit.openedOn"
+            label="Opened"
+            for="terms-opened"
+            [field]="form.openedOn"
+          >
+            <input
+              wsInput
+              id="terms-opened"
+              type="date"
+              [formField]="form.openedOn"
+              [wsInvalid]="form.openedOn().touched() && form.openedOn().invalid()"
+            />
+          </ws-field>
+        </div>
+        <div class="form-grid">
+          <ws-field
+            i18n-label="@@deposit.term"
+            label="Term"
+            for="terms-count"
+            [field]="model().termUnit === 'None' ? form.termUnit : form.termCount"
+          >
+            <div class="term-field">
+              @if (model().termUnit !== 'None') {
+                <input
+                  wsInput
+                  id="terms-count"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  [formField]="form.termCount"
+                  [wsInvalid]="form.termCount().touched() && form.termCount().invalid()"
+                />
+              }
+              <select
+                wsSelect
+                i18n-aria-label="@@deposit.termUnit"
+                aria-label="Term unit"
+                [formField]="form.termUnit"
+              >
+                @for (u of units; track u.value) {
+                  <option [value]="u.value">{{ u.label }}</option>
+                }
+              </select>
+            </div>
+          </ws-field>
+          <div class="field">
+            <ws-checkbox [formField]="form.autoRenew">
+              <span i18n="@@deposit.autoRenew">Renews automatically</span>
+            </ws-checkbox>
+          </div>
+        </div>
+        <fieldset class="pair-rows">
+          <legend i18n="@@deposit.rates">Rate</legend>
+          <div class="rate-row grid-head" aria-hidden="true">
+            <span i18n="@@deposit.rateFrom">Effective from</span>
+            <span i18n="@@deposit.rateValue">Rate, % per year</span>
+            <span></span>
+          </div>
+          @for (rate of form.rates; track rate; let i = $index) {
+            <div class="rate-row">
+              <div class="field">
+                <input
+                  wsInput
+                  type="date"
+                  [attr.aria-label]="rateLabel('from', i + 1)"
+                  [formField]="rate.from"
+                  [wsInvalid]="rate.from().touched() && rate.from().invalid()"
+                />
+                @if (rate.from().touched() && rate.from().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <input
+                  wsInput
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [attr.aria-label]="rateLabel('rate', i + 1)"
+                  [formField]="rate.rate"
+                  [wsInvalid]="rate.rate().touched() && rate.rate().invalid()"
+                />
+                @if (rate.rate().touched() && rate.rate().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                wsIconButton
+                [label]="rateRemoveLabel(i + 1)"
+                (click)="removeRate(i)"
+              >
+                <ws-icon name="x" [size]="16" />
+              </button>
+            </div>
+          }
+          @if (model().rates.length < maxRates) {
+            <button type="button" wsButton="ghost" size="sm" (click)="addRate()">
+              <ws-icon name="plus" [size]="14" [stroke]="2" />
+              <span i18n="@@deposit.addRate">New rate</span>
+            </button>
+          }
+          <span class="field-hint" i18n="@@deposit.rateHint">
+            Without a rate the schedule has no amounts: you enter the interest yourself.
+          </span>
+        </fieldset>
+        <div class="form-grid">
+          <ws-field
+            i18n-label="@@deposit.interestPeriod"
+            label="Interest is credited"
+            for="terms-period"
+            [field]="form.interestPeriod"
+          >
+            <select
+              wsSelect
+              id="terms-period"
+              [formField]="form.interestPeriod"
+              [wsInvalid]="form.interestPeriod().touched() && form.interestPeriod().invalid()"
+            >
+              <option value="Monthly" i18n="@@deposit.periodMonthly">Monthly</option>
+              <option value="Quarterly" i18n="@@deposit.periodQuarterly">Quarterly</option>
+              <option value="AtMaturity" i18n="@@deposit.periodAtMaturity">At maturity</option>
+            </select>
+          </ws-field>
+          <ws-field
+            i18n-label="@@deposit.dayCount"
+            label="Day basis"
+            for="terms-basis"
+            [field]="form.dayCount"
+          >
+            <select wsSelect id="terms-basis" [formField]="form.dayCount">
+              <option value="Actual365" i18n="@@deposit.basis365">Actual days / 365</option>
+              <option value="ActualActual" i18n="@@deposit.basisActual">
+                Actual days / actual in the year
+              </option>
+            </select>
+          </ws-field>
+        </div>
+        <div class="field">
+          <span class="stat-label" i18n="@@deposit.interest">Interest</span>
+          <ws-segmented
+            [options]="destinations"
+            [label]="destinationLabel"
+            [formField]="form.interestTo"
+          />
+          @if (model().interestTo === 'Payout') {
+            <ws-field
+              i18n-label="@@deposit.payoutAccount"
+              label="Payout account"
+              for="terms-payout"
+              [field]="form.payoutAccount"
+            >
+              <select
+                wsSelect
+                id="terms-payout"
+                [formField]="form.payoutAccount"
+                [wsInvalid]="form.payoutAccount().touched() && form.payoutAccount().invalid()"
+              >
+                <option value="" i18n="@@subject.choose">Choose…</option>
+                @for (o of payoutChoices(); track o.id) {
+                  <option [value]="o.id">{{ o.label }}</option>
+                }
+              </select>
+            </ws-field>
+          }
+        </div>
+        <ws-field
+          i18n-label="@@deposit.incomeAccount"
+          label="Income category"
+          for="terms-income"
+          [field]="form.incomeAccount"
+        >
+          <select
+            wsSelect
+            id="terms-income"
+            [formField]="form.incomeAccount"
+            [wsInvalid]="form.incomeAccount().touched() && form.incomeAccount().invalid()"
+          >
+            <option value="" i18n="@@subject.choose">Choose…</option>
+            @for (o of incomeChoices(); track o.id) {
+              <option [value]="o.id">{{ o.label }}</option>
+            }
+          </select>
+        </ws-field>
+        <fieldset class="pair-rows">
+          <legend i18n="@@deposit.taxes">Taxes withheld</legend>
+          @if (model().taxes.length) {
+            <div class="tax-row grid-head" aria-hidden="true">
+              <span i18n="@@deposit.taxName">Name</span>
+              <span i18n="@@deposit.taxRate">Rate, %</span>
+              <span i18n="@@deposit.taxCategory">Expense category</span>
+              <span></span>
+            </div>
+          }
+          @for (tax of form.taxes; track tax; let i = $index) {
+            <div class="tax-row">
+              <div class="field">
+                <input
+                  wsInput
+                  autocomplete="off"
+                  [attr.aria-label]="taxLabel('name', i + 1)"
+                  [formField]="tax.name"
+                  [wsInvalid]="tax.name().touched() && tax.name().invalid()"
+                />
+                @if (tax.name().touched() && tax.name().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <input
+                  wsInput
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [attr.aria-label]="taxLabel('rate', i + 1)"
+                  [formField]="tax.rate"
+                  [wsInvalid]="tax.rate().touched() && tax.rate().invalid()"
+                />
+                @if (tax.rate().touched() && tax.rate().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <select
+                  wsSelect
+                  [attr.aria-label]="taxLabel('account', i + 1)"
+                  [formField]="tax.account"
+                  [wsInvalid]="tax.account().touched() && tax.account().invalid()"
+                >
+                  <option value="" i18n="@@subject.choose">Choose…</option>
+                  @for (o of expenseChoices(); track o.id) {
+                    <option [value]="o.id">{{ o.label }}</option>
+                  }
+                </select>
+                @if (tax.account().touched() && tax.account().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                wsIconButton
+                [label]="taxLabel('remove', i + 1)"
+                (click)="removeTax(i)"
+              >
+                <ws-icon name="x" [size]="16" />
+              </button>
+            </div>
+          }
+          @if (model().taxes.length < maxTaxes) {
+            <button type="button" wsButton="ghost" size="sm" (click)="addTax()">
+              <ws-icon name="plus" [size]="14" [stroke]="2" />
+              <span i18n="@@deposit.addTax">Tax</span>
+            </button>
+          }
+          @if (note(); as text) {
+            <p class="form-note">{{ text }}</p>
+          }
+        </fieldset>
+        @if (formError(); as message) {
+          <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+        }
+      </div>
+    }
+    @if (editing()) {
+      <button dialogStart wsButton="ghost" class="btn-neg" type="button" (click)="confirmRemove()">
+        <span i18n="@@deposit.removeTerms">Remove terms</span>
+      </button>
+    }
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button
+      dialogActions
+      wsButton="primary"
+      type="submit"
+      [disabled]="!ready() || form().submitting()"
+    >
+      <span i18n="@@subject.save">Save</span>
+    </button>
+  </ws-dialog>
+</form>

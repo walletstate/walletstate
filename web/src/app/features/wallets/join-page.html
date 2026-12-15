@@ -1,0 +1,62 @@
+<ws-brand />
+<form class="card auth-card wide" (submit)="join($event)" novalidate>
+  <div class="empty-mark"><ws-icon name="join" [size]="22" /></div>
+  <div>
+    <h1 i18n="@@join.heading">Join a wallet</h1>
+    <p class="auth-lead" i18n="@@join.lead">
+      Enter the code you were sent. After joining you will keep the wallet together with its other
+      members.
+    </p>
+  </div>
+  <div class="field">
+    <label for="join-code" i18n="@@join.code">Invitation code</label>
+    <input
+      wsInput
+      large
+      id="join-code"
+      class="code-input"
+      autocomplete="off"
+      autocapitalize="characters"
+      spellcheck="false"
+      i18n-placeholder="@@join.codePlaceholder"
+      placeholder="XXXX-XXXX-XXXX"
+      aria-describedby="join-code-note"
+      [attr.aria-invalid]="codeError() ? 'true' : null"
+      [formField]="form.code"
+      [wsInvalid]="codeError() !== null"
+    />
+    @if (member()) {
+      <p class="field-info" id="join-code-note" role="status">
+        <ws-icon name="info" [size]="16" [stroke]="2" />
+        <span i18n="@@join.alreadyMember">You already belong to this wallet.</span>
+      </p>
+    } @else if (codeError(); as message) {
+      <span class="field-error" id="join-code-note" role="alert">{{ message }}</span>
+    }
+  </div>
+  @if (failure(); as message) {
+    <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+  }
+  <div class="auth-actions">
+    <button
+      wsButton="primary"
+      size="lg"
+      [type]="member() ? 'button' : 'submit'"
+      [disabled]="form().submitting() || entering()"
+      (click)="primary($event)"
+    >
+      @if (member()) {
+        <span i18n="@@join.open">Open wallet</span>
+      } @else {
+        <span i18n="@@join.submit">Join</span>
+      }
+    </button>
+    <button wsButton="ghost" size="lg" type="button" (click)="cancel()" i18n="@@common.cancel">
+      Cancel
+    </button>
+  </div>
+</form>
+<p class="auth-foot" i18n="@@join.signedInAs">
+  Signed in as {{ displayName() }} ·
+  <a href="" (click)="$event.preventDefault(); signOut()">Sign out</a>
+</p>

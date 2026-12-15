@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Розширена · 375 · темна · порожня</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+a{color:var(--accent-2)}a:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 375px; height: 1100px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="overlay" style="position: absolute;">
+<div class="modal modal-wide" role="dialog" aria-labelledby="dlg-h" style="max-height: none;">
+<div class="modal-head"><h2 id="dlg-h">Нова операція</h2><span style="flex: 1;"></span><button class="icon-btn" type="button" aria-label="Закрити"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+<div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+<div class="tabs" role="tablist" aria-label="Вид операції"><button class="tab" role="tab" aria-selected="false" type="button">Витрата</button><button class="tab" role="tab" aria-selected="false" type="button">Дохід</button><button class="tab" role="tab" aria-selected="false" type="button">Переказ</button><button class="tab" role="tab" aria-selected="false" type="button">Обмін</button><button class="tab active" role="tab" aria-selected="true" type="button">Розширена</button></div>
+<fieldset class="pair-rows" style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--sp-2);"><legend class="stat-label" style="margin-bottom: var(--sp-2);">Рухи</legend>
+<div class="line-row"><select class="select" aria-label="Рахунок, рух 1"><option>Оберіть рахунок…</option></select><select class="select" aria-label="Актив, рух 1"><option>UAH</option></select><input class="input mono" inputmode="decimal" aria-label="Сума, рух 1" value=""><select class="select" aria-label="Об'єкт, рух 1"><option>Без об'єкта</option></select><button class="icon-btn" type="button" aria-label="Прибрати рух 1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+<div class="tag-posting-tags"><div class="tag-input"><input aria-label="Теги, рух 1" placeholder="Теги"></div></div><div class="line-row"><select class="select" aria-label="Рахунок, рух 2"><option>Оберіть рахунок…</option></select><select class="select" aria-label="Актив, рух 2"><option>UAH</option></select><input class="input mono" inputmode="decimal" aria-label="Сума, рух 2" value=""><select class="select" aria-label="Об'єкт, рух 2"><option>Без об'єкта</option></select><button class="icon-btn" type="button" aria-label="Прибрати рух 2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+<div class="tag-posting-tags"><div class="tag-input"><input aria-label="Теги, рух 2" placeholder="Теги"></div></div>
+<span class="field-hint">Додатна сума надходить, від'ємна вибуває.</span>
+<button class="btn btn-ghost btn-sm" type="button" style="align-self: flex-start;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Додати рух</button>
+</fieldset>
+<span class="field-hint">Зберегти можна, коли сума кожного активу дорівнює нулю.</span>
+<div class="form-grid"><div class="field"><label for="dt">Дата й час</label><input class="input" id="dt" value="03.12.2026, 21:18"></div><div class="field"><label for="ds">Опис</label><input class="input" id="ds" value="Комуналка за листопад"></div></div>
+</div>
+<div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost" type="button">Скасувати</button><button class="btn btn-primary" type="button">Зберегти</button></div>
+</div>
+</div>
+</div>
+</body>
+</html>

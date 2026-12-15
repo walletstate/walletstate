@@ -1,0 +1,138 @@
+import {
+  HttpErrorResponse,
+  type HttpEvent,
+  HttpResponse,
+  type HttpRequest,
+} from '@angular/common/http';
+import { type Observable, of, throwError } from 'rxjs';
+
+import type {
+  AssetId,
+  EntryId,
+  PriceBody,
+  PriceId,
+  PriceSource,
+  PriceView,
+} from '../app/api/generated';
+import { signOf } from '../app/core/entries/decimal';
+import type { FakeState } from './fake-api';
+
+let nextPrice = 20000;
+
+/** A price for the fake server: manual unless `source` says otherwise (derived ones carry the entry). */
+export function price(
+  base: { id: AssetId },
+  quote: { id: AssetId },
+  value: string,
+  at: string,
+  source: PriceSource = 'Manual',
+  entry?: EntryId,
+): PriceView {
+  return {
+    id: source === 'Derived' ? null : (String(nextPrice++) as PriceId),
+    base: base.id,
+    quote: quote.id,
+    at,
+    value,
+    source,
+    ...(entry ? { entry } : {}),
+  };
+}
+
+const fail = (status: number, error: string, details: object = {}) =>
+  throwError(() => new HttpErrorResponse({ status, error: { error, message: error, details } }));
+
+const newestFirst = (a: PriceView, b: PriceView) => Date.parse(b.at) - Date.parse(a.at);
+
+/** The price and valuation endpoints, wallet and admin: sources, filter, paging, uniqueness and asset checks. */
+export function pricesApi(
+  state: FakeState,
+  req: HttpRequest<unknown>,
+  key: string,
+  body: Record<string, unknown> | null,
+): Observable<HttpEvent<unknown>> | undefined {
+  const ok = <T>(value: T, status = 200) => of(new HttpResponse({ status, body: value }));
+  const one = /^(PUT|DELETE) \/api\/(admin\/)?prices\/([^/]+)$/.exec(key);
+  const list = /^(GET|POST) \/api\/(admin\/)?prices$/.exec(key);
+  if (key === 'GET /api/valuation') {
+    return state.valuation && state.displayAsset
+      ? ok(state.valuation)
+      : fail(409, 'ValuationAssetRequired');
+  }
+  const m = list ?? one;
+  if (!m) return undefined;
+  const admin = m[2] !== undefined;
+  if (admin && state.session?.user.role !== 'Admin') return fail(403, 'AdminRequired');
+  const source: PriceSource = admin ? 'Market' : 'Manual';
+  const known = (id: string) => state.assets.find((a) => a.id === id);
+
+  if (list && m[1] === 'GET') {
+    const asset = req.params.get('asset') ?? '';
+    if (!known(asset)) return fail(404, 'AssetNotFound', { id: asset });
+    const counter = req.params.get('counter');
+    const rows = state.prices
+      .filter((p) => (admin ? p.source === 'Market' : true))
+      .filter((p) => p.base === asset || p.quote === asset)
+      .filter((p) => !counter || p.base === counter || p.quote === counter)
+      .sort(newestFirst);
+    const size = Math.min(Number(req.params.get('limit') ?? state.pageSize), state.pageSize);
+    const from = Number(req.params.get('cursor') ?? 0);
+    const end = from + size;
+    return ok({
+      items: rows.slice(from, end),
+      next: end < rows.length ? String(end) : null,
+      prev: from > 0 ? String(Math.max(0, from - size)) : null,
+    });
+  }
+
+  const data = body as unknown as PriceBody;
+  if (m[1] === 'POST' || (one && m[1] === 'PUT')) {
+    const fields = [
+      ...(data.base === data.quote ? [{ field: 'quote', rule: { kind: 'unique' } }] : []),
+      ...(signOf(data.value) <= 0 ? [{ field: 'value', rule: { kind: 'positive' } }] : []),
+    ];
+    if (fields.length) return fail(400, 'ValidationFailed', { fields });
+    for (const id of [data.base, data.quote]) {
+      if (admin) {
+        if (known(id)?.scope !== 'Global') return fail(409, 'PriceAssetNotGlobal', { asset: id });
+      } else if (!state.walletAssets.some((w) => w.asset.id === id && w.isActive)) {
+        return fail(409, 'PriceAssetNotEnabled', { asset: id });
+      }
+    }
+  }
+  const taken = (except?: string) =>
+    state.prices.some(
+      (p) =>
+        p.id !== except &&
+        p.source === source &&
+        p.base === data.base &&
+        p.quote === data.quote &&
+        Date.parse(p.at) === Date.parse(data.at),
+    );
+  if (list) {
+    if (taken())
+      return fail(409, 'PriceTaken', { base: data.base, quote: data.quote, at: data.at });
+    const created: PriceView = {
+      id: String(nextPrice++) as PriceId,
+      base: data.base,
+      quote: data.quote,
+      at: data.at,
+      value: data.value,
+      source,
+    };
+    state.prices.push(created);
+    return ok(created, 201);
+  }
+  const id = one?.[3] ?? '';
+  const found = state.prices.find((p) => p.id === id && p.source === source);
+  if (!found) return fail(404, 'PriceNotFound', { id });
+  if (one?.[1] === 'DELETE') {
+    state.prices = state.prices.filter((p) => p !== found);
+    return ok(null, 204);
+  }
+  if (taken(id))
+    return fail(409, 'PriceTaken', { base: data.base, quote: data.quote, at: data.at });
+  const changed = { ...found, base: data.base, quote: data.quote, at: data.at, value: data.value };
+  state.prices = state.prices.map((p) => (p === found ? changed : p));
+  return ok(changed);
+}

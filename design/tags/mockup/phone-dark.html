@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Операції · фільтр · телефон · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 390px; height: 844px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 844px;">
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet"><button class="wallet-switch" aria-label="Гаманець: Домашній. Змінити гаманець"><span class="chip chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">ДО</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button></div>
+      <div class="topbar-title"><h1>Операції</h1></div>
+      <div class="topbar-actions"><button class="avatar" aria-label="Меню користувача">J</button></div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+        <div style="display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap;">
+          <button class="btn btn-soft btn-sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"></path><circle cx="7.5" cy="8" r="1.2"></circle></svg>Тег</button>
+          <span class="tag-filter-chip">Тег <span class="tag-value">trip=lviv</span><button aria-label="Скинути фільтр"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span>
+        </div>
+        <section style="display: flex; flex-direction: column; gap: var(--sp-2);">
+          <h2 class="stat-label" style="margin: 0;">14 листопада</h2>
+          <div class="card list">
+            <a class="row row-link clickable" href="#" style="padding-left: var(--sp-4); padding-right: var(--sp-4);"><div class="row-main"><div class="row-title">Ресторан «Бачевських»</div><div class="row-sub">Mono Black → Кафе</div><div class="tag-list"><span class="tag"><b>trip</b>lviv</span><span class="tag"><b>with</b>family</span></div></div><div class="row-amt"><span class="amount amt-neg">−2 340,00 ₴</span></div></a>
+            <a class="row row-link clickable" href="#" style="padding-left: var(--sp-4); padding-right: var(--sp-4);"><div class="row-main"><div class="row-title">Сільпо</div><div class="row-sub">3 рухи</div><div class="tag-list"><span class="tag"><b>trip</b>lviv</span></div></div><div class="row-amt"><span class="amount amt-neg">−1 106,40 ₴</span></div></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div style="position: absolute; inset: 0; background: var(--scrim); z-index: 10;"></div>
+  <div class="tag-sheet" role="dialog" aria-label="Фільтр за тегом">
+    <span class="tag-sheet-grab" aria-hidden="true"></span>
+    <div style="display: flex; align-items: center; justify-content: space-between;"><h2 class="modal-title" style="margin: 0;">Фільтр за тегом</h2><button class="btn btn-ghost btn-sm">Скинути</button></div>
+    <div class="field"><label for="p-key">Ключ</label><input id="p-key" class="input input-lg" value="trip"></div>
+    <div role="listbox" aria-label="Значення ключа trip" style="display: flex; flex-direction: column; gap: 2px;">
+      <div class="menu-label">Значення</div>
+      <button class="tag-option" role="option">Будь-яке</button>
+      <button class="tag-option" role="option" aria-selected="true"><span class="tag-value">lviv</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></button>
+      <button class="tag-option" role="option"><span class="tag-value">odesa</span></button>
+      <button class="tag-option" role="option"><span class="tag-value">japan-2026</span></button>
+    </div>
+    <button class="btn btn-primary btn-lg" style="width: 100%;">Готово</button>
+  </div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог активів · телефон</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 390px; height: 844px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 844px;">
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet">
+        <a href="#" class="icon-btn" aria-label="Назад до налаштувань" style="text-decoration: none;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a>
+      </div>
+      <div class="topbar-title"><h1>Активи</h1></div>
+      <div class="topbar-actions">
+        <button class="avatar" aria-label="Меню користувача">J</button>
+      </div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+        <div style="position: relative;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3);"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <label class="visually-hidden" for="asset-search-m">Пошук активів</label>
+          <input class="input" id="asset-search-m" value="us" style="padding-left: 36px; width: 100%; box-sizing: border-box;">
+        </div>
+        <div class="segmented" role="radiogroup" aria-label="Які активи показати" style="display: flex;"><button class="on" role="radio" aria-checked="true" style="flex: 1;">Усі</button><button role="radio" aria-checked="false" style="flex: 1;">Глобальні</button><button role="radio" aria-checked="false" style="flex: 1;">Свої</button></div>
+        <div style="display: flex; gap: var(--sp-2); overflow-x: auto; padding-bottom: 2px;" role="group" aria-label="Тип активу">
+          <button class="pill" aria-pressed="false" style="border: 0;">Усі типи</button>
+          <button class="pill pill-accent" aria-pressed="true" style="border: 0;">Фіатна валюта</button>
+          <button class="pill pill-accent" aria-pressed="true" style="border: 0;">Криптовалюта</button>
+          <button class="pill" aria-pressed="false" style="border: 0;">Облігація</button>
+          <button class="pill" aria-pressed="false" style="border: 0;">Акція</button>
+        </div>
+        <label class="row-check" style="gap: var(--sp-2);"><button class="switch" role="switch" aria-checked="false" aria-label="Показати архівні"></button>Показати архівні</label>
+        <div class="card list">
+          <a class="row clickable" href="#" style="text-decoration: none; color: inherit; padding: 12px var(--sp-4);"><span class="chip chip-asset" style="background: var(--surface-hi); color: var(--text-2);">USD</span><div class="row-main"><div class="row-title">Долар США</div><div class="row-sub"><span style="font-family: var(--font-mono);">USD</span> · Фіатна валюта</div></div><span class="pill">Глобальний</span></a>
+          <a class="row clickable" href="#" style="text-decoration: none; color: inherit; padding: 12px var(--sp-4);"><span class="chip chip-asset" style="background: var(--warn-soft); color: var(--crypto);">USD</span><div class="row-main"><div class="row-title">Tether USD</div><div class="row-sub"><span style="font-family: var(--font-mono);">USDT</span> · Криптовалюта</div></div><span class="pill">Глобальний</span></a>
+          <a class="row clickable" href="#" style="text-decoration: none; color: inherit; padding: 12px var(--sp-4);"><span class="chip chip-asset" style="background: var(--warn-soft); color: var(--crypto);">USD</span><div class="row-main"><div class="row-title">USD Coin</div><div class="row-sub"><span style="font-family: var(--font-mono);">USDC</span> · Криптовалюта</div></div><span class="pill">Глобальний</span></a>
+        </div>
+        <button class="btn btn-soft" style="align-self: stretch; justify-content: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Додати актив</button>
+      </div>
+    </div>
+  </div>
+  <nav class="bottombar" aria-label="Основна навігація">
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"></path></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg><span>Аналітика</span></a>
+  </nav>
+</div>
+</div>
+</body>
+</html>

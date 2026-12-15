@@ -1,0 +1,130 @@
+<section class="card">
+  <div class="card-head">
+    <div class="card-head-main">
+      <h3 i18n="@@preview.heading">Try on a sample</h3>
+    </div>
+    <span class="field-hint" i18n="@@preview.nothingSaved">Nothing is saved</span>
+  </div>
+  <div class="card-pad pv-body">
+    <textarea
+      class="input mono pv-sample"
+      i18n-aria-label="@@preview.sample"
+      aria-label="Sample data"
+      i18n-placeholder="@@preview.samplePlaceholder"
+      placeholder="Paste a payload or a statement here"
+      spellcheck="false"
+      [value]="sample()"
+      (input)="sample.set($any($event.target).value)"
+    ></textarea>
+    @if (unreadable() !== null) {
+      <div class="pv-error" role="alert">
+        <b i18n="@@preview.unreadable"> The sample cannot be read </b>
+        <p>{{ unreadable() }}</p>
+      </div>
+      <p class="field-hint" i18n="@@preview.stillSave">
+        The mapper can be saved anyway: the check does not stop saving.
+      </p>
+    } @else if (incomplete(); as missing) {
+      <div class="pv-error" role="alert">
+        <b i18n="@@preview.incomplete"> The mapper is not complete yet </b>
+        @for (m of missing; track m.field) {
+          <p>
+            <span class="mono">{{ m.field }}</span>: {{ m.text }}
+          </p>
+        }
+      </div>
+    } @else if (otherFailure(); as message) {
+      <div class="pv-error" role="alert">
+        <b i18n="@@preview.failed">The check did not work</b>
+        <p>{{ message }}</p>
+      </div>
+    } @else if (preview(); as p) {
+      <div class="pv-summary">
+        <b i18n="@@preview.rows">{p.total, plural,
+          one {{{ p.total }} row}
+          other {{{ p.total }} rows}
+        }</b>
+        <ws-pill tone="pos" i18n="@@preview.drafts">{counts().drafts, plural,
+          one {{{ counts().drafts }} entry}
+          other {{{ counts().drafts }} entries}
+        }</ws-pill>
+        @if (counts().skipped) {
+          <ws-pill i18n="@@preview.skipped">{{ counts().skipped }} skipped</ws-pill>
+        }
+        @if (counts().problems) {
+          <ws-pill tone="neg" i18n="@@preview.withProblem"
+            >{{ counts().problems }} with a problem</ws-pill
+          >
+        }
+        @if (p.total > p.rows.length) {
+          <span class="field-hint" i18n="@@preview.cut">
+            The first {{ p.rows.length }} are shown.
+          </span>
+        }
+      </div>
+    }
+  </div>
+  @if (preview(); as p) {
+    @if (unreadable() === null && incomplete() === null && otherFailure() === null) {
+      <div class="pv-list" role="list" [attr.aria-busy]="busy()">
+        @for (line of lines(); track line.index) {
+          <div class="pv-row" role="listitem">
+            <div class="pv-head">
+              <span class="mono detail-muted">#{{ line.index }}</span>
+              @if (line.when) {
+                <span class="detail-muted">{{ line.when }}</span>
+              }
+              <span class="pv-title">{{ line.title }}</span>
+              <span class="topbar-spacer"></span>
+              @if (line.skipped !== null) {
+                <ws-pill i18n="@@preview.skippedPill">Skipped</ws-pill>
+              } @else {
+                <ws-pill>{{ line.kind }}</ws-pill>
+              }
+            </div>
+            @if (line.skipped !== null) {
+              <span class="form-note">{{ line.skipped }}</span>
+              @if (line.hint) {
+                <span class="field-hint">{{ line.hint }}</span>
+              }
+            } @else {
+              <div class="pv-post">
+                @for (post of line.postings; track $index) {
+                  <span>
+                    {{ post.name }}
+                    @if (post.unsorted) {
+                      <ws-pill tone="accent" i18n="@@preview.unknownCounterpart"
+                        >unknown counterparty</ws-pill
+                      >
+                    }
+                  </span>
+                  <ws-amount
+                    class="mono"
+                    direction
+                    plus
+                    [value]="post.amount"
+                    [asset]="assetOf(post.asset)"
+                  />
+                }
+              </div>
+              @for (problem of line.problems; track problem) {
+                <p class="form-error" role="alert">{{ problem }}</p>
+              }
+              @if (line.meta) {
+                <span class="field-hint mono">{{ line.meta }}</span>
+              }
+            }
+            @for (problem of line.extract; track problem) {
+              <span class="field-hint">{{ problem }}</span>
+            }
+          </div>
+        }
+        @if (p.rows.length === 0) {
+          <div class="pv-row">
+            <span class="form-note" i18n="@@preview.noRows">The sample has no rows.</span>
+          </div>
+        }
+      </div>
+    }
+  }
+</section>

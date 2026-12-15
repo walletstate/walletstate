@@ -1,0 +1,445 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading()" wide>
+    <div class="page-stack">
+      @if (!initialised()) {
+        <span class="skeleton skeleton-title" aria-busy="true"></span>
+      } @else {
+        @if (version(); as v) {
+          <p class="form-note" i18n="@@entry.version">Version {{ v }}</p>
+        }
+        @if (conflict(); as current) {
+          <div class="form-error" role="alert">
+            <ws-icon name="alert" [size]="16" />{{ conflictText(current) }}
+          </div>
+        }
+        <ws-tabs
+          i18n-label="@@entry.tabsLabel"
+          label="Kind of entry"
+          [tabs]="tabs"
+          [value]="tab()"
+          (valueChange)="setTab($event)"
+        />
+
+        @switch (tab()) {
+          @case ('Spending') {
+            <ng-container *ngTemplateOutlet="oneAmount" />
+          }
+          @case ('Income') {
+            <ng-container *ngTemplateOutlet="oneAmount" />
+          }
+          @case ('Transfer') {
+            <ng-container *ngTemplateOutlet="transfer" />
+          }
+          @case ('Exchange') {
+            <ng-container *ngTemplateOutlet="exchange" />
+          }
+          @case ('Advanced') {
+            <ng-container *ngTemplateOutlet="advanced" />
+          }
+        }
+
+        <div class="form-grid">
+          <ws-field
+            i18n-label="@@entry.datetime"
+            label="Date and time"
+            for="entry-datetime"
+            [hint]="zone"
+            [field]="form.datetime"
+          >
+            <input
+              wsInput
+              id="entry-datetime"
+              type="datetime-local"
+              [formField]="form.datetime"
+              [wsInvalid]="form.datetime().touched() && form.datetime().invalid()"
+            />
+          </ws-field>
+          <ws-field
+            for="entry-description"
+            [field]="form.description"
+            i18n-label="@@entry.description"
+            label="Description"
+          >
+            <input
+              wsInput
+              id="entry-description"
+              autocomplete="off"
+              [formField]="form.description"
+              [wsInvalid]="form.description().touched() && form.description().invalid()"
+            />
+          </ws-field>
+        </div>
+        <ws-field
+          i18n-label="@@entry.tags"
+          label="Tags"
+          for="entry-tags"
+          i18n-hint="@@entry.tagsHint"
+          hint="Optional. Type key=value and press Enter."
+        >
+          <ws-tag-input
+            inputId="entry-tags"
+            i18n-label="@@entry.tagsNew"
+            label="New tag"
+            [suggestions]="tags.of('Entry')"
+            [formField]="form.tags"
+          />
+        </ws-field>
+        @if (formError(); as message) {
+          <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+        }
+      }
+    </div>
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button
+      dialogActions
+      wsButton="primary"
+      type="submit"
+      [disabled]="form().submitting() || !canSave()"
+      i18n="@@entry.save"
+    >
+      Save
+    </button>
+  </ws-dialog>
+</form>
+
+<ng-template #accountOptions let-list>
+  <option value="" i18n="@@entry.choose">Choose…</option>
+  @for (o of list; track o.id) {
+    <option [value]="o.id">{{ o.label }}</option>
+  }
+</ng-template>
+
+<ng-template #subjectField>
+  <ws-field
+    i18n-label="@@entry.subject"
+    label="Subject"
+    for="entry-subject"
+    [hint]="subjectHint()"
+    [field]="form.subject"
+  >
+    <select wsSelect id="entry-subject" [formField]="form.subject">
+      <option value="" i18n="@@entry.noSubject">No subject</option>
+      @for (o of subjectChoices(); track o.id) {
+        <option [value]="o.id">{{ o.label }}</option>
+      }
+    </select>
+  </ws-field>
+</ng-template>
+
+<ng-template #oneAmount>
+  <ws-field i18n-label="@@entry.amount" label="Amount" for="entry-amount" [field]="form.amount">
+    <div class="amount-field" [class.is-error]="form.amount().touched() && form.amount().invalid()">
+      <input
+        class="amount-input"
+        id="entry-amount"
+        inputmode="decimal"
+        autocomplete="off"
+        [formField]="form.amount"
+      />
+      <ws-asset-switch
+        i18n-label="@@entry.asset"
+        label="Asset"
+        [options]="simpleAssets()"
+        [formField]="form.asset"
+      />
+    </div>
+  </ws-field>
+  <div class="form-grid">
+    <ws-field
+      [label]="tab() === 'Spending' ? fromLabel : toLabel"
+      for="entry-account"
+      [field]="form.account"
+    >
+      <select wsSelect id="entry-account" [formField]="form.account">
+        <ng-container *ngTemplateOutlet="accountOptions; context: { $implicit: holdings() }" />
+      </select>
+    </ws-field>
+    <ws-field
+      i18n-label="@@entry.category"
+      label="Category"
+      for="entry-category"
+      [field]="form.category"
+    >
+      <select wsSelect id="entry-category" [formField]="form.category">
+        <ng-container
+          *ngTemplateOutlet="
+            accountOptions;
+            context: { $implicit: tab() === 'Spending' ? expenses() : incomes() }
+          "
+        />
+      </select>
+    </ws-field>
+    <ng-container *ngTemplateOutlet="subjectField" />
+  </div>
+</ng-template>
+
+<ng-template #transfer>
+  <ws-field i18n-label="@@entry.amount" label="Amount" for="entry-amount" [field]="form.amount">
+    <div class="amount-field" [class.is-error]="form.amount().touched() && form.amount().invalid()">
+      <input
+        class="amount-input"
+        id="entry-amount"
+        inputmode="decimal"
+        autocomplete="off"
+        [formField]="form.amount"
+      />
+      <ws-asset-switch
+        i18n-label="@@entry.asset"
+        label="Asset"
+        [options]="simpleAssets()"
+        [formField]="form.asset"
+      />
+    </div>
+  </ws-field>
+  <div class="form-grid">
+    <ws-field i18n-label="@@entry.from" label="From account" for="entry-from" [field]="form.from">
+      <select wsSelect id="entry-from" [formField]="form.from">
+        <ng-container *ngTemplateOutlet="accountOptions; context: { $implicit: holdings() }" />
+      </select>
+    </ws-field>
+    <ws-field i18n-label="@@entry.to" label="To account" for="entry-to" [field]="form.to">
+      <select wsSelect id="entry-to" [formField]="form.to">
+        <ng-container *ngTemplateOutlet="accountOptions; context: { $implicit: holdings() }" />
+      </select>
+    </ws-field>
+  </div>
+  <ng-container *ngTemplateOutlet="fee" />
+  <ng-container *ngTemplateOutlet="subjectField" />
+</ng-template>
+
+<ng-template #exchange>
+  <fieldset class="pair-rows">
+    <legend i18n="@@entry.give">I give</legend>
+    <div class="form-grid">
+      <ws-field
+        i18n-label="@@entry.account"
+        label="Account"
+        for="entry-from-account"
+        [field]="form.fromAccount"
+      >
+        <select wsSelect id="entry-from-account" [formField]="form.fromAccount">
+          <ng-container *ngTemplateOutlet="accountOptions; context: { $implicit: holdings() }" />
+        </select>
+      </ws-field>
+      <ws-field
+        i18n-label="@@entry.amount"
+        label="Amount"
+        for="entry-from-amount"
+        [field]="form.fromAmount"
+      >
+        <div
+          class="amount-field"
+          [class.is-error]="form.fromAmount().touched() && form.fromAmount().invalid()"
+        >
+          <input
+            class="input mono"
+            id="entry-from-amount"
+            inputmode="decimal"
+            autocomplete="off"
+            [formField]="form.fromAmount"
+          />
+          <ws-asset-switch
+            i18n-label="@@entry.giveAsset"
+            label="Asset I give"
+            [options]="fromAssets()"
+            [formField]="form.fromAsset"
+          />
+        </div>
+      </ws-field>
+    </div>
+  </fieldset>
+  <fieldset class="pair-rows">
+    <legend i18n="@@entry.get">I get</legend>
+    <div class="form-grid">
+      <ws-field
+        i18n-label="@@entry.account"
+        label="Account"
+        for="entry-to-account"
+        [field]="form.toAccount"
+      >
+        <select wsSelect id="entry-to-account" [formField]="form.toAccount">
+          <ng-container *ngTemplateOutlet="accountOptions; context: { $implicit: holdings() }" />
+        </select>
+      </ws-field>
+      <ws-field
+        i18n-label="@@entry.amount"
+        label="Amount"
+        for="entry-to-amount"
+        [field]="form.toAmount"
+      >
+        <div
+          class="amount-field"
+          [class.is-error]="form.toAmount().touched() && form.toAmount().invalid()"
+        >
+          <input
+            class="input mono"
+            id="entry-to-amount"
+            inputmode="decimal"
+            autocomplete="off"
+            [formField]="form.toAmount"
+          />
+          <ws-asset-switch
+            i18n-label="@@entry.getAsset"
+            label="Asset I get"
+            [options]="toAssets()"
+            [formField]="form.toAsset"
+          />
+        </div>
+      </ws-field>
+    </div>
+  </fieldset>
+  <ng-container *ngTemplateOutlet="fee" />
+  <ng-container *ngTemplateOutlet="subjectField" />
+  @if (preview().length > 0) {
+    <div class="card card-pad">
+      <span class="stat-label" i18n="@@entry.postings">Postings</span>
+      <div class="sum-grid">
+        @for (p of preview(); track $index) {
+          <span>{{ p.name }}</span>
+          <span class="amount">{{ p.amount }}</span>
+        }
+      </div>
+    </div>
+  }
+</ng-template>
+
+<ng-template #fee>
+  <fieldset class="pair-rows">
+    <legend>
+      <ng-container i18n="@@entry.fee">Fee</ng-container>
+      <span class="field-optional" i18n="@@entry.optional">optional</span>
+    </legend>
+    <div class="form-grid">
+      <ws-field
+        i18n-label="@@entry.feeCategory"
+        label="Fee category"
+        for="entry-fee-category"
+        [field]="form.feeCategory"
+      >
+        <select wsSelect id="entry-fee-category" [formField]="form.feeCategory">
+          <option value="" i18n="@@entry.noFee">No fee</option>
+          @for (o of expenses(); track o.id) {
+            <option [value]="o.id">{{ o.label }}</option>
+          }
+        </select>
+      </ws-field>
+      <ws-field
+        i18n-label="@@entry.feeAmount"
+        label="Fee amount"
+        for="entry-fee-amount"
+        [hint]="feeHint()"
+        [field]="form.feeAmount"
+      >
+        <input
+          wsInput
+          class="mono"
+          id="entry-fee-amount"
+          inputmode="decimal"
+          autocomplete="off"
+          [formField]="form.feeAmount"
+          [wsInvalid]="form.feeAmount().touched() && form.feeAmount().invalid()"
+        />
+      </ws-field>
+    </div>
+  </fieldset>
+</ng-template>
+
+<ng-template #advanced>
+  <fieldset class="pair-rows">
+    <legend i18n="@@entry.lines">Postings</legend>
+    @for (line of form.lines; track line; let i = $index) {
+      <div class="line-row">
+        <select
+          wsSelect
+          [attr.aria-label]="lineLabel('account', i + 1)"
+          [formField]="line.account"
+          [wsInvalid]="line.account().touched() && line.account().invalid()"
+        >
+          <option value="" disabled i18n="@@entry.chooseAccount">Choose an account…</option>
+          @for (o of everything(); track o.id) {
+            <option [value]="o.id">{{ o.label }}</option>
+          }
+        </select>
+        <select
+          wsSelect
+          [attr.aria-label]="lineLabel('asset', i + 1)"
+          [formField]="line.asset"
+          [wsInvalid]="line.asset().touched() && line.asset().invalid()"
+        >
+          @for (o of lineAssets()[i] ?? []; track o.id) {
+            <option [value]="o.id">{{ o.ticker }}</option>
+          }
+        </select>
+        <input
+          wsInput
+          class="mono"
+          inputmode="decimal"
+          autocomplete="off"
+          [attr.aria-label]="lineLabel('amount', i + 1)"
+          [formField]="line.amount"
+          [wsInvalid]="line.amount().touched() && line.amount().invalid()"
+        />
+        <select wsSelect [attr.aria-label]="lineLabel('subject', i + 1)" [formField]="line.subject">
+          <option value="" i18n="@@entry.noSubject">No subject</option>
+          @for (o of subjectChoices(); track o.id) {
+            <option [value]="o.id">{{ o.label }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          wsIconButton
+          [label]="lineLabel('remove', i + 1)"
+          [disabled]="model().lines.length <= 2"
+          (click)="removeLine(i)"
+        >
+          <ws-icon name="x" [size]="16" />
+        </button>
+      </div>
+      <div class="tag-posting-tags">
+        <ws-tag-input
+          [label]="lineLabel('tags', i + 1)"
+          i18n-placeholder="@@entry.linesTags"
+          placeholder="Tags"
+          [suggestions]="tags.of('Posting')"
+          [formField]="line.tags"
+        />
+      </div>
+    }
+    <span class="field-hint" i18n="@@entry.linesHint">
+      Positive amounts come in, negative ones go out.
+    </span>
+    @if (model().lines.length < maxLines) {
+      <button type="button" wsButton="ghost" size="sm" (click)="addLine()">
+        <ws-icon name="plus" [size]="14" [stroke]="2" />
+        <span i18n="@@entry.addLine">Add posting</span>
+      </button>
+    }
+  </fieldset>
+  <div class="toolbar" role="status">
+    @if (sums().length > 0) {
+      <span class="form-note" i18n="@@entry.sums">Balance per asset:</span>
+      @for (s of sums(); track s.asset) {
+        <span
+          class="pill pill-dot"
+          [class.pill-pos]="isBalancedSum(s)"
+          [class.pill-neg]="!isBalancedSum(s)"
+        >
+          {{ sumText(s) }}
+        </span>
+      }
+    }
+  </div>
+  @if (!balanced()) {
+    <span class="field-hint" i18n="@@entry.saveHint">
+      You can save when every asset sums to zero.
+    </span>
+  }
+</ng-template>

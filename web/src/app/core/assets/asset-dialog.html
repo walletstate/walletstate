@@ -1,0 +1,176 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading" wide>
+    <div class="form-grid">
+      @if (global) {
+        <p class="form-note form-wide" i18n="@@asset.globalNote">
+          A global asset appears in the catalogue of every wallet.
+        </p>
+      }
+      <ws-field
+        i18n-label="@@asset.type"
+        label="Type"
+        for="asset-type"
+        [hint]="form.type().disabled() ? typeLockedHint : undefined"
+        [field]="form.type"
+      >
+        <select wsSelect id="asset-type" [formField]="form.type">
+          @for (t of types; track t.value) {
+            <option [value]="t.value">{{ t.label }}</option>
+          }
+        </select>
+      </ws-field>
+      <ws-field
+        i18n-label="@@asset.ticker"
+        label="Ticker"
+        for="asset-ticker"
+        i18n-hint="@@asset.tickerHint"
+        hint="As on the exchange or at the bank; the case is kept."
+        [field]="form.ticker"
+      >
+        <input
+          wsInput
+          class="mono"
+          id="asset-ticker"
+          [formField]="form.ticker"
+          [wsInvalid]="form.ticker().touched() && form.ticker().invalid()"
+        />
+      </ws-field>
+      <ws-field
+        class="form-wide"
+        i18n-label="@@asset.name"
+        label="Name"
+        for="asset-name"
+        [field]="form.name"
+      >
+        <input
+          wsInput
+          id="asset-name"
+          i18n-placeholder="@@asset.namePlaceholder"
+          placeholder="E.g. Wrapped staked ETH"
+          [formField]="form.name"
+          [wsInvalid]="form.name().touched() && form.name().invalid()"
+        />
+      </ws-field>
+      <ws-field
+        i18n-label="@@asset.symbol"
+        label="Symbol (optional)"
+        for="asset-symbol"
+        [field]="form.symbol"
+      >
+        <input
+          wsInput
+          id="asset-symbol"
+          i18n-placeholder="@@asset.symbolPlaceholder"
+          placeholder="E.g. ₴"
+          [formField]="form.symbol"
+          [wsInvalid]="form.symbol().touched() && form.symbol().invalid()"
+        />
+      </ws-field>
+      <ws-field
+        i18n-label="@@asset.scale"
+        label="Precision (decimal places, optional)"
+        for="asset-scale"
+        [field]="form.scale"
+      >
+        <input
+          wsInput
+          id="asset-scale"
+          inputmode="numeric"
+          [formField]="form.scale"
+          [wsInvalid]="form.scale().touched() && form.scale().invalid()"
+        />
+      </ws-field>
+      <ws-field
+        class="form-wide"
+        i18n-label="@@asset.icon"
+        label="Icon (optional)"
+        for="asset-icon"
+        [hint]="global ? iconGlobalHint : undefined"
+        [field]="form.icon"
+      >
+        <ws-icon-picker
+          inputId="asset-icon"
+          purpose="Assets"
+          [global]="global"
+          [icons]="iconList()"
+          [actions]="iconActions"
+          [formField]="form.icon"
+        />
+      </ws-field>
+      <fieldset class="pair-rows form-wide">
+        <legend i18n="@@asset.identifiers">Identifiers (optional)</legend>
+        @for (row of form.identifiers; track row; let i = $index) {
+          <div class="field">
+            <div class="pair-row">
+              <label class="visually-hidden" [for]="'identifier-key-' + i" i18n="@@asset.idKey">
+                Key
+              </label>
+              <input
+                wsInput
+                class="mono"
+                [id]="'identifier-key-' + i"
+                [formField]="row.key"
+                [wsInvalid]="rowError(row) !== null"
+              />
+              <label class="visually-hidden" [for]="'identifier-value-' + i" i18n="@@asset.idValue">
+                Value
+              </label>
+              <input
+                wsInput
+                class="mono"
+                [id]="'identifier-value-' + i"
+                [formField]="row.value"
+                [wsInvalid]="rowError(row) !== null"
+              />
+              <button
+                type="button"
+                wsIconButton
+                i18n-label="@@asset.idRemove"
+                label="Remove identifier {{ row.key().value() }}"
+                (click)="removeIdentifier(i)"
+              >
+                <ws-icon name="x" [size]="16" />
+              </button>
+            </div>
+            @if (rowError(row); as message) {
+              <span class="field-error" role="alert">{{ message }}</span>
+            }
+          </div>
+        }
+        @if (form.identifiers().errors()[0]; as e) {
+          <span class="field-error" role="alert">{{ e.message }}</span>
+        }
+        @if (form.identifiers().value().length < maxIdentifiers) {
+          <button type="button" wsButton="ghost" size="sm" (click)="addIdentifier()">
+            <ws-icon name="plus" [size]="14" [stroke]="2" />
+            <span i18n="@@asset.idAdd">Add identifier</span>
+          </button>
+        }
+        <span class="field-hint" i18n="@@asset.idHint">
+          iso4217, isin, network, contract or your own key in Latin letters.
+        </span>
+      </fieldset>
+      @if (formError(); as message) {
+        <p class="form-error form-wide" role="alert">
+          <ws-icon name="alert" [size]="16" />{{ message }}
+        </p>
+      }
+    </div>
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button dialogActions wsButton="primary" type="submit" [disabled]="form().submitting()">
+      @if (editing) {
+        <span i18n="@@asset.save">Save</span>
+      } @else {
+        <span i18n="@@asset.add">Add</span>
+      }
+    </button>
+  </ws-dialog>
+</form>

@@ -1,0 +1,24 @@
+/* Layout of the design-system reference pages (not part of the product styles). */
+body.ref { background: var(--bg-sunken); }
+.ref-head { padding: var(--sp-6) var(--sp-7) var(--sp-4); max-width: 1200px; }
+.ref-head a { color: var(--accent-2); text-decoration: none; font-size: 13.5px; }
+.ref-head h1 { margin: var(--sp-2) 0 var(--sp-2); font-size: 26px; letter-spacing: var(--track-snug); }
+.ref-head p { margin: 0; color: var(--text-2); max-width: 760px; }
+.ref-themes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-5); padding: 0 var(--sp-7) var(--sp-8); }
+@media (max-width: 1100px) { .ref-themes { grid-template-columns: 1fr; } }
+.ref-panel { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--sp-6); min-width: 0; }
+.ref-panel > h2 { margin: 0 0 var(--sp-5); font-size: 12px; text-transform: uppercase; letter-spacing: var(--track-caps); color: var(--text-3); }
+.ref-group { margin-bottom: var(--sp-6); }
+.ref-group > h3 { margin: 0 0 var(--sp-3); font-size: 13px; font-weight: 600; color: var(--text-2); }
+.ref-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.ref-stack { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 360px; }
+.ref-caption { font-size: 11.5px; color: var(--text-3); }
+.ref-cell { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ref-index { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); padding: 0 var(--sp-7) var(--sp-8); }
+.ref-index a { display: block; padding: var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); text-decoration: none; }
+.ref-index a:hover { border-color: var(--accent); }
+.ref-index a span { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 4px; }
+.ref-frame { position: relative; border: 1px dashed var(--border-hi); border-radius: var(--r-md); padding: var(--sp-5); background: var(--scrim); display: grid; place-items: center; }
+.ref-frame .modal { animation: none; }
+.ref-scroll { overflow-x: auto; max-width: 100%; padding-bottom: var(--sp-2); }
+.ref-stack:has(> .ref-scroll) { max-width: none; }

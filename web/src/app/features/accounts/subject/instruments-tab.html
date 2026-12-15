@@ -1,0 +1,438 @@
+@switch (status()) {
+  @case ('failed') {
+    @if (failure(); as failure) {
+      <ws-error-state
+        i18n-heading="@@instruments.loadFailed"
+        heading="Could not load the instruments"
+        [failure]="failure"
+        (retry)="retry()"
+      />
+    }
+  }
+  @case ('ready') {
+    @if (all().length === 0 && bonds().length === 0 && funds().length === 0) {
+      <ws-empty
+        icon="target"
+        i18n-heading="@@instruments.empty"
+        heading="No deposits, bonds or funds yet"
+        i18n-text="@@instruments.emptyText"
+        text="A deposit is a subject with deposit terms; a bond, a fund or a stock is a subject linked to such an asset with payout settings. Open the menu of a subject on the “Subjects” tab and choose “Deposit terms…” or “Payout settings…”: the schedules of payments, maturities and taxes appear here."
+      >
+        <a wsButton="soft" routerLink="/subjects" i18n="@@deposit.toSubjects">Go to subjects</a>
+      </ws-empty>
+    } @else {
+      @if (dues().length > 0) {
+        <section class="card" aria-labelledby="due-title">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 id="due-title" i18n="@@deposit.due">To record</h3>
+              <span class="form-note" i18n="@@instruments.dueNote"
+                >Deposit accruals and holding payments whose date has come · oldest first</span
+              >
+            </div>
+          </div>
+          @if (phone()) {
+            <div class="row-line-pad page-stack">
+              @for (item of dues(); track item.kind + item.date + $index) {
+                @if (item.kind === 'deposit') {
+                  <div class="row-line">
+                    <span class="pill" i18n="@@instruments.pillDeposit">deposit</span>
+                    <div class="row-main">
+                      <a class="row-title" [routerLink]="['/subjects', item.deposit.subject.id]">{{
+                        item.deposit.subject.name
+                      }}</a>
+                      <div class="row-sub">{{ depositDetails(item) }}</div>
+                    </div>
+                    <div class="row-amt-stack">
+                      @if (item.period.net) {
+                        <ws-amount
+                          plus
+                          class="amt-pos"
+                          [value]="item.period.net"
+                          [asset]="unit(item.deposit)"
+                        />
+                      } @else {
+                        <span class="row-sub">{{ notComputed }}</span>
+                      }
+                    </div>
+                    <button type="button" wsButton="soft" (click)="record(item)">
+                      <span i18n="@@deposit.record">Record</span>
+                    </button>
+                  </div>
+                } @else {
+                  <ws-payment-rows [payment]="item.payment" [holding]="item.holding" phone />
+                }
+              }
+            </div>
+          } @else {
+            <div class="pay-grid">
+              <div class="pay-row pay-row-due pay-head">
+                <span class="grid-head" i18n="@@instruments.colDate">Date</span>
+                <span class="grid-head" i18n="@@instruments.colObject">Subject · account</span>
+                <span class="grid-head num" i18n="@@holding.colUnitsShort">Pcs</span>
+                <span class="grid-head num" i18n="@@holding.colNetShort">Net</span>
+                <span class="grid-head pay-end" i18n="@@instruments.colActions">Actions</span>
+              </div>
+              @for (item of dues(); track item.kind + item.date + $index) {
+                @if (item.kind === 'deposit') {
+                  <div class="pay-row pay-row-due pay">
+                    <span>{{ date(item.period.to) }}</span>
+                    <span class="pay-part-name">
+                      <a class="row-title" [routerLink]="['/subjects', item.deposit.subject.id]">{{
+                        item.deposit.subject.name
+                      }}</a>
+                      <span class="row-sub">
+                        {{ depositDetails(item) }}
+                        @if (item.period.net) {
+                          ·
+                          <ws-amount
+                            [value]="item.period.gross ?? '0'"
+                            [asset]="unit(item.deposit)"
+                          />
+                          <ng-container i18n="@@deposit.minusTaxes">minus taxes</ng-container>
+                          <ws-amount [value]="taxesOf(item.period)" [asset]="unit(item.deposit)" />
+                        }
+                      </span>
+                    </span>
+                    <span></span>
+                    @if (item.period.net) {
+                      <ws-amount
+                        plus
+                        class="amt-pos num"
+                        [value]="item.period.net"
+                        [asset]="unit(item.deposit)"
+                      />
+                    } @else {
+                      <span class="row-sub num">{{ notComputed }}</span>
+                    }
+                    <span class="pay-acts">
+                      <button type="button" wsButton="soft" size="sm" (click)="record(item)">
+                        <span i18n="@@deposit.record">Record</span>
+                      </button>
+                    </span>
+                  </div>
+                } @else {
+                  <ws-payment-rows layout="due" [payment]="item.payment" [holding]="item.holding" />
+                }
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (maturities().length > 0) {
+        <section class="card" aria-labelledby="maturity-title">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 id="maturity-title" i18n="@@deposit.maturities">Maturities</h3>
+              <span class="form-note" i18n="@@deposit.maturitiesNote"
+                >Next {{ maturityDays }} days</span
+              >
+            </div>
+          </div>
+          <div class="row-line-pad">
+            @for (m of maturities(); track m.kind + m.date + $index) {
+              <div class="row-line">
+                <span class="chip chip-sm chip-date">{{ day(m.date) }}</span>
+                @if (m.kind === 'deposit') {
+                  <a class="row-main" [routerLink]="['/subjects', m.deposit.subject.id]">{{
+                    m.deposit.subject.name
+                  }}</a>
+                  <span class="row-sub">{{ maturityNote(m) }}</span>
+                  <ws-amount [value]="balanceOf(m.deposit)" [asset]="unit(m.deposit)" />
+                } @else {
+                  <a class="row-main" [routerLink]="['/subjects', m.holding.subject.id]">{{
+                    m.holding.subject.name
+                  }}</a>
+                  <span class="row-sub">{{ maturityNote(m) }}</span>
+                  @if (m.holding.nextPayment; as next) {
+                    @if (next.type === 'Redemption') {
+                      <ws-amount [value]="next.net" [asset]="faceAsset(m.holding)" />
+                    }
+                  }
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (all().length > 0) {
+        <section class="card" aria-labelledby="all-title">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 id="all-title" i18n="@@instruments.deposits">Deposits</h3>
+              <span class="form-note" i18n="@@deposit.allNote"
+                >{{ all().length }} active · by maturity</span
+              >
+            </div>
+          </div>
+          @if (phone()) {
+            <div class="list">
+              @for (d of all(); track d.subject.id) {
+                <div class="row">
+                  <div class="row-main">
+                    <a class="row-title" [routerLink]="['/subjects', d.subject.id]">{{
+                      d.subject.name
+                    }}</a>
+                    <div class="row-sub">
+                      @if (d.currentRate; as rate) {
+                        <span class="pill pill-accent">{{ percentText(rate) }}</span>
+                      } @else {
+                        <span class="pill" i18n="@@deposit.noRate">no rate</span>
+                      }
+                      <span>{{ termLine(d) }}</span>
+                    </div>
+                  </div>
+                  <div class="row-amt-stack">
+                    <ws-amount [value]="balanceOf(d)" [asset]="unit(d)" />
+                    @if (d.due.length > 0) {
+                      <span class="pill pill-accent" i18n="@@deposit.dueShort">to record</span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="report-table-wrap">
+              <table class="report-table report-table-records">
+                <thead>
+                  <tr>
+                    <th scope="col" i18n="@@deposit.colDeposit">Deposit</th>
+                    <th scope="col" class="num" i18n="@@deposit.colRate">Rate</th>
+                    <th scope="col" i18n="@@deposit.colTerm">Term</th>
+                    <th scope="col" class="num" i18n="@@deposit.colBalance">Balance</th>
+                    <th scope="col" class="num" i18n="@@deposit.colNext">Next accrual</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (d of all(); track d.subject.id) {
+                    <tr>
+                      <th scope="row">
+                        <a [routerLink]="['/subjects', d.subject.id]">{{ d.subject.name }}</a>
+                      </th>
+                      <td class="num">
+                        @if (d.currentRate; as rate) {
+                          <span class="amount">{{ percentText(rate) }}</span>
+                        } @else {
+                          <span class="amt-muted">—</span>
+                        }
+                      </td>
+                      <td>{{ termLine(d) }}</td>
+                      <td class="num"><ws-amount [value]="balanceOf(d)" [asset]="unit(d)" /></td>
+                      <td class="num">
+                        @if (d.due.length > 0) {
+                          <span class="pill pill-accent" i18n="@@deposit.dueShort">to record</span>
+                        } @else if (d.nextAccrual; as next) {
+                          <span>{{ day(next.to) }} ·</span>
+                          @if (next.net) {
+                            <ws-amount plus [value]="next.net" [asset]="unit(d)" />
+                          } @else {
+                            <span class="amt-muted" i18n="@@deposit.noRate">no rate</span>
+                          }
+                        } @else {
+                          <span class="amt-muted">—</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @if (bonds().length > 0) {
+        <section class="card" aria-labelledby="bonds-title">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 id="bonds-title" i18n="@@instruments.bonds">Bonds</h3>
+              <span class="form-note" i18n="@@instruments.bondsNote"
+                >{{ bonds().length }} active · by maturity</span
+              >
+            </div>
+          </div>
+          @if (phone()) {
+            <div class="list">
+              @for (h of bonds(); track h.subject.id) {
+                <div class="row">
+                  <div class="row-main">
+                    <a class="row-title" [routerLink]="['/subjects', h.subject.id]">{{
+                      h.subject.name
+                    }}</a>
+                    <div class="row-sub">
+                      <span class="pill pill-accent">{{ unitsText(h.units) }}</span>
+                      @if (h.bond; as bond) {
+                        <span i18n="@@instruments.until">until {{ date(bond.maturesOn) }}</span>
+                      } @else {
+                        <span i18n="@@instruments.noTerms">no terms</span>
+                      }
+                    </div>
+                  </div>
+                  <div class="row-amt-stack">
+                    @if (h.due.length > 0) {
+                      <span class="pill pill-accent" i18n="@@deposit.dueShort">to record</span>
+                    } @else if (h.nextPayment; as next) {
+                      <span class="row-sub">{{ kindText(next.type) }} {{ day(next.date) }}</span>
+                      <ws-amount plus [value]="next.net" [asset]="faceAsset(h)" />
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="report-table-wrap">
+              <table class="report-table report-table-records">
+                <thead>
+                  <tr>
+                    <th scope="col" i18n="@@instruments.colBond">Bond</th>
+                    <th scope="col" class="num" i18n="@@instruments.colUnits">Units</th>
+                    <th scope="col" class="num" i18n="@@instruments.colFace">Face value</th>
+                    <th scope="col" i18n="@@instruments.colMaturity">Maturity</th>
+                    <th scope="col" class="num" i18n="@@instruments.colNext">Next payment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (h of bonds(); track h.subject.id) {
+                    <tr>
+                      <th scope="row">
+                        <a [routerLink]="['/subjects', h.subject.id]">{{ h.subject.name }}</a>
+                      </th>
+                      <td class="num">{{ unitsText(h.units) }}</td>
+                      <td class="num">
+                        @if (h.bond; as bond) {
+                          <ws-amount [value]="bond.faceValue" [asset]="faceAsset(h)" />
+                        } @else {
+                          <span class="amt-muted">—</span>
+                        }
+                      </td>
+                      <td>
+                        @if (h.bond; as bond) {
+                          {{ date(bond.maturesOn) }}
+                        } @else {
+                          <span class="amt-muted" i18n="@@instruments.noTerms">no terms</span>
+                        }
+                      </td>
+                      <td class="num">
+                        @if (h.due.length > 0) {
+                          <span class="pill pill-accent" i18n="@@deposit.dueShort">to record</span>
+                        } @else if (h.nextPayment; as next) {
+                          <span>{{ kindText(next.type) }} {{ day(next.date) }} ·</span>
+                          <ws-amount plus [value]="next.net" [asset]="faceAsset(h)" />
+                        } @else {
+                          <span class="amt-muted">—</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
+      @if (funds().length > 0) {
+        <section class="card" aria-labelledby="funds-title">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 id="funds-title" i18n="@@instruments.funds">Funds and stocks</h3>
+              <span class="form-note" i18n="@@instruments.fundsNote"
+                >{{ funds().length }} active · due first</span
+              >
+            </div>
+          </div>
+          @if (phone()) {
+            <div class="list">
+              @for (h of funds(); track h.subject.id) {
+                <div class="row">
+                  <div class="row-main">
+                    <a class="row-title" [routerLink]="['/subjects', h.subject.id]">{{
+                      h.subject.name
+                    }}</a>
+                    <div class="row-sub">
+                      <span class="pill pill-accent">{{ unitsText(h.units) }}</span>
+                      @if (h.distributions; as d) {
+                        <span>{{ frequencyText(d.frequency) }}</span>
+                      } @else {
+                        <span i18n="@@instruments.noPayments">no payments announced</span>
+                      }
+                    </div>
+                  </div>
+                  <div class="row-amt-stack">
+                    @if (h.due.length > 0) {
+                      <span class="pill pill-accent" i18n="@@deposit.dueShort">to record</span>
+                    } @else if (h.nextPayment; as next) {
+                      <span class="row-sub"
+                        >{{ day(next.date) }}
+                        @if (next.forecast) {
+                          <ng-container i18n="@@deposit.forecast">forecast</ng-container>
+                        }
+                      </span>
+                      <ws-amount plus [value]="next.net" [asset]="payAsset(h)" />
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="report-table-wrap">
+              <table class="report-table report-table-records">
+                <thead>
+                  <tr>
+                    <th scope="col" i18n="@@instruments.colFund">Fund or stock</th>
+                    <th scope="col" class="num" i18n="@@instruments.colUnits">Units</th>
+                    <th scope="col" i18n="@@instruments.colFrequency">Frequency</th>
+                    <th scope="col" class="num" i18n="@@instruments.colLast">Last per unit</th>
+                    <th scope="col" class="num" i18n="@@instruments.colNext">Next payment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (h of funds(); track h.subject.id) {
+                    <tr>
+                      <th scope="row">
+                        <a [routerLink]="['/subjects', h.subject.id]">{{ h.subject.name }}</a>
+                      </th>
+                      <td class="num">{{ unitsText(h.units) }}</td>
+                      <td>
+                        @if (h.distributions; as d) {
+                          {{ frequencyText(d.frequency) }}
+                        } @else {
+                          <span class="amt-muted">—</span>
+                        }
+                      </td>
+                      <td class="num">
+                        @if (h.distributions; as d) {
+                          <ws-amount perUnit [value]="d.perUnit" [asset]="payAsset(h)" />
+                        } @else {
+                          <span class="amt-muted">—</span>
+                        }
+                      </td>
+                      <td class="num">
+                        @if (h.due.length > 0) {
+                          <span class="pill pill-accent" i18n="@@deposit.dueShort">to record</span>
+                        } @else if (h.nextPayment; as next) {
+                          <span>{{ day(next.date) }} ·</span>
+                          <ws-amount plus [value]="next.net" [asset]="payAsset(h)" />
+                          @if (next.forecast) {
+                            <span class="sched-status" i18n="@@deposit.forecast">forecast</span>
+                          }
+                        } @else {
+                          <span class="amt-muted">—</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+  @default {
+    <ws-skeleton-rows [count]="4" />
+  }
+}

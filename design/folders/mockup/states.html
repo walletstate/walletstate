@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Папки · Стани: завантаження, помилка, сповіщення</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 800px; box-sizing: border-box; padding: var(--sp-7); background: var(--bg); color: var(--text); font-family: var(--font-ui); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); align-items: start;">
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <div class="stat-label">Завантаження</div>
+    <div class="card" style="padding: var(--sp-2);" aria-busy="true" aria-label="Завантаження папок">
+      <div class="tree">
+        <div class="tree-item" style="--depth: 0;"><span class="skeleton" style="width: 16px; height: 16px;"></span><span class="skeleton skeleton-title" style="width: 40%;"></span></div>
+        <div class="tree-item" style="--depth: 1;"><span class="skeleton" style="width: 16px; height: 16px;"></span><span class="skeleton skeleton-title" style="width: 55%;"></span></div>
+        <div class="tree-item" style="--depth: 1;"><span class="skeleton" style="width: 16px; height: 16px;"></span><span class="skeleton skeleton-title" style="width: 35%;"></span></div>
+        <div class="tree-item" style="--depth: 0;"><span class="skeleton" style="width: 16px; height: 16px;"></span><span class="skeleton skeleton-title" style="width: 30%;"></span></div>
+        <div class="tree-item" style="--depth: 0;"><span class="skeleton" style="width: 16px; height: 16px;"></span><span class="skeleton skeleton-title" style="width: 45%;"></span></div>
+      </div>
+    </div>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <div class="stat-label">Помилка</div>
+    <div class="card error-state">
+      <h3>Не вдалося завантажити папки</h3>
+      <p>Щось пішло не так. Спробуйте ще раз.</p>
+      <button class="btn btn-ghost">Спробувати ще раз</button>
+      <p class="request-id" style="margin-top: var(--sp-4);">Запит 7d03d0f9-8915</p>
+    </div>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <div class="stat-label">Сповіщення</div>
+    <div class="toast toast-ok" role="status"><svg class="toast-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg><div class="toast-body"><b>Папку створено</b><span>«Monobank» у «Банки»</span></div></div>
+    <div class="toast toast-ok" role="status"><svg class="toast-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg><div class="toast-body"><b>Папку видалено</b><span>«Готівка»</span></div></div>
+    <div class="toast toast-err" role="alert"><svg class="toast-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><div class="toast-body"><b>Не вдалося перемістити</b><span>Папки можна вкладати не глибше 5 рівнів.</span></div></div>
+    <div class="toast toast-err" role="alert"><svg class="toast-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><div class="toast-body"><b>Папки вже змінились</b><span>Хтось інший змінив папки цього гаманця. Ми оновили дерево — спробуйте ще раз.</span></div></div>
+    <div class="toast toast-err" role="alert"><svg class="toast-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg><div class="toast-body"><b>Забагато папок</b><span>У гаманці може бути до 500 папок рахунків.</span></div></div>
+  </section>
+</div>
+</body>
+</html>

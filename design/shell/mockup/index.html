@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каркас — погоджений макет</title>
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../components/_ref.css">
+<style>
+  .frames { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: 0 var(--sp-7) var(--sp-9); align-items: flex-start; }
+  figure { margin: 0; } figcaption { font-size: 12.5px; color: var(--text-2); margin-bottom: var(--sp-2); }
+  iframe { border: 1px solid var(--border-hi); border-radius: var(--r-md); background: var(--bg); }
+</style>
+</head>
+<body class="ref">
+<header class="ref-head"><a href="../README.md">← Каркас</a><h1>Каркас — погоджений макет</h1>
+<p>Знімок Design-артефакту, погодженого 26.11.2026. Кожна артборда у фреймі своєї ширини, щоб спрацювали брейкпоінти.</p></header>
+<main class="frames">
+    <figure><figcaption>Широкий · світла · перемикач гаманців</figcaption><iframe src="wide-light.html" width="1280" height="800" title="Широкий · світла · перемикач гаманців"></iframe></figure>
+    <figure><figcaption>Широкий · темна · меню користувача</figcaption><iframe src="wide-dark.html" width="1280" height="800" title="Широкий · темна · меню користувача"></iframe></figure>
+    <figure><figcaption>Планшет · смуга іконок</figcaption><iframe src="tablet.html" width="900" height="700" title="Планшет · смуга іконок"></iframe></figure>
+    <figure><figcaption>Телефон · світла</figcaption><iframe src="phone-light.html" width="390" height="844" title="Телефон · світла"></iframe></figure>
+    <figure><figcaption>Телефон · темна · перемикач гаманців</figcaption><iframe src="phone-dark.html" width="390" height="844" title="Телефон · темна · перемикач гаманців"></iframe></figure>
+    <figure><figcaption>Телефон · меню користувача з рештою розділів</figcaption><iframe src="phone-menu.html" width="390" height="844" title="Телефон · меню користувача з рештою розділів"></iframe></figure>
+</main>
+</body>
+</html>

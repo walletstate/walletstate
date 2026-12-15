@@ -1,0 +1,244 @@
+<div class="card">
+  @if (firstPrice()) {
+    <div class="card-head">
+      <h3 i18n="@@price.heading">Prices</h3>
+      <span class="topbar-spacer"></span>
+    </div>
+    <div class="empty">
+      <div class="empty-mark"><ws-icon name="coin" [size]="22" /></div>
+      <h3 i18n="@@price.emptyHeading">No price yet</h3>
+      <p i18n="@@price.emptyText">
+        Until the asset has a price, it is left out of net worth: on “Accounts” it stands apart as
+        “not counted”. Own assets have no market prices, so add your own.
+      </p>
+      @if (canAdd()) {
+        <button type="button" wsButton="primary" (click)="add()">
+          <ws-icon name="plus" [size]="16" [stroke]="2" />
+          <span i18n="@@price.add.long">Add price</span>
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="card-head card-head-actions">
+      <div class="card-head-main">
+        <h3 i18n="@@price.heading">Prices</h3>
+        @if (market()) {
+          <span class="stat-label" i18n="@@price.marketNote">Shared by all wallets.</span>
+        } @else {
+          <span class="stat-label" i18n="@@price.note.wallet">
+            Newest first. A conversion takes the latest price on the date it needs.
+          </span>
+        }
+      </div>
+      <span class="topbar-spacer"></span>
+      @if (canAdd()) {
+        <button type="button" wsButton="soft" size="sm" (click)="add()">
+          <ws-icon name="plus" [size]="14" [stroke]="2" />
+          <span i18n="@@price.add.long">Add price</span>
+        </button>
+      }
+    </div>
+    @if (filters().length > 0) {
+      <div
+        class="card-pad pill-group"
+        role="group"
+        i18n-aria-label="@@price.filter"
+        aria-label="Other asset"
+      >
+        <button
+          type="button"
+          class="pill pill-filter"
+          [attr.aria-pressed]="store.counter() === null"
+          (click)="store.filter(null)"
+          i18n="@@price.filterAll"
+        >
+          All
+        </button>
+        @for (f of filters(); track f.id) {
+          <button
+            type="button"
+            class="pill pill-filter"
+            [attr.aria-pressed]="store.counter() === f.id"
+            (click)="store.filter(f.id)"
+          >
+            {{ f.ticker }}
+          </button>
+        }
+      </div>
+    }
+    @switch (store.status()) {
+      @case ('failed') {
+        @if (store.failure(); as failure) {
+          <ws-error-state
+            i18n-heading="@@price.loadFailed"
+            heading="Could not load the prices"
+            [failure]="failure"
+            (retry)="store.load()"
+          />
+        }
+      }
+      @case ('ready') {
+        @if (nothing()) {
+          <p class="form-note report-empty">
+            @if (store.counter() !== null) {
+              <span i18n="@@price.noneForPair">There are no prices for this pair.</span>
+            } @else if (market()) {
+              <span i18n="@@price.noneMarket">There are no market prices yet.</span>
+            } @else {
+              <span i18n="@@price.none">There are no prices for this asset yet.</span>
+            }
+          </p>
+        } @else if (phone()) {
+          <div class="list">
+            @for (row of rows(); track row.key) {
+              @if (row.editable) {
+                <button
+                  type="button"
+                  class="row row-button clickable"
+                  [attr.aria-label]="row.actions"
+                  [cdkMenuTriggerFor]="menu"
+                  [cdkMenuTriggerData]="{ $implicit: row }"
+                >
+                  <div class="row-main">
+                    <div class="row-title amount">{{ row.text }}</div>
+                    <div class="row-sub">
+                      {{ row.when }} · {{ row.other }}
+                      <ng-container i18n="@@price.tapHint"> · tap to change or delete</ng-container>
+                    </div>
+                  </div>
+                  <div class="row-amt">
+                    @if (!market()) {
+                      <span class="pill pill-pos">{{ sourceLabel(row.source) }}</span>
+                    }
+                  </div>
+                </button>
+              } @else if (row.entry) {
+                <a class="row row-link clickable" [routerLink]="['/entries', row.entry]">
+                  <div class="row-main">
+                    <div class="row-title amount">{{ row.text }}</div>
+                    <div class="row-sub">{{ row.when }} · {{ row.other }}</div>
+                  </div>
+                  <div class="row-amt">
+                    <span class="pill pill-accent">{{ sourceLabel(row.source) }} ›</span>
+                  </div>
+                </a>
+              } @else {
+                <div class="row">
+                  <div class="row-main">
+                    <div class="row-title amount">{{ row.text }}</div>
+                    <div class="row-sub">{{ row.when }} · {{ row.other }}</div>
+                  </div>
+                  <div class="row-amt">
+                    <span class="pill">{{ sourceLabel(row.source) }}</span>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        } @else {
+          <div class="report-table-wrap">
+            <table class="report-table report-table-records">
+              <thead>
+                <tr>
+                  <th scope="col" i18n="@@price.col.date">Date</th>
+                  <th scope="col" i18n="@@price.col.asset">Asset</th>
+                  <th scope="col" class="num" i18n="@@price.col.price">Price</th>
+                  @if (!market()) {
+                    <th scope="col" i18n="@@price.col.source">Source</th>
+                  }
+                  <th scope="col" class="num">
+                    <span class="visually-hidden" i18n="@@price.col.actions">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of rows(); track row.key) {
+                  <tr>
+                    <th scope="row">{{ row.when }}</th>
+                    <td class="mono">{{ row.other }}</td>
+                    <td class="num">
+                      <span class="amount">{{ row.text }}</span>
+                    </td>
+                    @if (!market()) {
+                      <td>
+                        @switch (row.source) {
+                          @case ('Market') {
+                            <span class="pill">{{ sourceLabel(row.source) }}</span>
+                          }
+                          @case ('Manual') {
+                            <span class="pill pill-pos">{{ sourceLabel(row.source) }}</span>
+                          }
+                          @default {
+                            @if (row.entry) {
+                              <a
+                                class="pill pill-accent pill-link"
+                                [routerLink]="['/entries', row.entry]"
+                                >{{ sourceLabel(row.source) }} ›</a
+                              >
+                            } @else {
+                              <span class="pill pill-accent">{{ sourceLabel(row.source) }}</span>
+                            }
+                          }
+                        }
+                      </td>
+                    }
+                    <td class="num">
+                      @if (row.editable) {
+                        <button
+                          type="button"
+                          wsIconButton
+                          [label]="row.actions"
+                          aria-haspopup="menu"
+                          [cdkMenuTriggerFor]="menu"
+                          [cdkMenuTriggerData]="{ $implicit: row }"
+                        >
+                          <ws-icon name="more" [size]="16" />
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (store.next()) {
+          <div class="card-pad list-more">
+            <button
+              type="button"
+              wsButton="ghost"
+              size="sm"
+              [disabled]="store.loadingMore()"
+              (click)="more()"
+              i18n="@@price.more"
+            >
+              Show more
+            </button>
+          </div>
+        }
+      }
+      @default {
+        <ws-skeleton-rows [count]="3" />
+      }
+    }
+  }
+</div>
+
+<ng-template #menu let-row>
+  <div class="menu" cdkMenu [attr.aria-label]="row.actions">
+    <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="edit(row)">
+      <ws-icon name="edit" [size]="16" />
+      <span i18n="@@price.edit">Edit</span>
+    </button>
+    <div class="menu-sep"></div>
+    <button
+      type="button"
+      class="menu-item danger"
+      cdkMenuItem
+      (cdkMenuItemTriggered)="confirmDelete(row)"
+    >
+      <ws-icon name="trash" [size]="16" />
+      <span i18n="@@price.delete">Delete</span>
+    </button>
+  </div>
+</ng-template>

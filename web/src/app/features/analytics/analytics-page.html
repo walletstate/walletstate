@@ -1,0 +1,369 @@
+<div #page class="page page-list">
+  <div [class.has-filter-column]="column()">
+    @if (column()) {
+      <ws-ledger-filter
+        [filter]="screen.panel()"
+        [quietPeriod]="screen.quietPeriod()"
+        [trees]="screen.trees()"
+        [tagKinds]="screen.tagKinds"
+        (filterChange)="screen.set($event)"
+      />
+    }
+    <div class="list-area">
+      @if (showFilters()) {
+        <div class="totals-bar">
+          @if (!column()) {
+            <ws-filters-button [count]="screen.count()" (pressed)="screen.openSheet()" />
+          }
+          @if (totals()) {
+            <p class="totals-dates">
+              <b>{{ periodText() }}</b>
+              @if (comparedOn()) {
+                &ngsp;<span i18n="@@analytics.comparedWith"
+                  >compared with {{ comparedText() }}</span
+                >
+              }
+            </p>
+          }
+          <div class="totals-compare">
+            <label>
+              <span i18n="@@analytics.compareWith">Compare with</span>
+              <select wsSelect (change)="pickMode($any($event.target).value)">
+                <option
+                  value="previous"
+                  [selected]="mode() === 'previous'"
+                  i18n="@@analytics.previous"
+                >
+                  Previous period
+                </option>
+                <option value="dates" [selected]="mode() === 'dates'" i18n="@@analytics.ownDates">
+                  Custom dates
+                </option>
+                <option value="none" [selected]="mode() === 'none'" i18n="@@analytics.noComparison">
+                  No comparison
+                </option>
+              </select>
+            </label>
+            @if (mode() === 'dates') {
+              <input
+                wsInput
+                type="date"
+                i18n-aria-label="@@analytics.compareFrom"
+                aria-label="Compare from date"
+                [wsInvalid]="outOfOrder()"
+                [value]="draft().from"
+                (change)="setDate('from', $any($event.target).value)"
+              />
+              <span aria-hidden="true">–</span>
+              <input
+                wsInput
+                type="date"
+                i18n-aria-label="@@analytics.compareTo"
+                aria-label="Compare to date"
+                [wsInvalid]="outOfOrder()"
+                [value]="draft().to"
+                (change)="setDate('to', $any($event.target).value)"
+              />
+            }
+          </div>
+        </div>
+        @if (outOfOrder()) {
+          <span class="field-error" role="alert" i18n="@@analytics.compareOrder"
+            >The start is after the end</span
+          >
+        }
+        <ws-active-filters
+          [filters]="chips()"
+          (remove)="screen.route.remove($event)"
+          (resetAll)="screen.reset()"
+        />
+        @if (noPrevious()) {
+          <p class="form-note" i18n="@@analytics.noPrevious">
+            A period without a start or an end has no previous one. To compare, choose “Custom
+            dates”.
+          </p>
+        }
+      }
+      @switch (status()) {
+        @case ('failed') {
+          @if (failure(); as failure) {
+            <ws-error-state
+              i18n-heading="@@analytics.loadFailed"
+              heading="Could not load the totals"
+              [failure]="failure"
+              (retry)="reload()"
+            />
+          }
+        }
+        @case ('ready') {
+          @if (empty()) {
+            <ws-empty
+              icon="analytics"
+              i18n-heading="@@analytics.empty"
+              heading="No income or expenses for these filters"
+              i18n-text="@@analytics.emptyText"
+              text="Change the period or remove some of the filters."
+            >
+              @if (screen.isOn()) {
+                <button
+                  type="button"
+                  wsButton="soft"
+                  (click)="screen.reset()"
+                  i18n="@@ledgerFilter.resetFilters"
+                >
+                  Reset filters
+                </button>
+              }
+            </ws-empty>
+          } @else {
+            <section class="card totals-card" aria-labelledby="analytics-summary">
+              <h2 id="analytics-summary" i18n="@@analytics.summary">Summary</h2>
+              <table
+                class="totals-table totals-summary"
+                [class.is-compared]="comparedOn()"
+                role="table"
+              >
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader" i18n="@@analytics.currency">Currency</th>
+                    <th scope="col" role="columnheader" class="num">
+                      <span i18n="@@analytics.income">Income</span>
+                    </th>
+                    <th scope="col" role="columnheader" class="num">
+                      <span i18n="@@analytics.expenses">Expenses</span>
+                    </th>
+                    <th scope="col" role="columnheader" class="num">
+                      <span i18n="@@analytics.result">Result</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody role="rowgroup">
+                  @for (row of summary(); track row.asset) {
+                    <tr role="row">
+                      <th scope="row" role="rowheader" class="mono">{{ row.ticker }}</th>
+                      <td class="num" role="cell">
+                        <span class="totals-label" i18n="@@analytics.income">Income</span>
+                        <div class="totals-figure">
+                          <ws-amount [value]="row.income.amount" [asset]="row.unit" />
+                          @if (row.income.was !== null) {
+                            <span class="totals-was"
+                              ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
+                                [value]="row.income.was"
+                                [asset]="row.unit"
+                            /></span>
+                          }
+                        </div>
+                      </td>
+                      <td class="num" role="cell">
+                        <span class="totals-label" i18n="@@analytics.expenses">Expenses</span>
+                        <div class="totals-figure">
+                          <ws-amount [value]="row.expenses.amount" [asset]="row.unit" />
+                          @if (row.expenses.was !== null) {
+                            <span class="totals-was"
+                              ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
+                                [value]="row.expenses.was"
+                                [asset]="row.unit"
+                            /></span>
+                          }
+                        </div>
+                      </td>
+                      <td class="num is-result" role="cell">
+                        <span class="totals-label" i18n="@@analytics.result">Result</span>
+                        <div class="totals-figure">
+                          <ws-amount
+                            plus
+                            [class.amt-pos]="row.result.positive"
+                            [class.amt-neg]="row.result.negative"
+                            [value]="row.result.amount"
+                            [asset]="row.unit"
+                          />
+                          @if (row.result.was !== null) {
+                            <span class="totals-was"
+                              ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
+                                plus
+                                [value]="row.result.was"
+                                [asset]="row.unit"
+                            /></span>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </section>
+
+            @for (side of visible(); track side.title; let n = $index) {
+              <section class="card totals-card" [attr.aria-labelledby]="'analytics-side-' + n">
+                <h2 [id]="'analytics-side-' + n">{{ side.title }}</h2>
+                <table class="totals-table" [class.is-compared]="comparedOn()" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th scope="col" role="columnheader" i18n="@@analytics.category">Category</th>
+                      <th scope="col" role="columnheader" class="num">{{ periodHeading() }}</th>
+                      @if (comparedOn()) {
+                        <th scope="col" role="columnheader" class="num totals-before">
+                          {{ comparedHeading() }}
+                        </th>
+                        <th
+                          scope="col"
+                          role="columnheader"
+                          class="num totals-diff"
+                          i18n="@@analytics.difference"
+                        >
+                          Difference
+                        </th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    @for (row of side.rows; track row.id) {
+                      <tr role="row" [class.is-folder]="row.folder">
+                        <th scope="row" role="rowheader">
+                          <div class="totals-name" [style.--depth]="row.depth">
+                            @if (row.folder) {
+                              <button
+                                type="button"
+                                class="totals-caret"
+                                [attr.aria-expanded]="!isCollapsed(row.id)"
+                                [attr.aria-label]="caretLabel(row)"
+                                (click)="toggle(row.id)"
+                              >
+                                <ws-icon name="caret" [size]="14" />
+                              </button>
+                            } @else {
+                              <span class="totals-caret"></span>
+                            }
+                            <span class="totals-icon" [class.is-folder]="row.folder">
+                              @if (row.folder) {
+                                <ws-icon name="folder" [size]="15" />
+                              } @else {
+                                <ws-entity-icon [iconId]="row.icon">
+                                  <ws-icon [name]="side.icon" [size]="15" />
+                                </ws-entity-icon>
+                              }
+                            </span>
+                            <span>{{ row.label }}</span>
+                            @if (row.retired) {
+                              <ws-pill i18n="@@analytics.archived">archived</ws-pill>
+                            }
+                          </div>
+                        </th>
+                        <td class="num" role="cell">
+                          <ng-container
+                            [ngTemplateOutlet]="sums"
+                            [ngTemplateOutletContext]="{ cells: row.cells }"
+                          />
+                        </td>
+                        @if (comparedOn()) {
+                          <td class="num totals-before" role="cell">
+                            <ng-container
+                              [ngTemplateOutlet]="wasSums"
+                              [ngTemplateOutletContext]="{ cells: row.cells }"
+                            />
+                          </td>
+                          <td class="num totals-diff" role="cell">
+                            <ng-container
+                              [ngTemplateOutlet]="changes"
+                              [ngTemplateOutletContext]="{ cells: row.cells }"
+                            />
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot role="rowgroup">
+                    <tr role="row">
+                      <th scope="row" role="rowheader" i18n="@@analytics.total">Total</th>
+                      <td class="num" role="cell">
+                        <ng-container
+                          [ngTemplateOutlet]="sums"
+                          [ngTemplateOutletContext]="{ cells: side.total }"
+                        />
+                      </td>
+                      @if (comparedOn()) {
+                        <td class="num totals-before" role="cell">
+                          <ng-container
+                            [ngTemplateOutlet]="wasSums"
+                            [ngTemplateOutletContext]="{ cells: side.total }"
+                          />
+                        </td>
+                        <td class="num totals-diff" role="cell">
+                          <ng-container
+                            [ngTemplateOutlet]="changes"
+                            [ngTemplateOutletContext]="{ cells: side.total }"
+                          />
+                        </td>
+                      }
+                    </tr>
+                  </tfoot>
+                </table>
+              </section>
+            }
+          }
+        }
+        @default {
+          <ws-skeleton-rows [count]="4" />
+        }
+      }
+    </div>
+  </div>
+</div>
+
+<ng-template #money let-cell="cell" let-was="was">
+  @let amount = was ? cell.was : cell.amount;
+  @let link = was ? cell.wasLink : cell.link;
+  @if (link) {
+    <a
+      class="totals-sum"
+      routerLink="/entries"
+      [queryParams]="link"
+      [attr.aria-label]="was ? cell.wasLinkName : cell.linkName"
+      ><ws-amount [value]="amount" [asset]="cell.unit" [exact]="false"
+    /></a>
+  } @else {
+    <ws-amount
+      [class.amt-muted]="was ? cell.wasZero : cell.zero"
+      [value]="amount"
+      [asset]="cell.unit"
+    />
+  }
+</ng-template>
+
+<ng-template #sums let-cells="cells">
+  <div class="totals-lines">
+    @for (cell of cells; track cell.asset) {
+      <span
+        ><ng-container [ngTemplateOutlet]="money" [ngTemplateOutletContext]="{ cell, was: false }"
+      /></span>
+      @if (comparedOn()) {
+        <span class="totals-note"
+          ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
+            [value]="cell.was"
+            [asset]="cell.unit"
+            [exact]="false"
+          />
+          · {{ cell.change }}</span
+        >
+      }
+    }
+  </div>
+</ng-template>
+
+<ng-template #wasSums let-cells="cells">
+  <div class="totals-lines">
+    @for (cell of cells; track cell.asset) {
+      <span
+        ><ng-container [ngTemplateOutlet]="money" [ngTemplateOutletContext]="{ cell, was: true }"
+      /></span>
+    }
+  </div>
+</ng-template>
+
+<ng-template #changes let-cells="cells">
+  <div class="totals-lines">
+    @for (cell of cells; track cell.asset) {
+      <span>{{ cell.change }}</span>
+    }
+  </div>
+</ng-template>

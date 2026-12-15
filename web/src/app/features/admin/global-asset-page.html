@@ -1,0 +1,91 @@
+<div class="page page-detail">
+  @if (asset(); as a) {
+    <aside class="detail-aside">
+      <div class="card">
+        <div class="card-head card-head-actions">
+          <ws-entity-icon global [iconId]="a.icon" size="lg" round>
+            <ws-chip asset [tone]="chip(a).tone">{{ chip(a).text }}</ws-chip>
+          </ws-entity-icon>
+          <div class="card-head-main">
+            <b>{{ a.name }}</b>
+            <span class="mono">{{ a.ticker }}</span>
+          </div>
+          <ws-pill>{{ typeLabel(a.type) }}</ws-pill>
+          @if (!a.isActive) {
+            <ws-pill i18n="@@asset.archived">Archived</ws-pill>
+          }
+          <span class="topbar-spacer"></span>
+          <button type="button" wsButton="ghost" size="sm" (click)="edit(a)">
+            <span i18n="@@asset.edit">Edit</span>
+          </button>
+        </div>
+        <div class="card-pad detail-grid">
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@asset.symbolLabel">Symbol</span>
+            @if (a.symbol) {
+              <span>{{ a.symbol }}</span>
+            } @else {
+              <span class="detail-muted" i18n="@@asset.notSet">not set</span>
+            }
+          </div>
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@asset.scaleLabel">Precision</span>
+            @if (a.scale !== null && a.scale !== undefined) {
+              <span i18n="@@asset.scaleValue">{a.scale, plural,
+                =0 {no decimal places}
+                one {{{ a.scale }} decimal place}
+                other {{{ a.scale }} decimal places}
+              }</span>
+            } @else {
+              <span class="detail-muted" i18n="@@asset.notSet">not set</span>
+            }
+          </div>
+          <div class="detail-item detail-wide">
+            <span class="stat-label" i18n="@@asset.identifiersLabel">Identifiers</span>
+            @let ids = identifiers(a);
+            @if (ids.length > 0) {
+              <div class="tag-list">
+                @for (id of ids; track id.key) {
+                  <span class="tag">
+                    <b>{{ id.key }}</b>={{ id.value }}
+                  </span>
+                }
+              </div>
+            } @else {
+              <span class="detail-muted" i18n="@@asset.notSet">not set</span>
+            }
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div class="detail-main">
+      @if (a.type === 'Bond') {
+        <ws-bond-terms-card [asset]="a" scope="admin" [editable]="true" />
+      }
+      @if (a.type === 'Fund' || a.type === 'Stock') {
+        <ws-distributions-card [asset]="a" scope="admin" [editable]="true" />
+      }
+      <ws-price-card [asset]="a" scope="market" [candidates]="others()" />
+      <p class="page-note" i18n="@@admin.marketNote">
+        Price jobs load market prices every day (Administration → Prices from sources); an
+        administrator can add or correct one here. Members see them on the asset page marked
+        “market”.
+      </p>
+      <div>
+        <a wsButton="ghost" size="sm" routerLink="/admin/assets">
+          <ws-icon name="back" [size]="16" />
+          <span i18n="@@admin.backToAssets">Global assets</span>
+        </a>
+      </div>
+    </div>
+  } @else if (failure(); as f) {
+    <ws-error-state
+      i18n-heading="@@asset.loadFailed"
+      heading="Could not load the asset"
+      [failure]="f"
+      (retry)="load()"
+    />
+  } @else {
+    <ws-skeleton-rows [count]="3" />
+  }
+</div>

@@ -1,0 +1,381 @@
+<div class="page page-detail">
+  @if (lookupFailure(); as failure) {
+    <ws-error-state
+      i18n-heading="@@subject.loadFailed"
+      heading="Could not load the subject"
+      [failure]="failure"
+      (retry)="retry()"
+    />
+  } @else if (!ready()) {
+    <ws-skeleton-rows [count]="4" />
+  } @else if (subject(); as s) {
+    <aside class="detail-aside">
+      <section class="card card-pad page-stack">
+        <div class="toolbar">
+          <ws-entity-icon [iconId]="s.icon" size="lg" />
+          <span class="form-note toolbar-spacer">{{ about() }}</span>
+          @if (!s.isActive) {
+            <span class="pill" i18n="@@subject.archivedPill">Archived</span>
+          }
+        </div>
+        <div class="toolbar">
+          <button type="button" wsButton="ghost" (click)="edit(s)">
+            <ws-icon name="edit" [size]="16" />
+            <span i18n="@@subject.edit">Edit</span>
+          </button>
+          @if (payable(s)) {
+            <button type="button" wsButton="soft" (click)="openPayout(s)">
+              <ws-icon name="edit" [size]="16" />
+              <span i18n="@@holding.settingsButton">Payout settings</span>
+            </button>
+          } @else if (s.link?.type !== 'Asset') {
+            <button type="button" wsButton="soft" (click)="openTerms(s)">
+              <ws-icon name="edit" [size]="16" />
+              <span i18n="@@deposit.termsButton">Deposit terms</span>
+            </button>
+          }
+        </div>
+        @if (s.tags.length > 0) {
+          <div class="tag-list">
+            @for (t of s.tags; track t.key) {
+              <ws-tag
+                link
+                [name]="t.key"
+                [value]="t.value"
+                [label]="tagLabel(t)"
+                (apply)="applyTag(t)"
+              />
+            }
+          </div>
+        }
+      </section>
+      @if (!reportFailure() && rows()?.length) {
+        @for (sum of summaries(); track sum.asset) {
+          <div class="card card-pad page-stack">
+            <div class="toolbar">
+              <ws-chip asset size="sm">{{
+                asset(sum.asset).symbol ?? asset(sum.asset).ticker
+              }}</ws-chip>
+              <span class="row-title">{{ ticker(sum.asset) }}</span>
+            </div>
+            <div class="report-stats">
+              <div class="report-stat">
+                <span class="stat-label" i18n="@@subject.income">Income</span>
+                <ws-amount
+                  class="stat-value report-figure"
+                  [class.amt-pos]="tone(sum.income) === 'pos'"
+                  [value]="sum.income"
+                  [asset]="asset(sum.asset)"
+                />
+              </div>
+              <div class="report-stat">
+                <span class="stat-label" i18n="@@subject.expenses">Expenses</span>
+                <ws-amount
+                  class="stat-value report-figure"
+                  [value]="sum.expenses"
+                  [asset]="asset(sum.asset)"
+                />
+              </div>
+              <div class="report-stat report-stat-result">
+                <span class="stat-label" i18n="@@subject.result">Result</span>
+                <ws-amount
+                  plus
+                  class="stat-value report-figure"
+                  [class.amt-pos]="tone(sum.result) === 'pos'"
+                  [value]="sum.result"
+                  [asset]="asset(sum.asset)"
+                />
+              </div>
+            </div>
+          </div>
+        }
+      }
+    </aside>
+    <div class="detail-main">
+      @if (s.kind === 'Deposit') {
+        <ws-deposit-section [subject]="s" [phone]="phone()" />
+      } @else if (s.kind === 'Bond' || s.kind === 'Fund' || s.kind === 'Stock') {
+        <ws-holding-section [subject]="s" [phone]="phone()" />
+      }
+      <div class="toolbar">
+        <ws-segmented
+          i18n-label="@@subject.period"
+          label="Period"
+          [options]="modes"
+          [(value)]="mode"
+        />
+        @if (mode() === 'year') {
+          <select
+            wsSelect
+            i18n-aria-label="@@subject.chooseYear"
+            aria-label="Year"
+            [value]="year()"
+            (change)="setYear($any($event.target).value)"
+          >
+            @for (y of years; track y) {
+              <option [value]="y" [selected]="y === year()">{{ y }}</option>
+            }
+          </select>
+        }
+        <span class="form-note">{{ rangeText() }}</span>
+      </div>
+
+      @if (reportFailure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@subject.reportFailed"
+          heading="Could not load the report"
+          [failure]="failure"
+          (retry)="retry()"
+        />
+      } @else if (rows() === null) {
+        <ws-skeleton-rows [count]="3" />
+      } @else if (rows()?.length === 0) {
+        <ws-empty
+          icon="target"
+          i18n-heading="@@subject.reportEmpty"
+          heading="Nothing in this period"
+          i18n-text="@@subject.reportEmptyText"
+          text="Postings with this subject appear here. Choose the subject in the entry form."
+        />
+      } @else {
+        @for (t of tables(); track t.asset) {
+          <div class="card">
+            <div class="card-head">
+              <div class="card-head-main">
+                <h2>{{ tableHeading() }}</h2>
+                <span class="form-note" i18n="@@subject.tableNote"
+                  >Income and expenses by category, {{ ticker(t.asset) }}</span
+                >
+              </div>
+            </div>
+            @if (phone()) {
+              <div class="list">
+                @for (p of t.periods; track p.period) {
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="row-title">{{ label(p.period) }}</div>
+                      <div class="row-sub">
+                        @for (c of cellsOf(t, p); track c.account) {
+                          <span
+                            >{{ accountName(c.account) }}&nbsp;<ws-amount
+                              [value]="c.value"
+                              [asset]="asset(t.asset)"
+                          /></span>
+                        }
+                      </div>
+                    </div>
+                    <div class="row-amt">
+                      <ws-amount
+                        plus
+                        [class.amt-pos]="tone(p.result) === 'pos'"
+                        [value]="p.result"
+                        [asset]="asset(t.asset)"
+                      />
+                    </div>
+                  </div>
+                }
+                <div class="row">
+                  <div class="row-main">
+                    <div class="row-title" i18n="@@subject.total">Total</div>
+                  </div>
+                  <div class="row-amt">
+                    <ws-amount
+                      plus
+                      [class.amt-pos]="tone(t.total.result) === 'pos'"
+                      [value]="t.total.result"
+                      [asset]="asset(t.asset)"
+                    />
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <div class="report-table-wrap">
+                <table class="report-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ periodHeading() }}</th>
+                      @for (c of t.income; track c) {
+                        <th scope="col">{{ accountName(c) }}</th>
+                      }
+                      @for (c of t.expense; track c) {
+                        <th scope="col">{{ accountName(c) }}</th>
+                      }
+                      <th scope="col" i18n="@@subject.result">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of t.periods; track p.period) {
+                      <tr>
+                        <th scope="row">{{ label(p.period) }}</th>
+                        @for (c of t.income; track c) {
+                          <td>
+                            @if (p.cells.get(c); as v) {
+                              <ws-amount class="amt-pos" [value]="v" [asset]="asset(t.asset)" />
+                            } @else {
+                              <span class="amt-muted">—</span>
+                            }
+                          </td>
+                        }
+                        @for (c of t.expense; track c) {
+                          <td>
+                            @if (p.cells.get(c); as v) {
+                              <ws-amount [value]="v" [asset]="asset(t.asset)" />
+                            } @else {
+                              <span class="amt-muted">—</span>
+                            }
+                          </td>
+                        }
+                        <td>
+                          <ws-amount
+                            plus
+                            [class.amt-pos]="tone(p.result) === 'pos'"
+                            [value]="p.result"
+                            [asset]="asset(t.asset)"
+                          />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row" i18n="@@subject.total">Total</th>
+                      @for (c of t.income; track c) {
+                        <td>
+                          <ws-amount
+                            class="amt-pos"
+                            [value]="t.total.cells.get(c) ?? '0'"
+                            [asset]="asset(t.asset)"
+                          />
+                        </td>
+                      }
+                      @for (c of t.expense; track c) {
+                        <td>
+                          <ws-amount
+                            [value]="t.total.cells.get(c) ?? '0'"
+                            [asset]="asset(t.asset)"
+                          />
+                        </td>
+                      }
+                      <td>
+                        <ws-amount
+                          plus
+                          [class.amt-pos]="tone(t.total.result) === 'pos'"
+                          [value]="t.total.result"
+                          [asset]="asset(t.asset)"
+                        />
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h2 i18n="@@subject.movements">Movements on accounts</h2>
+              <span class="form-note" i18n="@@subject.movementsNote"
+                >What was put into the subject and taken out of it, apart from categories. Not part
+                of the result; every asset on its own.</span
+              >
+            </div>
+          </div>
+          @if (moves(); as m) {
+            @if (phone()) {
+              <div class="list">
+                @for (p of m.periods; track p.period) {
+                  <div class="row">
+                    <div class="row-main">
+                      <div class="row-title">{{ label(p.period) }}</div>
+                      <div class="row-sub">
+                        @for (c of m.columns; track c.key) {
+                          @if (p.cells.get(c.key); as v) {
+                            <span
+                              >{{ columnName(c) }}&nbsp;<ws-amount
+                                plus
+                                [value]="v"
+                                [asset]="asset(c.asset)"
+                            /></span>
+                          }
+                        }
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="report-table-wrap">
+                <table class="report-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ periodHeading() }}</th>
+                      @for (c of m.columns; track c.key) {
+                        <th scope="col">{{ columnName(c) }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of m.periods; track p.period) {
+                      <tr>
+                        <th scope="row">{{ label(p.period) }}</th>
+                        @for (c of m.columns; track c.key) {
+                          <td>
+                            @if (p.cells.get(c.key); as v) {
+                              <ws-amount
+                                plus
+                                [class.amt-pos]="tone(v) === 'pos'"
+                                [value]="v"
+                                [asset]="asset(c.asset)"
+                              />
+                            } @else {
+                              <span class="amt-muted">—</span>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row" i18n="@@subject.total">Total</th>
+                      @for (c of m.columns; track c.key) {
+                        <td>
+                          <ws-amount
+                            plus
+                            [class.amt-pos]="tone(m.total.cells.get(c.key) ?? '0') === 'pos'"
+                            [value]="m.total.cells.get(c.key) ?? '0'"
+                            [asset]="asset(c.asset)"
+                          />
+                        </td>
+                      }
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            }
+          } @else {
+            <p class="form-note report-empty" i18n="@@subject.movementsEmpty">
+              In this period the subject had only income and expenses.
+            </p>
+          }
+        </div>
+        <p class="page-note" i18n="@@subject.note">
+          Amounts are not converted into one currency, and no yield is counted until the wallet has
+          prices.
+        </p>
+      }
+    </div>
+  } @else {
+    <ws-empty
+      icon="target"
+      i18n-heading="@@subject.notFound"
+      heading="Subject not found"
+      i18n-text="@@subject.notFoundText"
+      text="It may belong to another wallet or have been removed."
+    >
+      <a wsButton="soft" routerLink="/subjects" i18n="@@subject.toSubjects">To subjects</a>
+    </ws-empty>
+  }
+</div>

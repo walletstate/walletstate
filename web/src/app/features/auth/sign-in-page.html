@@ -1,0 +1,51 @@
+<ws-brand />
+<form class="card auth-card" (submit)="signIn($event)" novalidate>
+  <div>
+    <h1 i18n="@@signIn.heading">Sign in</h1>
+    <p class="auth-lead" i18n="@@signIn.lead">Personal finance and investment tracking.</p>
+  </div>
+  <ws-field i18n-label="@@signIn.username" label="Username" for="username" [field]="form.username">
+    <input
+      wsInput
+      id="username"
+      autocomplete="username"
+      [formField]="form.username"
+      [wsInvalid]="form.username().touched() && form.username().invalid()"
+    />
+  </ws-field>
+  <ws-field i18n-label="@@signIn.password" label="Password" for="password" [field]="form.password">
+    <input
+      wsInput
+      id="password"
+      type="password"
+      autocomplete="current-password"
+      [formField]="form.password"
+      [wsInvalid]="form.password().touched() && form.password().invalid()"
+    />
+  </ws-field>
+  <ws-checkbox [formField]="form.rememberMe">
+    @if (rememberMeDays(); as days) {
+      <span i18n="@@signIn.rememberMe"
+        >Remember me for {days, plural, one {{{days}} day} other {{{days}} days}}</span
+      >
+    } @else {
+      <span i18n="@@signIn.rememberMeShort">Remember me</span>
+    }
+  </ws-checkbox>
+  @if (formError(); as message) {
+    <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+  }
+  <button
+    wsButton="primary"
+    size="lg"
+    type="submit"
+    [disabled]="form().submitting()"
+    i18n="@@signIn.submit"
+  >
+    Sign in
+  </button>
+</form>
+<p class="auth-foot" i18n="@@signIn.noAccount">
+  No account yet?
+  <a routerLink="/register" [queryParams]="{ return: returnTo }">Register</a>
+</p>

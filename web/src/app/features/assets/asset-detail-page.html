@@ -1,0 +1,233 @@
+<div class="page page-detail">
+  @if (asset(); as a) {
+    <aside class="detail-aside">
+      @if (walletFailure(); as wf) {
+        <ws-error-state
+          i18n-heading="@@walletAsset.loadFailed"
+          heading="Could not load the assets of the wallet"
+          [failure]="wf"
+          (retry)="reloadWallet()"
+        />
+      } @else if (walletReady()) {
+        @if (inWallet(); as w) {
+          <div class="card">
+            <div class="card-head card-head-actions">
+              <ws-entity-icon [iconId]="w.icon ?? a.icon" size="lg" round>
+                <ws-entity-icon [iconId]="a.icon" size="lg" round>
+                  <ws-chip asset [tone]="chip(a).tone">{{ chip(a).text }}</ws-chip>
+                </ws-entity-icon>
+              </ws-entity-icon>
+              <div class="card-head-main">
+                <b i18n="@@walletAsset.cardHeading">In the wallet</b>
+                <span class="stat-label" i18n="@@walletAsset.cardNote">
+                  How the asset is shown in the wallet “{{ wallets.current()?.name }}”.
+                </span>
+              </div>
+              @if (w.isActive) {
+                <ws-pill tone="pos" dot i18n="@@catalogue.enabled">Enabled</ws-pill>
+              } @else {
+                <ws-pill i18n="@@walletAsset.disabled">Disabled</ws-pill>
+              }
+            </div>
+            <div class="card-pad detail-grid">
+              <div class="detail-item">
+                <span class="stat-label" i18n="@@walletAsset.displayName">Name in the wallet</span>
+                @if (walletName(); as name) {
+                  <span>{{ name }}</span>
+                } @else {
+                  <span class="detail-muted" i18n="@@asset.notSet">not set</span>
+                }
+              </div>
+              <div class="detail-item">
+                <span class="stat-label" i18n="@@walletAsset.folder">Folder</span>
+                @if (folderPath(); as path) {
+                  <span>{{ path }}</span>
+                } @else {
+                  <span class="detail-muted" i18n="@@account.topLevel">Top level</span>
+                }
+              </div>
+            </div>
+            <div class="card-pad toolbar">
+              <button type="button" wsButton="ghost" size="sm" (click)="configure(w)">
+                <span i18n="@@walletAsset.configure">Configure</span>
+              </button>
+              <button type="button" wsButton="ghost" size="sm" (click)="moveInWallet(w)">
+                <span i18n="@@account.move">Move…</span>
+              </button>
+              @if (w.isActive) {
+                <button
+                  type="button"
+                  wsButton="ghost"
+                  size="sm"
+                  [disabled]="walletBusy()"
+                  (click)="setEnabled(a, false)"
+                >
+                  <span i18n="@@walletAsset.disable">Disable</span>
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  wsButton="ghost"
+                  size="sm"
+                  [disabled]="walletBusy() || !a.isActive"
+                  (click)="setEnabled(a, true)"
+                >
+                  <span i18n="@@walletAsset.enable">Enable</span>
+                </button>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="card">
+            <div class="card-head card-head-actions">
+              <div class="card-head-main">
+                <b i18n="@@walletAsset.cardHeading">In the wallet</b>
+                <span class="stat-label" i18n="@@walletAsset.notEnabled">
+                  The asset is not enabled in this wallet.
+                </span>
+              </div>
+            </div>
+            @if (a.isActive) {
+              <div class="card-pad toolbar">
+                <button
+                  type="button"
+                  wsButton="soft"
+                  [disabled]="walletBusy()"
+                  (click)="setEnabled(a, true)"
+                >
+                  <span i18n="@@walletAsset.enable">Enable</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
+      }
+      <div class="card">
+        <div class="card-head card-head-actions">
+          <ws-chip asset [tone]="chip(a).tone">{{ chip(a).text }}</ws-chip>
+          <div class="card-head-main">
+            <b>{{ a.name }}</b>
+            <span class="mono">{{ a.ticker }}</span>
+          </div>
+          <ws-pill [tone]="a.scope === 'Wallet' ? 'accent' : 'neutral'">{{ mark(a) }}</ws-pill>
+          <span class="topbar-spacer"></span>
+          @if (a.scope === 'Wallet') {
+            <button type="button" wsButton="ghost" size="sm" (click)="edit(a)">
+              <span i18n="@@asset.edit">Edit</span>
+            </button>
+            @if (a.isActive) {
+              <button
+                type="button"
+                wsButton="ghost"
+                size="sm"
+                [disabled]="busy()"
+                (click)="setActive(a, false)"
+              >
+                <span i18n="@@asset.archive">Archive</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                wsButton="ghost"
+                size="sm"
+                [disabled]="busy()"
+                (click)="setActive(a, true)"
+              >
+                <span i18n="@@asset.restore">Restore</span>
+              </button>
+            }
+          }
+        </div>
+        <div class="card-pad detail-grid">
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@asset.type">Type</span>
+            <span>{{ typeLabel(a.type) }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@asset.tickerLabel">Ticker</span>
+            <span class="mono">{{ a.ticker }}</span>
+          </div>
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@asset.symbolLabel">Symbol</span>
+            @if (a.symbol) {
+              <span>{{ a.symbol }}</span>
+            } @else {
+              <span class="detail-muted" i18n="@@asset.notSet">not set</span>
+            }
+          </div>
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@asset.scaleLabel">Precision</span>
+            @if (a.scale !== null && a.scale !== undefined) {
+              <span i18n="@@asset.scaleValue">{a.scale, plural,
+                =0 {no decimal places}
+                one {{{ a.scale }} decimal place}
+                other {{{ a.scale }} decimal places}
+              }</span>
+            } @else {
+              <span class="detail-muted" i18n="@@asset.notSet">not set</span>
+            }
+          </div>
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@asset.state">State</span>
+            @if (a.isActive) {
+              <span i18n="@@asset.stateActive">Active</span>
+            } @else {
+              <span i18n="@@asset.stateArchived">Archived</span>
+            }
+          </div>
+          <div class="detail-item detail-wide">
+            <span class="stat-label" i18n="@@asset.identifiersLabel">Identifiers</span>
+            @let ids = identifiers(a);
+            @if (ids.length > 0) {
+              <div class="tag-list">
+                @for (id of ids; track id.key) {
+                  <span class="tag">
+                    <b>{{ id.key }}</b>={{ id.value }}
+                  </span>
+                }
+              </div>
+            } @else {
+              <span class="detail-muted" i18n="@@asset.notSet">not set</span>
+            }
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div class="detail-main">
+      @if (a.type === 'Bond') {
+        <ws-bond-terms-card [asset]="a" [editable]="a.scope === 'Wallet' && a.isActive" />
+      }
+      @if (a.type === 'Fund' || a.type === 'Stock') {
+        <ws-distributions-card [asset]="a" [editable]="a.scope === 'Wallet' && a.isActive" />
+      }
+      <ws-price-card [asset]="a" [canAdd]="inWallet()?.isActive === true" />
+      @if (a.scope === 'Wallet') {
+        <p class="page-note" i18n="@@asset.ownNote">
+          An own asset of the wallet “{{ wallets.current()?.name }}”: only the members of this
+          wallet see and change it. An archived asset leaves the choices, but its history stays.
+        </p>
+      } @else {
+        <p class="page-note" i18n="@@asset.globalReadOnly">
+          A global asset is shared by all wallets; it cannot be changed here.
+        </p>
+        @if (isAdmin()) {
+          <p>
+            <a wsButton="ghost" routerLink="/admin/assets" [queryParams]="{ q: a.ticker }">
+              <ws-icon name="shield" [size]="16" />
+              <span i18n="@@asset.manage">Manage in administration</span>
+            </a>
+          </p>
+        }
+      }
+    </div>
+  } @else if (failure(); as f) {
+    <ws-error-state
+      i18n-heading="@@asset.loadFailed"
+      heading="Could not load the asset"
+      [failure]="f"
+      (retry)="load()"
+    />
+  } @else {
+    <ws-skeleton-rows [count]="3" />
+  }
+</div>

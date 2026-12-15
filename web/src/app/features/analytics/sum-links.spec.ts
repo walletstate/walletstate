@@ -1,0 +1,80 @@
+import type { AccountId, AssetId, FolderKind } from '../../api/generated';
+import { type LedgerFilter, emptyLedgerFilter } from '../../core/ledger-filter/ledger-filter';
+import { sumQuery } from './sum-links';
+
+const category = '31' as AccountId;
+const uah = '41' as AssetId;
+const kinds: Record<string, FolderKind> = {
+  '11': 'Accounts',
+  '12': 'Expense',
+  '13': 'Income',
+  '14': 'Assets',
+  '15': 'Subjects',
+};
+const kindOf = (id: string) => kinds[id];
+const filter = (more: Partial<LedgerFilter> = {}): LedgerFilter => ({
+  ...emptyLedgerFilter,
+  period: 'this-month',
+  ...more,
+});
+
+describe('sum links', () => {
+  it('puts the category and asset of the sum in place of the filter’s categories and assets', () => {
+    expect(
+      sumQuery(
+        filter({ accounts: ['5'], categories: ['7', '8'], assets: ['9'] }),
+        kindOf,
+        category,
+        uah,
+      ),
+    ).toEqual({ period: 'this-month', account: ['5'], category: ['31'], asset: ['41'] });
+  });
+
+  it('drops the folders of categories and assets and keeps those of accounts and subjects', () => {
+    const query = sumQuery(
+      filter({ folders: ['11', '12', '13', '14', '15', '99'] }),
+      kindOf,
+      category,
+      uah,
+    );
+    expect(query.folder).toEqual(['11', '15', '99']);
+  });
+
+  it('keeps the rest of the filter and the screen’s own period explicit', () => {
+    const query = sumQuery(
+      filter({
+        period: null,
+        from: '2026-01-01',
+        to: null,
+        q: 'кава',
+        tags: [{ key: 'trip', value: 'lviv' }],
+        amountMin: '10',
+      }),
+      kindOf,
+      category,
+      uah,
+    );
+    expect(query).toEqual({
+      from: '2026-01-01',
+      q: 'кава',
+      tag: ['trip=lviv'],
+      amountMin: '10',
+      category: ['31'],
+      asset: ['41'],
+    });
+  });
+
+  it('takes the dates of the compared period for a compared sum and carries no comparison', () => {
+    const query = sumQuery(filter(), kindOf, category, uah, {
+      from: '2026-11-01',
+      to: '2026-11-13',
+    });
+    expect(query).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-13',
+      category: ['31'],
+      asset: ['41'],
+    });
+    expect(Object.keys(query).some((k) => k.startsWith('compare'))).toBe(false);
+  });
+});

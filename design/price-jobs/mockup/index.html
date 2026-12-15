@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ціни з джерел — макет</title>
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../components/_ref.css">
+<style>
+  .frames { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: 0 var(--sp-7) var(--sp-9); align-items: flex-start; }
+  figure { margin: 0; } figcaption { font-size: 12.5px; color: var(--text-2); margin-bottom: var(--sp-2); }
+  iframe { border: 1px solid var(--border-hi); border-radius: var(--r-md); background: var(--bg); }
+</style>
+</head>
+<body class="ref">
+<header class="ref-head"><a href="../README.md">← Ціни з джерел</a><h1>Ціни з джерел — макет</h1>
+<p>Кожен екран у фреймі своєї ширини. Статус і рішення — у README.</p></header>
+<main class="frames">
+    <figure><figcaption>Завдання</figcaption><iframe src="jobs-1280.html" width="1280" height="800" title="Завдання"></iframe></figure>
+    <figure><figcaption>Курси НБУ: запуск триває</figcaption><iframe src="job-running-1280.html" width="1280" height="800" title="Курси НБУ: запуск триває"></iframe></figure>
+    <figure><figcaption>CoinGecko: запуск із проблемами</figcaption><iframe src="job-problems-1280.html" width="1280" height="800" title="CoinGecko: запуск із проблемами"></iframe></figure>
+    <figure><figcaption>Запуск за проміжок</figcaption><iframe src="run-range-1280.html" width="1280" height="800" title="Запуск за проміжок"></iframe></figure>
+    <figure><figcaption>Запуск лише за сьогодні, темна</figcaption><iframe src="run-today-1280-dark.html" width="1280" height="800" title="Запуск лише за сьогодні, темна"></iframe></figure>
+    <figure><figcaption>Додати актив: ключ зайнятий</figcaption><iframe src="mapping-dialog-1280.html" width="1280" height="800" title="Додати актив: ключ зайнятий"></iframe></figure>
+    <figure><figcaption>Порожнє завдання, телефон</figcaption><iframe src="job-empty-phone.html" width="390" height="844" title="Порожнє завдання, телефон"></iframe></figure>
+    <figure><figcaption>Завдання, телефон, темна</figcaption><iframe src="jobs-phone-dark.html" width="390" height="844" title="Завдання, телефон, темна"></iframe></figure>
+    <figure><figcaption>Помилка завантаження</figcaption><iframe src="jobs-error-tablet.html" width="900" height="700" title="Помилка завантаження"></iframe></figure>
+</main>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading" [subheading]="subheading" xwide>
+    <div class="link-grid">
+      <div class="link-col">
+        <div class="kv">
+          <span class="form-note" i18n="@@holding.computed">Computed</span>
+          <span class="amount">{{ computedLine() }}</span>
+        </div>
+        <div class="field">
+          <label for="link-search">{{ searchLabel }}</label>
+          <input
+            class="input"
+            id="link-search"
+            type="search"
+            autocomplete="off"
+            i18n-placeholder="@@holding.linkSearchPlaceholder"
+            placeholder="Search by description or amount"
+            [value]="query()"
+            (input)="typeSearch($event)"
+          />
+        </div>
+        <span class="form-note">{{ rangeNote() }}</span>
+        @if (loadFailure(); as failure) {
+          <ws-error-state [heading]="loadHeading" [failure]="failure" (retry)="loadCandidates()" />
+        } @else if (candidates() === null) {
+          <ws-skeleton-rows [count]="3" />
+        } @else if (candidates()!.length === 0) {
+          <p class="form-note" i18n="@@holding.noCandidates">
+            No entries fit: an inflow to this account in the payment's currency that is not a
+            transfer and not linked yet. Try the search.
+          </p>
+        } @else {
+          <div
+            class="cand-list"
+            role="radiogroup"
+            i18n-aria-label="@@holding.candidates"
+            aria-label="Entries"
+          >
+            @for (c of candidates(); track c.entry + ':' + c.version) {
+              <label class="cand-row" [class.on]="selected()?.entry === c.entry">
+                <input
+                  type="radio"
+                  name="candidate"
+                  [checked]="selected()?.entry === c.entry"
+                  (change)="select(c)"
+                />
+                <span class="cand-date">{{ dateOf(c) }}</span>
+                <span class="cand-main">
+                  <span>{{ c.description || '—' }}</span>
+                  <span class="row-sub"
+                    ><span class="cand-date-inline">{{ dateOf(c) }} · </span
+                    >{{ otherSide(c) }}</span
+                  >
+                </span>
+                <ws-amount plus class="amt-pos" [value]="c.inflow" [asset]="asset" />
+              </label>
+            }
+          </div>
+        }
+      </div>
+      <div class="card card-pad link-col card-soft" role="status">
+        <span class="row-title" i18n="@@holding.linkPreview">How it will be recorded</span>
+        @if (selected(); as c) {
+          <div class="kv">
+            <span>{{ payoutName }}</span>
+            <ws-amount plus class="amt-pos" [value]="c.inflow" [asset]="asset" />
+          </div>
+          @if (taxed) {
+            <ws-field [label]="grossLabel()" for="link-gross" [field]="form.gross">
+              <div
+                class="amount-field"
+                [class.is-error]="form.gross().touched() && form.gross().invalid()"
+              >
+                <input
+                  class="amount-input"
+                  id="link-gross"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [formField]="form.gross"
+                  (input)="editGross()"
+                />
+                <span class="mono">{{ unit }}</span>
+              </div>
+            </ws-field>
+            @if (form.taxes.length) {
+              <div class="form-grid">
+                @for (tax of form.taxes; track $index; let i = $index) {
+                  <ws-field
+                    [label]="taxLabels[i] ?? ''"
+                    [for]="'link-tax-' + i"
+                    [field]="tax.amount"
+                  >
+                    <div
+                      class="amount-field"
+                      [class.is-error]="tax.amount().touched() && tax.amount().invalid()"
+                    >
+                      <input
+                        class="amount-input"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        [id]="'link-tax-' + i"
+                        [formField]="tax.amount"
+                      />
+                      <span class="mono">{{ unit }}</span>
+                    </div>
+                  </ws-field>
+                }
+              </div>
+            }
+          } @else {
+            <div class="kv">
+              <span>{{ grossLabel() }}</span>
+              <ws-amount [value]="c.inflow" [asset]="asset" />
+            </div>
+          }
+          @if (difference() !== null) {
+            <div class="diff-note">
+              <ws-icon name="alert" [size]="18" />
+              <span>
+                <ws-amount plus class="text-warn" [value]="difference()!" [asset]="asset" />
+                @if (taxed) {
+                  <ng-container i18n="@@holding.differenceTaxed"
+                    >from the computed net. The taxes stay as computed, the difference went into the
+                    gross.</ng-container
+                  >
+                } @else {
+                  <ng-container i18n="@@holding.differenceUntaxed"
+                    >from the computed amount. The inflow is recorded as it is.</ng-container
+                  >
+                }
+              </span>
+            </div>
+          }
+          <span class="field-hint" i18n="@@holding.linkNote"
+            >The entry gets a new version: its other side becomes the income and the taxes with the
+            subject. “Return” restores it as it was.</span
+          >
+        } @else {
+          <span class="form-note" i18n="@@holding.chooseEntry"
+            >Choose an entry on the left to see how it will be recorded.</span
+          >
+        }
+      </div>
+    </div>
+    @if (formError(); as message) {
+      <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+    }
+    <span dialogStart class="form-note">
+      @if (selected() && taxed) {
+        @if (matches()) {
+          <ng-container i18n="@@holding.addsUp">Gross − taxes = inflow ✓</ng-container>
+        } @else {
+          <ng-container i18n="@@holding.addsNot">Gross − taxes must equal the inflow</ng-container>
+        }
+      }
+    </span>
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button
+      dialogActions
+      wsButton="primary"
+      type="submit"
+      [disabled]="!selected() || !matches() || form().submitting()"
+    >
+      <span i18n="@@holding.linkAction">Link</span>
+    </button>
+  </ws-dialog>
+</form>

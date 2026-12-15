@@ -1,0 +1,53 @@
+# Local / self-host stack. Build the server image first (sbt "reload; server/Docker/publishLocal");
+# the web image builds from web/Dockerfile with the repository root as context.
+# All credentials below are local-only placeholders.
+services:
+  db:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "postgres"
+      POSTGRES_PASSWORD: "postgres"
+      POSTGRES_DB: "walletstate"
+    volumes:
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+      - db-data:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d walletstate"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    image: ghcr.io/walletstate/server:local
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: "db"
+      POSTGRES_USER: "walletstate"
+      POSTGRES_PASSWORD: "walletstate"
+      POSTGRES_DB: "walletstate"
+      AUTH_TOKEN_SECRET: "local-only-secret-change-me"
+      MARKETDATA_SCHEDULER_ENABLED: "${MARKETDATA_SCHEDULER_ENABLED:-true}"
+    ports:
+      - "8081:8081"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/walletstate/web:local
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: "http://server:8081"
+    ports:
+      - "8080:80"
+    depends_on:
+      - server
+
+volumes:
+  db-data:

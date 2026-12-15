@@ -1,0 +1,80 @@
+<section class="card" aria-labelledby="bond-terms-title">
+  <div class="card-head card-head-actions">
+    <div class="card-head-main">
+      <h3 id="bond-terms-title" i18n="@@bond.termsHeading">Bond terms</h3>
+      <span class="stat-label">{{ note() }}</span>
+    </div>
+    <span class="topbar-spacer"></span>
+    @if (editable() && !loading() && !failure()) {
+      <button type="button" wsButton="soft" size="sm" (click)="edit()">
+        <span i18n="@@bond.editTerms">Bond terms…</span>
+      </button>
+    }
+  </div>
+  @if (failure(); as f) {
+    <ws-error-state
+      i18n-heading="@@bond.loadFailed"
+      heading="Could not load the bond terms"
+      [failure]="f"
+      (retry)="load()"
+    />
+  } @else if (loading()) {
+    <ws-skeleton-rows [count]="3" />
+  } @else if (terms(); as t) {
+    @let face = faceAsset();
+    <div class="card-pad detail-grid detail-grid-4">
+      <div class="detail-item">
+        <span class="stat-label" i18n="@@bond.statFace">Face value</span>
+        @if (face) {
+          <ws-amount class="stat-value" [value]="t.faceValue" [asset]="face" />
+          <span class="detail-sub" i18n="@@bond.paidIn">paid in {{ face.ticker }}</span>
+        }
+      </div>
+      <div class="detail-item">
+        <span class="stat-label" i18n="@@bond.statIssued">Issued</span>
+        <span class="detail-value">{{ date(t.issuedOn) }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="stat-label" i18n="@@bond.statMatures">Maturity</span>
+        <span class="detail-value">{{ date(t.maturesOn) }}</span>
+      </div>
+    </div>
+    <div class="report-table-wrap">
+      <table class="report-table report-table-records">
+        <thead>
+          <tr>
+            <th scope="col" i18n="@@bond.colDate">Date</th>
+            <th scope="col" i18n="@@bond.colPayment">Payment</th>
+            <th scope="col" class="num" i18n="@@bond.colPerUnit">Per unit</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.date + row.redemption) {
+            <tr>
+              <th scope="row">{{ date(row.date) }}</th>
+              <td>
+                @if (row.redemption) {
+                  <span i18n="@@bond.redemption">Redemption</span>
+                } @else {
+                  <span i18n="@@bond.coupon">Coupon</span>
+                }
+              </td>
+              <td class="num">
+                @if (face) {
+                  <ws-amount [perUnit]="!row.redemption" [value]="row.amount" [asset]="face" />
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="card-pad page-stack">
+      <p class="form-note" i18n="@@bond.notSetNote">
+        The bond terms are not set yet. With the face value, dates and coupons, the payment schedule
+        of the bond appears.
+      </p>
+    </div>
+  }
+</section>

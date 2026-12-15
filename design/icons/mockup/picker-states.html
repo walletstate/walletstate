@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пікер іконок · стани</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+.search-box{flex:none}
+.pic-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.pic-cell{height:44px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;padding:0}
+.pic-cell.selected{border-color:var(--accent);box-shadow:var(--ring);background:var(--accent-soft)}
+.pic-cell.none{color:var(--text-3)}
+.pic-cell.upload{border-style:dashed;color:var(--text-3)}
+.pic-group{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-3);margin:0}
+.state-caption{font-size:13px;font-weight:600;color:var(--text-2);margin:0}
+.panel{width:436px;padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-3);position:static}
+</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 900px; box-sizing: border-box; padding: 48px 64px; background: var(--bg); color: var(--text); font-family: var(--font-ui); display: flex; flex-direction: column; gap: var(--sp-6);">
+  <div style="display: flex; flex-direction: column; gap: 4px;">
+    <h1 style="margin: 0; font-size: 21px;">Пікер іконок · стани</h1>
+    <span style="font-size: 13px; color: var(--text-3);">Пікер, відкритий з діалогу рахунку (призначення «Рахунки»).</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; align-items: start;">
+
+    <div style="display: flex; flex-direction: column; gap: var(--sp-2);">
+      <p class="state-caption">Пошук «моно» — знайдено</p>
+      <div class="menu panel" role="dialog" aria-label="Вибір іконки">
+        <div class="search-box" style="max-width: none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m20 20-4.5-4.5"></path></svg><input class="input" value="моно" aria-label="Пошук іконки"></div>
+        <p class="pic-group">Для рахунків</p>
+        <div class="pic-grid">
+          <button type="button" class="pic-cell none" aria-label="Без іконки" title="Без іконки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M6.5 17.5l11-11"></path></svg></button>
+          <button type="button" class="pic-cell" aria-label="монобанк" title="монобанк"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#111827"></rect><path d="M8 17V8l4 5 4-5v9" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+          <button type="button" class="pic-cell" aria-label="mono white" title="mono white"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#e5e7eb"></rect><path d="M8 17V8l4 5 4-5v9" fill="none" stroke="#111827" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+          <button type="button" class="pic-cell upload" aria-label="Завантажити іконку" title="Завантажити"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"></path></svg></button>
+        </div>
+        <p class="pic-group">Інші</p>
+        <div class="pic-grid">
+          <button type="button" class="pic-cell" aria-label="монета" title="монета"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#a16207"></rect><path d="M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 9v6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: var(--sp-2);">
+      <p class="state-caption">Пошук «xyz» — нічого не знайдено</p>
+      <div class="menu panel" role="dialog" aria-label="Вибір іконки">
+        <div class="search-box" style="max-width: none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m20 20-4.5-4.5"></path></svg><input class="input" value="xyz" aria-label="Пошук іконки"></div>
+        <div class="pic-grid">
+          <button type="button" class="pic-cell none selected" aria-label="Без іконки" title="Без іконки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M6.5 17.5l11-11"></path></svg></button>
+          <button type="button" class="pic-cell upload" aria-label="Завантажити іконку" title="Завантажити"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"></path></svg></button>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: var(--text-2);">Іконок зі словом «xyz» немає. Завантажте свою або змініть пошук.</p>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: var(--sp-2);">
+      <p class="state-caption">Порожня бібліотека</p>
+      <div class="menu panel" role="dialog" aria-label="Вибір іконки">
+        <div class="pic-grid">
+          <button type="button" class="pic-cell none selected" aria-label="Без іконки" title="Без іконки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M6.5 17.5l11-11"></path></svg></button>
+          <button type="button" class="pic-cell upload" aria-label="Завантажити іконку" title="Завантажити"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"></path></svg></button>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: var(--text-2);">Іконок ще немає. Завантажте картинку PNG, JPEG, WebP, AVIF або SVG до 100 КБ — вона буде доступна всьому гаманцю.</p>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: var(--sp-2);">
+      <p class="state-caption">Файл не підходить</p>
+      <div class="menu panel" role="dialog" aria-label="Вибір іконки">
+        <div class="search-box" style="max-width: none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="m20 20-4.5-4.5"></path></svg><input class="input" placeholder="Пошук за ключовими словами" aria-label="Пошук іконки"></div>
+        <div role="alert" style="display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); background: var(--neg-soft, var(--surface-2)); color: var(--neg); font-size: 13px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="flex: none; margin-top: 1px;"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v5M12 16h.01"></path></svg><span>Файл не підходить: PNG, JPEG, WebP, AVIF або SVG до 100 КБ.</span></div>
+        <p class="pic-group">Для рахунків</p>
+        <div class="pic-grid">
+          <button type="button" class="pic-cell none" aria-label="Без іконки" title="Без іконки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M6.5 17.5l11-11"></path></svg></button>
+          <button type="button" class="pic-cell selected" aria-label="монобанк" title="монобанк"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#111827"></rect><path d="M8 17V8l4 5 4-5v9" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+          <button type="button" class="pic-cell" aria-label="приват" title="приват"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#15803d"></rect><path d="M9 17V7h4a3 3 0 0 1 0 6H9" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+          <button type="button" class="pic-cell" aria-label="картка" title="картка"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#1d4ed8"></rect><path d="M6 8h12v8H6zM6 11h12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"></path></svg></button>
+          <button type="button" class="pic-cell" aria-label="готівка" title="готівка"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#166534"></rect><path d="M5 8h14v8H5zM12 12a1.5 1.5 0 1 0 0-.01" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"></path></svg></button>
+          <button type="button" class="pic-cell upload" aria-label="Завантажити іконку" title="Завантажити"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"></path></svg></button>
+        </div>
+        <span style="font-size: 12.5px; color: var(--text-3);">Вибір не змінився. При 500 іконках: «У гаманці вже 500 іконок.»</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

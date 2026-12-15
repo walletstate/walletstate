@@ -1,0 +1,57 @@
+schema: spec-driven
+
+context: |
+  WalletState: personal-finance and investment tracker on a double-entry
+  ledger; self-hostable and designed as a multi-tenant service (wallet = tenant).
+  Backend: Scala 3.9 LTS, sbt 2, ZIO 2, zio-http Endpoint API, zio-schema, Quill,
+  PostgreSQL 19 (RLS), Flyway, JWT, Snowflake opaque ids. Frontend: Angular
+  consuming a client generated from OpenAPI; design tokens and mockups in design/.
+  Every feature is a vertical slice: backend + design + web + e2e in one change.
+  Modular monolith: users / wallets / imports / analytics / marketdata / icons / admin bounded
+  contexts on top of the common kernel and auth infrastructure — a module never
+  imports another's internals or reads its tables; cross-module refs are typed ids
+  via a published `api` package only.
+  Read before proposing: openspec/project/constitution.md,
+  openspec/project/product-overview.md, openspec/project/architecture/*.md
+  (domain-model, coding-rules, tech-stack, monorepo-structure).
+
+rules:
+  proposal:
+    - A feature is a vertical slice — backend, design and web in one change. State
+      the UI scope (screens, components) or say explicitly that the change has no
+      UI.
+    - State which module (users/wallets/imports/analytics/marketdata/icons/admin) and, for
+      wallets, which area owns
+      each new or modified capability and which other modules' `api` it uses.
+    - If the capability touches wallet data, state its isolation story — the
+      wallet-scoped tables, their RLS policy, and how global reference data is
+      read.
+  specs:
+    - Use Given/When/Then scenarios (#### Scenario, WHEN/THEN).
+    - Don't redefine entities, fields, or endpoints — link to
+      openspec/project/architecture/domain-model.md; if this change adds or
+      changes an entity/field/invariant, update domain-model.md in the same
+      change.
+    - List every domain error an operation can return (case class + category);
+      they become the endpoint's declared errors.
+    - Specify UI behaviour as scenarios from the user's point of view (what they
+      do, what they see, which error message by `error` code) next to the API
+      requirements of the same capability; reference the approved mockup
+      in `design/<feature>/`.
+    - State the authorization / wallet-isolation story explicitly for any
+      capability touching wallet data.
+  design:
+    - Cite constitution.md principles by numeral for any deviation, with
+      justification.
+    - Follow architecture/coding-rules.md (server) and web-coding-rules.md (web,
+      once it exists); call out any departure.
+    - Cover the backend design and the UI design (screens, states, navigation,
+      reused design-system components) in the same document.
+  tasks:
+    - Group tasks in this order — 1. Design (static pages in design/<feature>/mockup/, owner's approval),
+      2. Contract (endpoints + errors; regenerate the client), 3. Backend,
+      4. Web, 5. E2E (Playwright through the browser), 6. Docs sync
+      (domain-model.md, design). Web can start as soon as the contract exists.
+    - One test task per acceptance scenario; service tests run against real
+      Postgres (Testcontainers) with RLS active, pure rules get unit/property
+      tests, UI scenarios get component or e2e tests.

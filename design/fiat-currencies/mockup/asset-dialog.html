@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Глобальний актив — погоджений макет</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+a{color:var(--accent-2)}a:hover{color:var(--accent)}
+</style>
+<style>img[src*="badges.svg#"]{object-fit:fill}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 800px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui);">
+<div class="overlay" style="position: absolute;">
+  <form class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <div class="modal-head"><div style="display: flex; flex-direction: column; gap: 2px;"><h2 id="dlg-title">Глобальний актив</h2><span style="font-size: 13px; color: var(--text-2);">Бачать усі гаманці</span></div><span style="flex: 1;"></span><button class="icon-btn" type="button" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+    <div class="modal-body" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4);">
+      <div class="field"><label for="a-type">Тип</label><select class="select" id="a-type"><option>Фіатна валюта</option></select></div>
+      <div class="field"><label for="a-ticker">Тікер</label><input class="input" id="a-ticker" value="UAH" style="font-family: var(--font-mono);"><span class="field-hint">Як на біржі чи в банку; регістр зберігається.</span></div>
+      <div class="field" style="grid-column: 1 / -1;"><label for="a-name">Назва</label><input class="input" id="a-name" value="Hryvnia"></div>
+      <div class="field"><label for="a-symbol">Символ <span style="color: var(--text-3); font-weight: 400;">— необов'язково</span></label><input class="input" id="a-symbol" value="₴"></div>
+      <div class="field"><label for="a-scale">Точність <span style="color: var(--text-3); font-weight: 400;">— знаків після коми</span></label><input class="input" id="a-scale" value="2" inputmode="numeric"></div>
+      <div class="field" style="grid-column: 1 / -1;"><label for="a-icon">Іконка <span style="color: var(--text-3); font-weight: 400;">— необов'язково</span></label>
+        <div class="pic-field">
+          <button type="button" class="pic-cell" id="a-icon" aria-haspopup="dialog" aria-expanded="false" aria-describedby="a-icon-name"><img class="ent-icon is-round" src="currency-badges.svg#UAH" alt=""></button>
+          <span class="pic-field-name" id="a-icon-name">UAH</span>
+        </div>
+        <span class="field-hint">Гаманці бачать її, поки не оберуть свою в «Налаштувати». Тут — лише глобальні іконки.</span>
+      </div>
+      <fieldset style="grid-column: 1 / -1; border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2);">
+        <legend style="font-size: 13.5px; font-weight: 600; padding: 0; margin-bottom: var(--sp-2);">Ідентифікатори <span style="color: var(--text-3); font-weight: 400;">— необов'язково</span></legend>
+        <div style="display: grid; grid-template-columns: 180px minmax(0, 1fr) 40px; gap: var(--sp-2); align-items: center;">
+          <label class="visually-hidden" for="id-k1">Ключ</label><input class="input" id="id-k1" value="iso4217" style="font-family: var(--font-mono);">
+          <label class="visually-hidden" for="id-v1">Значення</label><input class="input" id="id-v1" value="UAH" style="font-family: var(--font-mono);">
+          <button class="icon-btn" type="button" aria-label="Прибрати ідентифікатор iso4217"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" style="align-self: flex-start;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Додати ідентифікатор</button>
+      </fieldset>
+    </div>
+    <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost" type="button">Скасувати</button><button class="btn btn-primary" type="submit">Зберегти</button></div>
+  </form>
+</div>
+</div>
+</body>
+</html>

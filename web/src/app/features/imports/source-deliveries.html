@@ -1,0 +1,117 @@
+<section class="card">
+  <div class="card-head">
+    <div class="card-head-main">
+      <h2 class="src-h" i18n="@@source.deliveries">Deliveries</h2>
+    </div>
+  </div>
+  @switch (feed.deliveriesStatus()) {
+    @case ('failed') {
+      @if (feed.deliveriesFailure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@delivery.listFailed"
+          heading="Could not load the deliveries"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    }
+    @case ('ready') {
+      @if (rows().length === 0) {
+        <p class="card-pad form-note" i18n="@@delivery.none">
+          Nothing has been delivered to this source yet.
+        </p>
+      } @else {
+        <div class="list">
+          @for (row of rows(); track row.delivery.id) {
+            <button type="button" class="row clickable dl-row" (click)="open(row.delivery)">
+              <div class="row-main">
+                <div class="row-title">{{ row.when }}</div>
+                <div class="row-sub">
+                  @if (problem(row.delivery); as text) {
+                    <span>{{ text }}</span>
+                  } @else {
+                    <span i18n="@@delivery.rows">{row.total, plural,
+                      one {{{ row.total }} row}
+                      other {{{ row.total }} rows}
+                    }</span>
+                  }
+                </div>
+              </div>
+              <div class="dl-meta">
+                @if (row.delivery.problem) {
+                  <ws-pill tone="neg" i18n="@@delivery.problemPill">Cannot be read</ws-pill>
+                }
+                @for (c of row.counts; track c.status) {
+                  <ws-pill [tone]="tone(c.status)">
+                    @switch (c.status) {
+                      @case ('Pending') {
+                        <span i18n="@@delivery.countPending">{c.count, plural,
+                          one {{{ c.count }} pending}
+                          other {{{ c.count }} pending}
+                        }</span>
+                      }
+                      @case ('Committing') {
+                        <span i18n="@@delivery.countCommitting">{c.count, plural,
+                          one {{{ c.count }} committing}
+                          other {{{ c.count }} committing}
+                        }</span>
+                      }
+                      @case ('Committed') {
+                        <span i18n="@@delivery.countCommitted">{c.count, plural,
+                          one {{{ c.count }} committed}
+                          other {{{ c.count }} committed}
+                        }</span>
+                      }
+                      @case ('Discarded') {
+                        <span i18n="@@delivery.countDiscarded">{c.count, plural,
+                          one {{{ c.count }} rejected}
+                          other {{{ c.count }} rejected}
+                        }</span>
+                      }
+                      @case ('Duplicate') {
+                        <span i18n="@@delivery.countDuplicate">{c.count, plural,
+                          one {{{ c.count }} duplicate}
+                          other {{{ c.count }} duplicates}
+                        }</span>
+                      }
+                      @case ('Skipped') {
+                        <span i18n="@@delivery.countSkipped">{c.count, plural,
+                          one {{{ c.count }} skipped}
+                          other {{{ c.count }} skipped}
+                        }</span>
+                      }
+                      @case ('Failed') {
+                        <span i18n="@@delivery.countFailed">{c.count, plural,
+                          one {{{ c.count }} failed}
+                          other {{{ c.count }} failed}
+                        }</span>
+                      }
+                    }
+                  </ws-pill>
+                }
+              </div>
+              <span class="row-chevron" aria-hidden="true"></span>
+            </button>
+          }
+        </div>
+        @if (feed.deliveriesNext()) {
+          <div class="list-more card-pad">
+            <button
+              type="button"
+              wsButton="ghost"
+              size="sm"
+              [disabled]="feed.loadingMoreDeliveries()"
+              (click)="more()"
+              i18n="@@common.showMore"
+            >
+              Show more
+            </button>
+          </div>
+        }
+      }
+    }
+    @default {
+      <ws-skeleton-rows [count]="3" />
+    }
+  }
+</section>

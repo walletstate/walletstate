@@ -1,0 +1,5 @@
+src/app/api/generated/
+src/testing/probe-client/
+dist/
+playwright-report/
+test-results/

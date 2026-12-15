@@ -1,0 +1,4 @@
+[{"id":1,"slug":"inzhur-reit","type":"fund","name":"Inzhur REIT","assetDetails":{"prices":{"navUAH":11.6407,"navUSD":0.28},"extra":{"x":1}},"more":[1,2,3]},
+ {"id":2,"slug":"inzhur-bond","type":"bond","name":"Bond","assetDetails":{"prices":{"navUAH":"1010.5"}}},
+ {"id":3,"slug":"no-prices","type":"fund","assetDetails":{}},
+ "not an object"]

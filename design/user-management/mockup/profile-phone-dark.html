@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Профіль · телефон · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 390px; height: 844px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 844px;">
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title"><h1>Профіль</h1></div>
+      <div class="topbar-actions"><button class="avatar" aria-label="Меню користувача">JD</button></div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+        <section class="card">
+          <div class="card-head"><div class="card-head-main"><h2 style="margin: 0; font-size: 15px;">Профіль</h2></div></div>
+          <form class="card-pad" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+            <div class="field"><label for="m-name">Ім'я</label><input id="m-name" class="input input-lg" value="John Doe"></div>
+            <div class="field"><label for="m-login">Ім'я користувача</label><input id="m-login" class="input input-lg mono" value="john"></div>
+            <button type="button" class="btn btn-primary btn-lg" style="width: 100%;">Зберегти</button>
+          </form>
+        </section>
+        <section class="card">
+          <div class="card-head"><div class="card-head-main"><h2 style="margin: 0; font-size: 15px;">Пароль</h2></div></div>
+          <form class="card-pad" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+            <div class="field"><label for="m-cur">Поточний пароль</label><input id="m-cur" type="password" class="input input-lg"></div>
+            <div class="field"><label for="m-new">Новий пароль</label><input id="m-new" type="password" class="input input-lg"></div>
+            <div class="field"><label for="m-rep">Повторіть новий пароль</label><input id="m-rep" type="password" class="input input-lg"></div>
+            <button type="button" class="btn btn-primary btn-lg" style="width: 100%;">Змінити пароль</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" role="status" style="position: absolute; left: 16px; right: 16px; bottom: 24px;"><span class="toast-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span class="toast-body">Пароль змінено. На інших пристроях потрібно увійти знову.</span></div>
+</div>
+</body>
+</html>

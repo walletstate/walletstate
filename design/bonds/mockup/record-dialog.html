@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Записати погашення</title>
+    <link rel="stylesheet" href="../../styles.css" />
+    <style>
+<style>
+body{margin:0}
+a{color:var(--accent-2)}a:hover{color:var(--accent)}
+</style>
+    </style>
+  </head>
+  <body>
+<div data-theme="dark" style="width: 1280px; height: 900px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 900px;">
+  <nav class="sidenav" aria-label="Основна навігація">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"></path><path d="M4 7l11-3v3M16 13h1"></path></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <a class="navlink active" href="main.html" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle></svg><span>Об'єкти</span></a>
+  </nav>
+  <div class="main">
+    <header class="topbar"><div class="topbar-title"><h1>ОВДП 238968</h1></div><span class="topbar-spacer"></span><div class="topbar-actions"><button class="avatar" aria-label="Меню користувача">J</button></div></header>
+    <div class="scroll-area"><div class="page" style="max-width: 900px; display: flex; flex-direction: column; gap: var(--sp-3);">
+      <div class="card card-pad"><span class="row-title">Графік виплат</span><p style="margin: 6px 0 0; color: var(--text-3); font-size: 13px;">9 гру 2026 · купон і погашення до запису</p></div>
+    </div></div>
+  </div>
+</div>
+<div class="overlay" style="position: absolute;">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="max-width: 560px;">
+    <div class="modal-head">
+      <div class="modal-title"><h2 id="dlg-title">Записати погашення</h2><span style="font-size: 12.5px; color: var(--text-3);">ОВДП 238968 · 9 гру 2026</span></div>
+      <span style="flex: 1"></span><button class="icon-btn" type="button" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+    </div>
+    <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+      <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13.5px;">
+        <span class="grid-head">Списати облігації — на кінець 8 гру 2026</span>
+        <div style="display: flex; justify-content: space-between;"><span>Mono Savings</span><span class="amount">−20 UA4000238968</span></div>
+        <div style="display: flex; justify-content: space-between;"><span>ICU Broker</span><span class="amount">−10 UA4000238968</span></div>
+        <div style="display: flex; justify-content: space-between; color: var(--text-3); border-top: 1px solid var(--border); padding-top: 6px;"><span>Разом</span><span class="amount">30 шт. × 1 000,00 ₴</span></div>
+      </div>
+      <div class="field"><label for="f-gross">Сума погашення, ₴</label><input class="input mono" id="f-gross" value="30 000,00" inputmode="decimal"><span class="field-hint">Розраховано з номіналу; виправте, якщо брокер виплатив інакше. Податків немає.</span></div>
+      <div class="net-box"><span>На рахунок «Mono Savings»</span><span class="amount net-figure amt-pos">+30 000,00 ₴</span></div>
+      <div class="field"><label for="f-desc">Опис <span class="field-optional">необов'язково</span></label><input class="input" id="f-desc" value="Погашення · ОВДП 238968"></div>
+      <p class="form-note" style="margin: 0;">Запишеться як обмін: облігації виходять з рахунків, гривні надходять через «Конвертацію». Об'єкт — на рахунках облігацій і виплат.</p>
+    </div>
+    <div class="modal-foot">
+      <span style="flex: 1"></span><button class="btn btn-ghost" type="button">Скасувати</button><button class="btn btn-primary" type="submit">Записати</button>
+    </div>
+  </form>
+</div>
+</div>
+  </body>
+</html>

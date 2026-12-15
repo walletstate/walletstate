@@ -1,0 +1,42 @@
+<ws-brand />
+<form class="card auth-card wide" (submit)="create($event)" novalidate>
+  <div class="empty-mark"><ws-icon name="wallet" [size]="22" /></div>
+  <div>
+    <h1 i18n="@@welcome.heading">Create your first wallet</h1>
+    <p class="auth-lead" i18n="@@welcome.lead">
+      A wallet is where you keep your books: accounts, entries and analytics live in it. Later you
+      can invite others to it.
+    </p>
+  </div>
+  <ws-field i18n-label="@@wallet.name" label="Wallet name" for="wallet-name" [field]="form.name">
+    <input
+      wsInput
+      id="wallet-name"
+      i18n-placeholder="@@welcome.namePlaceholder"
+      placeholder="e.g. Household"
+      [formField]="form.name"
+      [wsInvalid]="form.name().touched() && form.name().invalid()"
+    />
+  </ws-field>
+  @if (formError(); as message) {
+    <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+  }
+  <button
+    wsButton="primary"
+    size="lg"
+    type="submit"
+    [disabled]="form().submitting()"
+    i18n="@@welcome.create"
+  >
+    Create wallet
+  </button>
+</form>
+<div class="auth-foots">
+  <p class="auth-foot" i18n="@@welcome.invited">
+    Were you invited to a wallet? <a routerLink="/join">Join by code</a>
+  </p>
+  <p class="auth-foot" i18n="@@welcome.signedInAs">
+    Signed in as {{ displayName() }} ·
+    <a href="" (click)="$event.preventDefault(); signOut()">Sign out</a>
+  </p>
+</div>

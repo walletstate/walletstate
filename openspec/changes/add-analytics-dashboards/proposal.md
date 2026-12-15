@@ -1,0 +1,26 @@
+## Why
+
+A configurable home page with balances, recent activity and charts, instead of a fixed report set.
+
+## What Changes
+
+- Multi-tab dashboards (views → grid → widgets), app widgets and analytics panels, variables, time range; Home = default dashboard.
+
+**UI (design + web):**
+- Home dashboard: tabs, widget grid, edit mode, widget configuration.
+
+## Capabilities
+
+### New Capabilities
+- `analytics-dashboards`: configurable multi-tab dashboards
+
+### Modified Capabilities
+- None
+
+## Impact
+
+- **Module:** `analytics`; UI in `design/` and `web/`
+- **Depends on:** `add-analytics-queries`, `add-analytics-trends`, `scaffold-web-foundation`
+- Panel queries use `wallets-analytics`.
+
+> Status: short proposal — to be reviewed, then expanded with specs, design and tasks before implementation.

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Доступ для AI — WalletState design system</title>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="_ref.css">
+</head>
+<body class="ref">
+<header class="ref-head"><a href="index.html">← Компоненти</a><h1>Доступ для AI</h1><p>Рядок токена доступу, поле з копіюванням і фрагмент коду для підключення MCP-клієнта.</p></header>
+<main class="ref-themes">
+<section class="ref-panel" data-theme="light"><h2>Світла тема</h2><div class="ref-group"><h3>Рядок токена: назва, доступ, гаманець, підказка токена, дати, «Відкликати»; протермінований — пігулка neg і приглушена назва</h3><div class="card"><div class="list">
+<div class="token-row"><div class="token-main"><div class="token-name"><span>Claude Code</span><span class="pill pill-accent">Читання і зміни</span></div><div class="token-meta">Сімейний гаманець · <span class="mono">wsat_…ipfE</span></div><div class="token-meta">Створено 14.12.2026 · Використано сьогодні о 10:42 · Діє до 14.03.2027</div></div><button class="btn btn-ghost btn-sm">Відкликати</button></div>
+<div class="token-row is-expired"><div class="token-main"><div class="token-name"><span>Звіти за місяць</span><span class="pill">Лише читання</span><span class="pill pill-neg">Протермінований</span></div><div class="token-meta">Особисті витрати · <span class="mono">wsat_…Lw9d</span></div><div class="token-meta">Створено 01.09.2026 · Використано 28.11.2026 · Діяв до 30.11.2026</div></div><button class="btn btn-ghost btn-sm">Відкликати</button></div>
+</div></div></div>
+<div class="ref-group"><h3>Поле з копіюванням: значення лише для читання моноширинним шрифтом і кнопка «Копіювати»</h3><div class="field"><label for="ref-copy">Токен</label><div class="copy-field"><input id="ref-copy" class="input" readonly value="wsat_Example0Token0Value0For0Mockups0Only0abcdef"><button class="btn">Копіювати</button></div></div></div>
+<div class="ref-group"><h3>Фрагмент коду: команда переноситься; конфігурація з <code>code-snippet-pre</code> зберігає відступи й прокручується</h3><div class="ref-stack">
+<pre class="code-snippet">claude mcp add --transport http walletstate https://walletstate.example.com/api/mcp --header "Authorization: Bearer wsat_…"</pre>
+<pre class="code-snippet code-snippet-pre">{
+  "mcpServers": {
+    "walletstate": { "type": "http", "url": "https://walletstate.example.com/api/mcp" }
+  }
+}</pre></div></div>
+<div class="ref-group"><h3>Сповіщення в діалозі (.callout): застереження й причина, чому дія не йде далі; сегменти на всю ширину поля (.seg-full) з підписом групи (.field-label)</h3><div style="display:flex;flex-direction:column;gap:var(--sp-3);max-width:420px"><div class="callout callout-warn" role="note">Скопіюйте токен зараз: після закриття вікна його не буде видно.</div><div class="callout callout-neg" role="alert">У вас уже 20 токенів — це максимум. Відкличте непотрібний, щоб створити новий.</div><div class="field"><span class="field-label">Термін дії</span><div class="seg-full"><div class="segmented" role="radiogroup" aria-label="Термін дії"><button type="button" role="radio" aria-checked="false">30 днів</button><button type="button" class="on" role="radio" aria-checked="true">90 днів</button><button type="button" role="radio" aria-checked="false">Рік</button><button type="button" role="radio" aria-checked="false">Без терміну</button></div></div></div></div></div></section>
+<section class="ref-panel" data-theme="dark"><h2>Темна тема</h2><div class="ref-group"><h3>Рядок токена: назва, доступ, гаманець, підказка токена, дати, «Відкликати»; протермінований — пігулка neg і приглушена назва</h3><div class="card"><div class="list">
+<div class="token-row"><div class="token-main"><div class="token-name"><span>Claude Code</span><span class="pill pill-accent">Читання і зміни</span></div><div class="token-meta">Сімейний гаманець · <span class="mono">wsat_…ipfE</span></div><div class="token-meta">Створено 14.12.2026 · Використано сьогодні о 10:42 · Діє до 14.03.2027</div></div><button class="btn btn-ghost btn-sm">Відкликати</button></div>
+<div class="token-row is-expired"><div class="token-main"><div class="token-name"><span>Звіти за місяць</span><span class="pill">Лише читання</span><span class="pill pill-neg">Протермінований</span></div><div class="token-meta">Особисті витрати · <span class="mono">wsat_…Lw9d</span></div><div class="token-meta">Створено 01.09.2026 · Використано 28.11.2026 · Діяв до 30.11.2026</div></div><button class="btn btn-ghost btn-sm">Відкликати</button></div>
+</div></div></div>
+<div class="ref-group"><h3>Поле з копіюванням: значення лише для читання моноширинним шрифтом і кнопка «Копіювати»</h3><div class="field"><label for="ref-copy">Токен</label><div class="copy-field"><input id="ref-copy" class="input" readonly value="wsat_Example0Token0Value0For0Mockups0Only0abcdef"><button class="btn">Копіювати</button></div></div></div>
+<div class="ref-group"><h3>Фрагмент коду: команда переноситься; конфігурація з <code>code-snippet-pre</code> зберігає відступи й прокручується</h3><div class="ref-stack">
+<pre class="code-snippet">claude mcp add --transport http walletstate https://walletstate.example.com/api/mcp --header "Authorization: Bearer wsat_…"</pre>
+<pre class="code-snippet code-snippet-pre">{
+  "mcpServers": {
+    "walletstate": { "type": "http", "url": "https://walletstate.example.com/api/mcp" }
+  }
+}</pre></div></div>
+<div class="ref-group"><h3>Сповіщення в діалозі (.callout): застереження й причина, чому дія не йде далі; сегменти на всю ширину поля (.seg-full) з підписом групи (.field-label)</h3><div style="display:flex;flex-direction:column;gap:var(--sp-3);max-width:420px"><div class="callout callout-warn" role="note">Скопіюйте токен зараз: після закриття вікна його не буде видно.</div><div class="callout callout-neg" role="alert">У вас уже 20 токенів — це максимум. Відкличте непотрібний, щоб створити новий.</div><div class="field"><span class="field-label">Термін дії</span><div class="seg-full"><div class="segmented" role="radiogroup" aria-label="Термін дії"><button type="button" role="radio" aria-checked="false">30 днів</button><button type="button" class="on" role="radio" aria-checked="true">90 днів</button><button type="button" role="radio" aria-checked="false">Рік</button><button type="button" role="radio" aria-checked="false">Без терміну</button></div></div></div></div></div></section>
+</main>
+<script type="module">import { renderAmounts } from "./amount.js"; renderAmounts();</script>
+</body>
+</html>

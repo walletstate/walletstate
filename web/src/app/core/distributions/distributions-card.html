@@ -1,0 +1,101 @@
+<section class="card" aria-labelledby="distributions-title">
+  <div class="card-head card-head-actions">
+    <div class="card-head-main">
+      <h3 id="distributions-title" i18n="@@distribution.heading">Payments</h3>
+      <span class="stat-label">{{ note() }}</span>
+    </div>
+    <span class="topbar-spacer"></span>
+    @if (editable() && !loading() && !failure()) {
+      <button type="button" wsButton="soft" size="sm" (click)="edit()">
+        <span i18n="@@distribution.edit">Payments…</span>
+      </button>
+    }
+  </div>
+  @if (failure(); as f) {
+    <ws-error-state
+      i18n-heading="@@distribution.loadFailed"
+      heading="Could not load the payments"
+      [failure]="f"
+      (retry)="load()"
+    />
+  } @else if (loading()) {
+    <ws-skeleton-rows [count]="3" />
+  } @else if (distributions(); as d) {
+    <div class="card-pad detail-grid detail-grid-4">
+      <div class="detail-item">
+        <span class="stat-label" i18n="@@distribution.statFrequency">Frequency</span>
+        <span class="detail-value">{{ frequencyText(d.frequency) }}</span>
+      </div>
+      @if (last(); as l) {
+        <div class="detail-item">
+          <span class="stat-label" i18n="@@distribution.statLast">Last</span>
+          <ws-amount class="stat-value" perUnit [value]="l.amount" [asset]="amountAsset(l.asset)" />
+          <span class="detail-sub" i18n="@@distribution.perUnitOn"
+            >per unit · {{ date(l.payDate) }}</span
+          >
+        </div>
+        <div class="detail-item">
+          <span class="stat-label" i18n="@@distribution.statCount">Announced</span>
+          <span class="detail-value" i18n="@@distribution.countValue">{count(), plural,
+            one {{{ count() }} payment}
+            other {{{ count() }} payments}
+          }</span>
+          @if (first(); as f) {
+            <span class="detail-sub" i18n="@@distribution.since">since {{ date(f.payDate) }}</span>
+          }
+        </div>
+      }
+    </div>
+    @if (count() > 0) {
+      <div class="report-table-wrap">
+        <table class="report-table report-table-records">
+          <thead>
+            <tr>
+              <th scope="col" i18n="@@distribution.colPayDate">Payment date</th>
+              <th scope="col" i18n="@@distribution.colRecordDate">Record date</th>
+              <th scope="col" class="num" i18n="@@distribution.colPerUnit">Per unit</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of shown(); track p.payDate) {
+              <tr>
+                <th scope="row">{{ date(p.payDate) }}</th>
+                <td>
+                  @if (p.recordDate; as r) {
+                    {{ date(r) }}
+                  } @else {
+                    <span class="amt-muted">—</span>
+                  }
+                </td>
+                <td class="num">
+                  <ws-amount perUnit [value]="p.amount" [asset]="amountAsset(p.asset)" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (hidden() > 0) {
+        <div class="list-more row-line-pad">
+          <button type="button" wsButton="ghost" size="sm" (click)="showAll.set(true)">
+            <span i18n="@@distribution.showMore">Show {{ hidden() }} more</span>
+          </button>
+        </div>
+      }
+    } @else {
+      <div class="card-pad page-stack">
+        <p class="form-note" i18n="@@distribution.noPayments">
+          No payments are announced yet. With the frequency and the payments, the schedule and the
+          forecast of the holdings appear.
+        </p>
+      </div>
+    }
+  } @else {
+    <div class="card-pad page-stack">
+      <p class="form-note" i18n="@@distribution.notSetNote">
+        The payments are not set yet. Add the frequency and the payments to see the schedule and the
+        forecast of the holdings.
+      </p>
+    </div>
+  }
+</section>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каркас — WalletState</title>
+<link rel="stylesheet" href="../styles.css">
+<style>html, body { height: 100%; } @media (min-width: 768px) { .rest-nav { display: none; } }</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-accounts" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-entries" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-analytics" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="i-imports" viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-categories" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-objects" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-assets" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.5 6.5a5 5 0 1 1-4 9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="sidenav" aria-label="Основна навігація">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path opacity=".55" d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q5 9 5.8 8.12L8.2 5.48Q9 4.6 9.8 5.48L12.2 8.12Q13 9 13.8 7.48L16.2 2.92Q17 1.4 17 2.4L17 7.6Q17 8.6 16.2 10.12L13.8 14.68Q13 16.2 12.2 15.32L9.8 12.68Q9 11.8 8.2 12.68L5.8 15.32Q5 16.2 4.2 15.32L1.8 12.68Q1 11.8 1 10.8Z"/><path d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q4.6 8.56 5 8.56L5 15.76Q4.6 15.76 4.2 15.32L1.8 12.68Q1 11.8 1 10.8ZM9 5.04Q9.4 5.04 9.8 5.48L12.2 8.12Q12.6 8.56 13 8.4L13 15.6Q12.6 15.76 12.2 15.32L9.8 12.68Q9.4 12.24 9 12.24Z"/></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <div class="popover-anchor">
+      <button class="wallet-switch" data-toggle="wallet" aria-haspopup="menu" aria-label="Гаманець: Домашній. Змінити гаманець">
+        <span class="chip chip-sm" style="background:var(--accent-soft);color:var(--accent-2)">ДМ</span>
+        <span class="wallet-switch-label"><small>Гаманець</small><span>Домашній</span></span>
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-caret"/></svg>
+      </button>
+      <div class="popover left" data-popover="wallet" hidden></div>
+    </div>
+    <a class="navlink active" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-home"/></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-entries"/></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-accounts"/></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-categories"/></svg><span>Категорії</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-objects"/></svg><span>Об'єкти</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-assets"/></svg><span>Активи</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-analytics"/></svg><span>Аналітика</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-imports"/></svg><span>Імпорт</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-settings"/></svg><span>Налаштування</span></a>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet popover-anchor">
+        <button class="wallet-switch" data-toggle="wallet" aria-haspopup="menu" aria-label="Гаманець: Домашній. Змінити гаманець">
+          <span class="chip chip-sm" style="background:var(--accent-soft);color:var(--accent-2)">ДМ</span>
+          <span class="wallet-switch-label"><small>Гаманець</small><span>Домашній</span></span>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-caret"/></svg>
+        </button>
+        <div class="popover left" data-popover="wallet" hidden></div>
+      </div>
+      <div class="topbar-title"><h1>Головна</h1><p>Листопад 2026</p></div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary new-entry"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>Нова операція</button>
+        <div class="popover-anchor">
+          <button class="avatar" data-toggle="user" aria-haspopup="menu" aria-label="Меню користувача">JD</button>
+          <div class="popover right" data-popover="user" hidden>
+            <div class="menu" role="menu">
+              <div class="menu-label">John Doe</div>
+              <a class="menu-item" role="menuitem" href="#">Профіль</a>
+              <a class="menu-item rest-nav" role="menuitem" href="#"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-categories"/></svg>Категорії</a>
+              <a class="menu-item rest-nav" role="menuitem" href="#"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-objects"/></svg>Об'єкти</a>
+              <a class="menu-item rest-nav" role="menuitem" href="#"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-assets"/></svg>Активи</a>
+              <a class="menu-item rest-nav" role="menuitem" href="#"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-imports"/></svg>Імпорт</a>
+              <a class="menu-item" role="menuitem" href="#">Налаштування</a>
+              <div class="menu-sep"></div>
+              <div class="menu-label">Тема</div>
+              <div class="theme-choice"><div class="segmented" role="radiogroup" aria-label="Тема">
+                <button data-theme-choice="system">Системна</button><button data-theme-choice="light">Світла</button><button data-theme-choice="dark">Темна</button>
+              </div></div>
+              <div class="menu-sep"></div>
+              <button class="menu-item" role="menuitem">Вийти</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="scroll-area">
+      <div class="page">
+        <div class="grid grid-3">
+          <div class="card card-pad"><div class="stat-label">Разом</div><div class="stat-value amount" style="font-size:26px">405 249,12 ₴</div></div>
+          <div class="card card-pad"><div class="stat-label">Витрати за місяць</div><div class="stat-value amount amount-neg" style="font-size:26px">−48 210,40 ₴</div></div>
+          <div class="card card-pad"><div class="stat-label">Нерозібране</div><div class="stat-value" style="font-size:26px">7 операцій</div></div>
+        </div>
+        <div class="card list" style="margin-top:var(--sp-5)">
+          <div class="card-head"><h3>Останні операції</h3></div>
+          <div class="row clickable"><div class="row-main"><div class="row-title">Сільпо</div><div class="row-sub">Продукти · Mono Black</div></div><div class="row-amt amount amount-neg">−810,74 ₴</div></div>
+          <div class="row clickable"><div class="row-main"><div class="row-title">Відсотки за депозитом</div><div class="row-sub">Відсотки · Депозит березень</div></div><div class="row-amt amount amount-pos">157,41 ₴</div></div>
+          <div class="row clickable"><div class="row-main"><div class="row-title">Переказ на Mono White</div><div class="row-sub">Переказ</div></div><div class="row-amt amount">1 000,00 ₴</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottombar" aria-label="Основна навігація">
+    <a class="navlink active" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-home"/></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-accounts"/></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-entries"/></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-analytics"/></svg><span>Аналітика</span></a>
+  </nav>
+  <button class="fab"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>Нова операція</button>
+</div>
+
+<template id="wallet-menu">
+  <div class="menu" role="menu">
+    <div class="menu-label">Гаманці</div>
+    <button class="menu-item wallet-item" role="menuitemradio" aria-checked="true"><span class="chip chip-sm" style="background:var(--accent-soft);color:var(--accent-2)">ДМ</span>Домашній<svg class="check" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg></button>
+    <button class="menu-item wallet-item" role="menuitemradio" aria-checked="false"><span class="chip chip-sm" style="background:var(--surface-hi);color:var(--text-2)">ФП</span>ФОП</button>
+    <div class="menu-sep"></div>
+    <button class="menu-item" role="menuitem"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>Створити гаманець</button>
+    <button class="menu-item" role="menuitem">Приєднатися за кодом</button>
+  </div>
+</template>
+
+<script>
+  // Theme: follow the system until the user chooses; the choice is kept in localStorage.
+  const params = new URLSearchParams(location.search);
+  const store = { get: () => { try { return localStorage.getItem("ws-theme"); } catch { return null; } },
+                  set: (v) => { try { localStorage.setItem("ws-theme", v); } catch {} } };
+  function applyTheme(choice) {
+    if (choice === "light" || choice === "dark") document.documentElement.dataset.theme = choice;
+    else delete document.documentElement.dataset.theme;
+    document.querySelectorAll("[data-theme-choice]").forEach((b) => b.classList.toggle("on", b.dataset.themeChoice === (choice || "system")));
+  }
+  applyTheme(params.get("theme") || store.get() || "system");
+  document.querySelectorAll("[data-theme-choice]").forEach((b) => b.addEventListener("click", () => {
+    store.set(b.dataset.themeChoice); applyTheme(b.dataset.themeChoice);
+  }));
+
+  // Menus
+  const menuHtml = document.getElementById("wallet-menu").innerHTML;
+  document.querySelectorAll('[data-popover="wallet"]').forEach((p) => (p.innerHTML = menuHtml));
+  function closeAll() { document.querySelectorAll("[data-popover]").forEach((p) => (p.hidden = true)); }
+  document.querySelectorAll("[data-toggle]").forEach((btn) => btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const pop = btn.parentElement.querySelector(`[data-popover="${btn.dataset.toggle}"]`);
+    const open = pop.hidden; closeAll(); pop.hidden = !open;
+  }));
+  document.addEventListener("click", closeAll);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+  const open = params.get("open");
+  if (open) document.querySelectorAll(`[data-popover="${open}"]`).forEach((p) => {
+    if (p.offsetParent !== null || p.parentElement.offsetParent !== null) p.hidden = false;
+  });
+</script>
+</body>
+</html>

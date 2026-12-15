@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Відкликати й ліміт · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+.dl-cap{margin:var(--sp-3) 0 0;font-size:12.5px;color:var(--text-3);line-height:1.5}.snip{margin:0;padding:var(--sp-3) var(--sp-4);border-radius:var(--r-sm);background:var(--surface-2);border:1px solid var(--border);font-family:var(--font-mono);font-size:12px;line-height:1.55;white-space:pre;overflow-x:auto;color:var(--text)}
+</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 1280px; height: 640px; box-sizing: border-box; padding: 48px 40px; background: var(--bg); color: var(--text); font-family: var(--font-ui); display: flex; gap: 40px; align-items: flex-start;">
+  <div style="width: 340px; flex: none;">
+    <div class="modal" role="alertdialog" aria-labelledby="r-h" style="position: static; width: 100%;">
+      <div class="modal-head"><h2 id="r-h">Відкликати токен «Claude Code»?</h2></div>
+      <div class="modal-body"><p style="margin: 0; color: var(--text-2); line-height: 1.5;">Клієнти з цим токеном одразу втратять доступ до «Сімейний гаманець». Скасувати це не можна: для нового підключення створіть інший токен.</p></div>
+      <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost">Скасувати</button><button class="btn btn-danger">Відкликати</button></div>
+    </div>
+    <p class="dl-cap">Після підтвердження токен зникає зі списку, сповіщення «Токен відкликано».</p>
+  </div>
+  <div style="width: 340px; flex: none;">
+    <div class="modal" role="dialog" aria-labelledby="l-h" style="position: static; width: 100%;">
+      <div class="modal-head"><h2 id="l-h">Новий токен доступу</h2></div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+        <div role="alert" style="padding: var(--sp-3); border-radius: var(--r-sm); background: var(--surface-2); color: var(--neg); font-size: 13.5px; line-height: 1.5;">У вас уже 20 токенів — це максимум. Відкличте непотрібний, щоб створити новий.</div>
+        <div class="field"><label for="l-name">Назва</label><input id="l-name" class="input" value="Ноутбук"></div>
+        <div class="field"><label for="l-name2">Гаманець</label><select id="l-name2" class="select"><option>Сімейний гаманець</option></select></div>
+      </div>
+      <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost">Закрити</button></div>
+    </div>
+    <p class="dl-cap">Відповідь <span class="mono">AccessTokenLimitReached</span> показуємо в діалозі; поля лишаються як були.</p>
+  </div>
+  <div style="flex: 1; min-width: 0;">
+    <div class="card" style="padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3);">
+      <div class="tabs" role="tablist" aria-label="Клієнт"><button class="tab" role="tab" aria-selected="false">Claude Code</button><button class="tab active" role="tab" aria-selected="true">Інші клієнти</button></div>
+      <span class="field-hint">Додайте до конфігурації MCP-клієнта, що підтримує HTTP-транспорт:</span>
+<pre class="snip">{
+  "mcpServers": {
+    "walletstate": {
+      "type": "http",
+      "url": "https://walletstate.example.com/api/mcp",
+      "headers": {
+        "Authorization": "Bearer wsat_Exam…cdef"
+      }
+    }
+  }
+}</pre>
+      <div style="display: flex; justify-content: flex-end;"><button class="btn btn-ghost btn-sm">Копіювати конфігурацію</button></div>
+    </div>
+    <p class="dl-cap">Вкладка «Інші клієнти» вікна «Токен створено». У справжньому вікні токен у фрагменті повний.</p>
+  </div>
+</div>
+</body>
+</html>

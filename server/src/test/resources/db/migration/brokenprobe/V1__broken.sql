@@ -1,0 +1,2 @@
+CREATE TABLE broken_probes (id BIGINT PRIMARY KEY);
+THIS IS NOT SQL;

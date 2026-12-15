@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поле тегів · підказки ключів і значень, теги записів · світла</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 900px; box-sizing: border-box; padding: 48px; background: var(--scrim); color: var(--text); font-family: var(--font-ui); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 40px; align-items: start;">
+  <div class="modal" role="dialog" aria-label="Редагувати рахунок" style="position: static; width: auto;">
+    <div class="modal-head"><h2 class="modal-title">Редагувати рахунок</h2><button class="icon-btn" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+    <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+      <div class="field"><label for="a-name">Назва</label><input id="a-name" class="input" value="Mono Black"></div>
+      <div class="field"><label for="a-folder">Папка</label><button id="a-folder" class="select">Банки › Картки</button></div>
+      <div class="field">
+        <label for="a-tags">Теги</label>
+        <div class="tag-input is-focus"><span class="tag"><b>bank</b>mono<button class="tag-remove" aria-label="Прибрати bank=mono">×</button></span><input id="a-tags" value="ty" aria-label="Новий тег" aria-expanded="true" aria-controls="a-sugg"></div>
+        <div id="a-sugg" class="menu tag-suggest" role="listbox" aria-label="Ключі тегів">
+          <div class="menu-label">Ключі в рахунках</div>
+          <button class="menu-item is-hover" role="option"><span><b>type</b>=…</span><span class="tag-suggest-hint">crypto, card, cash</span></button>
+          <button class="menu-item" role="option"><span><b>currency</b>=…</span><span class="tag-suggest-hint">uah, usd, eur</span></button>
+          <button class="menu-item" role="option" style="color: var(--text-3);"><span><b>bank</b>=…</span><span class="tag-suggest-hint">уже є на рахунку</span></button>
+        </div>
+        <span class="field-hint">Формат ключ=значення; Enter додає, Backspace прибирає останній</span>
+      </div>
+      <p class="tag-caption">Режим ключа: ключі, що містять набране; ті, яких ще немає на рахунку, — першими. Вибір підставляє «type=».</p>
+      <div class="field">
+        <label for="a-tags2">Теги · після «=»</label>
+        <div class="tag-input is-focus"><span class="tag"><b>bank</b>mono<button class="tag-remove" aria-label="Прибрати bank=mono">×</button></span><input id="a-tags2" value="type=cr" aria-label="Новий тег"></div>
+        <div class="menu tag-suggest" role="listbox" aria-label="Значення ключа type">
+          <div class="menu-label">Значення type</div>
+          <button class="menu-item is-hover" role="option"><span class="tag-value">crypto</span><span class="tag-suggest-hint">19 рахунків</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost">Скасувати</button><button class="btn btn-primary">Зберегти</button></div>
+  </div>
+
+  <div class="modal modal-wide" role="dialog" aria-label="Редагувати операцію" style="position: static; width: auto;">
+    <div class="modal-head"><h2 class="modal-title">Редагувати операцію</h2><button class="icon-btn" aria-label="Закрити"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div>
+    <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+      <div class="tabs" role="tablist"><button class="tab" role="tab">Витрата</button><button class="tab" role="tab">Дохід</button><button class="tab" role="tab">Переказ</button><button class="tab" role="tab">Обмін</button><button class="tab" role="tab" aria-selected="true">Розширена</button></div>
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-3);">
+        <div class="field"><label for="e-desc">Опис</label><input id="e-desc" class="input" value="Сільпо"></div>
+        <div class="field"><label for="e-tags">Теги операції</label><div class="tag-input"><input id="e-tags" placeholder="ключ=значення" aria-label="Новий тег операції"></div></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: var(--sp-3);">
+        <div class="stat-label">Рухи</div>
+        <div class="card" style="padding: var(--sp-3); display: flex; flex-direction: column; gap: 8px;">
+          <div class="tag-posting"><button class="select">Mono Black</button><input class="input tag-value" value="−1 106,40" aria-label="Сума"><button class="select">Без об'єкта</button></div>
+          <div class="tag-posting-tags"><div class="tag-input"><input placeholder="Теги руху" aria-label="Теги руху Mono Black"></div></div>
+        </div>
+        <div class="card" style="padding: var(--sp-3); display: flex; flex-direction: column; gap: 8px; border-color: var(--accent);">
+          <div class="tag-posting"><button class="select">Продукти</button><input class="input tag-value" value="+986,40" aria-label="Сума"><button class="select">Без об'єкта</button></div>
+          <div class="tag-posting-tags">
+            <div class="tag-input is-focus"><span class="tag"><b>trip</b>lviv<button class="tag-remove" aria-label="Прибрати trip=lviv">×</button></span><input value="shop=" aria-label="Теги руху Продукти"></div>
+            <div class="menu tag-suggest" role="listbox" aria-label="Значення ключа shop">
+              <div class="menu-label">Значення shop у рухах</div>
+              <button class="menu-item is-hover" role="option"><span class="tag-value">silpo</span></button>
+              <button class="menu-item" role="option"><span class="tag-value">atb</span></button>
+              <button class="menu-item" role="option"><span class="tag-value">novus</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="padding: var(--sp-3); display: flex; flex-direction: column; gap: 8px;">
+          <div class="tag-posting"><button class="select">Побут</button><input class="input tag-value" value="+120,00" aria-label="Сума"><button class="select">Квартира</button></div>
+          <div class="tag-posting-tags"><div class="tag-input"><input placeholder="Теги руху" aria-label="Теги руху Побут"></div></div>
+        </div>
+      </div>
+      <p class="tag-caption">На «Розширеній» кожен рух має своє поле «Теги» з підказками з тегів рухів. Прості вкладки теги рухів не показують і не змінюють.</p>
+    </div>
+    <div class="modal-foot"><button class="btn btn-ghost">Скасувати</button><button class="btn btn-primary">Зберегти</button></div>
+  </div>
+</div>
+</body>
+</html>

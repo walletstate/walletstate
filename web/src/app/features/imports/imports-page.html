@@ -1,0 +1,215 @@
+<div class="page page-list page-stack">
+  <ws-tabs
+    i18n-label="@@imports.tabsLabel"
+    label="Import"
+    [tabs]="tabs()"
+    [value]="tab()"
+    (valueChange)="go($event)"
+  />
+  @switch (store.status()) {
+    @case ('failed') {
+      @if (store.failure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@imports.loadFailed"
+          heading="Could not load the import settings"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    }
+    @case ('ready') {
+      @if (tab() === 'sources') {
+        @if (store.sources().length === 0) {
+          <ws-empty
+            icon="imports"
+            i18n-heading="@@sources.empty"
+            heading="No sources yet"
+            i18n-text="@@sources.emptyText"
+            text="A source receives the data of a bank or an exchange, passes it through a mapper and writes entries: at once or after you review them."
+          >
+            <div class="toolbar">
+              <a wsButton="soft" routerLink="/imports/sources/new">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@sources.new">New source</span>
+              </a>
+            </div>
+          </ws-empty>
+        } @else {
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <span class="form-note" i18n="@@sources.about">
+                A source receives the data of a bank or an exchange, passes it through a mapper and
+                writes entries: at once or after you review them.
+              </span>
+            </div>
+            <div class="toolbar-actions">
+              <a wsButton="primary" size="sm" routerLink="/imports/sources/new">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@sources.new">New source</span>
+              </a>
+            </div>
+          </div>
+          <div class="card list">
+            @for (s of store.sources(); track s.id) {
+              <a class="row clickable im-row" [routerLink]="['/imports/sources', s.id]">
+                <div class="row-main">
+                  <div class="row-title">{{ s.name }}</div>
+                  <div class="row-sub">
+                    <span i18n="@@sources.subWebhook">Webhook</span>
+                    <span i18n="@@sources.subMapper">· mapper “{{ mapperName(s) }}”</span>
+                    @if (lastDelivery(s); as when) {
+                      <span i18n="@@sources.subLast">· last delivery {{ when }}</span>
+                    } @else {
+                      <span i18n="@@sources.subNone">· no deliveries yet</span>
+                    }
+                  </div>
+                </div>
+                <div class="im-meta">
+                  @if (s.pending > 0) {
+                    <ws-pill tone="accent" i18n="@@sources.pending">{s.pending, plural,
+                      one {{{ s.pending }} pending}
+                      other {{{ s.pending }} pending}
+                    }</ws-pill>
+                  }
+                  @if (!s.isActive) {
+                    <ws-pill i18n="@@sources.off">Off</ws-pill>
+                  }
+                  <ws-pill>
+                    @if (s.commitMode === 'Auto') {
+                      <span i18n="@@source.modeAuto">Automatic</span>
+                    } @else {
+                      <span i18n="@@source.modeReview">Review</span>
+                    }
+                  </ws-pill>
+                </div>
+                <span class="row-chevron" aria-hidden="true"></span>
+              </a>
+            }
+          </div>
+        }
+      } @else if (tab() === 'mappers') {
+        @if (store.mappers().length === 0) {
+          <ws-empty
+            icon="imports"
+            i18n-heading="@@mappers.empty"
+            heading="No mappers yet"
+            i18n-text="@@mappers.emptyText"
+            text="A mapper turns the data of a bank or an exchange into entries. Try it on a sample before connecting a source."
+          >
+            <div class="toolbar">
+              <a wsButton="soft" routerLink="/imports/mappers/new">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@mappers.new">New mapper</span>
+              </a>
+            </div>
+          </ws-empty>
+        } @else {
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <span class="form-note" i18n="@@mappers.about">
+                A mapper turns the data of a bank or an exchange into entries. Try it on a sample
+                before connecting a source.
+              </span>
+            </div>
+            <div class="toolbar-actions">
+              <a wsButton="primary" size="sm" routerLink="/imports/mappers/new">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@mappers.new">New mapper</span>
+              </a>
+            </div>
+          </div>
+          <div class="card list">
+            @for (m of store.mappers(); track m.id) {
+              <a class="row clickable im-row" [routerLink]="['/imports/mappers', m.id]">
+                <div class="row-main">
+                  <div class="row-title">{{ m.name }}</div>
+                  <div class="row-sub">
+                    @if (m.format === 'Json') {
+                      @if (m.extract.itemsPath) {
+                        <span i18n="@@mappers.subJsonPath">JSON · rows from</span>
+                        <span class="mono">{{ m.extract.itemsPath }}</span>
+                      } @else {
+                        <span i18n="@@mappers.subJsonRoot">JSON · rows from the root</span>
+                      }
+                    } @else {
+                      <span i18n="@@mappers.subCsv">CSV · delimiter “{{ delimiter(m) }}”</span>
+                      @if (m.extract.header) {
+                        <span i18n="@@mappers.subHeader">· header</span>
+                      }
+                    }
+                    <span i18n="@@mappers.subFields">{m.extract.fields.length, plural,
+                      one {· {{ m.extract.fields.length }} field}
+                      other {· {{ m.extract.fields.length }} fields}
+                    }</span>
+                  </div>
+                </div>
+                <div class="im-meta">
+                  <ws-pill>{{ m.format === 'Json' ? 'JSON' : 'CSV' }}</ws-pill>
+                  @if (hasFee(m)) {
+                    <ws-pill i18n="@@mappers.fee">Fee</ws-pill>
+                  }
+                </div>
+                <span class="row-chevron" aria-hidden="true"></span>
+              </a>
+            }
+          </div>
+        }
+      } @else {
+        @if (store.lookups().length === 0) {
+          <ws-empty
+            icon="lines"
+            i18n-heading="@@lookups.empty"
+            heading="No lookups yet"
+            i18n-text="@@lookups.emptyText"
+            text="A lookup says which account, category or asset a value from the bank stands for: a card number, an MCC or a currency code."
+          >
+            <div class="toolbar">
+              <a wsButton="soft" routerLink="/imports/lookups/new">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@lookups.new">New lookup</span>
+              </a>
+            </div>
+          </ws-empty>
+        } @else {
+          <div class="toolbar">
+            <div class="toolbar-filters">
+              <span class="form-note" i18n="@@lookups.about">
+                A lookup says which account, category or asset a value from the bank stands for.
+              </span>
+            </div>
+            <div class="toolbar-actions">
+              <a wsButton="primary" size="sm" routerLink="/imports/lookups/new">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@lookups.new">New lookup</span>
+              </a>
+            </div>
+          </div>
+          <div class="card list">
+            @for (l of store.lookups(); track l.id) {
+              <a class="row clickable im-row" [routerLink]="['/imports/lookups', l.id]">
+                <div class="row-main">
+                  <div class="row-title">{{ l.name }}</div>
+                  <div class="row-sub">
+                    @if (l.target === 'Account') {
+                      <span i18n="@@lookups.subAccounts">Accounts</span>
+                    } @else {
+                      <span i18n="@@lookups.subAssets">Assets</span>
+                    }
+                    <span i18n="@@lookups.subRecords">{l.entries.length, plural,
+                      one {· {{ l.entries.length }} record}
+                      other {· {{ l.entries.length }} records}
+                    }</span>
+                  </div>
+                </div>
+                <span class="row-chevron" aria-hidden="true"></span>
+              </a>
+            }
+          </div>
+        }
+      }
+    }
+    @default {
+      <ws-skeleton-rows [count]="3" />
+    }
+  }
+</div>

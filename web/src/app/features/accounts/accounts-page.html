@@ -1,0 +1,286 @@
+@switch (status()) {
+  @case ('failed') {
+    @if (failure(); as failure) {
+      <ws-error-state
+        i18n-heading="@@accounts.loadFailed"
+        heading="Could not load the list"
+        [failure]="failure"
+        (retry)="reload()"
+      />
+    }
+  }
+  @case ('ready') {
+    @if (isAccounts && !filter()) {
+      @switch (valuation.status()) {
+        @case ('ready') {
+          @if (valuation.valuation(); as v) {
+            <section class="card card-pad balance-list" aria-labelledby="net-worth">
+              <div class="balance-item">
+                <span class="stat-label" id="net-worth" i18n="@@valuation.netWorth">Net worth</span>
+                <ws-amount
+                  class="stat-value balance-figure"
+                  [value]="v.total"
+                  [asset]="reporting()"
+                  [exact]="false"
+                />
+                <span class="form-note" i18n="@@valuation.netWorthNote">
+                  Now, in {{ reporting().ticker }}, by the latest prices
+                </span>
+              </div>
+              @if (v.unconverted.length > 0) {
+                <div class="balance-item">
+                  <span class="stat-label" i18n="@@valuation.unconverted">Not counted</span>
+                  <div class="pill-group">
+                    @for (u of v.unconverted; track u.asset) {
+                      <a class="pill pill-link" [routerLink]="['/assets', u.asset]">
+                        <ws-amount [value]="u.amount" [asset]="assetOf(u.asset)" />
+                        <span i18n="@@valuation.addPrice"> · add a price ›</span>
+                      </a>
+                    }
+                  </div>
+                </div>
+              }
+            </section>
+          }
+        }
+        @case ('none') {
+          <section class="card card-pad page-stack">
+            <span class="stat-label" i18n="@@valuation.netWorth">Net worth</span>
+            <p class="form-note" i18n="@@valuation.noCurrency">
+              Choose a reporting currency, and the total value of the accounts will appear here, and
+              next to each account its value in that currency.
+            </p>
+            <a wsButton="soft" size="sm" routerLink="/settings" i18n="@@valuation.chooseCurrency">
+              Choose on the Settings page
+            </a>
+          </section>
+        }
+        @case ('failed') {
+          @if (valuation.failure(); as failure) {
+            <ws-error-state
+              i18n-heading="@@valuation.loadFailed"
+              heading="Could not load the net worth"
+              [failure]="failure"
+              (retry)="valuation.load()"
+            />
+          }
+        }
+      }
+    }
+    @if (nothingAtAll()) {
+      <ws-empty icon="folder" [heading]="text.emptyHeading" [text]="text.emptyText">
+        <div class="toolbar">
+          <button type="button" wsButton="soft" (click)="addAccount(null)">
+            <ws-icon name="plus" [size]="16" [stroke]="2" />
+            <span>{{ text.newItem }}</span>
+          </button>
+          <button type="button" wsButton="ghost" (click)="add(null)">
+            <ws-icon name="folder" [size]="16" />
+            <span i18n="@@folders.add">New folder</span>
+          </button>
+        </div>
+      </ws-empty>
+    } @else {
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <ws-tag-filter [kinds]="['Account']" [value]="filter()" (changed)="setFilter($event)" />
+          <div class="row-check">
+            <ws-switch
+              i18n-label="@@accounts.showArchived"
+              label="Show archived"
+              [checked]="showRetired()"
+              (checkedChange)="setArchived($event)"
+            />
+            <span i18n="@@accounts.showArchived">Show archived</span>
+          </div>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" wsButton="ghost" (click)="add(null)">
+            <ws-icon name="folder" [size]="16" />
+            <span i18n="@@folders.add">New folder</span>
+          </button>
+          <button type="button" wsButton="soft" (click)="addAccount(null)">
+            <ws-icon name="plus" [size]="16" [stroke]="2" />
+            <span>{{ text.newItem }}</span>
+          </button>
+        </div>
+      </div>
+      <ws-active-filters
+        [filters]="activeFilters()"
+        (remove)="setFilter(null)"
+        (resetAll)="setFilter(null)"
+      />
+      @if (nodes().length === 0 && filter()) {
+        <ws-empty
+          icon="folder"
+          [heading]="noTaggedHeading"
+          [text]="archivedMatches ? noTaggedText + ' ' + archivedHint : noTaggedText"
+        >
+          <button
+            type="button"
+            wsButton="soft"
+            (click)="setFilter(null)"
+            i18n="@@tagFilter.resetFilter"
+          >
+            Reset filter
+          </button>
+        </ws-empty>
+      } @else if (nodes().length === 0) {
+        <ws-empty
+          icon="folder"
+          [heading]="archivedOnly ? archivedHeading : text.emptyHeading"
+          [text]="archivedOnly ? archivedText : text.emptyText"
+        />
+      } @else {
+        <div class="card">
+          <ws-tree
+            [label]="text.treeLabel"
+            [nodes]="nodes()"
+            [draggable]="canDrag()"
+            [canDrop]="canDrop"
+            (move)="drop($event)"
+            (tagApply)="applyTag($event)"
+          >
+            <ng-template wsTreeActions let-node let-active="active">
+              @if (folder(node); as f) {
+                <button
+                  type="button"
+                  wsTreeAction
+                  [active]="active"
+                  [label]="actionsLabel(node)"
+                  [cdkMenuTriggerFor]="folderMenu"
+                >
+                  <ws-icon name="more" [size]="16" />
+                </button>
+                <ng-template #folderMenu>
+                  <div class="menu" cdkMenu [attr.aria-label]="actionsLabel(node)">
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="addAccount(f)"
+                    >
+                      <ws-icon name="plus" [size]="16" />
+                      <span>{{ text.newHere }}</span>
+                    </button>
+                    @if (canAddSub(f)) {
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="add(f)"
+                      >
+                        <ws-icon name="folder" [size]="16" />
+                        <span i18n="@@folder.newSub">New subfolder</span>
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="rename(f)"
+                    >
+                      <ws-icon name="edit" [size]="16" />
+                      <span i18n="@@folder.rename">Rename</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="moveFolderDialog(f)"
+                    >
+                      <ws-icon name="folder" [size]="16" />
+                      <span i18n="@@folder.move">Move…</span>
+                    </button>
+                    <div class="menu-sep"></div>
+                    <button
+                      type="button"
+                      class="menu-item danger"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="confirmDelete(f)"
+                    >
+                      <ws-icon name="trash" [size]="16" />
+                      <span i18n="@@folder.delete">Delete</span>
+                    </button>
+                  </div>
+                </ng-template>
+              } @else if (account(node); as a) {
+                <button
+                  type="button"
+                  wsTreeAction
+                  [active]="active"
+                  [label]="accountActionsLabel(node)"
+                  [cdkMenuTriggerFor]="accountMenu"
+                >
+                  <ws-icon name="more" [size]="16" />
+                </button>
+                <ng-template #accountMenu>
+                  <div class="menu" cdkMenu [attr.aria-label]="accountActionsLabel(node)">
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="edit(a, node.id)"
+                    >
+                      <ws-icon name="edit" [size]="16" />
+                      <span i18n="@@account.edit">Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="moveAccountDialog(a, node.id)"
+                    >
+                      <ws-icon name="folder" [size]="16" />
+                      <span i18n="@@account.move">Move…</span>
+                    </button>
+                    <div class="menu-sep"></div>
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="setActive(a, !a.isActive)"
+                    >
+                      <ws-icon name="inbox" [size]="16" />
+                      @if (a.isActive) {
+                        <span i18n="@@account.archive">Archive</span>
+                      } @else {
+                        <span i18n="@@account.restore">Restore</span>
+                      }
+                    </button>
+                  </div>
+                </ng-template>
+              }
+            </ng-template>
+          </ws-tree>
+        </div>
+      }
+      @if (!canDrag()) {
+        <p class="page-note" i18n="@@accounts.moveHint">
+          To change the order, choose “Move…” in the row menu.
+        </p>
+      }
+      @if (isAccounts && !filter() && valuation.status() === 'ready') {
+        <p class="page-note" i18n="@@valuation.note">
+          ≈ is the value in the reporting currency by the latest known price. Equity, income and
+          expenses are not part of net worth. The reporting currency is set on the Settings page.
+        </p>
+      }
+    }
+    @if (isAccounts && !filter()) {
+      <ws-system-accounts [accounts]="accounts.system()" />
+    }
+  }
+  @default {
+    <div class="card" aria-busy="true" [attr.aria-label]="loadingLabel">
+      <div class="tree">
+        @for (row of skeleton; track row.id) {
+          <div class="tree-item" [style.--depth]="row.depth">
+            <span class="skeleton skeleton-mark"></span>
+            <span class="skeleton skeleton-title" [style.width.%]="row.width"></span>
+          </div>
+        }
+      </div>
+    </div>
+  }
+}

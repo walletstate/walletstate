@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Список вибору — WalletState design system</title>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="_ref.css">
+</head>
+<body class="ref">
+<header class="ref-head"><a href="index.html">← Компоненти</a><h1>Список вибору</h1><p>Вибір з короткого списку (до ~10 варіантів); довші — поле з пошуком.</p></header>
+<main class="ref-themes">
+<section class="ref-panel" data-theme="light"><h2>Світла тема</h2><div class="ref-group"><h3>Стани</h3><div class="ref-stack"><div class="field"><label>Актив</label><select class="select " ><option>Гривня — UAH</option><option>Долар — USD</option></select></div><div class="field"><label>Актив (focus)</label><select class="select is-focus" ><option>Гривня — UAH</option><option>Долар — USD</option></select></div><div class="field"><label>Актив (error)</label><select class="select is-error" ><option>Гривня — UAH</option><option>Долар — USD</option></select><span class="field-error">Оберіть актив</span></div><div class="field"><label>Актив (disabled)</label><select class="select " disabled><option>Гривня — UAH</option><option>Долар — USD</option></select></div></div></div><div class="ref-group"><h3>Довге значення обрізається «…»; у рядку списку список має свою ширину, на телефоні — під текстом</h3><div class="ref-stack"><div class="field" style="max-width:220px"><label>Рахунок (довга назва)</label><select class="select"><option>[B] MonoBank › [B] Mono Black · 7 315,60 ₴</option></select></div><div class="card" style="width:100%"><div class="row"><div class="row-main"><label class="row-title" for="ref-rc">Валюта звітності</label><div class="row-sub">У ній показано підсумки й аналітику гаманця.</div></div><select class="select" id="ref-rc"><option>UAH · Hryvnia</option></select></div></div></div></div></section>
+<section class="ref-panel" data-theme="dark"><h2>Темна тема</h2><div class="ref-group"><h3>Стани</h3><div class="ref-stack"><div class="field"><label>Актив</label><select class="select " ><option>Гривня — UAH</option><option>Долар — USD</option></select></div><div class="field"><label>Актив (focus)</label><select class="select is-focus" ><option>Гривня — UAH</option><option>Долар — USD</option></select></div><div class="field"><label>Актив (error)</label><select class="select is-error" ><option>Гривня — UAH</option><option>Долар — USD</option></select><span class="field-error">Оберіть актив</span></div><div class="field"><label>Актив (disabled)</label><select class="select " disabled><option>Гривня — UAH</option><option>Долар — USD</option></select></div></div></div><div class="ref-group"><h3>Довге значення обрізається «…»; у рядку списку список має свою ширину, на телефоні — під текстом</h3><div class="ref-stack"><div class="field" style="max-width:220px"><label>Рахунок (довга назва)</label><select class="select"><option>[B] MonoBank › [B] Mono Black · 7 315,60 ₴</option></select></div><div class="card" style="width:100%"><div class="row"><div class="row-main"><label class="row-title" for="ref-rc">Валюта звітності</label><div class="row-sub">У ній показано підсумки й аналітику гаманця.</div></div><select class="select" id="ref-rc"><option>UAH · Hryvnia</option></select></div></div></div></div></section>
+</main>
+<script type="module">import { renderAmounts } from "./amount.js"; renderAmounts();</script>
+</body>
+</html>

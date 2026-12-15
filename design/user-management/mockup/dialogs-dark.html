@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Діалоги ролі й пароля · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+.dl-col{display:flex;flex-direction:column;gap:var(--sp-3);width:440px}
+.dl-cap{margin:0;font-size:12.5px;color:var(--text-3)}
+</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 1280px; height: 720px; box-sizing: border-box; padding: 56px 64px; background: var(--bg); color: var(--text); font-family: var(--font-ui); display: flex; gap: 48px; justify-content: center; align-items: flex-start;">
+  <div class="dl-col">
+    <div class="modal" role="alertdialog" aria-labelledby="d-rev" style="position: static; width: 100%;">
+      <div class="modal-head"><h2 id="d-rev">Забрати права адміністратора в Марко П.?</h2></div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+        <p style="margin: 0; color: var(--text-2);">Марко П. більше не зможе керувати глобальними активами, іконками й користувачами. Його гаманці не зміняться.</p>
+      </div>
+      <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost">Скасувати</button><button class="btn btn-danger">Забрати права</button></div>
+    </div>
+    <p class="dl-cap">Забрати роль — підтвердження. Надати роль — одразу з меню, без діалогу.</p>
+  </div>
+  <div class="dl-col">
+    <div class="modal" role="alertdialog" aria-labelledby="d-last" style="position: static; width: 100%;">
+      <div class="modal-head"><h2 id="d-last">Забрати свої права адміністратора?</h2></div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+        <p style="margin: 0; color: var(--text-2);">Ви більше не зможете відкрити «Адміністрування».</p>
+        <div role="alert" style="padding: var(--sp-3); border-radius: var(--r-sm); background: var(--surface-2); color: var(--neg); font-size: 13.5px;">Ви — останній адміністратор. Спершу надайте цю роль комусь іншому.</div>
+      </div>
+      <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost">Закрити</button></div>
+    </div>
+    <p class="dl-cap">Відповідь <span class="mono">LastAdmin</span> показуємо в тому ж діалозі; роль не змінюється.</p>
+  </div>
+  <div class="dl-col" style="width: 400px;">
+    <div class="modal" role="dialog" aria-labelledby="d-pw" style="position: static; width: 100%;">
+      <div class="modal-head"><h2 id="d-pw">Задати пароль для olena</h2></div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-4);">
+        <div class="field"><label for="n1">Новий пароль</label><input id="n1" type="password" class="input" value="••••••••••"><div style="font-size: 12.5px; color: var(--text-3);">Від 8 до 128 символів.</div></div>
+        <div class="field"><label for="n2">Повторіть пароль</label><input id="n2" type="password" class="input" value="••••••••••"></div>
+        <p style="margin: 0; font-size: 12.5px; color: var(--text-2);">Олена К. вийде з усіх пристроїв і ввійде з цим паролем. Передайте його їй окремо.</p>
+      </div>
+      <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost">Скасувати</button><button class="btn btn-primary">Задати пароль</button></div>
+    </div>
+    <p class="dl-cap">Після збереження — сповіщення «Пароль для olena задано».</p>
+  </div>
+</div>
+</body>
+</html>

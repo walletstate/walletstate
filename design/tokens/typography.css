@@ -1,0 +1,19 @@
+/* ============================================================
+   WalletState — typography tokens
+   Two families: Hanken Grotesk for UI/headings, IBM Plex Mono for
+   numerals, tickers and codes. All figures use tabular-nums.
+   ============================================================ */
+:root {
+  --font-ui: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* tracking */
+  --track-tight: -0.03em;   /* large display numerals */
+  --track-snug:  -0.02em;   /* headings */
+  --track-body:  -0.006em;  /* body */
+  --track-caps:   0.08em;   /* overline / labels */
+}
+
+/* helpers used across the system */
+.num  { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: var(--track-snug); }

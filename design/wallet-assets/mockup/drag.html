@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Перетягування активу: у папку, між активами</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 800px; box-sizing: border-box; padding: 48px; background: var(--bg); color: var(--text); font-family: var(--font-ui); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px;">
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <h2 style="margin: 0; font-size: 15px;">У папку</h2>
+    <p style="margin: 0; font-size: 13.5px; color: var(--text-2);">Середина рядка папки — актив стане останнім у ній.</p>
+    <div class="card" style="padding: var(--sp-2); position: relative;">
+      <div class="tree" role="tree" aria-label="Активи гаманця">
+        <div class="tree-item" role="treeitem" aria-expanded="true" style="--depth: 0;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Валюти</span></div>
+        <div class="tree-item" role="treeitem" style="--depth: 1; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--surface-hi); color: var(--text-2);">UAH</span><span class="tree-text"><span class="tree-label">Гривня</span><span class="tree-meta"><span class="tree-tickers">UAH</span></span></span></div>
+        <div class="tree-item" role="treeitem" style="--depth: 1; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--surface-hi); color: var(--text-2);">USD</span><span class="tree-text"><span class="tree-label">Долар</span><span class="tree-meta"><span class="tree-tickers">USD</span></span></span></div>
+        <div class="tree-item drop-target" role="treeitem" aria-expanded="false" style="--depth: 0;"><span class="tree-caret"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Крипта</span></div>
+        <div class="tree-item dragging" role="treeitem" style="--depth: 0;"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--warn-soft); color: var(--crypto);">BTC</span><span class="tree-text"><span class="tree-label">Біткоїн</span><span class="tree-meta"><span class="tree-tickers">BTC</span></span></span></div>
+        <div class="tree-item" role="treeitem" style="--depth: 0; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">FLA</span><span class="tree-text"><span class="tree-label">Квартира на Подолі</span><span class="tree-meta"><span class="tree-tickers">FLAT-KYIV</span><span class="pill pill-accent" style="font-size: 11.5px;">Свій</span></span></span></div>
+      </div>
+      <div class="tree-ghost" style="position: absolute; left: 150px; top: 132px;">Біткоїн <small>актив</small></div>
+    </div>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <h2 style="margin: 0; font-size: 15px;">Між активами</h2>
+    <p style="margin: 0; font-size: 13.5px; color: var(--text-2);">Верхня чи нижня третина рядка активу — поставити перед або після. Актив не стає між папками, папка — між активами.</p>
+    <div class="card" style="padding: var(--sp-2); position: relative;">
+      <div class="tree" role="tree" aria-label="Активи гаманця">
+        <div class="tree-item" role="treeitem" aria-expanded="true" style="--depth: 0;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Валюти</span></div>
+        <div class="tree-item drop-before" role="treeitem" style="--depth: 1; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--surface-hi); color: var(--text-2);">UAH</span><span class="tree-text"><span class="tree-label">Гривня</span><span class="tree-meta"><span class="tree-tickers">UAH</span></span></span></div>
+        <div class="tree-item" role="treeitem" style="--depth: 1; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--surface-hi); color: var(--text-2);">USD</span><span class="tree-text"><span class="tree-label">Долар</span><span class="tree-meta"><span class="tree-tickers">USD</span></span></span></div>
+        <div class="tree-item dragging" role="treeitem" style="--depth: 1;"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--surface-hi); color: var(--text-2);">EUR</span><span class="tree-text"><span class="tree-label">Євро</span><span class="tree-meta"><span class="tree-tickers">EUR</span></span></span></div>
+        <div class="tree-item" role="treeitem" aria-expanded="false" style="--depth: 0;"><span class="tree-caret"></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Крипта</span></div>
+      </div>
+      <div class="tree-ghost" style="position: absolute; left: 170px; top: 30px;">Євро <small>актив</small></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

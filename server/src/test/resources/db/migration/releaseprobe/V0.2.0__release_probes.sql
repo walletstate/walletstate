@@ -1,0 +1,1 @@
+CREATE TABLE release_probes (id BIGINT PRIMARY KEY);

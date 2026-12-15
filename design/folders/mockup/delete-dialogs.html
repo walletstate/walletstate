@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Папки · Видалити: порожня папка і папка з підпапками</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 800px; box-sizing: border-box; padding: var(--sp-7); background: linear-gradient(var(--scrim), var(--scrim)), var(--bg); color: var(--text); font-family: var(--font-ui); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-7); align-items: center; justify-items: center;">
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; max-width: 460px;">
+    <div class="stat-label" style="color: var(--accent-text); text-shadow: 0 1px 2px rgba(0,0,0,0.35);">Порожня папка</div>
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="del1-title" aria-describedby="del1-body" style="max-width: none;">
+      <div class="modal-head"><h2 id="del1-title">Видалити папку «Готівка»?</h2></div>
+      <div class="modal-body"><p id="del1-body" style="margin: 0; font-size: 14.5px; color: var(--text-2);">Папка порожня, тож нічого не загубиться. Її місце займуть сусідні папки.</p></div>
+      <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost" type="button">Скасувати</button><button class="btn btn-danger" type="button">Видалити</button></div>
+    </div>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3); width: 100%; max-width: 460px;">
+    <div class="stat-label" style="color: var(--accent-text); text-shadow: 0 1px 2px rgba(0,0,0,0.35);">Папка з підпапками</div>
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="del2-title" aria-describedby="del2-body" style="max-width: none;">
+      <div class="modal-head"><h2 id="del2-title">Папку «Банки» не можна видалити</h2></div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+        <p id="del2-body" style="margin: 0; font-size: 14.5px; color: var(--text-2);">У ній є підпапки: «[A] Monobank», «[B] Monobank», «ПриватБанк». Спершу перемістіть їх в іншу папку або видаліть.</p>
+      </div>
+      <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-primary" type="button">Зрозуміло</button></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

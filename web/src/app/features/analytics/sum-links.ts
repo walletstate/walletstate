@@ -1,0 +1,39 @@
+import type { AccountId, AssetId, DaySpan, FolderKind } from '../../api/generated';
+import {
+  type LedgerFilter,
+  type LedgerQuery,
+  ledgerFilterQuery,
+} from '../../core/ledger-filter/ledger-filter';
+
+/** The kinds of folder a sum's own category and asset replace: a folder of any of them is dropped from the filter. */
+const replaced: readonly FolderKind[] = ['Income', 'Expense', 'Assets'];
+
+/**
+ * The address of «Операції» for the entries behind a category's sum in an asset: the screen's filter with this
+ * category and asset in place of its categories and assets (and their folders; folders of accounts and subjects stay),
+ * and the period of the sum: the screen's own (explicit, as the screen holds it) or, for the compared sum, the dates
+ * of the compared period. The comparison itself is not carried.
+ *
+ * `folderKind` tells the kind of a folder id; a folder it does not know stays.
+ */
+export function sumQuery(
+  filter: LedgerFilter,
+  folderKind: (id: string) => FolderKind | undefined,
+  category: AccountId,
+  asset: AssetId,
+  compared: DaySpan | null = null,
+): LedgerQuery {
+  const period = compared
+    ? { period: null, from: compared.from ?? null, to: compared.to ?? null }
+    : {};
+  return ledgerFilterQuery({
+    ...filter,
+    ...period,
+    categories: [category],
+    assets: [asset],
+    folders: filter.folders.filter((id) => {
+      const kind = folderKind(id);
+      return kind === undefined || !replaced.includes(kind);
+    }),
+  });
+}

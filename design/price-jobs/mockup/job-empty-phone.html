@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="uk" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Порожнє завдання, телефон</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+html, body { height: 100%; }
+.topbar-back-link { font-size: 12.5px; color: var(--accent-2); text-decoration: none; }
+.jobs td, .jobs th, .runs td, .runs th, .map td, .map th { text-align: left; vertical-align: middle; }
+.jobs td.num, .jobs th.num, .runs td.num, .runs th.num { text-align: right; }
+.jobs tbody td, .runs tbody td, .map tbody td { border-bottom: 1px solid var(--border); padding-top: 10px; padding-bottom: 10px; }
+.jobs tbody tr:last-child td, .runs tbody tr:last-child td, .map tbody tr:last-child td { border-bottom: 0; }
+.cell-sub { display: block; font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
+.job-name { font-weight: 600; color: var(--text); text-decoration: none; }
+.runs tr.is-open td { border-bottom: 0; background: var(--surface-hi); }
+.runs tr.problems td { background: var(--surface-hi); padding-top: 0; }
+.problem-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.problem-list li { display: flex; gap: var(--sp-3); align-items: baseline; }
+.problem-list .mono { min-width: 56px; }
+.problem-date { color: var(--text-3); min-width: 84px; }
+.section-note { margin: 0; font-size: 13px; color: var(--text-3); }
+.card-title { display: flex; flex-direction: column; gap: 2px; }
+.card-title h3 { margin: 0; font-size: 15px; }
+.card-title span { font-size: 12.5px; color: var(--text-3); }
+.asset-cell { display: flex; align-items: center; gap: var(--sp-3); }
+.date-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); }
+.picker-btn { display: flex; align-items: center; gap: var(--sp-3); width: 100%; text-align: left; }
+.picker-btn > span:last-of-type { flex: 1; }
+.job-rows .row { align-items: center; }
+.run-who { display: inline-flex; align-items: center; gap: 6px; }
+.run-who svg { color: var(--text-3); }
+@media (max-width: 767px) { .topbar-back-link { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="i-assets" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.5 6.5a5 5 0 1 1-4 9"/></symbol>
+  <symbol id="i-picture" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9.5" cy="9.5" r="1.5"/><path d="m20 16-4.5-4.5L7 20"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c.8-3 3.2-5 6-5s5.2 2 6 5M16 5a3.5 3.5 0 0 1 0 7M18 14c1.7.6 2.8 2.2 3 5"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-caret-r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="sidenav" aria-label="Адміністрування">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path opacity=".55" d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q5 9 5.8 8.12L8.2 5.48Q9 4.6 9.8 5.48L12.2 8.12Q13 9 13.8 7.48L16.2 2.92Q17 1.4 17 2.4L17 7.6Q17 8.6 16.2 10.12L13.8 14.68Q13 16.2 12.2 15.32L9.8 12.68Q9 11.8 8.2 12.68L5.8 15.32Q5 16.2 4.2 15.32L1.8 12.68Q1 11.8 1 10.8Z"/><path d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q4.6 8.56 5 8.56L5 15.76Q4.6 15.76 4.2 15.32L1.8 12.68Q1 11.8 1 10.8ZM9 5.04Q9.4 5.04 9.8 5.48L12.2 8.12Q12.6 8.56 13 8.4L13 15.6Q12.6 15.76 12.2 15.32L9.8 12.68Q9.4 12.24 9 12.24Z"/></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-back"/></svg><span>До гаманця</span></a>
+    <div class="nav-section-label">Адміністрування</div>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-assets"/></svg><span>Глобальні активи</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-picture"/></svg><span>Іконки</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-users"/></svg><span>Користувачі</span></a>
+    <a class="navlink active" href="#" aria-current="page"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-sync"/></svg><span>Ціни з джерел</span></a>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet"><a class="icon-btn" href="#" aria-label="Ціни з джерел"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-back"/></svg></a></div>
+      <div class="topbar-title is-shown"><a href="#" class="topbar-back-link">‹ Ціни з джерел</a><h1>ОВДП: накопичений купон</h1></div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions"><button class="avatar" aria-haspopup="menu" aria-label="Меню користувача">ОК</button></div>
+    </header>
+
+    <div class="scroll-area">
+      <div class="page" style="display:flex;flex-direction:column;gap:var(--sp-4)">
+        <div class="card">
+          <div class="card-head" style="gap:var(--sp-3)">
+            <div class="card-title"><h3>Про завдання</h3><span>Номінал плюс купон, накопичений від останньої виплати</span></div>
+            <span class="topbar-spacer"></span>
+            <button class="btn btn-primary btn-sm"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-play"/></svg>Запустити</button>
+          </div>
+          <div class="card-pad detail-grid">
+            <div class="detail-item"><span class="stat-label">Джерело</span><span>Умови облігацій у каталозі</span></div>
+            <div class="detail-item"><span class="stat-label">Розклад</span><span>Щодня о 03:00 за Києвом</span></div>
+            <div class="detail-item"><span class="stat-label">Що завантажує</span><span>Обрані облігації, у валюті номіналу</span></div>
+            <div class="detail-item"><span class="stat-label">Можна дозавантажити</span><span>Будь-яку дату</span></div>
+          </div>
+        </div>
+        <div class="card empty"><div class="empty-mark"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-sync"/></svg></div><h3>Ще не було запусків</h3><p>Завдання запуститься щодня о 03:00 або тоді, коли ви натиснете «Запустити».</p></div>
+        <div class="card empty"><div class="empty-mark"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-assets"/></svg></div><h3>Активів ще немає</h3><p>Додайте глобальні облігації з умовами, ціну яких рахувати щодня.</p><button class="btn btn-primary"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-plus"/></svg>Додати актив</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,143 @@
+.src-h {
+  margin: 0;
+  font-size: 15px;
+}
+.si-actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.si-filter {
+  padding: 0 var(--sp-4) var(--sp-3);
+}
+.si-wrap {
+  padding: 0 var(--sp-4);
+  overflow-x: auto;
+}
+.it-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.it-table th {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
+  text-align: left;
+  padding: 8px var(--sp-2);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.it-table td {
+  padding: 10px var(--sp-2);
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.it-table tr:last-child td {
+  border-bottom: 0;
+}
+.it-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.c-chk {
+  width: 36px;
+}
+.c-when,
+.c-acc {
+  white-space: nowrap;
+}
+.c-when {
+  color: var(--text-2);
+}
+.it-key {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-3);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.it-note {
+  font-size: 12.5px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.it-note.neg {
+  color: var(--neg);
+}
+.it-link {
+  color: var(--accent-2);
+}
+.sel-bar {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px var(--sp-4);
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+}
+@media (max-width: 767px) {
+  .si-wrap {
+    padding: 0;
+  }
+  .it-table thead {
+    display: none;
+  }
+  .it-table tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'chk desc amt'
+      'chk acc st'
+      'chk when cp';
+    gap: 2px var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+    border-bottom: 1px solid var(--border);
+  }
+  .it-table td {
+    border: 0;
+    padding: 0;
+  }
+  .c-chk {
+    grid-area: chk;
+    width: auto;
+  }
+  .c-desc {
+    grid-area: desc;
+  }
+  .c-amt {
+    grid-area: amt;
+  }
+  .c-acc {
+    grid-area: acc;
+    color: var(--text-2);
+    font-size: 12.5px;
+  }
+  .c-st {
+    grid-area: st;
+    justify-self: end;
+  }
+  .c-when {
+    grid-area: when;
+    font-size: 12.5px;
+  }
+  .c-cp {
+    grid-area: cp;
+    justify-self: end;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .sel-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: calc(var(--z-sticky) + 1);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: var(--sp-3) var(--sp-4);
+  }
+}

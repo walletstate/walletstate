@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Порожні стани з фільтром · сторінка операції · світла</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 900px; box-sizing: border-box; padding: 40px; background: var(--bg); color: var(--text); font-family: var(--font-ui); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); align-items: start;">
+  <div class="card">
+    <div class="card-head"><div class="card-head-main"><h3 class="tag-section-title">Операції · нічого не знайдено</h3></div></div>
+    <div class="tag-filter-bar" style="padding: var(--sp-4) var(--sp-4) 0"><button class="btn btn-soft btn-sm">Тег</button><span class="tag-filter-chip">Тег <span class="tag-value">trip=nowhere</span><button aria-label="Скинути фільтр"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span></div>
+    <div class="empty" style="padding: var(--sp-8) var(--sp-5);">
+      <div class="empty-mark"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"></path><circle cx="7.5" cy="8" r="1.2"></circle></svg></div>
+      <h3>Немає операцій з цим тегом</h3>
+      <p>Тег шукається на операціях і на їхніх рухах.</p>
+      <button class="btn btn-soft">Скинути фільтр</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div class="card-head-main"><h3 class="tag-section-title">Категорії · Витрати · нічого не знайдено</h3></div></div>
+    <div class="tag-filter-bar" style="padding: var(--sp-4) var(--sp-4) 0"><button class="btn btn-soft btn-sm">Тег</button><span class="tag-filter-chip">Тег <span class="tag-value">bank=mono</span><button aria-label="Скинути фільтр"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span></div>
+    <div class="empty" style="padding: var(--sp-8) var(--sp-5);">
+      <div class="empty-mark"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></div>
+      <h3>Немає категорій з цим тегом</h3>
+      <p>Жодна категорія витрат не має цього тегу.</p>
+      <button class="btn btn-soft">Скинути фільтр</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div class="card-head-main"><h3 class="tag-section-title">Сторінка операції · теги-посилання</h3><span style="font-size: 12.5px; color: var(--text-3);">Клік по тегу відкриває «Операції» з фільтром ?tag=…</span></div></div>
+    <div style="padding: 0 var(--sp-4) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3);">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div class="row-title">Сільпо</div>
+        <div class="row-sub">14.11.2026 11:02 · Київ</div>
+        <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px;"><button class="tag tag-link" aria-label="Операції з тегом with=family"><b>with</b>family</button></div>
+      </div>
+      <div class="list" style="border-top: 1px solid var(--border);">
+        <div class="row" style="padding-inline: 0;"><div class="row-main"><div class="row-title">Mono Black</div><div class="row-sub">Рух</div></div><div class="row-amt"><span class="amount amt-neg">−1 106,40 ₴</span></div></div>
+        <div class="row" style="padding-inline: 0;"><div class="row-main"><div class="row-title">Продукти</div><div class="row-sub" style="display: flex; gap: 4px; flex-wrap: wrap; align-items: center;"><button class="tag tag-link" aria-label="Операції з тегом trip=lviv"><b>trip</b>lviv</button><button class="tag tag-link" aria-label="Операції з тегом shop=silpo"><b>shop</b>silpo</button></div></div><div class="row-amt"><span class="amount">986,40 ₴</span></div></div>
+        <div class="row" style="padding-inline: 0;"><div class="row-main"><div class="row-title">Побут</div><div class="row-sub">Квартира на Подолі</div></div><div class="row-amt"><span class="amount">120,00 ₴</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="grid-column: 1 / -1;">
+    <div class="card-head"><div class="card-head-main"><h3 class="tag-section-title">Кнопка «Тег» · стани</h3></div></div>
+    <div style="padding: 0 var(--sp-4) var(--sp-4); display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: center;">
+      <div style="display: flex; flex-direction: column; gap: 6px;"><span class="stat-label">Без фільтра</span><button class="btn btn-soft btn-sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12V4h8l9 9-8 8z"></path><circle cx="7.5" cy="8" r="1.2"></circle></svg>Тег</button></div>
+      <div style="display: flex; flex-direction: column; gap: 6px;"><span class="stat-label">Ключ</span><span class="tag-filter-chip">Тег <span class="tag-value">trip</span><button aria-label="Скинути фільтр"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span></div>
+      <div style="display: flex; flex-direction: column; gap: 6px;"><span class="stat-label">Ключ і значення</span><span class="tag-filter-chip">Тег <span class="tag-value">trip=lviv</span><button aria-label="Скинути фільтр"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span></div>
+      <div style="display: flex; flex-direction: column; gap: 6px;"><span class="stat-label">Тегів ще немає</span><div class="menu" style="position: static; padding: 12px; font-size: 13px; color: var(--text-3); min-width: 0; width: 260px;">У гаманці ще немає тегів. Додайте їх у рахунках, об'єктах чи операціях.</div></div>
+      <div style="display: flex; flex-direction: column; gap: 6px;"><span class="stat-label">Тег у рядку</span><span style="display: flex; gap: 6px;"><button class="tag tag-link"><b>trip</b>lviv</button><button class="tag tag-link" style="border-color: var(--border-hi); color: var(--text-2);"><b>bank</b>mono</button></span><span style="font-size: 11.5px; color: var(--text-3);">звичайний · наведено</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

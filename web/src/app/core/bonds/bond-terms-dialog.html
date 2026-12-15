@@ -1,0 +1,206 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading" [subheading]="subheading" wide>
+    @if (loading()) {
+      <ws-skeleton-rows [count]="4" />
+    } @else if (loadFailure(); as failure) {
+      <ws-error-state [heading]="loadHeading" [failure]="failure" (retry)="loadChoices()" />
+    } @else {
+      <div class="page-stack">
+        <div class="form-grid">
+          <ws-field
+            i18n-label="@@bond.faceValue"
+            label="Face value"
+            for="bond-face"
+            [field]="form.faceValue"
+          >
+            <div
+              class="amount-field"
+              [class.is-error]="form.faceValue().touched() && form.faceValue().invalid()"
+            >
+              <input
+                class="amount-input"
+                id="bond-face"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="0,00"
+                [formField]="form.faceValue"
+              />
+              <span class="mono">{{ unit() }}</span>
+            </div>
+          </ws-field>
+          <ws-field
+            i18n-label="@@bond.faceAsset"
+            label="Face value currency"
+            for="bond-face-asset"
+            i18n-hint="@@bond.faceAssetHint"
+            hint="Coupons and the redemption are paid in it."
+            [field]="form.faceAsset"
+          >
+            <select
+              wsSelect
+              id="bond-face-asset"
+              [formField]="form.faceAsset"
+              [wsInvalid]="form.faceAsset().touched() && form.faceAsset().invalid()"
+            >
+              @for (a of choices(); track a.id) {
+                <option [value]="a.id">{{ choiceLabel(a) }}</option>
+              }
+            </select>
+          </ws-field>
+        </div>
+        <div class="form-grid">
+          <ws-field
+            i18n-label="@@bond.issuedOn"
+            label="Issued"
+            for="bond-issued"
+            [field]="form.issuedOn"
+          >
+            <input
+              wsInput
+              id="bond-issued"
+              type="date"
+              [formField]="form.issuedOn"
+              [wsInvalid]="form.issuedOn().touched() && form.issuedOn().invalid()"
+            />
+          </ws-field>
+          <ws-field
+            i18n-label="@@bond.maturesOn"
+            label="Maturity"
+            for="bond-matures"
+            [field]="form.maturesOn"
+          >
+            <input
+              wsInput
+              id="bond-matures"
+              type="date"
+              [formField]="form.maturesOn"
+              [wsInvalid]="form.maturesOn().touched() && form.maturesOn().invalid()"
+            />
+          </ws-field>
+        </div>
+        <fieldset class="pair-rows">
+          <legend i18n="@@bond.generate">Generate coupons</legend>
+          <div class="form-grid">
+            <ws-field
+              i18n-label="@@bond.rate"
+              label="Rate, % per year"
+              for="bond-rate"
+              [field]="form.rate"
+            >
+              <input
+                wsInput
+                id="bond-rate"
+                inputmode="decimal"
+                autocomplete="off"
+                [formField]="form.rate"
+              />
+            </ws-field>
+            <div class="field">
+              <span class="stat-label">{{ perYearLabel }}</span>
+              <ws-segmented
+                [options]="perYearOptions"
+                [label]="perYearLabel"
+                [formField]="form.perYear"
+              />
+            </div>
+          </div>
+          <button type="button" wsButton="soft" size="sm" (click)="generate()">
+            <span i18n="@@bond.generateButton">Generate</span>
+          </button>
+          @if (generateNote(); as note) {
+            <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ note }}</p>
+          } @else {
+            <span class="field-hint" i18n="@@bond.generateHint">
+              Dates step back from maturity every 12 / n months while they are after the issue date.
+              Existing rows are replaced; you can edit them.
+            </span>
+          }
+        </fieldset>
+        <fieldset class="pair-rows">
+          <legend i18n="@@bond.coupons">Coupons</legend>
+          @if (model().coupons.length) {
+            <div class="rate-row grid-head" aria-hidden="true">
+              <span i18n="@@bond.colDate">Date</span>
+              <span i18n="@@bond.colAmount">Coupon per unit, {{ unit() }}</span>
+              <span></span>
+            </div>
+          }
+          @for (coupon of form.coupons; track coupon; let i = $index) {
+            <div class="rate-row">
+              <div class="field">
+                <input
+                  wsInput
+                  type="date"
+                  [attr.aria-label]="couponLabel('date', i + 1)"
+                  [formField]="coupon.date"
+                  [wsInvalid]="coupon.date().touched() && coupon.date().invalid()"
+                />
+                @if (coupon.date().touched() && coupon.date().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <input
+                  wsInput
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [attr.aria-label]="couponLabel('amount', i + 1)"
+                  [formField]="coupon.amount"
+                  [wsInvalid]="coupon.amount().touched() && coupon.amount().invalid()"
+                />
+                @if (coupon.amount().touched() && coupon.amount().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                wsIconButton
+                [label]="couponLabel('remove', i + 1)"
+                (click)="removeCoupon(i)"
+              >
+                <ws-icon name="x" [size]="16" />
+              </button>
+            </div>
+          }
+          @if (model().coupons.length < maxCoupons) {
+            <button type="button" wsButton="ghost" size="sm" (click)="addCoupon()">
+              <ws-icon name="plus" [size]="14" [stroke]="2" />
+              <span i18n="@@bond.addCoupon">New coupon</span>
+            </button>
+          }
+          @if (form.coupons().touched() && form.coupons().errors()[0]; as e) {
+            <span class="field-error" role="alert">{{ e.message }}</span>
+          }
+          <span class="field-hint" i18n="@@bond.redemptionNote">
+            The redemption is the face value per unit on the maturity date.
+          </span>
+        </fieldset>
+        @if (formError(); as message) {
+          <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+        }
+      </div>
+    }
+    @if (editing) {
+      <button dialogStart wsButton="ghost" class="btn-neg" type="button" (click)="confirmRemove()">
+        <span i18n="@@bond.removeTerms">Remove terms</span>
+      </button>
+    }
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button
+      dialogActions
+      wsButton="primary"
+      type="submit"
+      [disabled]="!ready() || form().submitting()"
+    >
+      <span i18n="@@subject.save">Save</span>
+    </button>
+  </ws-dialog>
+</form>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Приєднання · код не діє · телефон · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+a{color:var(--accent-2)}a:hover{color:var(--accent)}
+.zone-btn{display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer}
+.zone-btn .zone-off{margin-left:auto;color:var(--text-3);font-variant-numeric:tabular-nums}
+.share-row{display:flex;align-items:center;gap:var(--sp-5)}
+.share-row p{margin:0;flex:1;font-size:14px;line-height:1.5;color:var(--text-2)}
+.invite-code{margin:0;padding:var(--sp-5) var(--sp-3);border-radius:var(--r-md);background:var(--surface-2);border:1px solid var(--border);text-align:center;font-family:var(--font-mono);font-size:28px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.code-input{font-family:var(--font-mono);letter-spacing:.06em;text-transform:uppercase}
+.input[readonly]{background:var(--surface-2);color:var(--text-2)}
+</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 390px; height: 760px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow: hidden;">
+<div class="auth-page" style="height: 100%;"><div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"></path><path d="M4 7l11-3v3M16 13h1"></path></svg></span><span class="brand-name">Wallet<b>State</b></span></div><form class="card auth-card wide">
+  <div class="empty-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 8-8M16 7l3 3"></path></svg></div>
+  <div><h1>Приєднатися до гаманця</h1><p class="auth-lead" style="margin-top: var(--sp-2);">Введіть код, який вам надіслали. Після приєднання ви вестимете гаманець разом з іншими його учасниками.</p></div>
+  <div class="field"><label for="j-code">Код запрошення</label><input id="j-code" class="input input-lg code-input is-error" value="K7MP-Q2RT-X9AB" placeholder="XXXX-XXXX-XXXX" autocomplete="off" aria-invalid="true" aria-describedby="j-err"><span class="field-error" id="j-err" role="alert">Термін дії коду минув. Попросіть нове запрошення.</span></div>
+  <div style="display: flex; flex-direction: column; gap: var(--sp-3);"><button class="btn btn-primary btn-lg" type="submit">Приєднатися</button><button class="btn btn-ghost btn-lg" type="button">Скасувати</button></div>
+</form><p class="auth-foot">Ви увійшли як Марія · <a href="#">Вийти</a></p></div>
+</div>
+</body>
+</html>

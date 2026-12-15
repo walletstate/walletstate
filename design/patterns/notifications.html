@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сповіщення — WalletState design system</title>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../components/_ref.css">
+</head>
+<body class="ref">
+<header class="ref-head"><a href="index.html">← Патерни</a><h1>Сповіщення</h1><p>Коли і як показувати тости.</p></header>
+<main class="ref-themes">
+<section class="ref-panel" data-theme="light"><h2>Світла тема</h2><div class="ref-group"><h3>Підтвердження з можливістю скасувати</h3><div class="ref-stack" style="max-width:none"><div class="toast toast-ok" style="max-width:none"><span class="toast-mark">✓</span><div class="toast-body"><b>Операцію збережено</b><span>Mono Black · −810,74 ₴ · <a href="#" style="color:var(--accent-2)">Скасувати</a></span></div></div></div></div><div class="ref-group"><h3>Правила</h3><div class="ref-stack" style="max-width:none"><ul class="ref-caption" style="margin:0;padding-left:18px;max-width:560px"><li>Сповіщення — для завершених дій і фонових процесів; зникає через 5 с, помилки — лише вручну.</li><li>Не для помилок перевірки форми: вони біля полів.</li><li>Знизу праворуч на широкому екрані; над нижньою панеллю на телефоні.</li></ul></div></div></section>
+<section class="ref-panel" data-theme="dark"><h2>Темна тема</h2><div class="ref-group"><h3>Підтвердження з можливістю скасувати</h3><div class="ref-stack" style="max-width:none"><div class="toast toast-ok" style="max-width:none"><span class="toast-mark">✓</span><div class="toast-body"><b>Операцію збережено</b><span>Mono Black · −810,74 ₴ · <a href="#" style="color:var(--accent-2)">Скасувати</a></span></div></div></div></div><div class="ref-group"><h3>Правила</h3><div class="ref-stack" style="max-width:none"><ul class="ref-caption" style="margin:0;padding-left:18px;max-width:560px"><li>Сповіщення — для завершених дій і фонових процесів; зникає через 5 с, помилки — лише вручну.</li><li>Не для помилок перевірки форми: вони біля полів.</li><li>Знизу праворуч на широкому екрані; над нижньою панеллю на телефоні.</li></ul></div></div></section>
+</main>
+<script type="module">
+import { renderAmounts } from "../components/amount.js";
+renderAmounts();
+for (const panel of document.querySelectorAll(".ref-panel")) {
+  const input = panel.querySelector("[data-confirm-input]");
+  const button = panel.querySelector("[data-confirm-button]");
+  if (input && button) input.addEventListener("input", () => (button.disabled = input.value !== input.placeholder));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Адміністрування · користувачі · світла</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+.u-av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-hi);color:var(--text-2);font-size:13px;font-weight:600;flex:none}
+.u-date{font-size:12.5px;color:var(--text-3);white-space:nowrap;width:120px;text-align:right}
+.u-role{width:150px;display:flex;justify-content:flex-end}
+</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 900px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow: hidden;">
+<div class="app" style="height: 900px;">
+  <nav class="sidenav" aria-label="Адміністрування">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"></path><path d="M4 7l11-3v3M16 13h1"></path></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <div class="nav-section-label">Адміністрування</div>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5"></circle><path d="M14.5 6.5a5 5 0 1 1-4 9"></path></svg><span>Глобальні активи</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"></rect><circle cx="9.5" cy="9.5" r="1.5"></circle><path d="m20 16-4.5-4.5L7 20"></path></svg><span>Іконки</span></a>
+    <a class="navlink active" href="#" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 19c.8-3 3.2-5 6-5s5.2 2 6 5M16 5a3.5 3.5 0 0 1 0 7M18 14c1.7.6 2.8 2.2 3 5"></path></svg><span>Користувачі</span></a>
+  </nav>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title"><h1>Користувачі</h1></div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions"><button class="avatar" aria-label="Меню користувача">JD</button></div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="display: flex; flex-direction: column; gap: var(--sp-4); max-width: 880px;">
+        <p style="margin: 0; font-size: 13.5px; color: var(--text-2);">Усі облікові записи цього сервера. Адміністратори керують глобальними активами, іконками й користувачами; ця роль нічого не дає всередині гаманців.</p>
+        <div class="card list" style="position: relative;">
+          <div class="row"><span class="u-av">JD</span><div class="row-main"><div class="row-title">John Doe <span class="pill" style="margin-left: 6px;">Ви</span></div><div class="row-sub mono">john</div></div><div class="u-role"><span class="chip chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">Адміністратор</span></div><div class="u-date">з 22.11.2026</div><button class="icon-btn" aria-label="Дії з користувачем john"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div>
+          <div class="row"><span class="u-av">ОК</span><div class="row-main"><div class="row-title">Олена К.</div><div class="row-sub mono">olena</div></div><div class="u-role"><span style="font-size: 12.5px; color: var(--text-3);">Користувач</span></div><div class="u-date">з 28.11.2026</div><button class="icon-btn" aria-label="Дії з користувачем olena" aria-expanded="true" style="background: var(--surface-hi);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div>
+          <div class="row"><span class="u-av">МП</span><div class="row-main"><div class="row-title">Марко П.</div><div class="row-sub mono">marko.p</div></div><div class="u-role"><span class="chip chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">Адміністратор</span></div><div class="u-date">з 01.12.2026</div><button class="icon-btn" aria-label="Дії з користувачем marko.p"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div>
+          <div class="row"><span class="u-av">ТС</span><div class="row-main"><div class="row-title">Тарас С.</div><div class="row-sub mono">taras_s</div></div><div class="u-role"><span style="font-size: 12.5px; color: var(--text-3);">Користувач</span></div><div class="u-date">з 03.12.2026</div><button class="icon-btn" aria-label="Дії з користувачем taras_s"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg></button></div>
+          <div class="menu" role="menu" style="position: absolute; top: 120px; right: 8px; min-width: 250px; z-index: 5;">
+            <button class="menu-item is-hover" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"></path></svg>Зробити адміністратором</button>
+            <button class="menu-item" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Задати пароль</button>
+          </div>
+        </div>
+        <p style="margin: 0; font-size: 12.5px; color: var(--text-3);">На рядку адміністратора меню пропонує «Забрати права адміністратора». На вашому рядку немає «Задати пароль»: свій пароль змінюють у профілі.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>

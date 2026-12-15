@@ -1,0 +1,283 @@
+<ng-template #cell let-part>
+  @switch (part.status) {
+    @case ('Recorded') {
+      <a class="pill pill-pos pill-link" [routerLink]="['/entries', part.entry]">
+        <span i18n="@@holding.partRecorded">recorded ›</span>
+      </a>
+      @if (part.reinvested; as units) {
+        <span class="sched-status" i18n="@@holding.reinvested">reinvested {{ units }}</span>
+      }
+    }
+    @case ('Linked') {
+      <a class="pill pill-accent pill-link" [routerLink]="['/entries', part.entry]">
+        <span i18n="@@holding.partLinked">linked ›</span>
+      </a>
+      <button type="button" class="btn-quiet" (click)="reopen(part)">
+        <span i18n="@@holding.return">Return</span>
+      </button>
+    }
+    @case ('Skipped') {
+      <span class="pill" i18n="@@holding.partSkipped">skipped</span>
+      <button type="button" class="btn-quiet" (click)="reopen(part)">
+        <span i18n="@@holding.return">Return</span>
+      </button>
+    }
+    @case ('Due') {
+      @for (action of partsOf(part); track action) {
+        @switch (action) {
+          @case ('record') {
+            <button type="button" wsButton="soft" size="sm" (click)="record(part)">
+              <span i18n="@@deposit.record">Record</span>
+            </button>
+          }
+          @case ('link') {
+            <button type="button" wsButton="ghost" size="sm" (click)="link(part)">
+              <span i18n="@@holding.link">Link</span>
+            </button>
+          }
+          @case ('payout') {
+            <button type="button" wsButton="ghost" size="sm" (click)="payout()">
+              <span i18n="@@holding.setPayout">Set up payout</span>
+            </button>
+          }
+          @case ('skip') {
+            <button type="button" class="btn-quiet" (click)="skip(part)">
+              <span i18n="@@holding.skip">Skip</span>
+            </button>
+          }
+        }
+      }
+    }
+  }
+</ng-template>
+
+<ng-template #status>
+  @if (payment().status === 'Due') {
+    <span class="pill" i18n="@@holding.dueOf"
+      >{{ dueCount() }} of {{ payment().parts.length }} to record</span
+    >
+  } @else if (payment().status === 'Closed') {
+    <span class="pill pill-pos" i18n="@@holding.closed">closed</span>
+  } @else if (payment().forecast) {
+    <span class="sched-status" i18n="@@deposit.forecast">forecast</span>
+  } @else {
+    <span class="sched-status" i18n="@@holding.expected">expected</span>
+  }
+</ng-template>
+
+<ng-template #partNote let-part>
+  @if (part.status === 'Due' && !part.payoutAccount) {
+    <span class="row-sub text-warn" i18n="@@holding.noPayoutAccount">no payout account</span>
+  } @else if (payoutName(part); as name) {
+    <span class="row-sub" i18n="@@holding.payoutTo">→ {{ name }}</span>
+  }
+</ng-template>
+
+@if (phone()) {
+  @if (due()) {
+    <div class="card card-pad card-due pay-card">
+      <div class="pay-card-line">
+        <span class="row-title">{{ title() }}</span>
+        @if (single()) {
+          <ws-amount plus class="amt-pos" [value]="net()" [asset]="asset()" />
+        } @else {
+          <ng-container *ngTemplateOutlet="status" />
+        }
+      </div>
+      <span class="row-sub">{{ holding().subject.name }}</span>
+      @if (!dueOnly() || payment().parts.length > 1) {
+        <span class="row-sub">{{ note() }}</span>
+      }
+      @for (part of shownParts(); track part.account) {
+        <div class="pay-card-part">
+          <div class="pay-card-line">
+            <span>{{ nameOf(part) }} · {{ unitsText(part.units) }}</span>
+            <ws-amount plus class="amt-pos" [value]="part.net" [asset]="asset()" />
+          </div>
+          <ng-container *ngTemplateOutlet="partNote; context: { $implicit: part }" />
+          <div class="pay-acts">
+            <ng-container *ngTemplateOutlet="cell; context: { $implicit: part }" />
+          </div>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="row" [class.is-forecast]="muted()">
+      <div class="row-main">
+        {{ title() }}
+        <div class="row-sub">{{ unitsText(payment().units) }}</div>
+      </div>
+      <ws-amount plus [class.amt-muted]="muted()" [value]="payment().net" [asset]="asset()" />
+      @if (single(); as part) {
+        @if (muted()) {
+          <ng-container *ngTemplateOutlet="status" />
+        } @else {
+          <span class="pay-acts"
+            ><ng-container *ngTemplateOutlet="cell; context: { $implicit: part }"
+          /></span>
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="status" />
+      }
+    </div>
+    @if (!single() && payment().status === 'Closed') {
+      @for (part of payment().parts; track part.account) {
+        <div class="pay-card-part">
+          <div class="pay-card-line">
+            <span [class.amt-muted]="part.status === 'Skipped'"
+              >{{ nameOf(part) }} · {{ unitsText(part.units) }}</span
+            >
+            <ws-amount
+              plus
+              [class.amt-struck]="part.status === 'Skipped'"
+              [class.amt-muted]="part.status === 'Skipped' || part.status === 'Upcoming'"
+              [value]="part.net"
+              [asset]="asset()"
+            />
+          </div>
+          <ng-container *ngTemplateOutlet="partNote; context: { $implicit: part }" />
+          <div class="pay-acts">
+            <ng-container *ngTemplateOutlet="cell; context: { $implicit: part }" />
+          </div>
+        </div>
+      }
+    }
+  }
+} @else if (dueOnly()) {
+  <div class="pay-row pay-row-due pay">
+    <span>{{ date() }}</span>
+    <span class="pay-part-name">
+      @if (single()) {
+        <a class="row-title" [routerLink]="['/subjects', holding().subject.id]"
+          >{{ holding().subject.name }} · {{ kind() }}</a
+        >
+        <span class="row-sub">
+          @if (taxed()) {
+            <ws-amount [value]="gross()" [asset]="asset()" />
+            <ng-container i18n="@@deposit.minusTaxes">minus taxes</ng-container>
+            <ws-amount [value]="taxes()" [asset]="asset()" />
+          } @else if (single(); as part) {
+            @if (payoutName(part); as name) {
+              <ng-container i18n="@@instruments.toAccount">to {{ name }}</ng-container>
+            }
+          }
+          @if (note()) {
+            · {{ note() }}
+          }
+        </span>
+      } @else {
+        <button type="button" class="pay-disc" [attr.aria-expanded]="open()" (click)="toggle()">
+          <ws-icon name="caret" [size]="16" [stroke]="2" />
+          <span class="pay-part-name">
+            <span class="row-title">{{ holding().subject.name }} · {{ kind() }}</span>
+            <span class="row-sub" i18n="@@holding.dueParts"
+              >{{ dueCount() }} of {{ payment().parts.length }} parts to record</span
+            >
+          </span>
+        </button>
+      }
+    </span>
+    <span class="amount num">{{ unitsNumber(units()) }}</span>
+    <ws-amount plus class="amt-pos num" [value]="net()" [asset]="asset()" />
+    <span class="pay-acts">
+      @if (single(); as part) {
+        <ng-container *ngTemplateOutlet="cell; context: { $implicit: part }" />
+      }
+    </span>
+  </div>
+  @if (!single() && open()) {
+    @for (part of shownParts(); track part.account) {
+      <div class="pay-row pay-row-due pay-part">
+        <span></span>
+        <span class="pay-part-name">
+          <span>{{ nameOf(part) }}</span>
+          <ng-container *ngTemplateOutlet="partNote; context: { $implicit: part }" />
+        </span>
+        <span class="amount num">{{ unitsNumber(part.units) }}</span>
+        <ws-amount plus class="amt-pos num" [value]="part.net" [asset]="asset()" />
+        <span class="pay-acts">
+          <ng-container *ngTemplateOutlet="cell; context: { $implicit: part }" />
+        </span>
+      </div>
+    }
+  }
+} @else {
+  <div class="pay-row pay" [class.is-forecast]="muted()">
+    @if (single(); as part) {
+      <span class="pay-part-name">
+        <span [class.row-title]="!muted()">{{ title() }}</span>
+        <span class="row-sub">
+          {{ note() }}
+          @if (payoutName(part); as name) {
+            @if (note()) {
+              ·
+            }
+            <ng-container i18n="@@holding.payoutTo">→ {{ name }}</ng-container>
+          }
+        </span>
+      </span>
+    } @else {
+      <button type="button" class="pay-disc" [attr.aria-expanded]="open()" (click)="toggle()">
+        <ws-icon name="caret" [size]="16" [stroke]="2" />
+        <span class="pay-part-name">
+          <span [class.row-title]="!muted()">{{ title() }}</span>
+          <span class="row-sub">
+            {{ note() }}
+            @if (note()) {
+              ·
+            }
+            <ng-container i18n="@@holding.accountsCount">{payment().parts.length, plural,
+              one {{{ payment().parts.length }} account}
+              other {{{ payment().parts.length }} accounts}
+            }</ng-container>
+          </span>
+        </span>
+      </button>
+    }
+    <span class="amount num" [class.amt-muted]="muted()">{{ unitsNumber(payment().units) }}</span>
+    <ws-amount
+      plus
+      class="num"
+      [class.amt-pos]="!muted()"
+      [class.amt-muted]="muted()"
+      [value]="payment().net"
+      [asset]="asset()"
+    />
+    <span class="pay-acts">
+      @if (single(); as part) {
+        @if (part.status === 'Upcoming') {
+          <ng-container *ngTemplateOutlet="status" />
+        } @else {
+          <ng-container *ngTemplateOutlet="cell; context: { $implicit: part }" />
+        }
+      } @else {
+        <ng-container *ngTemplateOutlet="status" />
+      }
+    </span>
+  </div>
+  @if (!single() && open()) {
+    @for (part of payment().parts; track part.account) {
+      <div class="pay-row pay-part">
+        <span class="pay-part-name">
+          <span [class.amt-muted]="part.status === 'Skipped'">{{ nameOf(part) }}</span>
+          <ng-container *ngTemplateOutlet="partNote; context: { $implicit: part }" />
+        </span>
+        <span class="amount num" [class.amt-muted]="part.status === 'Skipped'">{{
+          unitsNumber(part.units)
+        }}</span>
+        <ws-amount
+          plus
+          class="num"
+          [class.amt-pos]="part.status === 'Due'"
+          [class.amt-muted]="part.status === 'Skipped' || part.status === 'Upcoming'"
+          [class.amt-struck]="part.status === 'Skipped'"
+          [value]="part.net"
+          [asset]="asset()"
+        />
+        <span class="pay-acts">
+          <ng-container *ngTemplateOutlet="cell; context: { $implicit: part }" />
+        </span>
+      </div>
+    }
+  }
+}

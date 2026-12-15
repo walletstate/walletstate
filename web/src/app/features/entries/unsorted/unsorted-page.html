@@ -1,0 +1,345 @@
+<div class="page page-list">
+  <div class="list-area">
+    <ws-tabs
+      i18n-label="@@unsorted.tabsLabel"
+      label="Unsorted"
+      [tabs]="tabs()"
+      [value]="tab()"
+      (valueChange)="showTab($event)"
+    />
+    @switch (status()) {
+      @case ('failed') {
+        @if (failure(); as failure) {
+          <ws-error-state
+            i18n-heading="@@unsorted.loadFailed"
+            heading="Could not load the unsorted entries"
+            [failure]="failure"
+            (retry)="reload()"
+          />
+        }
+      }
+      @case ('ready') {
+        @if (tab() === 'sort') {
+          <ng-container *ngTemplateOutlet="sort" />
+        } @else {
+          <ng-container *ngTemplateOutlet="merged" />
+        }
+      }
+      @default {
+        <ws-skeleton-rows [count]="4" />
+      }
+    }
+  </div>
+</div>
+
+<ng-template #sort>
+  @if (store.queue().length === 0) {
+    <ws-empty
+      icon="check"
+      i18n-heading="@@unsorted.empty"
+      heading="Everything is sorted"
+      i18n-text="@@unsorted.emptyText"
+      text="Every entry has an account or a category. New entries without a pair will appear here."
+    >
+      <a wsButton="soft" routerLink="/entries" i18n="@@unsorted.toEntries">To entries</a>
+    </ws-empty>
+  } @else {
+    @if (balances().length > 0) {
+      <div class="card card-pad un-sum">
+        <h2 class="stat-label" i18n="@@unsorted.balance">Balance of “Unsorted”</h2>
+        @for (b of balances(); track b.asset) {
+          <ws-amount [value]="b.amount" [asset]="asset(b.asset)" />
+        }
+        <p class="form-note un-sum-note" i18n="@@unsorted.balanceNote">
+          Plus: money left but it is not known where it went; minus: it came from somewhere unknown.
+        </p>
+      </div>
+    }
+    @if (pairs().length > 0) {
+      <section class="page-stack un-section">
+        <div class="un-head">
+          <h2 id="un-pairs" tabindex="-1" i18n="@@unsorted.pairs">Looks like transfers</h2>
+          <span class="form-note" i18n="@@unsorted.pairsNote"
+            >Two entries of the same amount between your own accounts. Merge them into one
+            transfer.</span
+          >
+        </div>
+        <div class="card">
+          @for (p of pairs(); track p.key) {
+            <div class="un-pair">
+              <div class="un-half">
+                <div class="row-main">
+                  <a class="row-title" [routerLink]="['/entries', p.outgoing.id]">{{
+                    p.outgoing.title
+                  }}</a>
+                  <div class="un-line">{{ p.outgoing.line }}</div>
+                </div>
+                <ws-amount
+                  [class.amt-pos]="p.outgoing.positive"
+                  [plus]="p.outgoing.positive"
+                  [value]="p.outgoing.amount"
+                  [asset]="asset(p.outgoing.asset)"
+                />
+              </div>
+              <span class="un-arrow"><ws-icon name="forward" [size]="18" /></span>
+              <div class="un-half">
+                <div class="row-main">
+                  <a class="row-title" [routerLink]="['/entries', p.incoming.id]">{{
+                    p.incoming.title
+                  }}</a>
+                  <div class="un-line">{{ p.incoming.line }}</div>
+                </div>
+                <ws-amount
+                  [class.amt-pos]="p.incoming.positive"
+                  [plus]="p.incoming.positive"
+                  [value]="p.incoming.amount"
+                  [asset]="asset(p.incoming.asset)"
+                />
+              </div>
+              <div class="un-acts">
+                <button
+                  type="button"
+                  wsButton="ghost"
+                  size="sm"
+                  [disabled]="busy()"
+                  [attr.aria-label]="dismissLabel(p.outgoing.title + ' → ' + p.incoming.title)"
+                  (click)="dismiss(p.pair)"
+                >
+                  <span i18n="@@unsorted.dismiss">Not a pair</span>
+                </button>
+                <button
+                  type="button"
+                  wsButton="soft"
+                  size="sm"
+                  [disabled]="busy()"
+                  [attr.aria-label]="mergeLabel(p.outgoing.title + ' → ' + p.incoming.title)"
+                  (click)="merge(p.pair.outgoing, p.pair.incoming)"
+                >
+                  <span i18n="@@unsorted.merge">Merge</span>
+                </button>
+              </div>
+              @if (p.note; as note) {
+                <div class="un-note">
+                  <ws-pill tone="warn" i18n="@@unsorted.variants">{p.variants, plural,
+                    one {{{ p.variants }} option}
+                    other {{{ p.variants }} options}
+                  }</ws-pill>
+                  @if (note.out) {
+                    <span i18n="@@unsorted.variantsOut">{p.variants, plural,
+                      =2 {
+                        Entry “{{ note.title }}” fits two credits. Merge the right pair and the
+                        other one goes away.
+                      }
+                      other {
+                        Entry “{{ note.title }}” fits {{ p.variants }} credits. Merge the right pair
+                        and the others go away.
+                      }
+                    }</span>
+                  } @else {
+                    <span i18n="@@unsorted.variantsIn">{p.variants, plural,
+                      =2 {
+                        Entry “{{ note.title }}” fits two debits. Merge the right pair and the other
+                        one goes away.
+                      }
+                      other {
+                        Entry “{{ note.title }}” fits {{ p.variants }} debits. Merge the right pair
+                        and the others go away.
+                      }
+                    }</span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+    }
+    <section class="page-stack un-section">
+      <div class="un-head">
+        <h2 id="un-queue" tabindex="-1" i18n="@@unsorted.queue">Queue</h2>
+        <span class="form-note" i18n="@@unsorted.queueNote"
+          >Choose two entries to merge them, or complete each one on its own.</span
+        >
+      </div>
+      <div class="visually-hidden" role="status">{{ announcement() }}</div>
+      @if (selected().length > 0) {
+        <div class="card un-bar">
+          <div class="un-sel">
+            <b i18n="@@unsorted.chosen">Chosen {{ selected().length }}</b>
+            <span class="un-why">{{ selection().text }}</span>
+            <button
+              type="button"
+              wsButton="ghost"
+              size="sm"
+              (click)="clearSelection()"
+              i18n="@@unsorted.clearChoice"
+            >
+              Clear choice
+            </button>
+            <button
+              type="button"
+              wsButton="primary"
+              size="sm"
+              [disabled]="!selection().ok || busy()"
+              (click)="mergeSelected()"
+            >
+              <span i18n="@@unsorted.merge">Merge</span>
+            </button>
+          </div>
+        </div>
+      }
+      @for (day of days(); track day.day) {
+        <div class="page-stack un-day">
+          <h3 class="stat-label">{{ day.heading }}</h3>
+          <div class="card list">
+            @for (row of day.rows; track row.entry.id) {
+              <div class="row un-row" [class.is-on]="isSelected(row.entry.id)">
+                <label class="row-check">
+                  <input
+                    type="checkbox"
+                    class="visually-hidden"
+                    [attr.aria-label]="checkLabel(row.title)"
+                    [checked]="isSelected(row.entry.id)"
+                    [disabled]="!isSelected(row.entry.id) && selected().length >= 2"
+                    (change)="toggle(row.entry.id)"
+                  />
+                  <span
+                    class="checkbox"
+                    [class.on]="isSelected(row.entry.id)"
+                    [class.disabled]="!isSelected(row.entry.id) && selected().length >= 2"
+                  >
+                    @if (isSelected(row.entry.id)) {
+                      <ws-icon name="check" [size]="12" [stroke]="3" />
+                    }
+                  </span>
+                </label>
+                <ws-chip size="sm" [tone]="row.out ? 'neutral' : 'pos'">
+                  <ws-icon [name]="row.out ? 'down' : 'up'" [size]="16" [stroke]="2" />
+                </ws-chip>
+                <div class="row-main">
+                  <a class="row-title" [routerLink]="['/entries', row.entry.id]">{{ row.title }}</a>
+                  <div class="row-sub">{{ row.sub }}</div>
+                </div>
+                <div class="row-amt">
+                  @for (a of row.amounts; track a.asset) {
+                    <ws-amount
+                      [class.amt-pos]="a.tone === 'pos'"
+                      [class.amt-neg]="a.tone === 'neg'"
+                      [plus]="a.tone === 'pos'"
+                      [value]="a.amount"
+                      [asset]="asset(a.asset)"
+                    />
+                  }
+                </div>
+                <button
+                  type="button"
+                  wsButton="ghost"
+                  size="sm"
+                  class="un-do"
+                  [attr.aria-label]="completeLabel(row.title)"
+                  (click)="complete(row.entry)"
+                >
+                  <span i18n="@@unsorted.complete">Complete</span>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+      @if (store.queueNext()) {
+        <div class="list-more">
+          <button
+            type="button"
+            wsButton="ghost"
+            [disabled]="store.loadingMoreQueue()"
+            (click)="store.moreQueue()"
+            i18n="@@common.showMore"
+          >
+            Show more
+          </button>
+        </div>
+      }
+    </section>
+  }
+</ng-template>
+
+<ng-template #merged>
+  @switch (store.mergesStatus()) {
+    @case ('failed') {
+      @if (store.mergesFailure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@unsorted.mergesFailed"
+          heading="Could not load the merged transfers"
+          [failure]="failure"
+          (retry)="store.loadMerges()"
+        />
+      }
+    }
+    @case ('ready') {
+      @if (mergedRows().length === 0) {
+        <ws-empty
+          icon="forward"
+          i18n-heading="@@unsorted.mergesEmpty"
+          heading="No merged transfers yet"
+          i18n-text="@@unsorted.mergesEmptyText"
+          text="Transfers made of two entries, by you or automatically, will be listed here."
+        />
+      } @else {
+        <p id="un-merged" tabindex="-1" class="form-note un-intro" i18n="@@unsorted.mergedNote">
+          Transfers made of two entries. “Unmerge” returns both to the queue as they were.
+        </p>
+        <div class="card list">
+          @for (m of mergedRows(); track m.merge.entry.id) {
+            <div class="row un-row">
+              <ws-chip size="sm"><ws-icon name="forward" [size]="16" [stroke]="2" /></ws-chip>
+              <div class="row-main">
+                <a class="row-title" [routerLink]="['/entries', m.merge.entry.id]">{{ m.title }}</a>
+                <div class="row-sub">
+                  <span>{{ m.path }}</span>
+                </div>
+                <div class="row-sub">
+                  <span>{{ m.merged }}</span>
+                  @if (m.merge.automatic) {
+                    <ws-pill i18n="@@unsorted.automatic">automatically</ws-pill>
+                  }
+                </div>
+              </div>
+              <div class="row-amt">
+                @for (a of m.amount; track a.asset) {
+                  <ws-amount class="amt-muted" [value]="a.amount" [asset]="asset(a.asset)" />
+                }
+              </div>
+              <button
+                type="button"
+                wsButton="ghost"
+                size="sm"
+                class="un-do"
+                [disabled]="busy()"
+                [attr.aria-label]="undoLabel(m.title)"
+                (click)="unmerge(m.merge)"
+              >
+                <span i18n="@@unsorted.undo">Unmerge</span>
+              </button>
+            </div>
+          }
+        </div>
+        @if (store.mergesNext()) {
+          <div class="list-more">
+            <button
+              type="button"
+              wsButton="ghost"
+              [disabled]="store.loadingMoreMerges()"
+              (click)="store.moreMerges()"
+              i18n="@@common.showMore"
+            >
+              Show more
+            </button>
+          </div>
+        }
+      }
+    }
+    @default {
+      <ws-skeleton-rows [count]="3" />
+    }
+  }
+</ng-template>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мапер CSV · зразок не читається · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+.mp-grid{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:var(--sp-5);align-items:start;padding:var(--sp-5);max-width:1440px;box-sizing:border-box}
+.mp-col{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.mp-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.mp-t th{font-size:12px;font-weight:400;color:var(--text-3);text-align:left;padding:6px var(--sp-1);border-bottom:1px solid var(--border)}
+.mp-t td{padding:6px var(--sp-1);border-bottom:1px solid var(--border);vertical-align:middle}
+.mp-t tr:last-child td{border-bottom:0}
+.mp-bind{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--sp-2) var(--sp-4);align-items:center}
+.mp-bind>label{font-size:13.5px;font-weight:600}
+.mp-pair{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
+.mp-pair .select{width:auto;min-width:0;flex:1 1 140px}
+.pv-row{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.pv-row:last-child{border-bottom:0}
+.pv-head{display:flex;gap:var(--sp-2);align-items:center;font-size:13px}
+.pv-post{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px var(--sp-3);font-size:13.5px}
+.pv-post .amount{text-align:right}
+</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 1280px; height: 1000px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow: hidden;">
+<div class="app" style="height: 1000px;">
+<nav class="sidenav" aria-label="Основна навігація">
+<div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"></path><path d="M4 7l11-3v3M16 13h1"></path></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+<a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"></path></svg><span>Головна</span></a>
+<a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg><span>Операції</span></a>
+<a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span>Рахунки</span></a>
+<a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg><span>Категорії</span></a>
+<a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5"></circle><path d="M14.5 6.5a5 5 0 1 1-4 9"></path></svg><span>Активи</span></a>
+<a class="navlink active" aria-current="page" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"></path><path d="M5 19h14"></path></svg><span>Імпорт</span></a>
+<a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path></svg><span>Налаштування</span></a>
+</nav>
+<div class="main">
+<header class="topbar">
+<div class="topbar-title" style="display: flex; flex-direction: column; gap: 2px;"><a href="#" style="color: var(--accent-2); text-decoration: none; font-size: 13px;">‹ Імпорт · Мапери</a><h1>Приватбанк — виписка CSV</h1></div>
+<span class="topbar-spacer"></span>
+<div class="topbar-actions"><button class="btn btn-primary"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Нова операція</button><button class="avatar" aria-label="Меню користувача">JD</button></div>
+</header>
+<div class="scroll-area">
+<div class="mp-grid" style="grid-template-columns: minmax(0, 1fr) 400px;">
+<div class="mp-col">
+<section class="card"><div class="card-head"><div class="card-head-main"><h2 style="margin: 0; font-size: 15px;">Формат і рядки</h2></div></div><div class="card-pad" style="display: flex; flex-direction: column; gap: var(--sp-4);"><div class="form-grid">
+<div class="field"><label for="cv-name">Назва</label><input id="cv-name" class="input" value="Приватбанк — виписка CSV"></div>
+<div class="field"><label>Формат</label><div class="segmented" role="radiogroup" aria-label="Формат"><button role="radio" aria-checked="false">JSON</button><button class="on" role="radio" aria-checked="true">CSV</button></div></div>
+<div class="field"><label for="cv-del">Роздільник</label><select id="cv-del" class="select" aria-label="Роздільник"><option>Кома ,</option><option selected>Крапка з комою ;</option><option>Табуляція</option></select></div>
+<div class="field"><label for="cv-skip">Пропустити рядків на початку</label><input id="cv-skip" class="input mono" value="1" style="width: 96px;"></div>
+<div class="field form-wide"><label class="check-row"><input type="checkbox" class="checkbox" checked> Перший рядок — назви колонок</label><p class="field-hint">Поле бере колонку за назвою, напр. <span class="mono">Сума</span>; без назв — за номером, напр. <span class="mono">3</span>.</p></div>
+</div></div></section>
+<section class="card"><div class="card-head"><div class="card-head-main"><h2 style="margin: 0; font-size: 15px;">Поля</h2></div><span class="pill">3 із 30</span></div><div class="card-pad" style="display: flex; flex-direction: column; gap: var(--sp-4);"><table class="mp-t"><thead><tr><th>Поле</th><th>Звідки</th><th>Тип</th><th>Перетворення</th></tr></thead><tbody>
+<tr><td><input class="input mono" aria-label="Назва поля" value="date"></td><td><input class="input" aria-label="Звідки" value="Дата"></td><td><select class="select" aria-label="Тип"><option selected>Дата й час</option></select></td><td><input class="input mono" aria-label="Шаблон дати" value="dd.MM.yyyy HH:mm"></td></tr>
+<tr><td><input class="input mono" aria-label="Назва поля" value="amount"></td><td><input class="input" aria-label="Звідки" value="Сума в валюті картки"></td><td><select class="select" aria-label="Тип"><option selected>Число</option></select></td><td><label class="check-row" style="font-size: 12.5px;"><input type="checkbox" class="checkbox" checked> Кома в дробі</label></td></tr>
+<tr><td><input class="input mono is-error" aria-label="Назва поля" value="card"></td><td><input class="input is-error" aria-label="Звідки" value="Картка"></td><td><select class="select" aria-label="Тип"><option selected>Текст</option></select></td><td><span style="color: var(--text-3); font-size: 12.5px;">—</span></td></tr>
+</tbody></table></div></section>
+</div>
+<section class="card">
+<div class="card-head"><div class="card-head-main"><h2 style="margin: 0; font-size: 15px;">Перевірка на зразку</h2></div><span class="field-hint">Нічого не зберігається</span></div>
+<div class="card-pad" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+<textarea class="input mono" aria-label="Зразок даних" style="height: 150px; font-size: 12px; line-height: 1.45;">Виписка з 01.12.2026 по 10.12.2026
+Дата;Категорія;Опис операції;Сума в валюті картки
+10.12.2026 14:05;Супермаркети;АТБ;"-1 250,50"</textarea>
+<div class="error-state" role="alert" style="text-align: left; padding: var(--sp-4); border-radius: var(--r-sm); background: var(--neg-soft); color: var(--text);"><b style="color: var(--neg);">Зразок не вдається прочитати</b><p style="margin: 6px 0 0; font-size: 13px;">Немає колонки «Картка», яку бере поле <span class="mono">card</span>. Колонки: Дата, Категорія, Опис операції, Сума в валюті картки.</p></div>
+<p class="field-hint">Мапер можна зберегти й так: перевірка не заважає збереженню.</p>
+</div>
+</section>
+</div>
+</div>
+</div>
+</div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading" [subheading]="subheading" wide>
+    @if (loading()) {
+      <ws-skeleton-rows [count]="4" />
+    } @else if (loadFailure(); as failure) {
+      <ws-error-state [heading]="loadHeading" [failure]="failure" (retry)="loadChoices()" />
+    } @else {
+      <div class="page-stack">
+        <ws-field
+          i18n-label="@@distribution.frequency"
+          label="Frequency"
+          for="distribution-frequency"
+          i18n-hint="@@distribution.frequencyHint"
+          hint="Sets the forecast after the last payment."
+          [field]="form.frequency"
+        >
+          <select wsSelect id="distribution-frequency" [formField]="form.frequency">
+            @for (f of frequencies; track f.value) {
+              <option [value]="f.value">{{ f.label }}</option>
+            }
+          </select>
+        </ws-field>
+        <fieldset class="pair-rows">
+          <legend i18n="@@distribution.announced">Announced payments</legend>
+          @if (model().payments.length) {
+            <div class="dist-row grid-head" aria-hidden="true">
+              <span i18n="@@distribution.colRecordDate">Record date</span>
+              <span i18n="@@distribution.colPayDate">Payment date</span>
+              <span i18n="@@distribution.colPerUnit">Per unit</span>
+              <span i18n="@@distribution.colCurrency">Currency</span>
+              <span></span>
+            </div>
+          }
+          @for (row of form.payments; track row; let i = $index) {
+            <div class="dist-row">
+              <div class="field">
+                <input
+                  wsInput
+                  type="date"
+                  [attr.aria-label]="rowLabel('recordDate', i + 1)"
+                  [formField]="row.recordDate"
+                  [wsInvalid]="row.recordDate().touched() && row.recordDate().invalid()"
+                />
+                @if (row.recordDate().touched() && row.recordDate().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <input
+                  wsInput
+                  type="date"
+                  [attr.aria-label]="rowLabel('payDate', i + 1)"
+                  [formField]="row.payDate"
+                  [wsInvalid]="row.payDate().touched() && row.payDate().invalid()"
+                />
+                @if (row.payDate().touched() && row.payDate().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <input
+                  wsInput
+                  class="mono"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [attr.aria-label]="rowLabel('amount', i + 1)"
+                  [formField]="row.amount"
+                  [wsInvalid]="row.amount().touched() && row.amount().invalid()"
+                />
+                @if (row.amount().touched() && row.amount().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <select
+                  wsSelect
+                  [attr.aria-label]="rowLabel('asset', i + 1)"
+                  [formField]="row.asset"
+                  [wsInvalid]="row.asset().touched() && row.asset().invalid()"
+                >
+                  @for (a of choices(); track a.id) {
+                    <option [value]="a.id">{{ a.ticker }}</option>
+                  }
+                </select>
+                @if (row.asset().touched() && row.asset().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                wsIconButton
+                [label]="rowLabel('remove', i + 1)"
+                (click)="removePayment(i)"
+              >
+                <ws-icon name="x" [size]="16" />
+              </button>
+            </div>
+          }
+          @if (model().payments.length < maxPayments) {
+            <button type="button" wsButton="ghost" size="sm" (click)="addPayment()">
+              <ws-icon name="plus" [size]="14" [stroke]="2" />
+              <span i18n="@@distribution.addPayment">New payment</span>
+            </button>
+          }
+          @if (form.payments().touched() && form.payments().errors()[0]; as e) {
+            <span class="field-error" role="alert">{{ e.message }}</span>
+          }
+          <span class="field-hint" i18n="@@distribution.addHint">
+            “New payment” fills in the next date by the frequency and the amount of the latest
+            payment. Newer payments are on top.
+          </span>
+        </fieldset>
+        @if (formError(); as message) {
+          <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+        }
+      </div>
+    }
+    @if (editing) {
+      <button dialogStart wsButton="ghost" class="btn-neg" type="button" (click)="confirmRemove()">
+        <span i18n="@@distribution.removeAll">Remove payments</span>
+      </button>
+    }
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button
+      dialogActions
+      wsButton="primary"
+      type="submit"
+      [disabled]="!ready() || form().submitting()"
+    >
+      <span i18n="@@subject.save">Save</span>
+    </button>
+  </ws-dialog>
+</form>

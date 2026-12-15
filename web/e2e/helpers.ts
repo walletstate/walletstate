@@ -1,0 +1,433 @@
+import { execFileSync } from 'node:child_process';
+
+import { type Locator, type Page, expect } from '@playwright/test';
+
+export const password = 'correct horse battery';
+
+/** A username no other test or run uses. */
+export function uniqueUser(prefix = 'e2e'): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** Registers a fresh user and creates their first wallet; ends on Головна. */
+export async function registerWithWallet(
+  page: Page,
+  wallet = 'Домашній',
+  username = uniqueUser(),
+): Promise<string> {
+  await page.goto('/register');
+  await page.getByLabel("Ім'я користувача").fill(username);
+  await page.getByLabel('Як до вас звертатися').fill('Тест Користувач');
+  await page.getByLabel('Пароль', { exact: true }).fill(password);
+  await page.getByLabel('Повторіть пароль').fill(password);
+  await page.getByRole('button', { name: 'Зареєструватися' }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
+  await page.getByLabel('Назва гаманця').fill(wallet);
+  await page.getByRole('button', { name: 'Створити гаманець' }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  return username;
+}
+
+export async function openUserMenu(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Меню користувача' }).click();
+}
+
+export async function signIn(page: Page, username: string, pass = password): Promise<void> {
+  await page.getByLabel("Ім'я користувача").fill(username);
+  await page.getByLabel('Пароль').fill(pass);
+  await page.getByRole('button', { name: 'Увійти' }).click();
+}
+
+/** Signs out from the user menu and waits until the sign-in screen is shown. */
+export async function signOut(page: Page): Promise<void> {
+  await openUserMenu(page);
+  await page.getByRole('menuitem', { name: 'Вийти' }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+}
+
+/** Runs SQL in the compose database, the way the README says. Only for values the caller has validated. */
+function psql(sql: string): void {
+  execFileSync(
+    'docker',
+    ['compose', 'exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'walletstate', '-c', sql],
+    { cwd: '..', stdio: 'pipe' },
+  );
+}
+
+/** Makes the user an administrator, the way the README says: SQL in the compose database. Reload the page afterwards. */
+export function makeAdmin(username: string): void {
+  if (!/^[a-z0-9-]+$/.test(username)) throw new Error(`unexpected username ${username}`);
+  psql(`UPDATE users SET role = 'Admin' WHERE username = '${username}'`);
+}
+
+/** Makes an invitation expired (its time ran out an hour ago); `code` is the 12 characters the server returned. */
+export function expireInvite(code: string): void {
+  if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) throw new Error(`unexpected invitation code ${code}`);
+  psql(`UPDATE wallet_invites SET valid_to = now() - interval '1 hour' WHERE code = '${code}'`);
+}
+
+/** Picks the reporting currency of the current wallet through the API; its name and zone stay. */
+export async function setReportingCurrency(page: Page, asset: string | null): Promise<void> {
+  const current = await page.request.get('/api/wallets/current');
+  expect(current.ok()).toBe(true);
+  const { name, zone } = (await current.json()) as { name: string; zone: string };
+  const response = await page.request.put('/api/wallets/current', {
+    data: { name, zone, displayAsset: asset },
+  });
+  expect(response.ok()).toBe(true);
+}
+
+/** An own asset created through the API as the signed-in user of `page`; returns its id. */
+export async function createAsset(
+  page: Page,
+  asset: {
+    type: string;
+    ticker: string;
+    name: string;
+    symbol?: string;
+    identifiers?: { key: string; value: string }[];
+  },
+): Promise<string> {
+  const response = await page.request.post('/api/assets', {
+    data: { identifiers: [], ...asset },
+  });
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+/** A folder created through the API as the signed-in user of `page`; returns its id. */
+export async function createFolder(
+  page: Page,
+  name: string,
+  parent?: string,
+  kind: 'Accounts' | 'Assets' | 'Income' | 'Expense' | 'Subjects' = 'Accounts',
+): Promise<string> {
+  const response = await page.request.post('/api/folders', {
+    data: { kind, name, parent: parent ?? null },
+  });
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+/** A subject created through the API as the signed-in user of `page`; returns its id. */
+export async function createSubject(
+  page: Page,
+  subject: {
+    name: string;
+    folder?: string;
+    link?: object;
+    tags?: { key: string; value: string }[];
+  },
+): Promise<string> {
+  const response = await page.request.post('/api/subjects', {
+    data: { folder: null, link: null, tags: [], ...subject },
+  });
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+/** A subject with this name from the list endpoint, as the signed-in user of `page` sees it. */
+export async function findSubject(
+  page: Page,
+  name: string,
+): Promise<{ id: string; folder: string | null; idx: number; isActive: boolean }> {
+  const response = await page.request.get('/api/subjects');
+  const list = (await response.json()) as {
+    id: string;
+    name: string;
+    folder: string | null;
+    idx: number;
+    isActive: boolean;
+  }[];
+  const found = list.find((s) => s.name === name);
+  if (!found) throw new Error(`no subject named ${name}`);
+  return found;
+}
+
+/** An account created through the API as the signed-in user of `page`; returns its id. */
+export async function createAccount(
+  page: Page,
+  account: {
+    name: string;
+    type?: 'Asset' | 'Liability' | 'Income' | 'Expense';
+    folder?: string;
+    supportedAssets?: string[];
+    tags?: { key: string; value: string }[];
+  },
+): Promise<string> {
+  const response = await page.request.post('/api/accounts', {
+    data: { type: 'Asset', folder: null, supportedAssets: [], tags: [], ...account },
+  });
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+/** Waits for the net worth card on «Рахунки»: it appears after the tree and moves it down, so rows measured earlier are off. */
+export async function netWorthShown(page: Page): Promise<void> {
+  await expect(page.locator('section.card', { hasText: 'Чиста вартість' })).toBeVisible();
+}
+
+/** The account with this name from the list endpoint, as the signed-in user of `page` sees it. */
+export async function findAccount(
+  page: Page,
+  name: string,
+): Promise<{ id: string; folder: string | null; idx: number; isActive: boolean }> {
+  const response = await page.request.get('/api/accounts');
+  const list = (await response.json()) as {
+    id: string;
+    name: string;
+    folder: string | null;
+    idx: number;
+    isActive: boolean;
+  }[];
+  const found = list.find((a) => a.name === name);
+  if (!found) throw new Error(`no account named ${name}`);
+  return found;
+}
+
+/** A global asset created through the admin API; `page` must be signed in as an administrator. Returns its id. */
+export async function createGlobalAsset(
+  page: Page,
+  asset: { type: string; ticker: string; name: string },
+): Promise<string> {
+  const response = await page.request.post('/api/admin/assets', {
+    data: { identifiers: [], ...asset },
+  });
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+/** Enables an asset in the current wallet through the API; returns the wallet asset as the server sees it. */
+export async function enableAsset(page: Page, asset: string): Promise<void> {
+  const response = await page.request.post('/api/wallet-assets', { data: { asset } });
+  expect(response.status()).toBe(200);
+}
+
+/** The row of a folder or a leaf with this label in the tree of the page. */
+export function treeRow(page: Page, name: string): Locator {
+  const exact = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return page.locator('.tree-item').filter({
+    has: page.locator('.tree-label', { hasText: new RegExp(`^${exact}$`) }),
+  });
+}
+
+/** Drags a tree row onto another one: `at` is the share of the target's height the pointer ends on. */
+export async function dragRow(page: Page, from: string, to: string, at: number): Promise<void> {
+  const source = await treeRow(page, from).boundingBox();
+  const target = await treeRow(page, to).boundingBox();
+  if (!source || !target) throw new Error(`cannot drag ${from} onto ${to}: a row is not shown`);
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2 + 12, {
+    steps: 4,
+  });
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height * at, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** What the entry tests need: two currencies, accounts in a folder and categories, all created through the API. */
+export interface Books {
+  readonly uah: string;
+  readonly usd: string;
+  readonly monoBlack: string;
+  readonly bankUah: string;
+  readonly bankUsd: string;
+  readonly groceries: string;
+  readonly fees: string;
+  readonly salary: string;
+}
+
+export async function seedBooks(page: Page): Promise<Books> {
+  const uah = await createAsset(page, {
+    type: 'Fiat',
+    ticker: 'UAH',
+    name: 'Гривня',
+    symbol: '₴',
+  });
+  const usd = await createAsset(page, {
+    type: 'Fiat',
+    ticker: 'USD',
+    name: 'Долар США',
+    symbol: '$',
+  });
+  const banks = await createFolder(page, 'Банки');
+  const monoBlack = await createAccount(page, {
+    name: 'Mono Black',
+    folder: banks,
+    supportedAssets: [uah, usd],
+  });
+  const bankUah = await createAccount(page, {
+    name: 'Bank UAH',
+    folder: banks,
+    supportedAssets: [uah],
+  });
+  const bankUsd = await createAccount(page, {
+    name: 'Bank USD',
+    folder: banks,
+    supportedAssets: [usd],
+  });
+  const groceries = await createAccount(page, { name: 'Продукти', type: 'Expense' });
+  const fees = await createAccount(page, { name: 'Комісії', type: 'Expense' });
+  const salary = await createAccount(page, { name: 'Зарплата', type: 'Income' });
+  return { uah, usd, monoBlack, bankUah, bankUsd, groceries, fees, salary };
+}
+
+interface SimpleEntry {
+  account: string;
+  category: string;
+  asset: string;
+  amount: string;
+  description?: string;
+  datetime?: string;
+  subject?: string;
+  tags?: { key: string; value: string }[];
+}
+
+async function createSimple(
+  page: Page,
+  kind: 'Spending' | 'Income',
+  entry: SimpleEntry,
+): Promise<string> {
+  const { account, category, asset, amount, description, datetime, subject, tags } = entry;
+  const response = await page.request.post('/api/entries/simple', {
+    data: {
+      datetime: datetime ?? new Date().toISOString(),
+      description: description ?? null,
+      tags: tags ?? [],
+      form: { kind, account, category, asset, amount, subject: subject ?? null },
+    },
+  });
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+/** A spending recorded through the simple API; returns the entry's id. */
+export const createSpending = (page: Page, entry: SimpleEntry): Promise<string> =>
+  createSimple(page, 'Spending', entry);
+
+/** An income recorded through the simple API; returns the entry's id. */
+export const createIncome = (page: Page, entry: SimpleEntry): Promise<string> =>
+  createSimple(page, 'Income', entry);
+
+/** Picks the option of a select by a part of its text (options may carry the balance after the name). */
+export async function choose(select: Locator, text: string): Promise<void> {
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const option = select.locator('option', { hasText: new RegExp(escaped) }).first();
+  const value = await option.getAttribute('value');
+  if (value === null) throw new Error(`no option «${text}»`);
+  await select.selectOption(value);
+}
+
+/** What the page-layout tests need, shaped like the owner's real data: service tags, three bonds on one account, USD and EUR. */
+export interface RealBooks {
+  readonly uah: string;
+  readonly usd: string;
+  readonly monoBlack: string;
+  readonly monoUsd: string;
+  readonly savings: string;
+  readonly subject: string;
+}
+
+export const monoBlackName = 'Mono Black (A)';
+export const monoUsdName = 'Mono USD (B)';
+export const savingsName = 'Моно накопичення (A)';
+export const bondTickers = ['UA4000238968', 'UA4000238992', 'UA4000239081'];
+
+/** Accounts of a family on real-looking tags and balances; the reporting currency is UAH, USD costs 41,5 and a bond 1000. */
+export async function seedRealBooks(page: Page): Promise<RealBooks> {
+  const uah = await createAsset(page, { type: 'Fiat', ticker: 'UAH', name: 'Гривня', symbol: '₴' });
+  const usd = await createAsset(page, {
+    type: 'Fiat',
+    ticker: 'USD',
+    name: 'Долар США',
+    symbol: '$',
+  });
+  const eur = await createAsset(page, { type: 'Fiat', ticker: 'EUR', name: 'Євро', symbol: '€' });
+  const bonds: string[] = [];
+  for (const ticker of bondTickers)
+    bonds.push(await createAsset(page, { type: 'Bond', ticker, name: `Облігація ${ticker}` }));
+  const price = await page.request.post('/api/prices', {
+    data: { at: new Date().toISOString(), base: usd, quote: uah, value: '41.5' },
+  });
+  expect(price.status()).toBe(201);
+  for (const bond of bonds) {
+    const bondPrice = await page.request.post('/api/prices', {
+      data: { at: new Date().toISOString(), base: bond, quote: uah, value: '1000' },
+    });
+    expect(bondPrice.status()).toBe(201);
+  }
+  await setReportingCurrency(page, uah);
+  const folder = await createFolder(page, '[A] MonoBank');
+  const service = (owner: string) => [
+    { key: 'bank', value: 'monobank' },
+    { key: 'mono-account', value: 'sample-account-0001bl' },
+    { key: 'owner', value: owner },
+  ];
+  const monoBlack = await createAccount(page, {
+    name: monoBlackName,
+    folder,
+    supportedAssets: [uah],
+    tags: service('A'),
+  });
+  const monoWhite = await createAccount(page, {
+    name: 'Mono White (A)',
+    folder,
+    supportedAssets: [uah, eur],
+    tags: service('A'),
+  });
+  const monoUsd = await createAccount(page, {
+    name: monoUsdName,
+    supportedAssets: [usd],
+    tags: service('B'),
+  });
+  const savings = await createAccount(page, {
+    name: savingsName,
+    folder,
+    supportedAssets: [uah, ...bonds],
+    tags: [
+      { key: 'bank', value: 'monobank' },
+      { key: 'owner', value: 'A' },
+    ],
+  });
+  const groceries = await createAccount(page, { name: 'Продукти', type: 'Expense' });
+  const salary = await createAccount(page, { name: 'Зарплата', type: 'Income' });
+  const subject = await createSubject(page, {
+    name: 'Квартира на Подолі',
+    tags: [{ key: 'place', value: 'podil' }],
+  });
+  const tags = (owner: string) => [{ key: 'owner', value: owner }];
+  await createIncome(page, {
+    account: monoBlack,
+    category: salary,
+    asset: uah,
+    amount: '4000',
+    tags: tags('A'),
+  });
+  await createSpending(page, {
+    account: monoBlack,
+    category: groceries,
+    asset: uah,
+    amount: '10218.35',
+    description: 'Сільпо',
+    tags: tags('A'),
+    subject,
+  });
+  await createIncome(page, {
+    account: monoUsd,
+    category: salary,
+    asset: usd,
+    amount: '1240.75',
+    tags: tags('B'),
+  });
+  await createIncome(page, { account: monoWhite, category: salary, asset: uah, amount: '1200' });
+  await createIncome(page, { account: monoWhite, category: salary, asset: eur, amount: '300' });
+  for (const id of bonds)
+    await createIncome(page, {
+      account: savings,
+      category: salary,
+      asset: id,
+      amount: '50',
+      subject,
+    });
+  return { uah, usd, monoBlack, monoUsd, savings, subject };
+}

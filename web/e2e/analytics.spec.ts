@@ -1,0 +1,378 @@
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
+import {
+  type Books,
+  createAccount,
+  createFolder,
+  createIncome,
+  createSpending,
+  registerWithWallet,
+  seedBooks,
+} from './helpers';
+
+/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
+const money = (text: string): RegExp =>
+  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
+
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Фільтри' });
+const chips = (page: Page) => page.locator('main .active-filters .filter-chip');
+const card = (page: Page, title: string) =>
+  page.locator('main .totals-card').filter({ has: page.getByRole('heading', { name: title }) });
+const row = (page: Page, title: string, name: string) =>
+  card(page, title).locator('tbody tr').filter({ hasText: name });
+
+/** The instant of local noon of a date in a zone. */
+function localNoon(year: number, month: number, day: number, zone: string): string {
+  const guess = Date.UTC(year, month - 1, day, 12);
+  const wall = new Date(guess).toLocaleString('sv-SE', { timeZone: zone }).replace(' ', 'T') + 'Z';
+  return new Date(guess - (Date.parse(wall) - guess)).toISOString();
+}
+
+/** The first days of this month and of the month before it in the wallet's zone, which is where the server counts. */
+async function monthStarts(page: Page) {
+  const current = await page.request.get('/api/wallets/current');
+  const { zone } = (await current.json()) as { zone: string };
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: zone });
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const last = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    thisMonth: localNoon(year, month, 1, zone),
+    lastMonth: localNoon(last.year, last.month, 1, zone),
+    lastFrom: `${last.year}-${pad(last.month)}-01`,
+  };
+}
+
+interface Ledger extends Books {
+  readonly food: string;
+  readonly cafe: string;
+  readonly trips: string;
+  /** The first day of the month before this one, `YYYY-MM-DD`. */
+  readonly lastFrom: string;
+}
+
+/**
+ * The books of a family: «Продукти» (moved) and «Кафе» in the folder «Їжа» of the expense tree, «Подорожі» outside it,
+ * a salary, and spendings on the first day of this month and of the month before.
+ */
+async function seedLedger(page: Page): Promise<Ledger> {
+  const b = await seedBooks(page);
+  const food = await createFolder(page, 'Їжа', undefined, 'Expense');
+  const moved = await page.request.post(`/api/accounts/${b.groceries}/move`, {
+    data: { folder: food, index: 0 },
+  });
+  expect(moved.ok()).toBe(true);
+  const cafe = await createAccount(page, { name: 'Кафе', type: 'Expense', folder: food });
+  const trips = await createAccount(page, { name: 'Подорожі', type: 'Expense' });
+  const { thisMonth, lastMonth, lastFrom } = await monthStarts(page);
+  const spend = (
+    account: string,
+    category: string,
+    asset: string,
+    amount: string,
+    datetime: string,
+  ) => createSpending(page, { account, category, asset, amount, datetime });
+  await spend(b.monoBlack, b.groceries, b.uah, '1000', thisMonth);
+  await spend(b.bankUah, b.groceries, b.uah, '300', thisMonth);
+  await spend(b.monoBlack, cafe, b.uah, '500', thisMonth);
+  await spend(b.monoBlack, b.groceries, b.uah, '800', lastMonth);
+  await spend(b.monoBlack, trips, b.uah, '3000', thisMonth);
+  await spend(b.monoBlack, trips, b.usd, '120', thisMonth);
+  await createIncome(page, {
+    account: b.bankUah,
+    category: b.salary,
+    asset: b.uah,
+    amount: '40000',
+    datetime: thisMonth,
+  });
+  return { ...b, food, cafe, trips, lastFrom };
+}
+
+/** Opens a section of a filter panel when it is folded. */
+async function openSection(scope: Locator, name: string): Promise<void> {
+  const head = scope.locator('.filter-section-head').filter({ hasText: name });
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
+}
+
+test('the default period is this month, next to the same days of the last one, with both dates', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await seedLedger(page);
+  await page.goto('/analytics');
+  await expect(card(page, 'Витрати')).toBeVisible();
+  await expect(page.locator('main .totals-dates')).toContainText('порівняно з');
+  await expect(page).toHaveURL(/\/analytics$/);
+  await expect(chips(page)).toHaveCount(0);
+  await expect(page.locator('main .filters-badge')).toHaveCount(0);
+  await expect(page.locator('main select')).toHaveValue('previous');
+
+  await page.getByRole('button', { name: 'Фільтри', exact: true }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Цей місяць' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('a month by category: folders, sums in the shown sign, the compared sums and the change', async ({
+  page,
+}, testInfo) => {
+  await registerWithWallet(page);
+  await seedLedger(page);
+  await page.goto('/analytics');
+  const phone = testInfo.project.name === 'phone';
+
+  const expenses = card(page, 'Витрати');
+  await expect(expenses).toBeVisible();
+  const folder = row(page, 'Витрати', 'Їжа');
+  const groceries = row(page, 'Витрати', 'Продукти');
+  const cafe = row(page, 'Витрати', 'Кафе');
+  await expect(folder.locator('td').first()).toContainText(money('1 800,00 ₴'));
+  await expect(groceries.locator('td').first()).toContainText(money('1 300,00 ₴'));
+  await expect(cafe.locator('td').first()).toContainText(money('500,00 ₴'));
+
+  // Продукти: 1 300 against 800, +63 %; Кафе has no compared sum, so no percentage.
+  if (phone) {
+    await expect(groceries.locator('.totals-note').first()).toContainText(
+      /було\s*800,00\s*₴\s*·\s*\+63\s*%/,
+    );
+    await expect(cafe.locator('.totals-note').first()).toContainText(/було\s*0,00\s*₴\s*·\s*—/);
+    await expect(groceries.locator('.totals-before')).toBeHidden();
+    await expect(groceries.locator('.totals-diff')).toBeHidden();
+  } else {
+    await expect(groceries.locator('.totals-before')).toContainText(money('800,00 ₴'));
+    await expect(groceries.locator('.totals-diff')).toContainText(/\+63\s*%/);
+    await expect(folder.locator('.totals-diff')).toContainText(/\+125\s*%/);
+    await expect(cafe.locator('.totals-diff')).toHaveText('—');
+    await expect(groceries.locator('.totals-note').first()).toBeHidden();
+    await expect(
+      card(page, 'Витрати').getByRole('columnheader', { name: 'Різниця' }),
+    ).toBeVisible();
+  }
+
+  await expect(row(page, 'Доходи', 'Зарплата').locator('td').first()).toContainText(
+    money('40 000,00 ₴'),
+  );
+  await expect(card(page, 'Підсумок')).toContainText(money('+35 200,00 ₴'));
+});
+
+test('two assets stay apart: one line each in a row and a figure each in the summary', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await seedLedger(page);
+  await page.goto('/analytics');
+  const lines = row(page, 'Витрати', 'Подорожі')
+    .locator('td')
+    .first()
+    .locator('.totals-lines > span:not(.totals-note)');
+  await expect(lines).toHaveCount(2);
+  await expect(lines.nth(0)).toContainText(money('3 000,00 ₴'));
+  await expect(lines.nth(1)).toContainText(money('120,00 $'));
+  const summary = card(page, 'Підсумок');
+  await expect(summary.locator('tbody tr')).toHaveCount(2);
+  await expect(summary.locator('tbody tr').filter({ hasText: 'UAH' })).toContainText(
+    money('4 800,00 ₴'),
+  );
+  await expect(summary.locator('tbody tr').filter({ hasText: 'USD' })).toContainText(
+    money('120,00 $'),
+  );
+});
+
+test('filtering by account changes the sums, and the link keeps it after a reload', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const b = await seedLedger(page);
+  await page.goto('/analytics');
+  await expect(row(page, 'Витрати', 'Продукти').locator('td').first()).toContainText(
+    money('1 300,00 ₴'),
+  );
+
+  await page.getByRole('button', { name: 'Фільтри', exact: true }).click();
+  await openSection(sheet(page), 'Рахунки');
+  await sheet(page)
+    .locator('.check-row')
+    .filter({ has: page.getByText('Mono Black', { exact: true }) })
+    .click();
+  await sheet(page).getByRole('button', { name: 'Готово' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(chips(page)).toHaveText([/Рахунок:\s*Mono Black/]);
+  await expect(row(page, 'Витрати', 'Продукти').locator('td').first()).toContainText(
+    money('1 000,00 ₴'),
+  );
+  await expect(page).toHaveURL(new RegExp(`account=${b.monoBlack}`));
+  await expect(page).not.toHaveURL(/period=/);
+});
+
+test('a shared link with last month, an account and no comparison shows the same after a reload', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const b = await seedLedger(page);
+  await page.goto('/analytics');
+  await expect(card(page, 'Витрати')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Фільтри', exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Минулий місяць' }).click();
+  await openSection(sheet(page), 'Рахунки');
+  await sheet(page)
+    .locator('.check-row')
+    .filter({ has: page.getByText('Mono Black', { exact: true }) })
+    .click();
+  await sheet(page).getByRole('button', { name: 'Готово' }).click();
+  await page.locator('main select').selectOption('none');
+
+  const check = async () => {
+    await expect(page).toHaveURL(/period=last-month/);
+    await expect(page).toHaveURL(/compare=none/);
+    await expect(page).toHaveURL(new RegExp(`account=${b.monoBlack}`));
+    await expect(page.locator('main select')).toHaveValue('none');
+    await expect(chips(page)).toHaveText([/Період:\s*Минулий місяць/, /Рахунок:\s*Mono Black/]);
+    await expect(row(page, 'Витрати', 'Продукти').locator('td').first()).toContainText(
+      money('800,00 ₴'),
+    );
+    await expect(page.locator('main .totals-before, main .totals-note')).toHaveCount(0);
+    await expect(page.locator('main .totals-dates')).not.toContainText('порівняно з');
+  };
+  await check();
+  await page.reload();
+  await check();
+});
+
+test('an invalid comparison in the address is dropped', async ({ page }) => {
+  await registerWithWallet(page);
+  await seedLedger(page);
+  await page.goto('/analytics?compareFrom=2026-11-01');
+  await expect(page).toHaveURL(/\/analytics$/);
+  await expect(page.locator('main .totals-dates')).toContainText('порівняно з');
+});
+
+test('custom comparison dates are kept in the address', async ({ page }) => {
+  await registerWithWallet(page);
+  const b = await seedLedger(page);
+  await page.goto('/analytics');
+  await expect(card(page, 'Витрати')).toBeVisible();
+  await page.locator('main select').selectOption('dates');
+  await expect(page).toHaveURL(/compareFrom=\d{4}-\d{2}-\d{2}&compareTo=\d{4}-\d{2}-\d{2}/);
+  await page.getByLabel('Порівняти до дати').fill(b.lastFrom);
+  await expect(page).toHaveURL(new RegExp(`compareTo=${b.lastFrom}`));
+  await expect(page.locator('main .totals-dates')).toContainText('порівняно з');
+});
+
+test('a period with no end has no previous period, and says so', async ({ page }) => {
+  await registerWithWallet(page);
+  await seedLedger(page);
+  await page.goto('/analytics?from=2020-01-01');
+  await expect(card(page, 'Витрати')).toBeVisible();
+  await expect(page.getByText('немає попереднього', { exact: false })).toBeVisible();
+  await expect(page.locator('main .totals-before')).toHaveCount(0);
+});
+
+test('from a sum to its entries, and from the compared sum to the compared period', async ({
+  page,
+}, testInfo) => {
+  const phone = testInfo.project.name === 'phone';
+  await registerWithWallet(page);
+  const b = await seedLedger(page);
+  await page.goto('/analytics');
+  const groceries = row(page, 'Витрати', 'Продукти');
+  const links = groceries.locator('a.totals-sum').filter({ visible: true });
+  // On the phone the compared sum is plain text under the sum; on wide screens it is a link in its own column.
+  await expect(links).toHaveCount(phone ? 1 : 2);
+  if (phone) await expect(groceries.locator('.totals-note a')).toHaveCount(0);
+
+  await links.first().click();
+  await expect(page).toHaveURL(
+    new RegExp(`/entries\\?period=this-month&category=${b.groceries}&asset=${b.uah}$`),
+  );
+  await expect(chips(page)).toHaveText([
+    /Період:\s*Цей місяць/,
+    /Категорія:\s*Продукти/,
+    /Актив:\s*UAH/,
+  ]);
+  await expect(page.locator('main .row-title')).toHaveCount(2);
+
+  if (phone) return;
+  await page.goBack();
+  const compared = row(page, 'Витрати', 'Продукти')
+    .locator('a.totals-sum')
+    .filter({ visible: true });
+  await compared.last().click();
+  await expect(page).toHaveURL(
+    new RegExp(`/entries\\?from=${b.lastFrom}&to=\\d{4}-\\d{2}-\\d{2}&category=`),
+  );
+  await expect(page.locator('main .row-title')).toHaveCount(1);
+});
+
+test('the account filter of the screen stays in the link to the entries', async ({ page }) => {
+  await registerWithWallet(page);
+  const b = await seedLedger(page);
+  await page.goto(`/analytics?account=${b.monoBlack}`);
+  await expect(card(page, 'Витрати')).toBeVisible();
+  await row(page, 'Витрати', 'Продукти')
+    .locator('a.totals-sum')
+    .filter({ visible: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(new RegExp(`account=${b.monoBlack}`));
+  await expect(page).toHaveURL(new RegExp(`category=${b.groceries}`));
+  await expect(page.locator('main .row-title')).toHaveCount(1);
+});
+
+test('keyboard: a folder collapses and expands, a sum opens its entries, and names say what they are', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const b = await seedLedger(page);
+  await page.goto('/analytics');
+  const caret = card(page, 'Витрати').getByRole('button', { name: 'Згорнути Їжа' });
+  await caret.focus();
+  await expect(caret).toBeFocused();
+  await page.keyboard.press('Enter');
+  const expand = card(page, 'Витрати').getByRole('button', { name: 'Розгорнути Їжа' });
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await expect(row(page, 'Витрати', 'Кафе')).toHaveCount(0);
+  await page.keyboard.press('Space');
+  await expect(card(page, 'Витрати').getByRole('button', { name: 'Згорнути Їжа' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await expect(row(page, 'Витрати', 'Кафе')).toHaveCount(1);
+
+  const link = card(page, 'Витрати').getByRole('link', { name: /Продукти.*1\s*300,00\s*₴/ });
+  await expect(link.first()).toHaveAccessibleName(/Операції категорії Продукти: .*₴, .*\d{4}/);
+  await link.first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`category=${b.groceries}`));
+});
+
+test('tables have real headers', async ({ page }) => {
+  await registerWithWallet(page);
+  await seedLedger(page);
+  await page.goto('/analytics');
+  await expect(card(page, 'Підсумок')).toBeVisible();
+  for (const title of ['Підсумок', 'Витрати', 'Доходи']) {
+    const table = card(page, title).getByRole('table');
+    await expect(table).toBeVisible();
+    await expect(table.getByRole('rowheader').first()).toBeVisible();
+  }
+  await expect(
+    card(page, 'Витрати').getByRole('columnheader', { name: 'Категорія' }),
+  ).toBeAttached();
+});
+
+test('with no income or expenses for the filters the page offers to reset them', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await seedLedger(page);
+  await page.goto('/analytics?period=last-year');
+  await expect(
+    page.getByRole('heading', { name: 'За цими фільтрами немає доходів і витрат' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Скинути фільтри' }).click();
+  await expect(page).toHaveURL(/\/analytics$/);
+  await expect(card(page, 'Витрати')).toBeVisible();
+});

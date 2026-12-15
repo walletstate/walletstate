@@ -1,0 +1,248 @@
+<div class="page page-form page-stack">
+  @switch (status()) {
+    @case ('failed') {
+      @if (failure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@lookup.loadFailed"
+          heading="Could not load the lookup"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    }
+    @case ('ready') {
+      <form class="page-stack" (submit)="save($event)" novalidate>
+        <div class="card card-pad page-stack">
+          @if (inUse(); as message) {
+            <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+          }
+          <div class="form-grid">
+            <ws-field i18n-label="@@lookup.name" label="Name" for="lk-name" [field]="form.name">
+              <input
+                wsInput
+                id="lk-name"
+                autocomplete="off"
+                [formField]="form.name"
+                [wsInvalid]="form.name().touched() && form.name().invalid()"
+              />
+            </ws-field>
+            <ws-field i18n-label="@@lookup.target" label="Finds" for="lk-target">
+              <ws-segmented
+                i18n-label="@@lookup.target"
+                label="Finds"
+                [options]="kinds"
+                [value]="model().target"
+                [disabled]="!isNew()"
+                (valueChange)="setTarget($event)"
+              />
+              @if (!isNew()) {
+                <p class="field-hint" i18n="@@lookup.targetLocked">
+                  It cannot be changed after creation.
+                </p>
+              }
+            </ws-field>
+          </div>
+        </div>
+        <section class="card">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h3 i18n="@@lookup.records">Records</h3>
+            </div>
+            <span class="pill">{{ model().entries.length }} / {{ maxEntries }}</span>
+          </div>
+          @if (model().entries.length) {
+            <div class="lk-table-wrap">
+              <table class="lk-table">
+                <thead>
+                  <tr>
+                    <th i18n="@@lookup.colKind">How to compare</th>
+                    <th i18n="@@lookup.colValue">Value</th>
+                    <th>
+                      @if (isAccount()) {
+                        <span i18n="@@lookup.colAccount">Account or category</span>
+                      } @else {
+                        <span i18n="@@lookup.colAsset">Asset</span>
+                      }
+                    </th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (e of form.entries; track e; let i = $index) {
+                    <tr>
+                      <td>
+                        <select
+                          wsSelect
+                          [attr.aria-label]="rowLabel('kind', i + 1)"
+                          [formField]="e.kind"
+                        >
+                          <option value="Exact" i18n="@@lookup.kindExact">Exact</option>
+                          <option value="Keyword" i18n="@@lookup.kindKeyword">Contains</option>
+                          <option value="Range" i18n="@@lookup.kindRange">Range</option>
+                        </select>
+                      </td>
+                      <td>
+                        @if (e.kind().value() === 'Range') {
+                          <div class="lk-range">
+                            <input
+                              wsInput
+                              class="mono"
+                              inputmode="decimal"
+                              autocomplete="off"
+                              [attr.aria-label]="rowLabel('from', i + 1)"
+                              [formField]="e.from"
+                              [wsInvalid]="e.from().touched() && e.from().invalid()"
+                            />
+                            <span class="detail-muted">–</span>
+                            <input
+                              wsInput
+                              class="mono"
+                              inputmode="decimal"
+                              autocomplete="off"
+                              [attr.aria-label]="rowLabel('to', i + 1)"
+                              [formField]="e.to"
+                              [wsInvalid]="e.to().touched() && e.to().invalid()"
+                            />
+                          </div>
+                          @for (err of e.from().errors(); track err) {
+                            @if (e.from().touched()) {
+                              <span class="field-error" role="alert">{{ err.message }}</span>
+                            }
+                          }
+                          @for (err of e.to().errors(); track err) {
+                            @if (e.to().touched()) {
+                              <span class="field-error" role="alert">{{ err.message }}</span>
+                            }
+                          }
+                        } @else {
+                          <input
+                            wsInput
+                            autocomplete="off"
+                            [attr.aria-label]="rowLabel('value', i + 1)"
+                            [formField]="e.text"
+                            [wsInvalid]="e.text().touched() && e.text().invalid()"
+                          />
+                          @for (err of e.text().errors(); track err) {
+                            @if (e.text().touched()) {
+                              <span class="field-error" role="alert">{{ err.message }}</span>
+                            }
+                          }
+                        }
+                      </td>
+                      <td>
+                        <ws-target-select
+                          [kind]="isAccount() ? 'account' : 'asset'"
+                          [label]="rowLabel('target', i + 1)"
+                          [none]="notSelected"
+                          [wsInvalid]="e.target().touched() && e.target().invalid()"
+                          [formField]="e.target"
+                        />
+                        @for (err of e.target().errors(); track err) {
+                          @if (e.target().touched()) {
+                            <span class="field-error" role="alert">{{ err.message }}</span>
+                          }
+                        }
+                      </td>
+                      <td>
+                        <div class="lk-acts">
+                          <button
+                            type="button"
+                            wsIconButton
+                            [label]="moveLabel(-1, i + 1)"
+                            [disabled]="i === 0"
+                            (click)="move(i, -1)"
+                          >
+                            <ws-icon name="caret" [size]="16" class="icon-up" />
+                          </button>
+                          <button
+                            type="button"
+                            wsIconButton
+                            [label]="moveLabel(1, i + 1)"
+                            [disabled]="i === model().entries.length - 1"
+                            (click)="move(i, 1)"
+                          >
+                            <ws-icon name="caret" [size]="16" />
+                          </button>
+                          <button
+                            type="button"
+                            wsIconButton
+                            [label]="removeLabel(i + 1)"
+                            (click)="removeEntry(i)"
+                          >
+                            <ws-icon name="trash" [size]="16" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <div class="card-pad page-stack">
+            <div class="toolbar">
+              <button
+                type="button"
+                wsButton="soft"
+                size="sm"
+                [disabled]="model().entries.length >= maxEntries"
+                (click)="addEntry()"
+              >
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@lookup.addRecord">Add record</span>
+              </button>
+            </div>
+            <p class="field-hint" i18n="@@lookup.recordsHint">
+              Records are checked from top to bottom, and the first that fits wins. “Contains”
+              ignores case; “Range” is for numbers, both bounds included.
+            </p>
+            <div class="field">
+              <label for="lk-default">
+                <span i18n="@@lookup.default">Default</span>
+                <span class="field-optional" i18n="@@lookup.defaultHint"> · if nothing fits </span>
+              </label>
+              <ws-target-select
+                inputId="lk-default"
+                [kind]="isAccount() ? 'account' : 'asset'"
+                i18n-label="@@lookup.default"
+                label="Default"
+                [none]="notSelected"
+                [formField]="form.default"
+              />
+              @if (form.default().touched() && form.default().errors()[0]; as e) {
+                <span class="field-error" role="alert">{{ e.message }}</span>
+              }
+            </div>
+            @if (form.entries().touched() && form.entries().errors()[0]; as e) {
+              <span class="field-error" role="alert">{{ e.message }}</span>
+            }
+          </div>
+        </section>
+        @if (formError(); as message) {
+          <p class="form-error" role="alert">{{ message }}</p>
+        }
+        <div class="form-actions">
+          @if (!isNew()) {
+            <button type="button" wsButton="ghost" [style.color]="'var(--neg)'" (click)="remove()">
+              <ws-icon name="trash" [size]="16" />
+              <span i18n="@@lookup.delete">Delete lookup</span>
+            </button>
+          }
+          <span class="topbar-spacer"></span>
+          <a wsButton="ghost" routerLink="/imports/lookups" i18n="@@common.cancel">Cancel</a>
+          <button
+            wsButton="primary"
+            type="submit"
+            [disabled]="form().submitting()"
+            i18n="@@lookup.save"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    }
+    @default {
+      <ws-skeleton-rows [count]="3" />
+    }
+  }
+</div>

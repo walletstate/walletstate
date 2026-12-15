@@ -1,0 +1,184 @@
+<div class="page page-list">
+  <div class="ic-layout">
+    <div class="page-stack">
+      <p class="form-note" i18n="@@icons.admin.intro">
+        Global icons are seen by all wallets. They cannot be deleted; purposes and keywords can be
+        changed.
+      </p>
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <div class="search-box">
+            <ws-icon name="search" [size]="16" />
+            <input
+              class="input"
+              i18n-placeholder="@@icons.admin.filterPlaceholder"
+              placeholder="Filter by keywords"
+              i18n-aria-label="@@icons.admin.filterLabel"
+              aria-label="Filter icons"
+              [value]="search()"
+              (input)="setSearch($any($event.target).value)"
+            />
+          </div>
+          <div
+            class="pill-group"
+            role="group"
+            i18n-aria-label="@@icons.purposes"
+            aria-label="Purposes"
+          >
+            <button
+              type="button"
+              class="pill pill-filter"
+              [attr.aria-pressed]="purpose() === null"
+              (click)="setPurpose(null)"
+              i18n="@@icons.admin.all"
+            >
+              All
+            </button>
+            @for (p of purposes; track p) {
+              <button
+                type="button"
+                class="pill pill-filter"
+                [attr.aria-pressed]="purpose() === p"
+                (click)="setPurpose(p)"
+              >
+                {{ purposeFilterText(p) }}
+              </button>
+            }
+          </div>
+          <span class="form-note">{{ count() }}</span>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" wsButton="primary" (click)="fileInput.click()">
+            <ws-icon name="upload" [size]="16" [stroke]="2" />
+            <span i18n="@@icons.admin.upload">Upload an icon</span>
+          </button>
+          <input #fileInput type="file" hidden [attr.accept]="accept" (change)="picked($event)" />
+        </div>
+      </div>
+      @if (notice(); as message) {
+        <div class="pic-error" role="alert">
+          <ws-icon name="alert" [size]="16" /><span>{{ message }}</span>
+        </div>
+      }
+      @switch (status()) {
+        @case ('loading') {
+          <ws-skeleton-rows [count]="4" />
+        }
+        @case ('failed') {
+          @if (failure(); as f) {
+            <ws-error-state
+              i18n-heading="@@icons.admin.loadFailed"
+              heading="Could not load icons"
+              [failure]="f"
+              (retry)="load()"
+            />
+          }
+        }
+        @default {
+          @if (items().length === 0) {
+            <ws-empty
+              icon="assets"
+              i18n-heading="@@icons.admin.empty"
+              heading="No global icons yet"
+              i18n-text="@@icons.admin.emptyText"
+              text="Upload a PNG, JPEG, WebP, AVIF or SVG picture up to 100 KB: every wallet will see it."
+            />
+          } @else if (filtered().length === 0) {
+            <ws-empty
+              icon="search"
+              i18n-heading="@@icons.admin.noResults"
+              heading="Nothing found"
+              i18n-text="@@icons.admin.noResultsText"
+              text="No icons match the filter. Change the keyword or the purpose."
+            />
+          } @else {
+            <div class="ic-grid">
+              @for (icon of visible(); track icon.id) {
+                <button
+                  type="button"
+                  class="ic-card"
+                  [class.selected]="icon.id === selectedId()"
+                  [attr.aria-pressed]="icon.id === selectedId()"
+                  (click)="select(icon)"
+                >
+                  <ws-entity-icon global [iconId]="icon.id" />
+                  <span class="ic-meta">
+                    <span class="ic-kw">{{ name(icon) }}</span>
+                    <span class="ic-sub">{{ purposeText(icon) }}</span>
+                    <span class="ic-sub">{{ keywordText(icon) }}</span>
+                  </span>
+                </button>
+              }
+            </div>
+            @if (visible().length < filtered().length) {
+              <div class="toolbar">
+                <span class="toolbar-spacer"></span>
+                <button type="button" wsButton="ghost" size="sm" (click)="more()">
+                  <span i18n="@@icons.admin.more">Show more</span>
+                </button>
+                <span class="toolbar-spacer"></span>
+              </div>
+            }
+          }
+        }
+      }
+    </div>
+    @if (selected(); as icon) {
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-main">
+            <h3>{{ name(icon) }}</h3>
+            <span class="mono form-note">{{ details(icon) }}</span>
+          </div>
+        </div>
+        <div class="card-pad page-stack">
+          <div class="pic-file">
+            <div class="pic-preview"><ws-entity-icon global [iconId]="icon.id" /></div>
+          </div>
+          <div class="field">
+            <span i18n="@@icons.purposes">Purposes</span>
+            <ws-purpose-pills
+              i18n-label="@@icons.purposes"
+              label="Purposes"
+              [(value)]="editPurposes"
+            />
+          </div>
+          <div class="field">
+            <label for="global-icon-keywords" i18n="@@icons.keywords">Keywords</label>
+            <ws-keyword-input
+              inputId="global-icon-keywords"
+              i18n-label="@@icons.newKeyword"
+              label="New keyword"
+              [(value)]="editKeywords"
+            />
+          </div>
+          @if (editError(); as message) {
+            <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+          }
+          <div class="pic-actions">
+            <span class="toolbar-spacer"></span>
+            <button
+              type="button"
+              wsButton="ghost"
+              size="sm"
+              (click)="cancelEdit()"
+              i18n="@@common.cancel"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              wsButton="primary"
+              size="sm"
+              [disabled]="saving()"
+              (click)="saveEdit()"
+              i18n="@@icons.saveEdit"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</div>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каркас застосунку — WalletState design system</title>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="../components/_ref.css">
+<style>
+  .frames { display: flex; flex-direction: column; gap: var(--sp-7); padding: 0 var(--sp-7) var(--sp-9); }
+  .frame-row { display: flex; gap: var(--sp-5); flex-wrap: wrap; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-size: 12.5px; color: var(--text-2); margin-bottom: var(--sp-2); }
+  iframe { border: 1px solid var(--border-hi); border-radius: var(--r-md); background: var(--bg); }
+</style>
+</head>
+<body class="ref">
+<header class="ref-head">
+  <a href="../README.md">← Дизайн-система</a>
+  <h1>Каркас застосунку</h1>
+  <p>Навігація: Головна, Операції, Рахунки, Категорії, Об'єкти, Активи, Аналітика, Імпорт, Налаштування. Поточний гаманець із перемикачем, глобальна дія «Нова операція»,
+  меню користувача з темою (системна / світла / темна). ≥ 1024px — бічна панель з дев'ятьма розділами; 768–1023px — смуга іконок; &lt; 768px — нижня панель
+  з Головною, Операціями, Рахунками й Аналітикою; решта розділів — у меню користувача, «Нова операція» — плаваюча кнопка. Відкрийте <a href="app.html">app.html</a>, щоб клікати.</p>
+</header>
+<main class="frames">
+  <div class="frame-row">
+    <figure><figcaption>Широкий екран · світла · перемикач гаманців відкрито</figcaption><iframe src="app.html?theme=light&amp;open=wallet" width="1280" height="640" title="Широкий, світла"></iframe></figure>
+  </div>
+  <div class="frame-row">
+    <figure><figcaption>Широкий екран · темна · меню користувача відкрито</figcaption><iframe src="app.html?theme=dark&amp;open=user" width="1280" height="640" title="Широкий, темна"></iframe></figure>
+  </div>
+  <div class="frame-row">
+    <figure><figcaption>Планшет (смуга іконок) · світла</figcaption><iframe src="app.html?theme=light" width="900" height="620" title="Планшет, світла"></iframe></figure>
+    <figure><figcaption>Телефон · світла</figcaption><iframe src="app.html?theme=light" width="390" height="780" title="Телефон, світла"></iframe></figure>
+    <figure><figcaption>Телефон · темна · перемикач гаманців</figcaption><iframe src="app.html?theme=dark&amp;open=wallet" width="390" height="780" title="Телефон, темна"></iframe></figure>
+    <figure><figcaption>Телефон · меню користувача з рештою розділів</figcaption><iframe src="app.html?theme=light&amp;open=user" width="390" height="780" title="Телефон, меню користувача"></iframe></figure>
+  </div>
+</main>
+</body>
+</html>

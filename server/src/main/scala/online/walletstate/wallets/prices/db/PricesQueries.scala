@@ -1,0 +1,118 @@
+package online.walletstate.wallets.prices.db
+
+import io.getquill.*
+import online.walletstate.common.db.PgOps.*
+import online.walletstate.common.db.WalletStateQuill
+import online.walletstate.common.paging.{Direction, PageRequest}
+import online.walletstate.wallets.api.*
+import zio.*
+
+import java.sql.SQLException
+import java.time.Instant
+
+/** One line of the price list, stored or derived: `ref` is the price id, or the entry id of a derived price. */
+final case class PriceRecord(at: Instant, sourceRank: Int, ref: Long, baseId: AssetId, quoteId: AssetId, value: PriceValue) {
+  def key: PriceKey = PriceKey(at, sourceRank, ref)
+}
+
+/** The latest stored price of a pair and owner, as the conversion reads it. */
+final case class StoredQuote(baseId: AssetId, quoteId: AssetId, at: Instant, market: Boolean, value: PriceValue)
+
+trait PricesQueries {
+  val quill: WalletStateQuill
+  import quill.*
+
+  protected def insertPrice(p: Price): IO[SQLException, Unit] = run(query[Price].insertValue(lift(p))).unit
+
+  /** The price with this id when the transaction sees it: a wallet's own or a market price. */
+  protected def priceById(id: PriceId): IO[SQLException, Option[Price]] =
+    run(query[Price].filter(_.id == lift(id))).map(_.headOption)
+
+  protected def marketPriceAt(base: AssetId, quote: AssetId, at: Instant): IO[SQLException, Option[Price]] =
+    run(query[Price].filter(p => p.walletId.isEmpty && p.baseId == lift(base) && p.quoteId == lift(quote) && p.at == lift(at))).map(_.headOption)
+
+  protected def updatePrice(p: Price): IO[SQLException, Unit] =
+    run(
+      query[Price]
+        .filter(_.id == lift(p.id))
+        .update(_.baseId -> lift(p.baseId), _.quoteId -> lift(p.quoteId), _.at -> lift(p.at), _.value -> lift(p.value))
+    ).unit
+
+  protected def deletePrice(id: PriceId): IO[SQLException, Unit] = run(query[Price].filter(_.id == lift(id)).delete).unit
+
+  /** Serializes market price writes, so a batch upsert and another write cannot race on the same key. */
+  protected def lockMarketPrices: IO[SQLException, Unit] =
+    run(quote(sql"SELECT 1 FROM (SELECT pg_advisory_xact_lock(${lift(PricesQueries.MarketLockKey)})) AS locked".as[Query[Int]])).unit
+
+  /** Up to `limit + 1` stored prices of the asset past the cursor in its direction, newest first for `Forward`. */
+  protected def storedRecords(asset: AssetId, counter: Option[AssetId], page: PageRequest[PriceKey]): IO[SQLException, List[PriceRecord]] = {
+    val fetch      = page.limit + 1
+    val key        = page.cursor.map(_.key)
+    val hasKey     = key.isDefined
+    val at         = key.fold(Instant.EPOCH)(_.at)
+    val rank       = key.fold(0)(_.sourceRank)
+    val ref        = PriceId.fromLong(key.fold(0L)(_.ref))
+    val hasCounter = counter.isDefined
+    val other      = counter.getOrElse(asset)
+    val marketRank = PriceKey.rankOf(PriceSource.Market)
+    val manualRank = PriceKey.rankOf(PriceSource.Manual)
+
+    inline def ranked = quote(
+      query[Price]
+        .filter(p =>
+          (p.baseId == lift(asset) && (!lift(hasCounter) || p.quoteId == lift(other))) ||
+            (p.quoteId == lift(asset) && (!lift(hasCounter) || p.baseId == lift(other)))
+        )
+        .map(p => (p.at, if (p.walletId.isEmpty) lift(marketRank) else lift(manualRank), p.id, p.baseId, p.quoteId, p.value))
+    )
+
+    val rows =
+      if (page.cursor.exists(_.direction == Direction.Backward))
+        run(
+          quote(
+            ranked
+              .filter(r => after(r._1, r._2, r._3)(lift(at), lift(rank), lift(ref)))
+              .sortBy(r => (r._1, r._2, r._3))(using Ord(Ord.asc, Ord.asc, Ord.asc))
+              .take(lift(fetch))
+          )
+        )
+      else
+        run(
+          quote(
+            ranked
+              .filter(r => !lift(hasKey) || before(r._1, r._2, r._3)(lift(at), lift(rank), lift(ref)))
+              .sortBy(r => (r._1, r._2, r._3))(using Ord(Ord.desc, Ord.desc, Ord.desc))
+              .take(lift(fetch))
+          )
+        )
+    rows.map(_.map((at, rank, id, base, quote, value) => PriceRecord(at, rank, id.toLong, base, quote, value)))
+  }
+
+  /** For each directed pair and owner (market or the wallet's own), the latest stored price at or before `at`. */
+  protected def latestStored(at: Instant, pairs: List[(AssetId, AssetId)]): IO[SQLException, List[StoredQuote]] =
+    if (pairs.isEmpty) ZIO.succeed(Nil)
+    else {
+      val bases  = pairs.map(_._1.toLong)
+      val quotes = pairs.map(_._2.toLong)
+      run(
+        quote(
+          sql"""SELECT k.base_id, k.quote_id, l."at" AS at, o.market AS market, l."value" AS value
+                FROM unnest(${lift(bases)}::bigint[], ${lift(quotes)}::bigint[])
+                     AS k(base_id, quote_id)
+                CROSS JOIN (VALUES (true), (false)) AS o(market)
+                CROSS JOIN LATERAL (
+                  SELECT p."at", p."value"
+                  FROM prices p
+                  WHERE p.base_id = k.base_id AND p.quote_id = k.quote_id AND p."at" <= ${lift(at)}::timestamptz
+                    AND (p.wallet_id IS NULL) = o.market
+                  ORDER BY p."at" DESC
+                  LIMIT 1
+                ) l""".as[Query[StoredQuote]]
+        )
+      )
+    }
+}
+
+object PricesQueries {
+  val MarketLockKey: Long = 7350003L
+}

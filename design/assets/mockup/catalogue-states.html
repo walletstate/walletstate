@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Каталог активів · стани</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 800px; box-sizing: border-box; padding: var(--sp-7); background: var(--bg); color: var(--text); font-family: var(--font-ui); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); align-items: start;">
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <div class="stat-label">Завантаження</div>
+    <div class="card list" aria-busy="true" aria-label="Завантаження активів">
+      <div class="row"><span class="skeleton skeleton-mark" style="width: 40px; height: 40px; border-radius: 99px;"></span><div class="row-main"><div class="skeleton skeleton-title"></div><div class="skeleton skeleton-sub"></div></div><span class="skeleton skeleton-amount" style="width: 72px;"></span></div>
+      <div class="row"><span class="skeleton skeleton-mark" style="width: 40px; height: 40px; border-radius: 99px;"></span><div class="row-main"><div class="skeleton skeleton-title" style="width: 45%;"></div><div class="skeleton skeleton-sub"></div></div><span class="skeleton skeleton-amount" style="width: 72px;"></span></div>
+      <div class="row"><span class="skeleton skeleton-mark" style="width: 40px; height: 40px; border-radius: 99px;"></span><div class="row-main"><div class="skeleton skeleton-title" style="width: 70%;"></div><div class="skeleton skeleton-sub"></div></div><span class="skeleton skeleton-amount" style="width: 72px;"></span></div>
+      <div class="row"><span class="skeleton skeleton-mark" style="width: 40px; height: 40px; border-radius: 99px;"></span><div class="row-main"><div class="skeleton skeleton-title" style="width: 55%;"></div><div class="skeleton skeleton-sub"></div></div><span class="skeleton skeleton-amount" style="width: 72px;"></span></div>
+    </div>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <div class="stat-label">Нічого не знайдено</div>
+    <div class="card empty">
+      <div class="empty-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></div>
+      <h3>Нічого не знайдено</h3>
+      <p>За запитом «полтава» серед фіатних валют немає активів. Змініть пошук або фільтри.</p>
+      <button class="btn btn-ghost">Скинути фільтри</button>
+    </div>
+  </section>
+  <section style="display: flex; flex-direction: column; gap: var(--sp-3);">
+    <div class="stat-label">Помилка</div>
+    <div class="card error-state">
+      <h3>Не вдалося завантажити активи</h3>
+      <p>Щось пішло не так. Спробуйте ще раз.</p>
+      <button class="btn btn-ghost">Спробувати ще раз</button>
+      <p class="request-id" style="margin-top: var(--sp-4);">Запит 7d03d0f9-8915</p>
+    </div>
+  </section>
+</div>
+</body>
+</html>

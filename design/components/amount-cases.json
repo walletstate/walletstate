@@ -1,0 +1,168 @@
+[
+  {
+    "value": "-1234.5",
+    "asset": {
+      "type": "fiat",
+      "ticker": "UAH",
+      "symbol": "₴",
+      "scale": 2
+    },
+    "shown": "−1 234,50 ₴",
+    "full": "−1 234,50 ₴"
+  },
+  {
+    "value": "0.00566289",
+    "asset": {
+      "type": "crypto",
+      "ticker": "BTC"
+    },
+    "shown": "0,00566289 BTC",
+    "full": "0,00566289 BTC"
+  },
+  {
+    "value": "1234567.891",
+    "asset": {
+      "type": "fiat",
+      "ticker": "USD",
+      "symbol": "$"
+    },
+    "shown": "1 234 567,89 $",
+    "full": "1 234 567,891 $"
+  },
+  {
+    "value": "157.41",
+    "asset": {
+      "type": "fiat",
+      "ticker": "UAH",
+      "symbol": "₴"
+    },
+    "shown": "157,41 ₴",
+    "full": "157,41 ₴"
+  },
+  {
+    "value": "-0.000000001",
+    "asset": {
+      "type": "crypto",
+      "ticker": "ETH"
+    },
+    "shown": "−0 ETH",
+    "full": "−0,000000001 ETH"
+  },
+  {
+    "value": "1.306285140000000000",
+    "asset": {
+      "type": "crypto",
+      "ticker": "ETH",
+      "scale": 18
+    },
+    "shown": "1,30628514 ETH",
+    "full": "1,30628514 ETH"
+  },
+  {
+    "value": "7.382500",
+    "asset": {
+      "type": "crypto",
+      "ticker": "USDT",
+      "scale": 6
+    },
+    "shown": "7,3825 USDT",
+    "full": "7,3825 USDT"
+  },
+  {
+    "value": "0.000000000",
+    "asset": {
+      "type": "crypto",
+      "ticker": "SOL",
+      "scale": 9
+    },
+    "shown": "0 SOL",
+    "full": "0 SOL"
+  },
+  {
+    "value": "50",
+    "asset": {
+      "type": "bond",
+      "ticker": "UA4000238968",
+      "scale": 0
+    },
+    "shown": "50 UA4000238968",
+    "full": "50 UA4000238968"
+  },
+  {
+    "value": "120",
+    "asset": {
+      "type": "fiat",
+      "ticker": "USD",
+      "symbol": "$",
+      "scale": 2
+    },
+    "shown": "120,00 $",
+    "full": "120,00 $"
+  },
+  {
+    "value": "0.123456789",
+    "asset": {
+      "type": "crypto",
+      "ticker": "BTC",
+      "symbol": "₿"
+    },
+    "shown": "0,12345679 ₿",
+    "full": "0,123456789 ₿"
+  },
+  {
+    "value": "0.0835",
+    "asset": {
+      "type": "fiat",
+      "ticker": "UAH",
+      "symbol": "₴",
+      "scale": 2
+    },
+    "perUnit": true,
+    "shown": "0,0835 ₴",
+    "full": "0,0835 ₴"
+  },
+  {
+    "value": "1.1",
+    "asset": {
+      "type": "fiat",
+      "ticker": "UAH",
+      "symbol": "₴",
+      "scale": 2
+    },
+    "perUnit": true,
+    "shown": "1,10 ₴",
+    "full": "1,10 ₴"
+  },
+  {
+    "value": "0.24375",
+    "asset": {
+      "type": "fiat",
+      "ticker": "USD",
+      "symbol": "$",
+      "scale": 2
+    },
+    "perUnit": true,
+    "shown": "0,24375 $",
+    "full": "0,24375 $"
+  },
+  {
+    "value": "0.50000000",
+    "asset": {
+      "type": "crypto",
+      "ticker": "BTC"
+    },
+    "perUnit": true,
+    "shown": "0,5 BTC",
+    "full": "0,5 BTC"
+  },
+  {
+    "value": "0.00000012",
+    "asset": {
+      "type": "crypto",
+      "ticker": "BTC"
+    },
+    "perUnit": true,
+    "shown": "0,00000012 BTC",
+    "full": "0,00000012 BTC"
+  }
+]

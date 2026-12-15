@@ -1,0 +1,371 @@
+[
+  {
+    "name" : "listEntries",
+    "title" : "List ledger entries",
+    "description" : "List ledger entries\n\nReturns entries newest first, one page at a time (limit and cursor), optionally filtered by text, period, accounts, categories, assets, subjects, folders, tags and amount. Each entry shows its postings: signed amounts per account and asset that balance to zero per asset.",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "account" : {
+          "type" : "string"
+        },
+        "amountMax" : {
+          "type" : "string"
+        },
+        "amountMin" : {
+          "type" : "string"
+        },
+        "asset" : {
+          "type" : "string"
+        },
+        "category" : {
+          "type" : "string"
+        },
+        "cursor" : {
+          "type" : "string"
+        },
+        "folder" : {
+          "type" : "string"
+        },
+        "from" : {
+          "type" : "string"
+        },
+        "kind" : {
+          "type" : "string"
+        },
+        "limit" : {
+          "type" : "integer",
+          "format" : "int32"
+        },
+        "period" : {
+          "type" : "string"
+        },
+        "q" : {
+          "type" : "string"
+        },
+        "subject" : {
+          "type" : "string"
+        },
+        "tag" : {
+          "type" : "string"
+        },
+        "to" : {
+          "type" : "string"
+        }
+      }
+    },
+    "annotations" : {
+      "title" : "List ledger entries",
+      "readOnlyHint" : true,
+      "idempotentHint" : true,
+      "openWorldHint" : false
+    }
+  },
+  {
+    "name" : "createSimpleEntry",
+    "title" : "Record a spending, income, transfer or exchange",
+    "description" : "Record a spending, income, transfer or exchange\n\nRecords an entry from a simple form chosen by form.kind: Spending (account to an Expense category), Income (Income category to account), Transfer (between two own accounts, optional fee) or Exchange (two assets). Amounts in a form are positive decimal strings; the server derives the balanced postings.",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "body" : {
+          "$ref" : "#/$defs/SimpleEntryBody"
+        }
+      },
+      "required" : [
+        "body"
+      ],
+      "$defs" : {
+        "ExchangeForm" : {
+          "type" : "object",
+          "properties" : {
+            "subject" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            },
+            "to" : {
+              "$ref" : "#/$defs/LegBody"
+            },
+            "from" : {
+              "$ref" : "#/$defs/LegBody"
+            },
+            "kind" : {
+              "type" : "string",
+              "enum" : [
+                "Exchange"
+              ]
+            },
+            "fee" : {
+              "anyOf" : [
+                {
+                  "type" : "null"
+                },
+                {
+                  "$ref" : "#/$defs/FeeBody"
+                }
+              ]
+            }
+          },
+          "required" : [
+            "kind",
+            "from",
+            "to"
+          ]
+        },
+        "FeeBody" : {
+          "type" : "object",
+          "properties" : {
+            "category" : {
+              "type" : "string"
+            },
+            "amount" : {
+              "type" : "string"
+            }
+          },
+          "required" : [
+            "category",
+            "amount"
+          ]
+        },
+        "IncomeForm" : {
+          "type" : "object",
+          "properties" : {
+            "subject" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            },
+            "amount" : {
+              "type" : "string"
+            },
+            "category" : {
+              "type" : "string"
+            },
+            "account" : {
+              "type" : "string"
+            },
+            "asset" : {
+              "type" : "string"
+            },
+            "kind" : {
+              "type" : "string",
+              "enum" : [
+                "Income"
+              ]
+            }
+          },
+          "required" : [
+            "kind",
+            "account",
+            "category",
+            "asset",
+            "amount"
+          ]
+        },
+        "LegBody" : {
+          "type" : "object",
+          "properties" : {
+            "account" : {
+              "type" : "string"
+            },
+            "asset" : {
+              "type" : "string"
+            },
+            "amount" : {
+              "type" : "string"
+            }
+          },
+          "required" : [
+            "account",
+            "asset",
+            "amount"
+          ]
+        },
+        "SimpleEntryBody" : {
+          "type" : "object",
+          "properties" : {
+            "datetime" : {
+              "type" : "string",
+              "format" : "date-time"
+            },
+            "description" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            },
+            "tags" : {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/$defs/TagInput"
+              }
+            },
+            "form" : {
+              "$ref" : "#/$defs/SimpleFormBody"
+            }
+          },
+          "required" : [
+            "datetime",
+            "tags",
+            "form"
+          ]
+        },
+        "SimpleFormBody" : {
+          "oneOf" : [
+            {
+              "$ref" : "#/$defs/SpendingForm"
+            },
+            {
+              "$ref" : "#/$defs/IncomeForm"
+            },
+            {
+              "$ref" : "#/$defs/TransferForm"
+            },
+            {
+              "$ref" : "#/$defs/ExchangeForm"
+            }
+          ],
+          "discriminator" : {
+            "propertyName" : "kind",
+            "mapping" : {
+              "Spending" : "#/$defs/SpendingForm",
+              "Income" : "#/$defs/IncomeForm",
+              "Transfer" : "#/$defs/TransferForm",
+              "Exchange" : "#/$defs/ExchangeForm"
+            }
+          }
+        },
+        "SpendingForm" : {
+          "type" : "object",
+          "properties" : {
+            "subject" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            },
+            "amount" : {
+              "type" : "string"
+            },
+            "category" : {
+              "type" : "string"
+            },
+            "account" : {
+              "type" : "string"
+            },
+            "asset" : {
+              "type" : "string"
+            },
+            "kind" : {
+              "type" : "string",
+              "enum" : [
+                "Spending"
+              ]
+            }
+          },
+          "required" : [
+            "kind",
+            "account",
+            "category",
+            "asset",
+            "amount"
+          ]
+        },
+        "TagInput" : {
+          "type" : "object",
+          "properties" : {
+            "key" : {
+              "type" : "string"
+            },
+            "value" : {
+              "type" : "string"
+            }
+          },
+          "required" : [
+            "key",
+            "value"
+          ],
+          "description" : "One tag in a request body; the list keeps the order the client sent, so violations point at the right row."
+        },
+        "TransferForm" : {
+          "type" : "object",
+          "properties" : {
+            "subject" : {
+              "type" : [
+                "string",
+                "null"
+              ]
+            },
+            "amount" : {
+              "type" : "string"
+            },
+            "to" : {
+              "type" : "string"
+            },
+            "from" : {
+              "type" : "string"
+            },
+            "fee" : {
+              "anyOf" : [
+                {
+                  "type" : "null"
+                },
+                {
+                  "$ref" : "#/$defs/FeeBody"
+                }
+              ]
+            },
+            "asset" : {
+              "type" : "string"
+            },
+            "kind" : {
+              "type" : "string",
+              "enum" : [
+                "Transfer"
+              ]
+            }
+          },
+          "required" : [
+            "kind",
+            "from",
+            "to",
+            "asset",
+            "amount"
+          ]
+        }
+      }
+    },
+    "annotations" : {
+      "title" : "Record a spending, income, transfer or exchange",
+      "readOnlyHint" : false,
+      "destructiveHint" : false,
+      "idempotentHint" : false,
+      "openWorldHint" : false
+    }
+  },
+  {
+    "name" : "getEntry",
+    "title" : "Get an entry",
+    "description" : "Get an entry\n\nReturns one entry with its current version number and its postings. Updates and deletions need that version.",
+    "inputSchema" : {
+      "type" : "object",
+      "properties" : {
+        "entryId" : {
+          "type" : "string"
+        }
+      },
+      "required" : [
+        "entryId"
+      ]
+    },
+    "annotations" : {
+      "title" : "Get an entry",
+      "readOnlyHint" : true,
+      "idempotentHint" : true,
+      "openWorldHint" : false
+    }
+  }
+]

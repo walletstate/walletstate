@@ -1,0 +1,298 @@
+<div class="page page-detail">
+  @if (lookupFailure(); as failure) {
+    <ws-error-state
+      i18n-heading="@@account.loadFailed"
+      heading="Could not load the account"
+      [failure]="failure"
+      (retry)="retry()"
+    />
+  } @else if (!ready()) {
+    <ws-skeleton-rows [count]="4" />
+  } @else if (!account()) {
+    <ws-empty
+      icon="accounts"
+      i18n-heading="@@account.notFound"
+      heading="Account not found"
+      i18n-text="@@account.notFoundText"
+      text="It may belong to another wallet or have been removed."
+    >
+      <a wsButton="soft" routerLink="/accounts" i18n="@@account.toAccounts">To accounts</a>
+    </ws-empty>
+  } @else {
+    <aside class="detail-aside">
+      <section class="card card-pad page-stack" aria-labelledby="account-balance">
+        <div class="toolbar">
+          <span class="stat-label toolbar-spacer" id="account-balance" i18n="@@account.balance"
+            >Balance</span
+          >
+          <ws-field
+            i18n-label="@@account.atDate"
+            label="On date"
+            for="account-date"
+            [field]="form.date"
+          >
+            <input wsInput id="account-date" type="date" [formField]="form.date" />
+          </ws-field>
+        </div>
+        @if (figuresFailure(); as failure) {
+          <ws-error-state
+            i18n-heading="@@account.balancesFailed"
+            heading="Could not load the balance"
+            [failure]="failure"
+            (retry)="retry()"
+          />
+        } @else if (figures() === null) {
+          <span class="skeleton skeleton-title" aria-busy="true"></span>
+        } @else if (shown().length === 0) {
+          <p class="form-note" i18n="@@account.noBalance">No balance on this date.</p>
+        } @else {
+          <div class="balance-list">
+            @for (f of shown(); track f.asset) {
+              <div class="balance-item">
+                <ws-amount
+                  class="stat-value balance-figure"
+                  [value]="f.amount"
+                  [asset]="asset(f.asset)"
+                />
+                <span class="form-note">{{ f.caption }}</span>
+              </div>
+            }
+          </div>
+        }
+      </section>
+      @if (account(); as a) {
+        <section class="card card-pad page-stack">
+          <div class="toolbar">
+            <ws-entity-icon [iconId]="a.icon" size="lg" />
+            <div class="detail-item">
+              <span class="stat-label" i18n="@@account.type">Type</span>
+              <span>{{ kind() }}</span>
+            </div>
+            @if (!a.isActive) {
+              <span class="pill" i18n="@@account.archivedPill">Archived</span>
+            }
+          </div>
+          <div class="detail-item">
+            <span class="stat-label" i18n="@@account.folder">Folder</span>
+            @if (folder(); as path) {
+              <span>{{ path }}</span>
+            } @else {
+              <span class="detail-muted" i18n="@@account.topLevel">Top level</span>
+            }
+          </div>
+          @if (a.tags.length > 0) {
+            <div class="detail-item">
+              <span class="stat-label" i18n="@@account.tags">Tags</span>
+              <div class="tag-list">
+                @for (t of a.tags; track t.key) {
+                  <ws-tag
+                    link
+                    [name]="t.key"
+                    [value]="t.value"
+                    [label]="accountTagLabel(t)"
+                    (apply)="openAccounts(t)"
+                  />
+                }
+              </div>
+            </div>
+          }
+          @if (!a.role) {
+            <div class="toolbar">
+              <button
+                type="button"
+                wsButton="soft"
+                size="sm"
+                [disabled]="actions.busy()"
+                (click)="actions.edit(a.id)"
+              >
+                <span i18n="@@account.edit">Edit</span>
+              </button>
+              <button
+                type="button"
+                wsButton="ghost"
+                size="sm"
+                [disabled]="actions.busy()"
+                (click)="actions.move(a.id)"
+              >
+                <span i18n="@@account.move">Move…</span>
+              </button>
+              <button
+                type="button"
+                wsButton="ghost"
+                size="sm"
+                [disabled]="actions.busy()"
+                (click)="actions.setActive(a, !a.isActive)"
+              >
+                @if (a.isActive) {
+                  <span i18n="@@account.archive">Archive</span>
+                } @else {
+                  <span i18n="@@account.restore">Restore</span>
+                }
+              </button>
+            </div>
+          }
+        </section>
+      }
+    </aside>
+
+    <div class="detail-main">
+      <div class="toolbar">
+        <h2 class="toolbar-spacer" i18n="@@account.register">Postings</h2>
+        <ws-filters-button [count]="screen.count()" (pressed)="screen.openSheet()" />
+        @if (assets().length > 1) {
+          <div
+            class="pill-group"
+            role="group"
+            i18n-aria-label="@@account.assetFilter"
+            aria-label="Asset"
+          >
+            <button
+              type="button"
+              class="pill pill-filter"
+              [attr.aria-pressed]="screen.filter().assets.length === 0"
+              (click)="pick(null)"
+              i18n="@@account.allAssets"
+            >
+              All
+            </button>
+            @for (a of assets(); track a.id) {
+              <button
+                type="button"
+                class="pill pill-filter"
+                [attr.aria-pressed]="picked() === a.id"
+                (click)="pick(a.id)"
+              >
+                {{ a.ticker }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+      <ws-active-filters
+        [filters]="chips()"
+        (remove)="screen.route.remove($event)"
+        (resetAll)="screen.route.reset()"
+      />
+
+      @switch (register.status()) {
+        @case ('failed') {
+          @if (register.failure(); as failure) {
+            <ws-error-state
+              i18n-heading="@@account.registerFailed"
+              heading="Could not load the postings"
+              [failure]="failure"
+              (retry)="retry()"
+            />
+          }
+        }
+        @case ('ready') {
+          @if (rows().length === 0 && screen.isOn()) {
+            <ws-empty
+              icon="entries"
+              i18n-heading="@@account.noMatch"
+              heading="No postings match these filters"
+              i18n-text="@@account.noMatchText"
+              text="Change or remove some of the filters."
+            >
+              <button
+                type="button"
+                wsButton="soft"
+                (click)="screen.route.reset()"
+                i18n="@@ledgerFilter.resetFilters"
+              >
+                Reset filters
+              </button>
+            </ws-empty>
+          } @else if (rows().length === 0) {
+            <ws-empty
+              icon="entries"
+              i18n-heading="@@account.registerEmpty"
+              heading="No postings yet"
+              i18n-text="@@account.registerEmptyText"
+              text="Postings appear here when an entry touches this account."
+            >
+              <button type="button" wsButton="soft" (click)="add()">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@entry.new">New entry</span>
+              </button>
+            </ws-empty>
+          } @else {
+            <div class="card list">
+              @for (r of rows(); track r.key) {
+                <div class="row-group">
+                  <a class="row row-link clickable" [routerLink]="['/entries', r.entry]">
+                    <div class="row-main">
+                      <div class="row-title">{{ r.title }}</div>
+                      <div class="row-sub">{{ r.sub }}</div>
+                    </div>
+                    <div class="row-amt row-amt-stack">
+                      <ws-amount
+                        plus
+                        [class.amt-pos]="r.positive"
+                        [class.amt-neg]="!r.positive"
+                        [value]="r.amount"
+                        [asset]="asset(r.asset)"
+                      />
+                      <span class="row-balance">
+                        <span i18n="@@account.balanceAfter">balance</span>&ngsp;<ws-amount
+                          [value]="r.balance"
+                          [asset]="asset(r.asset)"
+                        />
+                      </span>
+                    </div>
+                  </a>
+                  @if (r.entryTags.length > 0 || r.postingTags.length > 0) {
+                    <div class="tag-list">
+                      @for (t of r.entryTags; track t.key) {
+                        <ws-tag
+                          link
+                          [name]="t.key"
+                          [value]="t.value"
+                          [label]="tagLabel(t)"
+                          [disabledHint]="screen.tagHint()"
+                          (apply)="applyTag(t)"
+                        />
+                      }
+                      @if (r.entryTags.length > 0) {
+                        <span class="tag-src" i18n="@@account.tagOnEntry">entry</span>
+                      }
+                      @for (t of r.postingTags; track t.key) {
+                        <ws-tag
+                          link
+                          [name]="t.key"
+                          [value]="t.value"
+                          [label]="tagLabel(t)"
+                          [disabledHint]="screen.tagHint()"
+                          (apply)="applyTag(t)"
+                        />
+                      }
+                      @if (r.postingTags.length > 0) {
+                        <span class="tag-src" i18n="@@account.tagOnPosting">posting</span>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+            @if (register.next()) {
+              <div class="list-more">
+                <button
+                  type="button"
+                  wsButton="ghost"
+                  [disabled]="register.loadingMore()"
+                  (click)="register.more()"
+                  i18n="@@common.showMore"
+                >
+                  Show more
+                </button>
+              </div>
+            }
+          }
+        }
+        @default {
+          <ws-skeleton-rows [count]="4" />
+        }
+      }
+    </div>
+  }
+</div>

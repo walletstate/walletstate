@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Активи гаманця · телефон</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}</style>
+</head>
+<body>
+<div data-theme="light" style="width: 390px; height: 844px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 844px;">
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet">
+        <button class="wallet-switch" aria-label="Гаманець: Домашній. Змінити гаманець"><span class="chip chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">ДО</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+      </div>
+      <div class="topbar-title" style="display: flex; flex-direction: column; gap: 0;"><h1>Активи</h1></div>
+      <div class="topbar-actions">
+        <button class="avatar" aria-label="Меню користувача">J</button>
+      </div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="display: flex; flex-direction: column; gap: var(--sp-3);">
+        <div class="field"><label for="display-asset-p">Валюта звітності</label><select class="select" id="display-asset-p"><option>UAH · Гривня</option></select></div>
+        <div style="display: flex; align-items: center; gap: var(--sp-2);">
+          <button class="btn btn-soft" style="flex: 1; justify-content: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>З каталогу</button>
+          <button class="btn btn-ghost" style="flex: 1; justify-content: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Свій актив</button>
+          <button class="icon-btn" aria-label="Нова папка"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M12 10v6M9 13h6"></path></svg></button>
+        </div>
+        <div class="card" style="padding: 4px;">
+          <div class="tree" role="tree" aria-label="Активи гаманця">
+            <div class="tree-item" role="treeitem" aria-expanded="true" style="--depth: 0; padding-right: 2px;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Валюти</span><button class="icon-btn tree-action" aria-label="Дії з папкою Валюти"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 1; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--surface-hi); color: var(--text-2);">UAH</span><span class="tree-text"><span class="tree-label">Гривня</span><span class="tree-meta"><span class="tree-tickers">UAH</span><span class="pill" style="font-size: 11px;">Валюта звітності</span></span></span><button class="icon-btn tree-action" aria-label="Дії з активом Гривня"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 1; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--surface-hi); color: var(--text-2);">USD</span><span class="tree-text"><span class="tree-label">Долар</span><span class="tree-meta"><span class="tree-tickers">USD</span></span></span><button class="icon-btn tree-action" aria-label="Дії з активом Долар"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" aria-expanded="true" style="--depth: 0; padding-right: 2px;"><span class="tree-caret"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="tree-label">Крипта</span><button class="icon-btn tree-action" aria-label="Дії з папкою Крипта"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 1; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--warn-soft); color: var(--crypto);">BTC</span><span class="tree-text"><span class="tree-label">Біткоїн</span><span class="tree-meta"><span class="tree-tickers">BTC</span></span></span><button class="icon-btn tree-action" aria-label="Дії з активом Біткоїн"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 1; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">WST</span><span class="tree-text"><span class="tree-label">Wrapped staked ETH</span><span class="tree-meta"><span class="tree-tickers">wstETH</span><span class="pill pill-accent" style="font-size: 11px;">Свій</span></span></span><button class="icon-btn tree-action" aria-label="Дії з активом Wrapped staked ETH"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+            <div class="tree-item" role="treeitem" style="--depth: 0; padding-right: 2px; color: var(--text);"><span class="tree-caret"></span><span class="chip chip-asset chip-sm" style="background: var(--accent-soft); color: var(--accent-2);">FLA</span><span class="tree-text"><span class="tree-label">Квартира на Подолі</span><span class="tree-meta"><span class="tree-tickers">FLAT-KYIV</span><span class="pill pill-accent" style="font-size: 11px;">Свій</span></span></span><button class="icon-btn tree-action" aria-label="Дії з активом Квартира на Подолі"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></div>
+          </div>
+        </div>
+        <label class="row-check" style="font-size: 13.5px; color: var(--text-2);"><button class="switch" role="switch" aria-checked="false" aria-label="Показати вимкнені"></button>Показати вимкнені</label>
+      </div>
+    </div>
+  </div>
+  <button class="fab"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Нова операція</button>
+  <nav class="bottombar" aria-label="Основна навігація">
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"></path></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><path d="M3 10h18"></path></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg><span>Аналітика</span></a>
+  </nav>
+</div>
+</div>
+</body>
+</html>

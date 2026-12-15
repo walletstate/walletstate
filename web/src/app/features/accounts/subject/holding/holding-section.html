@@ -1,0 +1,184 @@
+@if (settings(); as s) {
+  <section class="card card-pad detail-grid detail-grid-4" [attr.aria-label]="summaryLabel()">
+    @for (stat of stats(); track stat.label) {
+      <div class="detail-item">
+        <span class="stat-label">{{ stat.label }}</span>
+        <span class="detail-value">{{ stat.value }}</span>
+        @if (stat.sub) {
+          <span class="detail-sub">{{ stat.sub }}</span>
+        }
+      </div>
+    }
+    @if (perUnit()) {
+      @if (!holding()?.distributions && holdings.status() === 'ready') {
+        <div class="detail-item">
+          <span class="stat-label" i18n="@@holding.statDistributions">Payments of the asset</span>
+          <span class="detail-value amt-muted" i18n="@@holding.noDistributions">not announced</span>
+          <a class="detail-sub" [routerLink]="['/assets', s.asset]" i18n="@@holding.toAssetPayments"
+            >Payments of the asset</a
+          >
+        </div>
+      }
+    } @else if (holding()?.bond; as bond) {
+      <div class="detail-item">
+        <span class="stat-label" i18n="@@holding.statFace">Face value</span>
+        <ws-amount class="detail-value amount" [value]="bond.faceValue" [asset]="payAsset()" />
+        <a class="detail-sub" [routerLink]="['/assets', s.asset]" i18n="@@holding.toAsset"
+          >Bond terms</a
+        >
+      </div>
+    } @else if (holdings.status() === 'ready') {
+      <div class="detail-item">
+        <span class="stat-label" i18n="@@holding.statTerms">Terms</span>
+        <span class="detail-value amt-muted" i18n="@@holding.noTerms">not set</span>
+        <a class="detail-sub" [routerLink]="['/assets', s.asset]" i18n="@@holding.setTerms"
+          >Set the bond terms</a
+        >
+      </div>
+    }
+  </section>
+
+  <section class="card card-pad page-stack" aria-labelledby="payouts-title">
+    <div class="card-head-main">
+      <h3 id="payouts-title" i18n="@@holding.payoutsTitle">Payments go to</h3>
+    </div>
+    @for (row of payouts(); track row.name) {
+      <div class="kv">
+        <span>
+          {{ row.name }}
+          @if (row.units) {
+            <span class="form-note"> · {{ unitsText(row.units) }}</span>
+          }
+        </span>
+        @switch (row.payout.kind) {
+          @case ('rule') {
+            <span class="form-note" i18n="@@holding.payoutTo"
+              >→ {{ payoutName(row.payout.to) }}</span
+            >
+          }
+          @case ('same') {
+            <span class="form-note" i18n="@@holding.sameAccount">same account</span>
+          }
+          @case ('needed') {
+            <span class="text-warn" i18n="@@holding.payoutRequired">payout account required</span>
+          }
+        }
+      </div>
+    } @empty {
+      <span class="form-note" i18n="@@holding.noHolders"
+        >The security is not held on any account.</span
+      >
+    }
+  </section>
+
+  @if (failure(); as failure) {
+    <ws-error-state
+      i18n-heading="@@holding.scheduleFailed"
+      heading="Could not load the schedule"
+      [failure]="failure"
+      (retry)="retry()"
+    />
+  } @else if (schedule() === null) {
+    <ws-skeleton-rows [count]="3" />
+  } @else {
+    <div class="card">
+      <div class="card-head">
+        <div class="card-head-main">
+          <h3 i18n="@@holding.schedule">Payment schedule</h3>
+          @if (perUnit()) {
+            <span class="form-note" i18n="@@holding.scheduleNoteFund"
+              >Units are counted at the end of the record date (the day before the payment without
+              one), across all accounts · {{ scheduleNote() }}</span
+            >
+          } @else {
+            <span class="form-note" i18n="@@holding.scheduleNote"
+              >Units are counted at the end of the day before a payment, across all accounts ·
+              {{ scheduleNote() }}</span
+            >
+          }
+        </div>
+      </div>
+      @if (empty()) {
+        @if (perUnit()) {
+          <p class="form-note report-empty" i18n="@@holding.scheduleEmptyFund">
+            No payments yet: announce them on the asset page, or the units were not held on any
+            record date.
+          </p>
+        } @else {
+          <p class="form-note report-empty" i18n="@@holding.scheduleEmpty">
+            No payments yet: set the bond terms on its asset page, or the units were not held on any
+            payment date.
+          </p>
+        }
+      } @else if (phone()) {
+        <div class="page-stack row-line-pad">
+          @for (p of due(); track p.date + p.type) {
+            <ws-payment-rows [payment]="p" [holding]="holder()!" phone />
+          }
+        </div>
+        <div class="list">
+          @for (p of forecast(); track p.date + p.type) {
+            <ws-payment-rows [payment]="p" [holding]="holder()!" phone />
+          }
+          @for (p of shownRecorded(); track p.date + p.type) {
+            <ws-payment-rows [payment]="p" [holding]="holder()!" phone />
+          }
+        </div>
+      } @else {
+        <div class="pay-grid">
+          <div class="pay-row pay-head">
+            <span class="grid-head" i18n="@@holding.colPayment">Payment · account</span>
+            <span class="grid-head num" i18n="@@holding.colUnitsShort">Pcs</span>
+            <span class="grid-head num" i18n="@@holding.colNet">To the account</span>
+            <span class="grid-head pay-end" i18n="@@deposit.colStatus">Status</span>
+          </div>
+          @for (p of due(); track p.date + p.type) {
+            <ws-payment-rows [payment]="p" [holding]="holder()!" />
+          }
+          @for (p of forecast(); track p.date + p.type) {
+            <ws-payment-rows [payment]="p" [holding]="holder()!" />
+          }
+          @if (moreForecast() > 0) {
+            <div class="pay-row pay">
+              <button type="button" wsButton="ghost" size="sm" (click)="showAllForecast.set(true)">
+                <span i18n="@@holding.moreForecast"
+                  >Show {{ moreForecast() }} more forecast payments</span
+                >
+              </button>
+            </div>
+          }
+          @for (p of shownRecorded(); track p.date + p.type) {
+            <ws-payment-rows [payment]="p" [holding]="holder()!" />
+          }
+        </div>
+      }
+      @if (hiddenRecorded() > 0) {
+        <div class="list-more row-line-pad">
+          <button type="button" wsButton="ghost" size="sm" (click)="showAllRecorded.set(true)">
+            <span i18n="@@deposit.showMore">Show {{ hiddenRecorded() }} more recorded</span>
+          </button>
+        </div>
+      }
+      @if (perUnit()) {
+        <p class="form-note report-empty" i18n="@@holding.hiddenNoteFund">
+          Payments from before the units were held are not shown. A forecast repeats the last
+          announced payment and cannot be recorded.
+        </p>
+      } @else {
+        <p class="form-note report-empty" i18n="@@holding.hiddenNote">
+          Payments from before the bonds were held are not shown. Skipped parts are left out of the
+          payment's sum. A recorded part is returned by deleting its entry.
+        </p>
+      }
+    </div>
+  }
+} @else if (holdings.status() === 'loading') {
+  <ws-skeleton-rows [count]="2" />
+} @else if (holdings.failure(); as failure) {
+  <ws-error-state
+    i18n-heading="@@holding.overviewFailed"
+    heading="Could not load the bond"
+    [failure]="failure"
+    (retry)="retry()"
+  />
+}

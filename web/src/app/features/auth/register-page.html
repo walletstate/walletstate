@@ -1,0 +1,95 @@
+<ws-brand />
+@if (closed()) {
+  <ws-empty icon="info" class="auth-card" [heading]="closedHeading" [text]="closedText">
+    <a
+      wsButton="primary"
+      routerLink="/sign-in"
+      [queryParams]="{ return: returnTo }"
+      i18n="@@register.signIn"
+      >Sign in</a
+    >
+  </ws-empty>
+} @else {
+  <form class="card auth-card" (submit)="register($event)" novalidate>
+    <div>
+      <h1 i18n="@@register.heading">Registration</h1>
+      <p class="auth-lead" i18n="@@register.lead">An account for your wallets.</p>
+    </div>
+    <ws-field
+      i18n-label="@@register.username"
+      label="Username"
+      for="username"
+      [field]="form.username"
+    >
+      <input
+        wsInput
+        id="username"
+        autocomplete="username"
+        [formField]="form.username"
+        [wsInvalid]="form.username().touched() && form.username().invalid()"
+      />
+    </ws-field>
+    <ws-field
+      i18n-label="@@register.displayName"
+      label="Display name"
+      for="display-name"
+      i18n-hint="@@register.displayNameHint"
+      hint="Members of your wallets will see this name."
+      [field]="form.displayName"
+    >
+      <input
+        wsInput
+        id="display-name"
+        autocomplete="name"
+        [formField]="form.displayName"
+        [wsInvalid]="form.displayName().touched() && form.displayName().invalid()"
+      />
+    </ws-field>
+    <ws-field
+      i18n-label="@@register.password"
+      label="Password"
+      for="password"
+      [field]="form.password"
+    >
+      <input
+        wsInput
+        id="password"
+        type="password"
+        autocomplete="new-password"
+        [formField]="form.password"
+        [wsInvalid]="form.password().touched() && form.password().invalid()"
+      />
+    </ws-field>
+    <ws-field
+      i18n-label="@@register.repeatPassword"
+      label="Repeat password"
+      for="repeat-password"
+      [field]="form.repeatPassword"
+    >
+      <input
+        wsInput
+        id="repeat-password"
+        type="password"
+        autocomplete="new-password"
+        [formField]="form.repeatPassword"
+        [wsInvalid]="form.repeatPassword().touched() && form.repeatPassword().invalid()"
+      />
+    </ws-field>
+    @if (formError(); as message) {
+      <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+    }
+    <button
+      wsButton="primary"
+      size="lg"
+      type="submit"
+      [disabled]="form().submitting()"
+      i18n="@@register.submit"
+    >
+      Register
+    </button>
+  </form>
+}
+<p class="auth-foot" i18n="@@register.haveAccount">
+  Already have an account?
+  <a routerLink="/sign-in" [queryParams]="{ return: returnTo }">Sign in</a>
+</p>

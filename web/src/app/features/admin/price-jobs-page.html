@@ -1,0 +1,105 @@
+<div class="page page-list page-stack">
+  <p class="form-note" i18n="@@priceJobs.intro">
+    Prices of global assets that the server loads on its own every day at 03:00 Kyiv time. They are
+    shared by all wallets.
+  </p>
+  @switch (status()) {
+    @case ('loading') {
+      <ws-skeleton-rows [count]="4" />
+    }
+    @case ('failed') {
+      @if (failure(); as f) {
+        <ws-error-state
+          i18n-heading="@@priceJobs.loadFailed"
+          heading="Could not load the jobs"
+          [failure]="f"
+          (retry)="load()"
+        />
+      }
+    }
+    @default {
+      <div class="card jobs-wide">
+        <div class="report-table-wrap">
+          <table class="report-table report-table-records">
+            <thead>
+              <tr>
+                <th scope="col" i18n="@@priceJobs.colJob">Job</th>
+                <th scope="col" i18n="@@priceJobs.colLast">Last run</th>
+                <th scope="col" i18n="@@priceJobs.colNext">Next</th>
+                <th scope="col">
+                  <span class="visually-hidden" i18n="@@priceJobs.colActions">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (job of jobs(); track job.key) {
+                <tr>
+                  <td>
+                    <a class="job-name" [routerLink]="['/admin/price-jobs', job.key]">{{
+                      text(job.key).name
+                    }}</a>
+                    <span class="cell-sub">{{ text(job.key).listSub }}</span>
+                  </td>
+                  <td>
+                    @if (job.lastRun; as last) {
+                      @if (statusOf(job); as s) {
+                        <ws-pill [tone]="s.tone" [dot]="s.dot">{{ s.label }}</ws-pill>
+                      }
+                      <span class="cell-sub">
+                        {{ when(last.startedAt) }} ·
+                        <span i18n="@@priceJobs.prices">{last.pricesWritten, plural,
+                          one {{{ last.pricesWritten }} price}
+                          other {{{ last.pricesWritten }} prices}
+                        }</span>
+                        @if (last.problemCount > 0) {
+                          ·
+                          <span i18n="@@priceJobs.problems">{last.problemCount, plural,
+                            one {{{ last.problemCount }} problem}
+                            other {{{ last.problemCount }} problems}
+                          }</span>
+                        }
+                      </span>
+                    } @else {
+                      <span class="cell-sub" i18n="@@priceJobs.neverRun">Not run yet</span>
+                    }
+                  </td>
+                  <td>{{ next(job.nextRunAt) }}</td>
+                  <td class="num">
+                    <button type="button" wsButton="soft" size="sm" (click)="run(job)">
+                      <ws-icon name="play" [size]="14" [stroke]="2" />
+                      <span i18n="@@priceJob.run">Run</span>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card list job-rows jobs-phone">
+        @for (job of jobs(); track job.key) {
+          <div class="row">
+            <div class="row-main">
+              <a class="row-title" [routerLink]="['/admin/price-jobs', job.key]">{{
+                text(job.key).name
+              }}</a>
+              <div class="row-sub">
+                @if (job.lastRun; as last) {
+                  @if (statusOf(job); as s) {
+                    <ws-pill [tone]="s.tone" [dot]="s.dot">{{ s.label }}</ws-pill>
+                  }
+                  <span>{{ when(last.startedAt) }}</span>
+                } @else {
+                  <span i18n="@@priceJobs.neverRun">Not run yet</span>
+                }
+              </div>
+            </div>
+            <button type="button" wsIconButton [label]="runLabel(job)" (click)="run(job)">
+              <ws-icon name="play" />
+            </button>
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

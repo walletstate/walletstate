@@ -1,0 +1,152 @@
+<div #page class="page page-list">
+  <div [class.has-filter-column]="column()">
+    @if (column()) {
+      <ws-ledger-filter
+        [filter]="filter()"
+        [trees]="screen.trees()"
+        [tagKinds]="screen.tagKinds"
+        (filterChange)="screen.set($event)"
+      />
+    }
+    <div class="list-area">
+      @if (showFilters()) {
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            @if (!column()) {
+              <ws-filters-button [count]="screen.count()" (pressed)="screen.openSheet()" />
+            }
+          </div>
+          @if (unsorted.count(); as count) {
+            <div class="toolbar-actions">
+              <a wsButton="ghost" class="filters-btn" routerLink="/entries/unsorted">
+                <span i18n="@@unsorted.link">Unsorted</span>{{ ' ' }}
+                <span class="filters-badge">{{ count }}</span>
+              </a>
+            </div>
+          }
+        </div>
+        <ws-active-filters
+          [filters]="chips()"
+          (remove)="screen.route.remove($event)"
+          (resetAll)="screen.route.reset()"
+        />
+      }
+      @switch (status()) {
+        @case ('failed') {
+          @if (failure(); as failure) {
+            <ws-error-state
+              i18n-heading="@@entries.loadFailed"
+              heading="Could not load entries"
+              [failure]="failure"
+              (retry)="reload()"
+            />
+          }
+        }
+        @case ('ready') {
+          @if (groups().length === 0 && screen.isOn()) {
+            <ws-empty
+              icon="entries"
+              i18n-heading="@@entries.noMatch"
+              heading="No entries match these filters"
+              i18n-text="@@entries.noMatchText"
+              text="Change or remove some of the filters."
+            >
+              <button
+                type="button"
+                wsButton="soft"
+                (click)="screen.route.reset()"
+                i18n="@@ledgerFilter.resetFilters"
+              >
+                Reset filters
+              </button>
+            </ws-empty>
+          } @else if (groups().length === 0) {
+            <ws-empty
+              icon="entries"
+              i18n-heading="@@entries.empty"
+              heading="No entries yet"
+              i18n-text="@@entries.emptyText"
+              text="Record the first spending, income, transfer or exchange: account balances are counted from entries."
+            >
+              <button type="button" wsButton="soft" (click)="add()">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@entry.new">New entry</span>
+              </button>
+            </ws-empty>
+          } @else {
+            @for (group of groups(); track group.day) {
+              <section class="page-stack">
+                <h2 class="stat-label">{{ group.heading }}</h2>
+                <div class="list-box" wsTagOverflowHost>
+                  <div class="card list">
+                    @for (row of group.rows; track row.id) {
+                      <div class="row row-stretch clickable">
+                        <div class="row-main user-name">
+                          <ws-chip size="sm" [tone]="row.tone">
+                            <ws-icon [name]="row.icon" [size]="16" />
+                          </ws-chip>
+                          <div class="user-name-text">
+                            <a
+                              class="row-title"
+                              [attr.title]="row.title"
+                              [routerLink]="['/entries', row.id]"
+                              >{{ row.title }}</a
+                            >
+                            <div class="row-sub">
+                              {{ row.sub }}
+                              @if (row.via; as via) {
+                                <span class="tag-src">{{ viaText(via.account) }}</span>
+                              }
+                            </div>
+                          </div>
+                        </div>
+                        @if (row.shownTags.length > 0) {
+                          <div class="row-tags">
+                            <ws-tag-overflow
+                              [tags]="row.shownTags"
+                              [tagLabel]="tagLabel"
+                              [applyHint]="screen.tagHint()"
+                              (apply)="apply($event)"
+                            />
+                          </div>
+                        }
+                        <div class="row-amt row-amt-stack">
+                          @for (a of row.amounts; track a.asset) {
+                            <ws-amount
+                              [class.amt-pos]="a.tone === 'pos'"
+                              [class.amt-neg]="a.tone === 'neg'"
+                              [class.amt-muted]="a.tone === 'muted'"
+                              [plus]="a.tone === 'pos'"
+                              [value]="a.amount"
+                              [asset]="asset(a.asset)"
+                            />
+                          }
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </section>
+            }
+            @if (store.next()) {
+              <div class="list-more">
+                <button
+                  type="button"
+                  wsButton="ghost"
+                  [disabled]="store.loadingMore()"
+                  (click)="more()"
+                  i18n="@@common.showMore"
+                >
+                  Show more
+                </button>
+              </div>
+            }
+          }
+        }
+        @default {
+          <ws-skeleton-rows [count]="4" />
+        }
+      }
+    </div>
+  </div>
+</div>

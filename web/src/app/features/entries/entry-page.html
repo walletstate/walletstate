@@ -1,0 +1,198 @@
+<div class="page page-detail">
+  @if (failure(); as failure) {
+    <ws-error-state
+      i18n-heading="@@entry.loadFailed"
+      heading="Could not load the entry"
+      [failure]="failure"
+      (retry)="retry()"
+    />
+  } @else if (lookupFailure(); as failure) {
+    <ws-error-state
+      i18n-heading="@@entry.loadFailed"
+      heading="Could not load the entry"
+      [failure]="failure"
+      (retry)="retry()"
+    />
+  } @else if (entry(); as e) {
+    @if (ready()) {
+      <aside class="detail-aside">
+        <div class="toolbar">
+          <ws-pill>{{ kind() }}</ws-pill>
+          <span class="form-note toolbar-spacer">
+            <ng-container i18n="@@entry.meta"
+              >{{ when() }} · {{ zone() }} · version {{ e.version }}</ng-container
+            >
+          </span>
+          <button type="button" wsButton="ghost" [disabled]="busy()" (click)="confirmDelete(e)">
+            <ws-icon name="trash" [size]="16" />
+            <span i18n="@@entry.delete">Delete</span>
+          </button>
+          <button type="button" wsButton="soft" (click)="edit(e)">
+            <ws-icon name="edit" [size]="16" />
+            <span i18n="@@entry.edit">Edit</span>
+          </button>
+        </div>
+        @if (merge(); as m) {
+          <div class="card un-merge">
+            <p><b i18n="@@unsorted.mergedFrom">Merged from two entries</b>{{ mergeNote() }}</p>
+            <button
+              type="button"
+              wsButton="ghost"
+              size="sm"
+              [disabled]="busy()"
+              (click)="unmerge(e, m)"
+            >
+              <ws-icon name="unmerge" [size]="16" [stroke]="2" />
+              <span i18n="@@unsorted.undo">Unmerge</span>
+            </button>
+          </div>
+        }
+        @if (e.tags.length > 0) {
+          <div class="tag-list">
+            @for (t of e.tags; track t.key) {
+              <ws-tag
+                link
+                [name]="t.key"
+                [value]="t.value"
+                [label]="tagLabel(t)"
+                (apply)="applyTag(t)"
+              />
+            }
+          </div>
+        }
+      </aside>
+      <div class="detail-main">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-main"><h2 i18n="@@entry.postings">Postings</h2></div>
+          </div>
+          <div class="list">
+            @for (p of postings(); track $index) {
+              @if (p.subject) {
+                <div class="row">
+                  <div class="row-main">
+                    @if (p.linked) {
+                      <a class="row-title" [routerLink]="['/accounts', p.account]">{{ p.name }}</a>
+                    } @else {
+                      <div class="row-title">{{ p.name }}</div>
+                    }
+                    <div class="row-sub">
+                      <span>{{ p.about }}</span>
+                      <a
+                        class="pill pill-accent pill-link"
+                        [routerLink]="['/subjects', p.subject]"
+                        >{{ p.subjectName }}</a
+                      >
+                    </div>
+                    <ng-container *ngTemplateOutlet="postingTags; context: { $implicit: p.tags }" />
+                  </div>
+                  <div class="row-amt">
+                    <ws-amount
+                      plus
+                      [class.amt-pos]="p.tone === 'pos'"
+                      [class.amt-neg]="p.tone === 'neg'"
+                      [class.amt-muted]="p.tone === 'muted'"
+                      [value]="p.amount"
+                      [asset]="asset(p.asset)"
+                    />
+                  </div>
+                </div>
+              } @else if (p.linked) {
+                <div class="row-group">
+                  <a class="row row-link clickable" [routerLink]="['/accounts', p.account]">
+                    <div class="row-main">
+                      <div class="row-title">{{ p.name }}</div>
+                      <div class="row-sub">{{ p.about }}</div>
+                    </div>
+                    <div class="row-amt">
+                      <ws-amount
+                        plus
+                        [class.amt-pos]="p.tone === 'pos'"
+                        [class.amt-neg]="p.tone === 'neg'"
+                        [value]="p.amount"
+                        [asset]="asset(p.asset)"
+                      />
+                    </div>
+                  </a>
+                  <ng-container *ngTemplateOutlet="postingTags; context: { $implicit: p.tags }" />
+                </div>
+              } @else {
+                <div class="row">
+                  <div class="row-main">
+                    <div class="row-title">{{ p.name }}</div>
+                    <div class="row-sub">{{ p.about }}</div>
+                    <ng-container *ngTemplateOutlet="postingTags; context: { $implicit: p.tags }" />
+                  </div>
+                  <div class="row-amt">
+                    <ws-amount plus class="amt-muted" [value]="p.amount" [asset]="asset(p.asset)" />
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-main">
+              <h2 i18n="@@entry.history">History of changes</h2>
+              <span class="form-note" i18n="@@entry.historyNote">
+                Every change keeps the previous version.
+              </span>
+            </div>
+          </div>
+          <div class="list">
+            @for (v of history(); track v.version) {
+              @if (v.postings.length > 0 && !v.current) {
+                <button
+                  type="button"
+                  class="row row-button clickable"
+                  [attr.aria-expanded]="open().has(v.version)"
+                  (click)="toggle(v.version)"
+                >
+                  <ws-pill>{{ versionLabel(v.version) }}</ws-pill>
+                  <div class="row-main">
+                    <div class="row-title">{{ v.title }}</div>
+                    <div class="row-sub">{{ v.when }}</div>
+                  </div>
+                  <ws-icon name="caret" [size]="16" />
+                </button>
+                @if (open().has(v.version)) {
+                  <div class="sum-grid sum-grid-inset">
+                    @for (p of v.postings; track $index) {
+                      <span>{{ p.name }}</span>
+                      <span class="amount">{{ money(p.amount, p.asset) }}</span>
+                    }
+                  </div>
+                }
+              } @else {
+                <div class="row">
+                  <ws-pill [tone]="v.current ? 'accent' : 'neutral'">{{
+                    versionLabel(v.version)
+                  }}</ws-pill>
+                  <div class="row-main">
+                    <div class="row-title">{{ v.title }}</div>
+                    <div class="row-sub">{{ v.when }}</div>
+                  </div>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      </div>
+    } @else {
+      <ws-skeleton-rows [count]="4" />
+    }
+  } @else {
+    <ws-skeleton-rows [count]="4" />
+  }
+</div>
+
+<ng-template #postingTags let-tags>
+  @if (tags.length > 0) {
+    <div class="tag-list">
+      @for (t of tags; track t.key) {
+        <ws-tag link [name]="t.key" [value]="t.value" [label]="tagLabel(t)" (apply)="applyTag(t)" />
+      }
+    </div>
+  }
+</ng-template>

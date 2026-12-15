@@ -1,0 +1,221 @@
+<div class="page page-list page-stack">
+  @switch (status()) {
+    @case ('failed') {
+      @if (failure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@assets.loadFailed"
+          heading="Could not load assets"
+          [failure]="failure"
+          (retry)="reload()"
+        />
+      }
+    }
+    @case ('ready') {
+      @if (nothingAtAll()) {
+        <ws-empty
+          icon="assets"
+          i18n-heading="@@walletAssets.empty"
+          heading="No assets in the wallet yet"
+          i18n-text="@@walletAssets.emptyText"
+          text="Enable currencies and other assets from the catalogue, or create your own, such as a flat or a rare token. Accounts and entries use only these assets."
+        >
+          <div class="toolbar">
+            <button type="button" wsButton="soft" (click)="openCatalogue()">
+              <ws-icon name="search" [size]="16" />
+              <span i18n="@@walletAssets.addFromCatalogue">Add from the catalogue</span>
+            </button>
+            <button type="button" wsButton="ghost" (click)="createOwn()">
+              <ws-icon name="plus" [size]="16" [stroke]="2" />
+              <span i18n="@@assets.createOwn">Create your own asset</span>
+            </button>
+          </div>
+        </ws-empty>
+      }
+      @if (!nothingAtAll()) {
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            <div class="row-check">
+              <ws-switch
+                i18n-label="@@walletAssets.showDisabled"
+                label="Show disabled"
+                [checked]="showDisabled()"
+                (checkedChange)="setDisabledShown($event)"
+              />
+              <span i18n="@@walletAssets.showDisabled">Show disabled</span>
+            </div>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" wsButton="ghost" (click)="add(null)">
+              <ws-icon name="folder" [size]="16" />
+              <span i18n="@@folders.add">New folder</span>
+            </button>
+            <button type="button" wsButton="ghost" (click)="createOwn()">
+              <ws-icon name="plus" [size]="16" [stroke]="2" />
+              <span i18n="@@assets.createOwn">Create your own asset</span>
+            </button>
+            <button type="button" wsButton="soft" (click)="openCatalogue()">
+              <ws-icon name="search" [size]="16" />
+              <span i18n="@@walletAssets.addFromCatalogue">Add from the catalogue</span>
+            </button>
+          </div>
+        </div>
+        @if (nodes().length === 0) {
+          <ws-empty
+            icon="assets"
+            i18n-heading="@@walletAssets.onlyDisabled"
+            heading="Everything here is disabled"
+            i18n-text="@@walletAssets.onlyDisabledText"
+            text="Turn on “Show disabled” to see it."
+          />
+        } @else {
+          <div class="card">
+            <ws-tree
+              i18n-label="@@walletAssets.treeLabel"
+              label="Wallet assets"
+              [nodes]="nodes()"
+              [draggable]="draggable()"
+              [canDrop]="canDrop"
+              (move)="drop($event)"
+            >
+              <ng-template wsTreeActions let-node let-active="active">
+                @if (folder(node); as f) {
+                  <button
+                    type="button"
+                    wsTreeAction
+                    [active]="active"
+                    [label]="folderActionsLabel(node)"
+                    [cdkMenuTriggerFor]="folderMenu"
+                  >
+                    <ws-icon name="more" [size]="16" />
+                  </button>
+                  <ng-template #folderMenu>
+                    <div class="menu" cdkMenu [attr.aria-label]="folderActionsLabel(node)">
+                      @if (canAddSub(f)) {
+                        <button
+                          type="button"
+                          class="menu-item"
+                          cdkMenuItem
+                          (cdkMenuItemTriggered)="add(f)"
+                        >
+                          <ws-icon name="folder" [size]="16" />
+                          <span i18n="@@folder.newSub">New subfolder</span>
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="rename(f)"
+                      >
+                        <ws-icon name="edit" [size]="16" />
+                        <span i18n="@@folder.rename">Rename</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="moveFolderDialog(f)"
+                      >
+                        <ws-icon name="folder" [size]="16" />
+                        <span i18n="@@folder.move">Move…</span>
+                      </button>
+                      <div class="menu-sep"></div>
+                      <button
+                        type="button"
+                        class="menu-item danger"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="confirmDelete(f)"
+                      >
+                        <ws-icon name="trash" [size]="16" />
+                        <span i18n="@@folder.delete">Delete</span>
+                      </button>
+                    </div>
+                  </ng-template>
+                } @else if (asset(node); as a) {
+                  @if (!a.isActive) {
+                    <button
+                      type="button"
+                      wsButton="ghost"
+                      size="sm"
+                      [attr.aria-label]="enableLabel(node)"
+                      (click)="$event.stopPropagation(); setEnabled(a, true)"
+                      (keydown)="$event.stopPropagation()"
+                    >
+                      <span i18n="@@walletAsset.enable">Enable</span>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    wsTreeAction
+                    [active]="active"
+                    [label]="assetActionsLabel(node)"
+                    [cdkMenuTriggerFor]="assetMenu"
+                  >
+                    <ws-icon name="more" [size]="16" />
+                  </button>
+                  <ng-template #assetMenu>
+                    <div class="menu" cdkMenu [attr.aria-label]="assetActionsLabel(node)">
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="configure(a, node.id)"
+                      >
+                        <ws-icon name="edit" [size]="16" />
+                        <span i18n="@@walletAsset.configure">Configure</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="moveAssetDialog(a, node.id)"
+                      >
+                        <ws-icon name="folder" [size]="16" />
+                        <span i18n="@@account.move">Move…</span>
+                      </button>
+                      <a class="menu-item" cdkMenuItem [routerLink]="['/assets', a.asset.id]">
+                        <ws-icon name="assets" [size]="16" />
+                        <span i18n="@@walletAsset.openInCatalogue">Open in the catalogue</span>
+                      </a>
+                      <div class="menu-sep"></div>
+                      <button
+                        type="button"
+                        class="menu-item"
+                        cdkMenuItem
+                        (cdkMenuItemTriggered)="setEnabled(a, !a.isActive)"
+                      >
+                        <ws-icon name="inbox" [size]="16" />
+                        @if (a.isActive) {
+                          <span i18n="@@walletAsset.disable">Disable</span>
+                        } @else {
+                          <span i18n="@@walletAsset.enable">Enable</span>
+                        }
+                      </button>
+                    </div>
+                  </ng-template>
+                }
+              </ng-template>
+            </ws-tree>
+          </div>
+        }
+        @if (!draggable()) {
+          <p class="page-note" i18n="@@accounts.moveHint">
+            To change the order, choose “Move…” in the row menu.
+          </p>
+        }
+      }
+    }
+    @default {
+      <div class="card" aria-busy="true" [attr.aria-label]="loadingLabel">
+        <div class="tree">
+          @for (row of skeleton; track row.id) {
+            <div class="tree-item" [style.--depth]="row.depth">
+              <span class="skeleton skeleton-mark"></span>
+              <span class="skeleton skeleton-title" [style.width.%]="row.width"></span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

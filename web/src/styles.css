@@ -1,0 +1,75 @@
+@import '../../design/styles.css';
+@import '@angular/cdk/overlay-prebuilt.css';
+
+/* Framework glue only: placement of CDK overlays and the toast stack. Visuals come from design/. */
+html,
+body,
+ws-root {
+  height: 100%;
+}
+
+/* Component hosts are inline by default; block hosts let design classes (card, field, modal…) lay out.
+   :where() keeps specificity at zero, so a design class that sets its own display still wins. */
+:where(
+  ws-card,
+  ws-payment-rows,
+  ws-row,
+  ws-field,
+  ws-dialog,
+  ws-empty,
+  ws-error-state,
+  ws-skeleton-rows,
+  ws-tree,
+  ws-tabs,
+  ws-target-select,
+  ws-field-select,
+  ws-mapper-preview,
+  ws-tag-input,
+  ws-tag-filter,
+  ws-tag-overflow,
+  ws-icon-picker,
+  ws-keyword-input,
+  ws-placeholder-page,
+  ws-not-found-page,
+  ws-sign-in-page
+) {
+  display: block;
+}
+
+/* A row's tags fill their cell, so the room measured is the cell's, not the tags' own width. */
+:where(ws-tag-overflow) {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.cdk-overlay-container {
+  z-index: var(--z-menu);
+}
+
+.ws-backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+}
+
+.ws-dialog-panel {
+  width: min(520px, calc(100vw - 2 * var(--sp-6)));
+}
+
+/* A phone's full-screen dialog: the modal fills the panel. */
+.ws-fullscreen-panel .modal {
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.ws-toasts {
+  position: fixed;
+  right: var(--sp-5);
+  bottom: var(--sp-5);
+  z-index: var(--z-toast);
+  display: grid;
+  gap: var(--sp-2);
+}

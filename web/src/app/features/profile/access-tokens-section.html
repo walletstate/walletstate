@@ -1,0 +1,105 @@
+<section class="card" aria-labelledby="access-tokens-heading">
+  <div class="card-head">
+    <div class="card-head-main">
+      <h2 id="access-tokens-heading" i18n="@@accessToken.heading">Access for AI</h2>
+      @if (store.status() === 'ready' && store.list().length) {
+        <span class="field-hint">
+          <span class="token-wide" i18n="@@accessToken.intro"
+            >Tokens for MCP clients: Claude Code, Claude Desktop and others. Each works in one
+            wallet.</span
+          >
+          <span class="token-phone" i18n="@@accessToken.introShort"
+            >Each token works in one wallet.</span
+          >
+        </span>
+      }
+    </div>
+    @if (store.status() === 'ready' && store.list().length) {
+      <span class="topbar-spacer"></span>
+      <button wsButton="default" size="sm" type="button" class="token-wide" (click)="openCreate()">
+        <ws-icon name="plus" [size]="16" /><span i18n="@@accessToken.createToken"
+          >Create token</span
+        >
+      </button>
+    }
+  </div>
+  @switch (store.status()) {
+    @case ('loading') {
+      <div class="list" aria-busy="true" i18n-aria-label="@@state.loading" aria-label="Loading">
+        <div class="token-row">
+          <div class="token-main">
+            <div class="skeleton skeleton-title"></div>
+            <div class="skeleton skeleton-sub"></div>
+          </div>
+        </div>
+      </div>
+    }
+    @case ('failed') {
+      @if (store.failure(); as failure) {
+        <ws-error-state
+          i18n-heading="@@accessToken.loadFailed"
+          heading="Could not load the tokens"
+          [failure]="failure"
+          (retry)="store.load()"
+        />
+      }
+    }
+    @default {
+      @if (store.list().length) {
+        <div class="list">
+          @for (token of store.list(); track token.id) {
+            <div class="token-row" [class.is-expired]="token.expired">
+              <div class="token-main">
+                <div class="token-name">
+                  <span>{{ token.name }}</span>
+                  <ws-pill [tone]="token.scope === 'ReadWrite' ? 'accent' : 'neutral'">{{
+                    scopeText(token)
+                  }}</ws-pill>
+                  @if (token.expired) {
+                    <ws-pill tone="neg" i18n="@@accessToken.expired">Expired</ws-pill>
+                  }
+                </div>
+                <div class="token-meta">
+                  {{ walletPart(token) }}<span class="mono">{{ hintText(token) }}</span>
+                </div>
+                <div class="token-meta">
+                  <span class="token-wide">{{ createdPart(token) }}</span>{{ usagePart(token) }}
+                </div>
+              </div>
+              <button
+                wsButton="ghost"
+                size="sm"
+                type="button"
+                i18n-aria-label="@@accessToken.revokeNamed"
+                [attr.aria-label]="revokeLabel(token)"
+                (click)="revoke(token)"
+              >
+                <span i18n="@@accessToken.revoke">Revoke</span>
+              </button>
+            </div>
+          }
+        </div>
+        <div class="token-foot">
+          <button wsButton="primary" type="button" (click)="openCreate()">
+            <span i18n="@@accessToken.createToken">Create token</span>
+          </button>
+        </div>
+      } @else {
+        <div class="empty">
+          <div class="empty-mark"><ws-icon name="key" [size]="26" /></div>
+          <h3 i18n="@@accessToken.emptyHeading">Connect an AI assistant</h3>
+          <p i18n="@@accessToken.emptyText">
+            An access token lets an assistant such as Claude Code or Claude Desktop work with one of
+            your wallets through MCP: ask about spending and balances, sort the “Unsorted”, add
+            entries. You can revoke it at any time.
+          </p>
+          <button wsButton="primary" type="button" (click)="openCreate()">
+            <ws-icon name="plus" [size]="16" /><span i18n="@@accessToken.createToken"
+              >Create token</span
+            >
+          </button>
+        </div>
+      }
+    }
+  }
+</section>

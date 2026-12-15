@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Створити токен · світла</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+.seg-full{display:flex}.seg-full button{flex:1}
+</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 820px; position: relative; background: var(--bg); color: var(--text); font-family: var(--font-ui); overflow: hidden;">
+<div style="position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center;">
+<div class="modal" role="dialog" aria-labelledby="c-h" style="position: static; width: 520px;">
+  <div class="modal-head"><h2 id="c-h">Новий токен доступу</h2></div>
+  <div class="modal-body" style="display: flex; flex-direction: column; gap: var(--sp-5);">
+    <div class="field"><label for="c-name">Назва</label><input id="c-name" class="input" value="Claude Code"><span class="field-hint">Щоб упізнати токен у списку.</span></div>
+    <div class="field"><label for="c-wallet">Гаманець</label><select id="c-wallet" class="select"><option>Сімейний гаманець</option><option>Особисті витрати</option></select><span class="field-hint">Токен бачить лише цей гаманець.</span></div>
+    <div class="field"><span id="c-acc" class="label" style="font-size: 13px; font-weight: 600;">Доступ</span>
+      <div class="segmented seg-full" role="radiogroup" aria-labelledby="c-acc"><button type="button" class="on" role="radio" aria-checked="true">Лише читання</button><button type="button" role="radio" aria-checked="false">Читання і зміни</button></div>
+      <span class="field-hint">Асистент бачить рахунки, операції, баланси й аналітику, але нічого не змінює.</span></div>
+    <div class="field"><span id="c-exp" class="label" style="font-size: 13px; font-weight: 600;">Термін дії</span>
+      <div class="segmented seg-full" role="radiogroup" aria-labelledby="c-exp"><button type="button" role="radio" aria-checked="false">30 днів</button><button type="button" class="on" role="radio" aria-checked="true">90 днів</button><button type="button" role="radio" aria-checked="false">Рік</button><button type="button" role="radio" aria-checked="false">Без терміну</button></div>
+      <span class="field-hint">Діятиме до 14.03.2027.</span></div>
+  </div>
+  <div class="modal-foot"><span style="flex: 1;"></span><button class="btn btn-ghost">Скасувати</button><button class="btn btn-primary">Створити токен</button></div>
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Поле вводу — WalletState design system</title>
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="_ref.css">
+</head>
+<body class="ref">
+<header class="ref-head"><a href="index.html">← Компоненти</a><h1>Поле вводу</h1><p>Підпис над полем, підказка під ним; помилка замінює підказку й фарбує рамку. Суми — моноширинним шрифтом.</p></header>
+<main class="ref-themes">
+<section class="ref-panel" data-theme="light"><h2>Світла тема</h2><div class="ref-group"><h3>Поле з підписом, підказкою і помилкою</h3><div class="ref-stack"><div class="field"><label>Назва рахунку</label><input class="input" placeholder="Напр. Mono Black"><span class="field-hint">Як рахунок видно у списках</span></div><div class="field"><label>Назва рахунку (focus)</label><input class="input is-focus" value="Mono Black"></div><div class="field"><label>Назва рахунку (error)</label><input class="input is-error" value=""><span class="field-error">Вкажіть назву рахунку</span></div><div class="field"><label>Назва рахунку (disabled)</label><input class="input" value="Нерозібране" disabled></div><div class="field"><label>Сума (велике поле)</label><input class="input input-lg mono" value="1 234,50"></div></div></div></section>
+<section class="ref-panel" data-theme="dark"><h2>Темна тема</h2><div class="ref-group"><h3>Поле з підписом, підказкою і помилкою</h3><div class="ref-stack"><div class="field"><label>Назва рахунку</label><input class="input" placeholder="Напр. Mono Black"><span class="field-hint">Як рахунок видно у списках</span></div><div class="field"><label>Назва рахунку (focus)</label><input class="input is-focus" value="Mono Black"></div><div class="field"><label>Назва рахунку (error)</label><input class="input is-error" value=""><span class="field-error">Вкажіть назву рахунку</span></div><div class="field"><label>Назва рахунку (disabled)</label><input class="input" value="Нерозібране" disabled></div><div class="field"><label>Сума (велике поле)</label><input class="input input-lg mono" value="1 234,50"></div></div></div></section>
+</main>
+<script type="module">import { renderAmounts } from "./amount.js"; renderAmounts();</script>
+</body>
+</html>

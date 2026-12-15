@@ -1,0 +1,217 @@
+<form (submit)="save($event)" novalidate>
+  <ws-dialog [heading]="heading" [subheading]="subheading" wide>
+    @if (loading()) {
+      <ws-skeleton-rows [count]="4" />
+    } @else if (loadFailure(); as failure) {
+      <ws-error-state [heading]="loadHeading" [failure]="failure" (retry)="loadAll()" />
+    } @else {
+      <div class="page-stack">
+        <ws-field
+          [label]="assetLabel()"
+          for="payout-bond"
+          i18n-hint="@@holding.bondHint"
+          hint="The subject's link; it cannot be changed while the settings exist."
+        >
+          <input wsInput id="payout-bond" readonly [value]="bondName()" />
+        </ws-field>
+        <fieldset class="pair-rows">
+          <legend i18n="@@holding.payoutsLegend">Where the payments go</legend>
+          <span class="form-note">{{ payoutHint() }}</span>
+          @if (model().payouts.length) {
+            <div class="payout-row grid-head" aria-hidden="true">
+              <span i18n="@@holding.colHolder">Account with the securities</span>
+              <span i18n="@@holding.colPayout">Payout account</span>
+              <span></span>
+            </div>
+          }
+          @for (row of form.payouts; track row; let i = $index) {
+            <div class="payout-row">
+              @if (isHolder(model().payouts[i]?.account ?? '')) {
+                @let account = model().payouts[i]?.account ?? '';
+                <span class="pay-part-name">
+                  <span>{{ rowName(account) }}</span>
+                  @if (unitsOf(account); as units) {
+                    <span class="row-sub">{{ unitsText(units) }}</span>
+                  }
+                </span>
+              } @else {
+                <div class="field">
+                  <select
+                    wsSelect
+                    [attr.aria-label]="rowLabel('account', '', i + 1)"
+                    [formField]="row.account"
+                    [wsInvalid]="row.account().touched() && row.account().invalid()"
+                  >
+                    <option value="" i18n="@@subject.choose">Choose…</option>
+                    @for (o of holdingChoices(model().payouts[i] ?? emptyRow); track o.id) {
+                      <option [value]="o.id">{{ o.label }}</option>
+                    }
+                  </select>
+                  @if (row.account().touched() && row.account().errors()[0]; as e) {
+                    <span class="field-error" role="alert">{{ e.message }}</span>
+                  }
+                </div>
+              }
+              <div class="field">
+                <select
+                  wsSelect
+                  [attr.aria-label]="rowLabel('payout', model().payouts[i]?.account ?? '', i + 1)"
+                  [formField]="row.payoutAccount"
+                  [wsInvalid]="row.payoutAccount().touched() && row.payoutAccount().invalid()"
+                >
+                  @if (!needsPayout(model().payouts[i]?.account ?? '')) {
+                    <option value="" i18n="@@holding.sameAccountOption">same account</option>
+                  } @else {
+                    <option value="" i18n="@@subject.choose">Choose…</option>
+                  }
+                  @for (o of payoutChoices(model().payouts[i] ?? emptyRow); track o.id) {
+                    <option [value]="o.id">{{ o.label }}</option>
+                  }
+                </select>
+                @if (row.payoutAccount().touched() && row.payoutAccount().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                } @else if (
+                  needsPayout(model().payouts[i]?.account ?? '') && model().payouts[i]?.account
+                ) {
+                  <span class="field-hint text-warn" i18n="@@holding.payoutRequired"
+                    >payout account required</span
+                  >
+                }
+              </div>
+              @if (isHolder(model().payouts[i]?.account ?? '')) {
+                <span></span>
+              } @else {
+                <button
+                  type="button"
+                  wsIconButton
+                  [label]="rowLabel('remove', model().payouts[i]?.account ?? '', i + 1)"
+                  (click)="removeRow(i)"
+                >
+                  <ws-icon name="x" [size]="16" />
+                </button>
+              }
+            </div>
+          }
+          @if (model().payouts.length < maxPayouts) {
+            <button type="button" wsButton="ghost" size="sm" (click)="addRow()">
+              <ws-icon name="plus" [size]="14" [stroke]="2" />
+              <span i18n="@@holding.addAccount">Add account</span>
+            </button>
+          }
+        </fieldset>
+        <ws-field [label]="incomeLabel()" for="payout-income" [field]="form.incomeAccount">
+          <select
+            wsSelect
+            id="payout-income"
+            [formField]="form.incomeAccount"
+            [wsInvalid]="form.incomeAccount().touched() && form.incomeAccount().invalid()"
+          >
+            <option value="" i18n="@@subject.choose">Choose…</option>
+            @for (o of incomeChoices(); track o.id) {
+              <option [value]="o.id">{{ o.label }}</option>
+            }
+          </select>
+        </ws-field>
+        <fieldset class="pair-rows">
+          <legend i18n="@@holding.taxes">Taxes withheld</legend>
+          @if (model().taxes.length) {
+            <div class="tax-row grid-head" aria-hidden="true">
+              <span i18n="@@holding.taxName">Name</span>
+              <span i18n="@@holding.taxRate">Rate, %</span>
+              <span i18n="@@holding.taxCategory">Expense category</span>
+              <span></span>
+            </div>
+          }
+          @for (tax of form.taxes; track tax; let i = $index) {
+            <div class="tax-row">
+              <div class="field">
+                <input
+                  wsInput
+                  autocomplete="off"
+                  [attr.aria-label]="taxLabel('name', i + 1)"
+                  [formField]="tax.name"
+                  [wsInvalid]="tax.name().touched() && tax.name().invalid()"
+                />
+                @if (tax.name().touched() && tax.name().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <input
+                  wsInput
+                  inputmode="decimal"
+                  autocomplete="off"
+                  [attr.aria-label]="taxLabel('rate', i + 1)"
+                  [formField]="tax.rate"
+                  [wsInvalid]="tax.rate().touched() && tax.rate().invalid()"
+                />
+                @if (tax.rate().touched() && tax.rate().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <div class="field">
+                <select
+                  wsSelect
+                  [attr.aria-label]="taxLabel('account', i + 1)"
+                  [formField]="tax.account"
+                  [wsInvalid]="tax.account().touched() && tax.account().invalid()"
+                >
+                  <option value="" i18n="@@subject.choose">Choose…</option>
+                  @for (o of expenseChoices(); track o.id) {
+                    <option [value]="o.id">{{ o.label }}</option>
+                  }
+                </select>
+                @if (tax.account().touched() && tax.account().errors()[0]; as e) {
+                  <span class="field-error" role="alert">{{ e.message }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                wsIconButton
+                [label]="taxLabel('remove', i + 1)"
+                (click)="removeTax(i)"
+              >
+                <ws-icon name="x" [size]="16" />
+              </button>
+            </div>
+          }
+          @if (model().taxes.length < maxTaxes) {
+            <button type="button" wsButton="ghost" size="sm" (click)="addTax()">
+              <ws-icon name="plus" [size]="14" [stroke]="2" />
+              <span i18n="@@holding.addTax">Tax</span>
+            </button>
+          }
+          <span class="field-hint">{{ taxesHint() }}</span>
+          @if (note(); as text) {
+            <p class="form-note">{{ text }}</p>
+          }
+        </fieldset>
+        @if (formError(); as message) {
+          <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+        }
+      </div>
+    }
+    @if (editing()) {
+      <button dialogStart wsButton="ghost" class="btn-neg" type="button" (click)="confirmRemove()">
+        <span i18n="@@holding.removeSettings">Remove settings</span>
+      </button>
+    }
+    <button
+      dialogActions
+      wsButton="ghost"
+      type="button"
+      (click)="ref.close()"
+      i18n="@@common.cancel"
+    >
+      Cancel
+    </button>
+    <button
+      dialogActions
+      wsButton="primary"
+      type="submit"
+      [disabled]="!ready() || form().submitting()"
+    >
+      <span i18n="@@subject.save">Save</span>
+    </button>
+  </ws-dialog>
+</form>

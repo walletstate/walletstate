@@ -1,0 +1,71 @@
+# ─────────────────────────────────────────────────────────────
+# Scala / sbt  (modules/*, project/)
+# ─────────────────────────────────────────────────────────────
+target/
+dist/*
+lib_managed/
+src_managed/
+project/boot/
+project/plugins/project/
+project/project/
+.history
+.cache
+.lib/
+*.class
+*.log
+
+# Scala tooling (Metals / Bloop / BSP)
+.bloop/
+.bsp/
+.metals/
+.scala-build/
+
+# JVM crash logs
+hs_err_pid*
+replay_pid*
+
+# ─────────────────────────────────────────────────────────────
+# Node / Angular  (web/)
+# ─────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log
+yarn-error.log
+/web/dist
+/web/tmp
+/web/out-tsc
+/web/.angular/cache
+.sass-cache/
+/coverage
+testem.log
+
+# ─────────────────────────────────────────────────────────────
+# IDEs & editors
+# ─────────────────────────────────────────────────────────────
+.idea/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# ─────────────────────────────────────────────────────────────
+# Secrets & local env
+# ─────────────────────────────────────────────────────────────
+*.local.env
+.env.local
+*.credentials
+
+# ─────────────────────────────────────────────────────────────
+# OS files
+# ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# Claude Code worktrees (one per change)
+.claude/worktrees/

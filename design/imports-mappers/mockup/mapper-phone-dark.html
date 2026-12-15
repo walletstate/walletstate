@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мапер · перевірка · телефон · темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+body{margin:0}
+.mp-grid{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:var(--sp-5);align-items:start;padding:var(--sp-5);max-width:1440px;box-sizing:border-box}
+.mp-col{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.mp-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.mp-t th{font-size:12px;font-weight:400;color:var(--text-3);text-align:left;padding:6px var(--sp-1);border-bottom:1px solid var(--border)}
+.mp-t td{padding:6px var(--sp-1);border-bottom:1px solid var(--border);vertical-align:middle}
+.mp-t tr:last-child td{border-bottom:0}
+.mp-bind{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--sp-2) var(--sp-4);align-items:center}
+.mp-bind>label{font-size:13.5px;font-weight:600}
+.mp-pair{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
+.mp-pair .select{width:auto;min-width:0;flex:1 1 140px}
+.pv-row{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+.pv-row:last-child{border-bottom:0}
+.pv-head{display:flex;gap:var(--sp-2);align-items:center;font-size:13px}
+.pv-post{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px var(--sp-3);font-size:13.5px}
+.pv-post .amount{text-align:right}
+</style>
+</head>
+<body>
+<div data-theme="dark" style="width: 390px; height: 844px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 844px;">
+<div class="main">
+<header class="topbar"><div class="topbar-title" style="display: flex; flex-direction: column; gap: 2px;"><a href="#" style="color: var(--accent-2); text-decoration: none; font-size: 13px;">‹ Мапери</a><h1>Monobank — вебхук</h1></div><div class="topbar-actions"><button class="avatar" aria-label="Меню користувача">JD</button></div></header>
+<div class="scroll-area">
+<div class="page" style="display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3);">
+<div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="false">Мапер</button><button class="tab active" role="tab" aria-selected="true">Перевірка</button></div>
+<textarea class="input mono" aria-label="Зразок даних" style="height: 160px; font-size: 12px; line-height: 1.45;">{ "type": "StatementItem",
+  "data": { "account": "xyz",
+    "statementItem": {
+      "id": "Zy9", "time": 1765389900,
+      "description": "Нова пошта",
+      "mcc": 4215, "amount": -9500,
+      "currencyCode": 980 } } }</textarea>
+<div style="display: flex; gap: var(--sp-2); align-items: center; font-size: 13px;"><b>1 рядок</b><span class="pill">1 пропущено</span></div>
+<section class="card">
+<div class="pv-row"><div class="pv-head"><span class="mono" style="color: var(--text-3);">#1</span><span style="font-weight: 600;">Нова пошта</span><span class="topbar-spacer"></span><span class="pill">Пропущено</span></div><span style="font-size: 13.5px;">Рахунок не знайдено: <span class="mono">xyz</span></span><span class="field-hint">Додайте картку в довідник «Картки Mono» — і рядок стане операцією.</span></div>
+</section>
+<p class="stat-label" style="margin: var(--sp-2) 0 0;">Після додавання картки</p>
+<section class="card">
+<div class="pv-row"><div class="pv-head"><span class="mono" style="color: var(--text-3);">#1</span><span style="color: var(--text-2);">10.12 20:05</span><span style="font-weight: 600;">Нова пошта</span><span class="topbar-spacer"></span><span class="pill">Витрата</span></div><div class="pv-post"><span>Mono White</span><span class="amount mono amt-neg">−95,00 ₴</span><span>Доставка</span><span class="amount mono amt-pos">+95,00 ₴</span></div></div>
+</section>
+<button class="btn btn-primary btn-lg" style="width: 100%;">Зберегти</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Адмін · ринкові ціни · світла</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>body{margin:0}a{color:var(--accent-2)}a:hover{color:var(--accent)}.prices td, .prices th { text-align: left; }.prices td.num, .prices th.num { text-align: right; }.prices tbody tr td { border-bottom: 1px solid var(--border); padding-top: 9px; padding-bottom: 9px; }.prices tbody tr:last-child td { border-bottom: 0; }</style>
+</head>
+<body>
+<div data-theme="light" style="width: 1280px; height: 900px; background: var(--bg); color: var(--text); font-family: var(--font-ui); position: relative; overflow: hidden;">
+<div class="app" style="height: 900px;">
+  <nav class="sidenav" aria-label="Адміністрування">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z"></path><path d="M4 7l11-3v3M16 13h1"></path></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <a class="navlink" href="#"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg><span>До гаманця</span></a>
+    <div class="nav-section-label">Адміністрування</div>
+    <a class="navlink active" href="#" aria-current="page"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="5"></circle><path d="M14.5 6.5a5 5 0 1 1-4 9"></path></svg><span>Глобальні активи</span></a>
+  </nav>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-title" style="display: flex; flex-direction: column; gap: 2px;"><a href="#" style="font-size: 12.5px; color: var(--accent-2); text-decoration: none;">‹ Глобальні активи</a><h1>Bitcoin</h1></div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions">
+        <button class="avatar" aria-label="Меню користувача">J</button>
+      </div>
+    </header>
+    <div class="scroll-area">
+      <div class="page" style="max-width: 760px; display: flex; flex-direction: column; gap: var(--sp-4);">
+        <div class="card">
+          <div class="card-head" style="gap: var(--sp-3);">
+            <span class="chip chip-asset" style="background: var(--surface-hi); color: var(--text-2);">BTC</span>
+            <div style="display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 15px; font-weight: 700;">Bitcoin</span><span style="font-family: var(--font-mono); font-size: 12px; color: var(--text-2);">BTC</span></div>
+            <span class="pill">Криптовалюта</span>
+            <span class="topbar-spacer"></span>
+            <button class="btn btn-ghost btn-sm">Редагувати</button>
+          </div>
+          <div class="card-pad detail-grid">
+            <div class="detail-item"><span class="stat-label">Точність</span><span>8 знаків після коми</span></div>
+            <div class="detail-item detail-wide"><span class="stat-label">Ідентифікатори</span><div style="display: flex; flex-wrap: wrap; gap: 6px;"><span class="tag"><b>coingecko</b>=bitcoin</span></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head" style="gap: var(--sp-3);">
+            <div style="display: flex; flex-direction: column; gap: 2px;"><h3 style="margin: 0; font-size: 15px;">Ринкові ціни</h3><span style="font-size: 12.5px; color: var(--text-3);">Спільні для всіх гаманців. Звичайно — до опорної валюти USD.</span></div>
+            <span class="topbar-spacer"></span>
+            <button class="btn btn-soft btn-sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Додати ціну</button>
+          </div>
+          <div class="report-table-wrap" style="padding-top: var(--sp-2);">
+            <table class="report-table prices">
+              <thead><tr><th>Дата</th><th>Актив</th><th class="num">Ціна</th><th aria-label="Дії"></th></tr></thead>
+              <tbody>
+                <tr><td>27.11.2026 09:00</td><td class="mono">USD</td><td class="num"><span class="amount">1 BTC = 92 140,00 $</span></td><td style="text-align: right;"><button class="icon-btn" aria-label="Дії з ціною 27.11.2026"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></td></tr>
+                <tr><td>26.11.2026 09:00</td><td class="mono">USD</td><td class="num"><span class="amount">1 BTC = 91 870,00 $</span></td><td style="text-align: right;"><button class="icon-btn" aria-label="Дії з ціною 26.11.2026"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></td></tr>
+                <tr><td>24.11.2026 09:00</td><td class="mono">USD</td><td class="num"><span class="amount">1 BTC = 91 000,00 $</span></td><td style="text-align: right;"><button class="icon-btn" aria-label="Дії з ціною 24.11.2026"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: var(--text-3);">Поки немає автоматичного завантаження, ринкові ціни вносить адміністратор. Учасники бачать їх на сторінці активу з позначкою «ринкова».</p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>

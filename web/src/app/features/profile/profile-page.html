@@ -1,0 +1,134 @@
+<div class="page page-form page-stack">
+  <section class="card">
+    <div class="card-head">
+      <div class="card-head-main">
+        <h2 i18n="@@profile.heading">Profile</h2>
+      </div>
+    </div>
+    <form class="card-pad page-stack" (submit)="saveProfile($event)" novalidate>
+      <ws-field
+        i18n-label="@@profile.displayName"
+        label="Name"
+        for="profile-name"
+        i18n-hint="@@profile.displayNameHint"
+        hint="This is how other wallet members see you."
+        [field]="profileForm.displayName"
+      >
+        <input
+          wsInput
+          id="profile-name"
+          autocomplete="name"
+          [formField]="profileForm.displayName"
+          [wsInvalid]="profileForm.displayName().touched() && profileForm.displayName().invalid()"
+        />
+      </ws-field>
+      <ws-field
+        i18n-label="@@profile.username"
+        label="Username"
+        for="profile-username"
+        [field]="profileForm.username"
+      >
+        <input
+          wsInput
+          id="profile-username"
+          class="mono"
+          autocomplete="username"
+          [formField]="profileForm.username"
+          [wsInvalid]="profileForm.username().touched() && profileForm.username().invalid()"
+        />
+      </ws-field>
+      @if (profileError(); as message) {
+        <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+      }
+      <div class="form-actions">
+        <button
+          wsButton="primary"
+          type="submit"
+          [disabled]="profileForm().submitting()"
+          i18n="@@profile.save"
+        >
+          Save
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="card-head-main">
+        <h2 i18n="@@profile.passwordHeading">Password</h2>
+      </div>
+    </div>
+    <form class="card-pad page-stack" (submit)="changePassword($event)" novalidate>
+      <ws-field
+        i18n-label="@@profile.currentPassword"
+        label="Current password"
+        for="profile-current"
+        [field]="passwordForm.currentPassword"
+      >
+        <input
+          wsInput
+          id="profile-current"
+          type="password"
+          autocomplete="current-password"
+          [formField]="passwordForm.currentPassword"
+          [wsInvalid]="
+            passwordForm.currentPassword().touched() && passwordForm.currentPassword().invalid()
+          "
+        />
+      </ws-field>
+      <ws-field
+        i18n-label="@@profile.newPassword"
+        label="New password"
+        for="profile-new"
+        i18n-hint="@@profile.newPasswordHint"
+        hint="From 8 to 128 characters."
+        [field]="passwordForm.newPassword"
+      >
+        <input
+          wsInput
+          id="profile-new"
+          type="password"
+          autocomplete="new-password"
+          [formField]="passwordForm.newPassword"
+          [wsInvalid]="passwordForm.newPassword().touched() && passwordForm.newPassword().invalid()"
+        />
+      </ws-field>
+      <ws-field
+        i18n-label="@@profile.repeatPassword"
+        label="Repeat new password"
+        for="profile-repeat"
+        [field]="passwordForm.repeatPassword"
+      >
+        <input
+          wsInput
+          id="profile-repeat"
+          type="password"
+          autocomplete="new-password"
+          [formField]="passwordForm.repeatPassword"
+          [wsInvalid]="
+            passwordForm.repeatPassword().touched() && passwordForm.repeatPassword().invalid()
+          "
+        />
+      </ws-field>
+      <p class="form-note" i18n="@@profile.passwordNote">
+        After the change, other devices will need to sign in again. You stay signed in on this one.
+      </p>
+      @if (passwordError(); as message) {
+        <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
+      }
+      <div class="form-actions">
+        <button
+          wsButton="primary"
+          type="submit"
+          [disabled]="passwordForm().submitting()"
+          i18n="@@profile.changePassword"
+        >
+          Change password
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <ws-access-tokens-section />
+</div>
