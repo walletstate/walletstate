@@ -196,3 +196,10 @@ test("before the first release every file is unreleased and belongs to 0.1", (t)
   repo.put("users/V0.2.0__extra.sql");
   refused(repo, "users/V0.2.0__extra.sql", "V0.1.<n>");
 });
+
+test("the release pull request of the first release is checked as before it", (t) => {
+  const repo = repository(t, { tag: null, manifest: "0.1.0", files: { "users/V0.1.0__users.sql": "users" } });
+  accepted(repo);
+  repo.put("users/V0.2.0__extra.sql");
+  refused(repo, "users/V0.2.0__extra.sql", "V0.1.<n>");
+});
