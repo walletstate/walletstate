@@ -388,7 +388,7 @@ its module. The migration check SHALL run on every pull request and fail on a vi
 - **THEN** it fails and says that the tags must be fetched
 
 #### Scenario: Before the first release
-- **GIVEN** the release manifest names no version yet
+- **GIVEN** the release manifest names no version yet, or it names 0.1.0 and the repository has no release tag (the release pull request of 0.1.0)
 - **WHEN** the migration check runs
 - **THEN** every file is unreleased and may be edited, and only `V0.1.<n>` names are accepted
 

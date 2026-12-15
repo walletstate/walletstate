@@ -19,16 +19,18 @@ const moduleOf = (file) => file.split("/")[0];
 
 process.chdir(git("rev-parse", "--show-toplevel"));
 
-// Before the first release the manifest has no version: every file is unreleased and belongs to 0.1.
+// Before the first release the manifest has no version, and its release pull request sets 0.1.0 with no tag yet:
+// every file is unreleased and belongs to 0.1.
 const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"))["."];
-const latest = manifest
+const first = !manifest || (manifest === "0.1.0" && lines(git("tag", "--list", "v*")).length === 0);
+const latest = !first
   ? lines(git("tag", "--list", "v*", "--merged", "HEAD"))
       .map((tag) => ({ tag, version: parse(RELEASE, tag) }))
       .filter((t) => t.version)
       .sort((a, b) => compare(a.version, b.version))
       .at(-1)
   : undefined;
-if (manifest && !latest) {
+if (!first && !latest) {
   console.error("FAIL no release tag (vX.Y.Z) is reachable from HEAD: fetch the history and the tags first");
   process.exit(1);
 }
