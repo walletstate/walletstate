@@ -8,7 +8,7 @@ import java.time.Instant
 /** A price as the conversion reads it, whatever its source. */
 final case class Quote(base: AssetId, quote: AssetId, at: Instant, source: PriceSource, value: BigDecimal)
 
-/** The conversion rule: identity, then the latest pair price, then one hop through the pivot, else nothing. */
+/** The conversion rule: identity, then the latest pair price, then one pivot, then two, else nothing. */
 object Conversion {
   private val Precision = MathContext.DECIMAL128
 
@@ -32,24 +32,47 @@ object Conversion {
 
   private def times(amount: BigDecimal, rate: BigDecimal): BigDecimal = BigDecimal(amount.bigDecimal.multiply(rate.bigDecimal))
 
+  /** The pivots that are neither side of the conversion, in their configured order. */
+  private def usable(from: AssetId, to: AssetId, pivots: List[AssetId]): List[AssetId] =
+    pivots.distinct.filter(p => p != from && p != to)
+
   /** `amount` of `from` in `to`; empty when no price path exists. */
-  def convert(amount: BigDecimal, from: AssetId, to: AssetId, at: Instant, pivot: Option[AssetId], quotes: Iterable[Quote]): Option[BigDecimal] =
+  def convert(amount: BigDecimal, from: AssetId, to: AssetId, at: Instant, pivots: List[AssetId], quotes: Iterable[Quote]): Option[BigDecimal] =
     if (from == to) Some(amount)
-    else
-      rate(from, to, at, quotes).map(times(amount, _)).orElse {
-        pivot.filter(p => p != from && p != to).flatMap { p =>
-          for {
-            first  <- rate(from, p, at, quotes)
-            second <- rate(p, to, at, quotes)
-          } yield times(times(amount, first), second)
-        }
-      }
+    else {
+      def leg(a: AssetId, b: AssetId): Option[BigDecimal] = rate(a, b, at, quotes)
+
+      def direct = leg(from, to).map(times(amount, _))
+
+      val usablePivots = usable(from, to, pivots)
+
+      def onePivot = usablePivots.iterator.flatMap { p =>
+        for {
+          first  <- leg(from, p)
+          second <- leg(p, to)
+        } yield times(times(amount, first), second)
+      }.nextOption()
+
+      def twoPivots = (for {
+        p1     <- usablePivots.iterator
+        p2     <- usablePivots.iterator if p2 != p1
+        result <- for {
+          first  <- leg(from, p1)
+          middle <- leg(p1, p2)
+          last   <- leg(p2, to)
+        } yield times(times(times(amount, first), middle), last)
+      } yield result).nextOption()
+
+      direct.orElse(onePivot).orElse(twoPivots)
+    }
 
   /** The directed pairs whose prices `convert` may read for `from` into `to`. */
-  def pairsNeeded(from: AssetId, to: AssetId, pivot: Option[AssetId]): List[(AssetId, AssetId)] =
+  def pairsNeeded(from: AssetId, to: AssetId, pivots: List[AssetId]): List[(AssetId, AssetId)] =
     if (from == to) Nil
     else {
-      val legs = List((from, to)) ++ pivot.filter(p => p != from && p != to).toList.flatMap(p => List((from, p), (p, to)))
-      legs.flatMap((a, b) => List((a, b), (b, a)))
+      val ps   = usable(from, to, pivots)
+      val legs = List((from, to)) ++ ps.flatMap(p => List((from, p), (p, to))) ++
+        (for { p1 <- ps; p2 <- ps if p1 != p2 } yield (p1, p2))
+      legs.flatMap((a, b) => List((a, b), (b, a))).distinct
     }
 }

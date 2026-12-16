@@ -12,18 +12,18 @@ import zio.*
 import java.time.Instant
 
 /** Loads the latest price of every pair a conversion can use, then applies the pure rule. */
-final case class ConversionServiceLive(quill: WalletStateQuill, assets: AssetsService, accounts: AccountsService, pivot: PivotAsset)
+final case class ConversionServiceLive(quill: WalletStateQuill, assets: AssetsService, accounts: AccountsService, pivots: PivotAssets)
     extends Prices,
       PricesQueries,
       DerivedPricesQueries {
 
   def convert(at: Instant, into: AssetId, holdings: List[Holding]): WalletIO[AssetNotFound, List[ConvertedAmount]] =
     quill
-      .inWallet[Any, AssetNotFound, (Option[AssetId], List[Quote])](
+      .inWallet[Any, AssetNotFound, (List[AssetId], List[Quote])](
         for {
           visible <- assets.visibleInTransaction(List(into))
           _       <- ZIO.fail(AssetNotFound(into)).unless(visible.contains(into))
-          p       <- pivot.inTransaction
+          p       <- pivots.inTransaction
           pairs = holdings.map(_.asset).distinct.flatMap(Conversion.pairsNeeded(_, into, p)).distinct
           conversion <- accounts.conversionAccountInTransaction
           stored     <- latestStored(at, pairs).orDie

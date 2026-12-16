@@ -3,16 +3,20 @@ package online.walletstate.wallets
 import online.walletstate.common.paging.{Cursor, Direction}
 import online.walletstate.wallets.api.*
 import online.walletstate.wallets.prices.domain.{Conversion, Quote}
+import online.walletstate.wallets.prices.service.PricesConfig
 import zio.test.*
 
 import java.time.Instant
 
 object PriceDomainSpec extends ZIOSpecDefault {
 
-  private val uah = AssetId.fromLong(1)
-  private val usd = AssetId.fromLong(2)
-  private val btc = AssetId.fromLong(3)
-  private val t   = Instant.parse("2026-03-10T10:00:00Z")
+  private val uah  = AssetId.fromLong(1)
+  private val usd  = AssetId.fromLong(2)
+  private val btc  = AssetId.fromLong(3)
+  private val eur  = AssetId.fromLong(4)
+  private val flat = AssetId.fromLong(5)
+  private val x    = AssetId.fromLong(6)
+  private val t    = Instant.parse("2026-03-10T10:00:00Z")
 
   private def quote(base: AssetId, quoteAsset: AssetId, at: Instant, value: String, source: PriceSource = PriceSource.Market) =
     Quote(base, quoteAsset, at, source, BigDecimal(value))
@@ -82,7 +86,7 @@ object PriceDomainSpec extends ZIOSpecDefault {
       assertTrue(Cursor.decode[PriceKey](Cursor.encode(c)).contains(c))
     },
     test("an amount keeps its asset") {
-      assertTrue(Conversion.convert(BigDecimal(5), usd, usd, t, None, Nil).contains(BigDecimal(5)))
+      assertTrue(Conversion.convert(BigDecimal(5), usd, usd, t, Nil, Nil).contains(BigDecimal(5)))
     },
     test("nearest at-or-before wins") {
       val quotes = List(
@@ -90,11 +94,11 @@ object PriceDomainSpec extends ZIOSpecDefault {
         quote(usd, uah, t.minusSeconds(100), "41.5"),
         quote(usd, uah, t.plusSeconds(100), "42.0")
       )
-      assertTrue(Conversion.convert(BigDecimal(100), usd, uah, t, None, quotes).contains(BigDecimal(4150)))
+      assertTrue(Conversion.convert(BigDecimal(100), usd, uah, t, Nil, quotes).contains(BigDecimal(4150)))
     },
     test("an inverse price is used by its reciprocal") {
       val quotes = List(quote(uah, usd, t.minusSeconds(10), "0.025"))
-      assertTrue(Conversion.convert(BigDecimal(100), usd, uah, t, None, quotes).contains(BigDecimal(4000)))
+      assertTrue(Conversion.convert(BigDecimal(100), usd, uah, t, Nil, quotes).contains(BigDecimal(4000)))
     },
     test("ties at one instant: manual, derived, market; direct before inverse") {
       def pick(quotes: List[Quote]) = Conversion.rate(usd, uah, t, quotes)
@@ -113,38 +117,102 @@ object PriceDomainSpec extends ZIOSpecDefault {
       val quotes = List(quote(uah, usd, t.minusSeconds(30), "0.024", PriceSource.Derived), quote(usd, uah, t.minusSeconds(1), "41.5"))
       assertTrue(Conversion.rate(usd, uah, t, quotes).contains(BigDecimal("41.5")))
     },
-    test("one hop through the pivot") {
+    test("a price between the pair wins over any pivot") {
+      val quotes = List(quote(btc, uah, t, "3000000"), quote(btc, usd, t, "91000"), quote(usd, uah, t, "41.5"))
+      assertTrue(Conversion.convert(BigDecimal(1), btc, uah, t, List(usd, uah), quotes).contains(BigDecimal(3000000)))
+    },
+    test("through the pivot") {
       val quotes = List(quote(btc, usd, t, "91000"), quote(usd, uah, t, "41.5"))
       assertTrue(
-        Conversion.convert(BigDecimal("0.1"), btc, uah, t, Some(usd), quotes).contains(BigDecimal("377650.0")),
-        Conversion.convert(BigDecimal("0.1"), btc, uah, t, None, quotes).isEmpty
+        Conversion.convert(BigDecimal("0.1"), btc, uah, t, List(usd, uah), quotes).contains(BigDecimal("377650.0")),
+        Conversion.convert(BigDecimal("0.1"), btc, uah, t, Nil, quotes).isEmpty
+      )
+    },
+    test("between two currencies priced in hryvnias") {
+      val quotes = List(quote(usd, uah, t, "41.5"), quote(eur, uah, t, "48.14"))
+      val result = Conversion.convert(BigDecimal(100), eur, usd, t, List(usd, uah), quotes)
+      assertTrue(
+        result.exists(close(_, BigDecimal(100) * BigDecimal("48.14") / BigDecimal("41.5"))),
+        result.exists(r => r.setScale(0, BigDecimal.RoundingMode.HALF_UP) == BigDecimal(116))
+      )
+    },
+    test("a manual price in hryvnias valued in another currency") {
+      val quotes = List(quote(flat, uah, t, "3320000", PriceSource.Manual), quote(usd, uah, t, "41.5"))
+      val result = Conversion.convert(BigDecimal(1), flat, usd, t, List(usd, uah), quotes)
+      assertTrue(result.exists(close(_, BigDecimal(80000))))
+    },
+    test("through both pivots") {
+      val quotes = List(quote(btc, usd, t, "91000"), quote(usd, uah, t, "41.5"), quote(eur, uah, t, "48.14"))
+      val result = Conversion.convert(BigDecimal("0.1"), btc, eur, t, List(usd, uah), quotes)
+      assertTrue(
+        result.exists(close(_, BigDecimal(9100) * BigDecimal("41.5") / BigDecimal("48.14"))),
+        Conversion.convert(BigDecimal("0.1"), btc, eur, t, List(usd), quotes).isEmpty
+      )
+    },
+    test("the first pivot first") {
+      val quotes = List(quote(x, usd, t, "2"), quote(usd, eur, t, "0.9"), quote(x, uah, t, "90"), quote(uah, eur, t, "0.021"))
+      assertTrue(
+        Conversion.convert(BigDecimal(1), x, eur, t, List(usd, uah), quotes).exists(close(_, BigDecimal("1.8"))),
+        Conversion.convert(BigDecimal(1), x, eur, t, List(uah, usd), quotes).exists(close(_, BigDecimal("1.89")))
+      )
+    },
+    test("one pivot before two") {
+      val quotes = List(quote(x, usd, t, "2"), quote(usd, uah, t, "41.5"), quote(x, uah, t, "90"), quote(uah, eur, t, "0.021"))
+      val result = Conversion.convert(BigDecimal(1), x, eur, t, List(usd, uah), quotes)
+      assertTrue(result.exists(close(_, BigDecimal("1.89"))))
+    },
+    test("a pivot that is one side of the conversion is never a hop") {
+      val quotes = List(quote(btc, usd, t, "91000"), quote(usd, uah, t, "41.5"))
+      assertTrue(
+        Conversion.convert(BigDecimal(1), btc, usd, t, List(usd, uah), quotes).contains(BigDecimal(91000)),
+        Conversion.convert(BigDecimal(1), usd, eur, t, List(usd, uah), quotes).isEmpty
       )
     },
     test("no path is empty, never zero") {
       val quotes = List(quote(btc, usd, t.plusSeconds(1), "91000"))
       assertTrue(
-        Conversion.convert(BigDecimal(1), btc, uah, t, Some(usd), quotes).isEmpty,
-        Conversion.convert(BigDecimal(1), btc, uah, t, Some(usd), Nil).isEmpty
+        Conversion.convert(BigDecimal(1), btc, uah, t, List(usd, uah), quotes).isEmpty,
+        Conversion.convert(BigDecimal(1), btc, uah, t, List(usd, uah), Nil).isEmpty
       )
     },
     test("the pairs needed include the inverses and the pivot legs") {
-      val needed = Conversion.pairsNeeded(btc, uah, Some(usd)).toSet
+      val needed  = Conversion.pairsNeeded(btc, eur, List(usd, uah)).toSet
+      val ordered = List((btc, eur), (btc, usd), (usd, eur), (btc, uah), (uah, eur), (usd, uah), (uah, usd)).flatMap((a, b) => List((a, b), (b, a)))
       assertTrue(
-        needed == Set((btc, uah), (uah, btc), (btc, usd), (usd, btc), (usd, uah), (uah, usd)),
-        Conversion.pairsNeeded(usd, usd, Some(usd)).isEmpty,
-        Conversion.pairsNeeded(usd, uah, Some(usd)).toSet == Set((usd, uah), (uah, usd))
+        needed == ordered.toSet,
+        Conversion.pairsNeeded(btc, eur, List(usd, uah)).size == needed.size,
+        Conversion.pairsNeeded(usd, usd, List(usd, uah)).isEmpty,
+        Conversion.pairsNeeded(usd, uah, List(usd, uah)).toSet == Set((usd, uah), (uah, usd)),
+        Conversion.pairsNeeded(btc, usd, List(usd, uah)).toSet == Set((btc, usd), (usd, btc), (btc, uah), (uah, btc), (uah, usd), (usd, uah)),
+        Conversion.pairsNeeded(btc, uah, Nil).toSet == Set((btc, uah), (uah, btc))
       )
+    },
+    test("pivots are read from a comma-separated setting") {
+      assertTrue(
+        PricesConfig.parsePivots(" usd, UAH,,USD ") == List("USD", "UAH"),
+        PricesConfig.parsePivots("") == Nil,
+        PricesConfig.parsePivots("eur") == List("EUR")
+      )
+    },
+    test("converting there and back through the pivots returns the amount") {
+      check(rate, rate, amount) { (r1, r2, a) =>
+        val quotes = List(quote(btc, usd, t, r1.toString), quote(usd, uah, t, r2.toString), quote(eur, uah, t, r1.toString))
+        val there  = Conversion.convert(a, btc, uah, t, List(usd, uah), quotes)
+        val back   = there.flatMap(Conversion.convert(_, uah, btc, t, List(usd, uah), quotes))
+        val viaTwo = Conversion.convert(a, btc, eur, t, List(usd, uah), quotes).flatMap(Conversion.convert(_, eur, btc, t, List(usd, uah), quotes))
+        assertTrue(back.exists(close(_, a)), viaTwo.exists(close(_, a)))
+      }
     },
     test("converting back by the inverse returns the amount") {
       check(rate, amount) { (r, a) =>
-        val there = Conversion.convert(a, usd, uah, t, None, List(quote(usd, uah, t, r.toString)))
-        val back  = there.flatMap(Conversion.convert(_, uah, usd, t, None, List(quote(usd, uah, t, r.toString))))
+        val there = Conversion.convert(a, usd, uah, t, Nil, List(quote(usd, uah, t, r.toString)))
+        val back  = there.flatMap(Conversion.convert(_, uah, usd, t, Nil, List(quote(usd, uah, t, r.toString))))
         assertTrue(back.exists(close(_, a)))
       }
     },
     test("any non-empty result is never zero for a positive amount") {
       check(rate, amount) { (r, a) =>
-        val result = Conversion.convert(a, usd, uah, t, None, List(quote(usd, uah, t, r.toString)))
+        val result = Conversion.convert(a, usd, uah, t, Nil, List(quote(usd, uah, t, r.toString)))
         assertTrue(result.forall(_.signum > 0))
       }
     }

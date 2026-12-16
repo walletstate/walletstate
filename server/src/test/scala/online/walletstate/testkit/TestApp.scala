@@ -55,7 +55,7 @@ import online.walletstate.wallets.tags.service.TagsServiceLive
 import online.walletstate.wallets.subjects.service.SubjectsServiceLive
 import online.walletstate.wallets.prices.http.{PricesRoutes, ValuationRoutes}
 import online.walletstate.wallets.prices.service.{
-  ConversionServiceLive, MarketPricesLive, PivotAsset, PricesConfig, PricesServiceLive, ValuationServiceLive
+  ConversionServiceLive, MarketPricesLive, PivotAssets, PricesConfig, PricesServiceLive, ValuationServiceLive
 }
 import zio.*
 import zio.http.*
@@ -138,7 +138,7 @@ object TestApp {
       ids    <- ZIO.service[IdGenerator]
       hasher <- PasswordHasher.make(usersConfig(registrationEnabled))
       done   <- Ref.make(true)
-      found  <- Ref.make(Option.empty[online.walletstate.wallets.api.AssetId])
+      found  <- Ref.make(Option.empty[List[online.walletstate.wallets.api.AssetId]])
       tokens        = TokenService.Live(authConfig)
       userAdmin     = UserAdministrationLive(quill, hasher)
       users         = UsersServiceLive(quill, ids, hasher, tokens, usersConfig(registrationEnabled), authConfig)
@@ -155,7 +155,7 @@ object TestApp {
       wallets       = WalletsServiceLive(quill, ids, WalletEntry(tokens), accounts, walletAssets, displayAssets)
       accessTokens  = AccessTokensServiceLive(quill, ids, wallets, wallets)
       invites       = InvitesServiceLive(quill, ids, WalletEntry(tokens))
-      pivot         = PivotAsset(PricesConfig("USD"), assets, found)
+      pivot         = PivotAssets(PricesConfig(List("USD", "UAH")), assets, found)
       conversion    = ConversionServiceLive(quill, assets, accounts, pivot)
       prices        = PricesServiceLive(quill, ids, assets, walletAssets, accounts)
       market        = MarketPricesLive(quill, ids, assets)
