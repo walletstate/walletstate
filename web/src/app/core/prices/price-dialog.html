@@ -1,5 +1,15 @@
 <form (submit)="save($event)" novalidate>
   <ws-dialog [heading]="heading">
+    @if (pickAsset) {
+      <ws-field i18n-label="@@price.asset" label="Asset" for="price-asset" [hint]="assetHint">
+        <ws-asset-select
+          inputId="price-asset"
+          [options]="data.choices"
+          [value]="assetId()"
+          (valueChange)="setAsset($event)"
+        />
+      </ws-field>
+    }
     <ws-field
       i18n-label="@@price.counter"
       label="Other asset"
@@ -13,7 +23,7 @@
         [formField]="form.counter"
         [wsInvalid]="form.counter().touched() && form.counter().invalid()"
       >
-        @for (c of data.choices; track c.id) {
+        @for (c of counters(); track c.id) {
           <option [value]="c.id">{{ c.ticker }} · {{ c.name }}</option>
         }
       </select>

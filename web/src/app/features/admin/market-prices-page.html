@@ -1,0 +1,211 @@
+<div #page class="page page-list">
+  <div [class.has-filter-column]="column()">
+    @if (column()) {
+      <ws-market-prices-filter
+        [filter]="filter()"
+        [groups]="groups()"
+        (filterChange)="set($event)"
+      />
+    }
+    <div class="list-area">
+      @if (status() !== 'failed') {
+        <div class="toolbar">
+          <div class="toolbar-filters">
+            @if (column()) {
+              <p class="form-note" i18n="@@adminPrices.note">
+                Market prices are shared by all wallets: the price sources load them daily, and an
+                administrator can add or correct any of them.
+              </p>
+            } @else {
+              <ws-filters-button [count]="count()" (pressed)="openSheet()" />
+            }
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" wsButton="primary" (click)="add()">
+              <ws-icon name="plus" [size]="16" [stroke]="2" />
+              @if (phone()) {
+                <span i18n="@@price.add">Add</span>
+              } @else {
+                <span i18n="@@price.add.long">Add price</span>
+              }
+            </button>
+          </div>
+        </div>
+        <ws-active-filters
+          [filters]="chips()"
+          (remove)="removeChip($event)"
+          (resetAll)="resetFilters()"
+        />
+      }
+      @switch (status()) {
+        @case ('failed') {
+          @if (failure(); as failure) {
+            <ws-error-state
+              i18n-heading="@@price.loadFailed"
+              heading="Could not load the prices"
+              [failure]="failure"
+              (retry)="reload()"
+            />
+          }
+        }
+        @case ('ready') {
+          @if (isEmpty()) {
+            <ws-empty
+              icon="prices"
+              i18n-heading="@@adminPrices.empty"
+              heading="No market prices yet"
+              i18n-text="@@adminPrices.emptyText"
+              text="The price sources will load them after the first run, or add a price by hand."
+            >
+              <button type="button" wsButton="soft" (click)="add()">
+                <ws-icon name="plus" [size]="16" [stroke]="2" />
+                <span i18n="@@price.add.long">Add price</span>
+              </button>
+            </ws-empty>
+          } @else if (noResults()) {
+            <ws-empty
+              icon="prices"
+              i18n-heading="@@adminPrices.noResults"
+              heading="No prices match these filters"
+              i18n-text="@@adminPrices.noResultsText"
+              text="Change or remove some of the filters."
+            >
+              <button
+                type="button"
+                wsButton="soft"
+                (click)="resetFilters()"
+                i18n="@@ledgerFilter.resetFilters"
+              >
+                Reset filters
+              </button>
+            </ws-empty>
+          } @else {
+            <div class="card">
+              @if (phone()) {
+                <div class="list">
+                  @for (row of rows(); track row.key) {
+                    <div class="row">
+                      <div class="row-main">
+                        <span class="row-title"
+                          >{{ row.base.ticker }} <span class="muted">→</span>
+                          {{ row.quote.ticker }}</span
+                        >
+                        <span class="row-sub">{{ row.when }}</span>
+                      </div>
+                      <span class="row-amt amount">{{ row.value }}</span>
+                      <button
+                        type="button"
+                        wsIconButton
+                        aria-haspopup="menu"
+                        [label]="row.actions"
+                        [cdkMenuTriggerFor]="menu"
+                        [cdkMenuTriggerData]="{ $implicit: row }"
+                      >
+                        <ws-icon name="more" [size]="16" />
+                      </button>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="report-table-wrap">
+                  <table class="report-table report-table-records">
+                    <thead>
+                      <tr>
+                        <th scope="col" i18n="@@price.col.date">Date</th>
+                        <th scope="col" i18n="@@adminPrices.col.pair">Pair</th>
+                        <th scope="col" class="num" i18n="@@price.col.price">Price</th>
+                        <th scope="col" class="num">
+                          <span class="visually-hidden" i18n="@@price.col.actions">Actions</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of rows(); track row.key) {
+                        <tr>
+                          <th scope="row">{{ row.when }}</th>
+                          <td>
+                            <span class="asset-cell">
+                              @for (side of [row.base, row.quote]; track $index) {
+                                @if ($index === 1) {
+                                  <ws-icon name="forward" [size]="14" />
+                                }
+                                <a
+                                  class="job-name asset-cell"
+                                  [routerLink]="['/admin/assets', side.id]"
+                                >
+                                  <ws-entity-icon global [iconId]="side.icon" round>
+                                    @if (side.chip; as chip) {
+                                      <ws-chip asset size="sm" [tone]="chip.tone">{{
+                                        chip.text
+                                      }}</ws-chip>
+                                    }
+                                  </ws-entity-icon>
+                                  <span>{{ side.ticker }}</span>
+                                </a>
+                              }
+                            </span>
+                            <span class="cell-sub">{{ row.base.name }} → {{ row.quote.name }}</span>
+                          </td>
+                          <td class="num">
+                            <span class="amount">{{ row.text }}</span>
+                          </td>
+                          <td class="num">
+                            <button
+                              type="button"
+                              wsIconButton
+                              aria-haspopup="menu"
+                              [label]="row.actions"
+                              [cdkMenuTriggerFor]="menu"
+                              [cdkMenuTriggerData]="{ $implicit: row }"
+                            >
+                              <ws-icon name="more" [size]="16" />
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+            @if (store.next()) {
+              <div class="list-more">
+                <button
+                  type="button"
+                  wsButton="ghost"
+                  [disabled]="store.loadingMore()"
+                  (click)="more()"
+                  i18n="@@price.more"
+                >
+                  Show more
+                </button>
+              </div>
+            }
+          }
+        }
+        @default {
+          <ws-skeleton-rows [count]="5" />
+        }
+      }
+    </div>
+  </div>
+</div>
+
+<ng-template #menu let-row>
+  <div class="menu" cdkMenu [attr.aria-label]="row.actions">
+    <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="edit(row)">
+      <ws-icon name="edit" [size]="16" />
+      <span i18n="@@price.edit">Edit</span>
+    </button>
+    <div class="menu-sep"></div>
+    <button
+      type="button"
+      class="menu-item danger"
+      cdkMenuItem
+      (cdkMenuItemTriggered)="confirmDelete(row)"
+    >
+      <ws-icon name="trash" [size]="16" />
+      <span i18n="@@price.delete">Delete</span>
+    </button>
+  </div>
+</ng-template>

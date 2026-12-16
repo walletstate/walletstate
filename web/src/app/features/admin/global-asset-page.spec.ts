@@ -49,6 +49,8 @@ describe('market prices on the administration page of a global asset', () => {
     await startApp(state, `/admin/assets/${btc.id}`);
     button('Додати ціну').click();
     await settle();
+    // The asset is the page's own: there is no «Актив» step.
+    expect(document.querySelector('#price-asset')).toBeNull();
     expect(text(all('.cdk-dialog-container option'))).toEqual(['USD · Долар США']);
     await fill('#price-at', '2026-11-28T09:00');
     await fill('#price-value', '93 000');
