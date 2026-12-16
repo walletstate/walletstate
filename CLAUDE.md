@@ -113,7 +113,8 @@ Modules are created when their first capability is implemented.
 - **Modular boundaries**: modules talk only through published `api` packages; no
   cross-module tables or foreign keys.
 - **Migrations**: Flyway, forward-only, one folder per module; files are named after the
-  planned release (`V0.1.0__name.sql`), editable until it ships and frozen after it.
+  planned release (`V0.1.0__name.sql`), editable until it ships and frozen after it; a new
+  file takes the next number after the highest one of that release on `main` (`V0.2.0` → `V0.2.1`).
 - **Invented data only**: every person, username, amount, balance, account or card
   number, IBAN, bank account id and owner tag in mockups, specs, tests, fixtures, seeds,
   commit messages and PR texts is made up; nothing is copied from a real wallet, database,

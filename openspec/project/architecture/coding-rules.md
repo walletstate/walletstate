@@ -268,6 +268,12 @@ online/walletstate/<module>/
   its own gets the next file of the release (`V0.2.0__budgets`, `V0.2.1__plans`), so
   a module has one schema file per topic in a release; if the planned version moves to another
   minor, rename the unreleased files. `tools/check-migrations.mjs` checks this.
+- The counter `<n>` starts at 0 in each release and continues from the highest file of that
+  release the module has on current `main`, released or not: when `main` already has the
+  unreleased `wallets/V0.2.0__market_prices_at.sql`, a new topic in `wallets` is
+  `V0.2.1__<name>`, never a second `V0.2.0`; a module with no file of the release yet starts at
+  `V0.2.0`. Two pull requests open at once may pick the same number: before merging, update the
+  branch from `main` and rerun the check; the one that lands second takes the next free number.
 - A local database that already applied an unreleased file refuses to start after the file is
   edited: recreate it. A change to a released table migrates the rows it already has.
 
