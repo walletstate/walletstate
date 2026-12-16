@@ -40,7 +40,7 @@ import online.walletstate.wallets.subjects.service.SubjectsServiceLive
 import online.walletstate.wallets.management.service.{DisplayAssetsLive, InvitesServiceLive, WalletEntry, WalletZonesLive, WalletsServiceLive}
 import online.walletstate.wallets.prices.http.{PricesRoutes, ValuationRoutes}
 import online.walletstate.wallets.prices.service.{
-  ConversionServiceLive, MarketPricesLive, PivotAsset, PricesConfig, PricesServiceLive, ValuationServiceLive
+  ConversionServiceLive, MarketPricesLive, PivotAssets, PricesConfig, PricesServiceLive, ValuationServiceLive
 }
 import zio.*
 
@@ -104,7 +104,7 @@ object WalletsModule {
       AnalyticsServiceLive.layer >+>
       EntryDraftsLive.layer >+> TransferPairsLive.layer >+> LedgerRefsLive.layer >+>
       WalletEntry.layer >+> WalletsServiceLive.layer >+> InvitesServiceLive.layer >+>
-      PricesConfig.layer >+> PivotAsset.layer >+> ConversionServiceLive.layer >+> PricesServiceLive.layer >+> MarketPricesLive.layer >+>
+      PricesConfig.layer >+> PivotAssets.layer >+> ConversionServiceLive.layer >+> PricesServiceLive.layer >+> MarketPricesLive.layer >+>
       ValuationServiceLive.layer >+> DepositsServiceLive.layer >+> BondTermsServiceLive.layer >+> BondPaymentSource.layer >+>
       DistributionsServiceLive.layer >+>
       ZLayer.fromFunction((quill: WalletStateQuill, bonds: BondPaymentSource) =>

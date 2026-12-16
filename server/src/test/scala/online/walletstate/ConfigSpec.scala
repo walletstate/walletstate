@@ -4,6 +4,7 @@ import online.walletstate.common.http.HttpConfig
 import online.walletstate.auth.AuthConfig
 import online.walletstate.common.config.ConfigSource
 import online.walletstate.marketdata.service.MarketDataConfig
+import online.walletstate.wallets.prices.service.PricesConfig
 import zio.*
 import zio.test.*
 
@@ -51,6 +52,12 @@ object ConfigSpec extends ZIOSpecDefault {
         overridden.coinGeckoKey.contains("demo"),
         ConfigSource.describe(wrong).contains("marketdata.zone")
       )
+    },
+    test("prices pivots default to USD and UAH and the environment replaces the list") {
+      for {
+        default    <- load(PricesConfig.config, Map.empty)
+        overridden <- load(PricesConfig.config, Map("PRICES_PIVOTS" -> " eur, usd"))
+      } yield assertTrue(default.pivots == List("USD", "UAH"), overridden.pivots == List("EUR", "USD"))
     },
     test("durations and secrets are read") {
       for {

@@ -602,6 +602,63 @@ object PricesSpec extends ZIOSpecDefault {
           objects(without.at("unconverted")).size == 1
         )
       },
+      test("a pivot missing from the catalogue") {
+        for {
+          routes <- TestApp.routes()
+          a      <- admin(routes, "root")
+          uah    <- globalAsset(a, "UAH")
+          usd    <- globalAsset(a, "USD", Some("USD"))
+          eur    <- globalAsset(a, "EUR", Some("EUR"))
+          (c, _) <- member(routes, "alice")
+          _      <- ZIO.foreachDiscard(List(uah, usd, eur))(enable(c, _))
+          bank   <- account(c, "Asset", "Bank EUR", List(eur))
+          system <- c.get("/api/accounts")
+          opening = objects(Some(system.json)).flatMap(o => field(o, "role").zip(field(o, "id"))).toMap.apply("Opening")
+          _      <- entry(c, T, List((bank, eur, "100"), (opening, eur, "-100")))
+          _      <- market(a, eur, uah, T, "48.14")
+          _      <- market(a, usd, uah, T, "41.5")
+          before <- c.get(s"/api/valuation?in=$usd")
+          _      <- TestSql.execute(s"""UPDATE assets SET identifiers = '{"iso4217":"UAH"}' WHERE id = $uah""")
+          after  <- c.get(s"/api/valuation?in=$usd")
+        } yield assertTrue(
+          dec(before.str("total").get) == dec("0"),
+          objects(before.at("unconverted")).map(o => field(o, "asset").get -> dec(field(o, "amount").get)) == List(eur -> dec("100")),
+          near(dec(after.str("total").get), dec("100") * dec("48.14") / dec("41.5")),
+          objects(after.at("unconverted")).isEmpty
+        )
+      },
+      test("net worth in euros") {
+        for {
+          routes <- TestApp.routes()
+          a      <- admin(routes, "root")
+          uah    <- globalAsset(a, "UAH", Some("UAH"))
+          usd    <- globalAsset(a, "USD", Some("USD"))
+          eur    <- globalAsset(a, "EUR", Some("EUR"))
+          btc    <- globalAsset(a, "BTC", tpe = "Crypto")
+          fund   <- globalAsset(a, "FUND", tpe = "Fund")
+          (c, _) <- member(routes, "alice")
+          _      <- ZIO.foreachDiscard(List(uah, usd, eur, btc, fund))(enable(c, _))
+          cash   <- account(c, "Asset", "Cash", List(uah, usd, btc, fund))
+          system <- c.get("/api/accounts")
+          opening = objects(Some(system.json)).flatMap(o => field(o, "role").zip(field(o, "id"))).toMap.apply("Opening")
+          _ <- ZIO.foreachDiscard(List((uah, "41500"), (usd, "1000"), (btc, "0.1"), (fund, "10")))((asset, n) =>
+            entry(c, T, List((cash, asset, n), (opening, asset, s"-$n")))
+          )
+          _ <- market(a, usd, uah, T, "41.5")
+          _ <- market(a, eur, uah, T, "48.14")
+          _ <- market(a, btc, usd, T, "91000")
+          _ <- market(a, fund, uah, T, "1000")
+          _ <- c.setDisplayAsset(Some(eur))
+          v <- c.get("/api/valuation")
+          expected = (dec("41500") + dec("1000") * dec("41.5") + dec("0.1") * dec("91000") * dec("41.5") + dec("10") * dec("1000")) / dec("48.14")
+        } yield assertTrue(
+          v.status == Status.Ok,
+          v.str("asset").contains(eur),
+          // relative: three DECIMAL128 legs and a division, on a total of about 10^5
+          (dec(v.str("total").get) - expected).abs <= expected * dec("1e-25"),
+          objects(v.at("unconverted")).isEmpty
+        )
+      },
       test("other wallets' prices are invisible to SQL and market prices are visible") {
         for {
           routes  <- TestApp.routes()
