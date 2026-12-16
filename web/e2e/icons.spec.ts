@@ -251,6 +251,27 @@ test('the picker of a category finds a seeded category icon by its Ukrainian and
   }
 });
 
+test('the picker loads the pictures of the icons only as they come into view', async ({ page }) => {
+  await registerWithWallet(page);
+  await page.goto('/categories/expenses');
+  await page.getByRole('button', { name: 'Нова категорія' }).first().click();
+  const pictures = new Set<string>();
+  page.on('request', (r) => {
+    if (r.resourceType() === 'image' && new URL(r.url()).pathname.startsWith('/api/icons/'))
+      pictures.add(r.url());
+  });
+  await openPicker(page);
+  const cells = panelOf(page).locator('.pic-cell:not(.none):not(.upload)');
+  await pictureLoaded(cells.first().locator('img'));
+  const shown = await cells.count();
+  expect(shown).toBeGreaterThan(150);
+  // The seeded library is hundreds of icons: loading them all at once would hold up the form's own requests.
+  expect(pictures.size).toBeLessThan(shown / 2);
+
+  await cells.last().scrollIntoViewIfNeeded();
+  await pictureLoaded(cells.last().locator('img'));
+});
+
 test("searching a category group's name shows its icons in the first group", async ({ page }) => {
   await registerWithWallet(page);
   await page.goto('/categories/expenses');
