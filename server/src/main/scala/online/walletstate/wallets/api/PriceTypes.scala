@@ -91,3 +91,18 @@ object PriceFilter {
   val DefaultLimit: Int = 50
   val MaxLimit: Int     = 100
 }
+
+/** A valid request for the market price list: every given condition holds, `[from, to)` bounds the instant. */
+final case class MarketPriceFilter(
+    asset: Option[AssetId],
+    counter: Option[AssetId],
+    bases: List[AssetId],
+    quotes: List[AssetId],
+    from: Option[Instant],
+    to: Option[Instant],
+    page: PageRequest[PriceKey]
+)
+
+object MarketPriceFilter {
+  val MaxSideIds: Int = 50
+}

@@ -16,10 +16,10 @@ trait AdminPricesEndpoints extends WalletStateEndpoints {
   val listMarketPrices =
     Endpoint(RoutePattern.GET / "api" / "admin" / "prices")
       .walletStateEndpoint(Tag)
-      .query(HttpCodec.query[PriceQuery])
+      .query(HttpCodec.query[AdminPriceQuery])
       .out[Page[PriceView]]
       .errors[AssetNotFound]
-      .validates(PriceBodyValidation.list)
+      .validates(PriceBodyValidation.adminList)
 
   val createMarketPrice =
     Endpoint(RoutePattern.POST / "api" / "admin" / "prices")

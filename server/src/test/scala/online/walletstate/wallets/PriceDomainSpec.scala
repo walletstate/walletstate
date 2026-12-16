@@ -47,6 +47,35 @@ object PriceDomainSpec extends ZIOSpecDefault {
         good <- PriceBodyValidation.list.validate(PriceQuery("12", None, None, None))
       } yield assertTrue(bad.fields.map(_.field).sorted == List("asset", "counter", "cursor", "limit"), good.page.limit == 50)
     },
+    test("an admin list request is optional everywhere, and reports invalid parameters together") {
+      val empty = AdminPriceQuery(None, None, Nil, Nil, None, None, None, None)
+      val from  = "2026-12-02T00:00:00Z"
+      val bad   = empty.copy(
+        counter = Some("1"),
+        from = Some(from),
+        to = Some("2026-12-01T00:00:00Z"),
+        limit = Some(0),
+        cursor = Some("z"),
+        base = (1 to 51).map(_.toString).toList,
+        quote = List("x")
+      )
+      for {
+        all    <- PriceBodyValidation.adminList.validate(empty)
+        failed <- PriceBodyValidation.adminList.validate(bad).flip
+        equal  <- PriceBodyValidation.adminList.validate(empty.copy(from = Some(from), to = Some(from)))
+        copies <- PriceBodyValidation.adminList.validate(empty.copy(base = List.fill(51)("7")))
+        words  <- PriceBodyValidation.adminList.validate(empty.copy(from = Some("yesterday"), limit = Some(0))).flip
+        sides  <- PriceBodyValidation.adminList.validate(empty.copy(base = List("1", " 2 ", "1"), asset = Some("3"), counter = Some("4")))
+      } yield assertTrue(
+        all.asset.isEmpty && all.bases.isEmpty && all.quotes.isEmpty && all.from.isEmpty && all.page.limit == 50,
+        failed.fields.map(_.field).sorted == List("asset", "base", "cursor", "limit", "quote[0]", "to"),
+        copies.bases == List(AssetId.fromLong(7)),
+        equal.from.isDefined && equal.from == equal.to,
+        words.fields.map(_.field).sorted == List("from", "limit"),
+        sides.bases == List(AssetId.fromLong(1), AssetId.fromLong(2)),
+        sides.counter.contains(AssetId.fromLong(4))
+      )
+    },
     test("a price cursor round-trips") {
       val key = PriceKey(Instant.parse("2026-03-10T10:00:00.123456Z"), 1, 42L)
       val c   = Cursor(key, Direction.Forward)

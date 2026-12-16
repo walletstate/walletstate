@@ -59,7 +59,7 @@ export class AdminApi {
     return this.http.request<readonly IconView[]>('GET', `/api/admin/icons`);
   }
 
-  listMarketPrices(query: { readonly asset?: string; readonly counter?: string; readonly limit?: number; readonly cursor?: string } = {}): ApiCall<PricePage, ListMarketPricesError> {
+  listMarketPrices(query: { readonly asset?: string; readonly counter?: string; readonly base?: readonly string[]; readonly quote?: readonly string[]; readonly from?: string; readonly to?: string; readonly limit?: number; readonly cursor?: string } = {}): ApiCall<PricePage, ListMarketPricesError> {
     return this.http.request<PricePage>('GET', `/api/admin/prices`, { params: queryParams(query) });
   }
 

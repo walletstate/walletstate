@@ -88,6 +88,64 @@ trait PricesQueries {
     rows.map(_.map((at, rank, id, base, quote, value) => PriceRecord(at, rank, id.toLong, base, quote, value)))
   }
 
+  /** Up to `limit + 1` market prices matching the filter past the cursor, newest first for `Forward`. */
+  protected def marketRecords(filter: MarketPriceFilter): IO[SQLException, List[PriceRecord]] = {
+    val page       = filter.page
+    val fetch      = page.limit + 1
+    val key        = page.cursor.map(_.key)
+    val hasKey     = key.isDefined
+    val at         = key.fold(Instant.EPOCH)(_.at)
+    val ref        = PriceId.fromLong(key.fold(0L)(_.ref))
+    val hasAsset   = filter.asset.isDefined
+    val asset      = filter.asset.getOrElse(AssetId.fromLong(0L))
+    val hasCounter = filter.counter.isDefined
+    val other      = filter.counter.getOrElse(asset)
+    val hasBases   = filter.bases.nonEmpty
+    val bases      = filter.bases.map(_.toLong)
+    val hasQuotes  = filter.quotes.nonEmpty
+    val quotes     = filter.quotes.map(_.toLong)
+    val hasFrom    = filter.from.isDefined
+    val from       = filter.from.getOrElse(Instant.EPOCH)
+    val hasTo      = filter.to.isDefined
+    val to         = filter.to.getOrElse(Instant.EPOCH)
+    val rank       = PriceKey.rankOf(PriceSource.Market)
+
+    inline def matching = quote(
+      query[Price]
+        .filter(p =>
+          p.walletId.isEmpty &&
+            (!lift(hasAsset) || (p.baseId == lift(asset) && (!lift(hasCounter) || p.quoteId == lift(other))) ||
+              (p.quoteId == lift(asset) && (!lift(hasCounter) || p.baseId == lift(other)))) &&
+            (!lift(hasBases) || p.baseId.anyOf(lift(bases))) &&
+            (!lift(hasQuotes) || p.quoteId.anyOf(lift(quotes))) &&
+            (!lift(hasFrom) || p.at.atLeast(lift(from))) &&
+            (!lift(hasTo) || p.at.below(lift(to)))
+        )
+        .map(p => (p.at, p.id, p.baseId, p.quoteId, p.value))
+    )
+
+    val rows =
+      if (page.cursor.exists(_.direction == Direction.Backward))
+        run(
+          quote(
+            matching
+              .filter(r => after(r._1, r._2)(lift(at), lift(ref)))
+              .sortBy(r => (r._1, r._2))(using Ord(Ord.asc, Ord.asc))
+              .take(lift(fetch))
+          )
+        )
+      else
+        run(
+          quote(
+            matching
+              .filter(r => !lift(hasKey) || before(r._1, r._2)(lift(at), lift(ref)))
+              .sortBy(r => (r._1, r._2))(using Ord(Ord.desc, Ord.desc))
+              .take(lift(fetch))
+          )
+        )
+    rows.map(_.map((at, id, base, quote, value) => PriceRecord(at, rank, id.toLong, base, quote, value)))
+  }
+
   /** For each directed pair and owner (market or the wallet's own), the latest stored price at or before `at`. */
   protected def latestStored(at: Instant, pairs: List[(AssetId, AssetId)]): IO[SQLException, List[StoredQuote]] =
     if (pairs.isEmpty) ZIO.succeed(Nil)

@@ -66,6 +66,10 @@ object PricesSpec extends ZIOSpecDefault {
 
   private def prices(c: TestApp.Caller, asset: String, query: String = "") = c.get(s"/api/prices?asset=$asset$query")
 
+  private def adminPrices(a: TestApp.Caller, query: String = "") = a.get(s"/api/admin/prices$query")
+
+  private def pairsOf(r: TestResponse): List[(String, String)] = items(r).map(o => field(o, "base").get -> field(o, "quote").get)
+
   private def valuesOf(r: TestResponse): List[(String, BigDecimal)] =
     items(r).map(o => field(o, "source").get -> dec(field(o, "value").get))
 
@@ -389,6 +393,128 @@ object PricesSpec extends ZIOSpecDefault {
           badCounter.status == Status.NotFound,
           missing.status == Status.BadRequest
         )
+      },
+      test("market prices admin list: all market prices, newest first, without a wallet's manual price") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          eur    <- globalAsset(w.a, "EUR", Some("EUR"))
+          flat   <- customAsset(w.c, "FLAT")
+          _      <- market(w.a, w.btc, w.usd, "2026-03-01T10:00:00Z", "90000")
+          _      <- market(w.a, w.usd, w.uah, "2026-03-02T10:00:00Z", "41")
+          _      <- market(w.a, eur, w.uah, "2026-03-03T10:00:00Z", "45")
+          _      <- manual(w.c, flat, w.uah, "2026-03-04T10:00:00Z", "100")
+          all    <- adminPrices(w.a)
+        } yield assertTrue(
+          all.status == Status.Ok,
+          pairsOf(all) == List(eur -> w.uah, w.usd -> w.uah, w.btc -> w.usd),
+          items(all).flatMap(field(_, "source")).distinct == List("Market")
+        )
+      },
+      test("market prices admin list: filtered by the sides of the pair, asset and counter") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          eur    <- globalAsset(w.a, "EUR", Some("EUR"))
+          _      <- market(w.a, w.btc, w.usd, "2026-03-01T10:00:00Z", "90000")
+          _      <- market(w.a, w.usd, w.uah, "2026-03-02T10:00:00Z", "41")
+          _      <- market(w.a, eur, w.uah, "2026-03-03T10:00:00Z", "45")
+          sides  <- adminPrices(w.a, s"?base=${w.usd}&base=$eur&quote=${w.uah}")
+          quotes <- adminPrices(w.a, s"?quote=${w.usd}")
+          asset  <- adminPrices(w.a, s"?asset=${w.usd}")
+          pair   <- adminPrices(w.a, s"?asset=${w.usd}&counter=${w.btc}")
+        } yield assertTrue(
+          pairsOf(sides) == List(eur -> w.uah, w.usd -> w.uah),
+          pairsOf(quotes) == List(w.btc -> w.usd),
+          pairsOf(asset) == List(w.usd -> w.uah, w.btc -> w.usd),
+          pairsOf(pair) == List(w.btc -> w.usd)
+        )
+      },
+      test("market prices admin list: filtered by a range, from inclusive and to exclusive") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          _      <- market(w.a, w.usd, w.uah, "2026-11-30T22:00:00Z", "41")
+          _      <- market(w.a, w.usd, w.uah, "2026-12-01T22:00:00Z", "42")
+          _      <- market(w.a, w.usd, w.uah, "2026-12-02T22:00:00Z", "43")
+          ranged <- adminPrices(w.a, "?from=2026-12-01T00:00:00Z&to=2026-12-02T22:00:00Z")
+          start  <- adminPrices(w.a, "?from=2026-12-01T22:00:00Z&to=2026-12-02T22:00:01Z")
+          open   <- adminPrices(w.a, "?to=2026-12-01T22:00:00Z")
+        } yield assertTrue(
+          valuesOf(ranged) == List("Market" -> dec("42")),
+          valuesOf(start) == List("Market" -> dec("43"), "Market" -> dec("42")),
+          valuesOf(open) == List("Market" -> dec("41"))
+        )
+      },
+      test("market prices admin list: an unknown id in a side filter gives an empty page, an unknown asset is not found") {
+        for {
+          routes  <- TestApp.routes()
+          w       <- world(routes)
+          flat    <- customAsset(w.c, "FLAT")
+          _       <- market(w.a, w.usd, w.uah, T, "41")
+          unknown <- adminPrices(w.a, "?base=999")
+          custom  <- adminPrices(w.a, s"?base=$flat")
+          missing <- adminPrices(w.a, "?asset=999")
+          counter <- adminPrices(w.a, s"?asset=${w.usd}&counter=999")
+        } yield assertTrue(
+          unknown.status == Status.Ok,
+          items(unknown).isEmpty,
+          items(custom).isEmpty,
+          missing.status == Status.NotFound,
+          missing.str("error").contains("AssetNotFound"),
+          counter.status == Status.NotFound
+        )
+      },
+      test("market prices admin list: invalid parameters are reported together") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          bad    <- adminPrices(w.a, s"?counter=${w.usd}&from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z&limit=0")
+          words  <- adminPrices(w.a, "?from=yesterday&limit=0")
+          _      <- market(w.a, w.usd, w.uah, T, "41")
+          same   <- adminPrices(w.a, s"?from=$T&to=$T")
+          ids = (1 to 51).map(n => s"base=$n").mkString("&")
+          copies <- adminPrices(w.a, s"?${List.fill(51)(s"base=${w.usd}").mkString("&")}")
+          many   <- adminPrices(w.a, s"?$ids&quote=x")
+        } yield assertTrue(
+          bad.status == Status.BadRequest,
+          bad.str("error").contains("ValidationFailed"),
+          violated(bad).sorted == List("asset", "limit", "to"),
+          words.status == Status.BadRequest,
+          violated(words).sorted == List("from", "limit"),
+          same.status == Status.Ok,
+          items(same).isEmpty,
+          copies.status == Status.Ok,
+          violated(many).sorted == List("base", "quote[0]")
+        )
+      },
+      test("market prices admin list: all prices are paged without repeats, newest first") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          _      <- TestSql.execute(
+            s"""INSERT INTO prices (id, wallet_id, base_id, quote_id, at, value)
+               |SELECT 9000000 + g, NULL, ${w.usd}, ${w.uah}, TIMESTAMPTZ '2026-01-01T00:00:00Z' + g * INTERVAL '1 hour', g
+               |FROM generate_series(1, 120) g""".stripMargin
+          )
+          first <- adminPrices(w.a)
+          pages <- ZIO.iterate((List.empty[TestResponse], first))(_._2.str("next").isDefined) { case (acc, r) =>
+            adminPrices(w.a, s"?cursor=${r.str("next").get}").map(n => (acc :+ r, n))
+          }
+          all    = pages._1 :+ pages._2
+          values = all.flatMap(valuesOf).map(_._2.toInt)
+        } yield assertTrue(
+          all.map(items(_).size) == List(50, 50, 20),
+          values == (120 to 1 by -1).toList
+        )
+      },
+      test("market prices admin list: a member cannot list market prices") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          member <- adminPrices(w.c)
+          nobody <- TestApp.caller(routes).flatMap(adminPrices(_))
+        } yield assertTrue(member.status == Status.Forbidden, nobody.status == Status.Unauthorized)
       },
       test("valuation: total, per account, liability negative") {
         for {

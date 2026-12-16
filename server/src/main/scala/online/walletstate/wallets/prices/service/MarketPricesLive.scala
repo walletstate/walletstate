@@ -15,13 +15,13 @@ import java.time.temporal.ChronoUnit
 /** Market prices: global rows written in system transactions, for the admin routes and for other modules. */
 final case class MarketPricesLive(quill: WalletStateQuill, ids: IdGenerator, assets: AssetsService) extends MarketPrices, PricesQueries {
 
-  def list(filter: PriceFilter): IO[AssetNotFound, Page[PriceView]] =
+  def list(filter: MarketPriceFilter): IO[AssetNotFound, Page[PriceView]] =
     quill
       .global[Any, AssetNotFound, List[PriceRecord]](
         for {
-          visible <- assets.visibleInTransaction(List(filter.asset) ++ filter.counter)
-          _       <- ZIO.foreachDiscard(List(filter.asset) ++ filter.counter)(a => ZIO.fail(AssetNotFound(a)).unless(visible.contains(a)))
-          rows    <- storedRecords(filter.asset, filter.counter, filter.page).orDie
+          visible <- assets.visibleInTransaction(filter.asset.toList ++ filter.counter)
+          _       <- ZIO.foreachDiscard(filter.asset.toList ++ filter.counter)(a => ZIO.fail(AssetNotFound(a)).unless(visible.contains(a)))
+          rows    <- marketRecords(filter).orDie
         } yield rows
       )
       .map(rows =>
