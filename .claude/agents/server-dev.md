@@ -20,7 +20,7 @@ the owner. You start without context, so read before you write:
 Then do the tasks you were given, in order:
 
 - Migrations: edit the module's files that are not in the latest `v*` tag; never touch a
-  released one, add `V<major>.<minor>.<n>__<name>.sql` instead (coding rules §5). Run `node tools/check-migrations.mjs`.
+  released one, add `V<major>.<minor>.<n>__<name>.sql` instead, numbered after the highest file of that release the module has on current `main` (coding rules §5). Run `node tools/check-migrations.mjs`.
 - New modules: a `<Module>Module` class, its layer in `Main`, a field in
   `WalletStateServer`, its endpoints in `ApiContract`, its migrations in
   `TestPostgres.Modules`.
