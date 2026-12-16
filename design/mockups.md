@@ -66,6 +66,7 @@ is missing here or a link is broken.
 | --- | --- | --- |
 | Global assets | [fiat-currencies/admin](fiat-currencies/mockup/admin.html) | empty on the phone: [assets/admin-empty-phone](assets/mockup/admin-empty-phone.html); dialog: [fiat-currencies/asset-dialog](fiat-currencies/mockup/asset-dialog.html) |
 | Global asset page | [prices/admin-prices](prices/mockup/admin-prices.html) | bond terms, distributions: [bonds/bond-terms-dialog](bonds/mockup/bond-terms-dialog.html), [distributions/distributions-dialog](distributions/mockup/distributions-dialog.html) |
+| Market prices | [admin-prices/list-1600](admin-prices/mockup/list-1600.html) | all of [admin-prices](admin-prices/README.md) |
 | Users | [user-management/admin-users](user-management/mockup/admin-users.html) | dialogs: [user-management/dialogs-dark](user-management/mockup/dialogs-dark.html) |
 | Icons | [icons/admin-icons](icons/mockup/admin-icons.html) |  |
 | Ціни з джерел, job page | [price-jobs/jobs-1280](price-jobs/mockup/jobs-1280.html), [price-jobs/job-problems-1280](price-jobs/mockup/job-problems-1280.html) | all of [price-jobs](price-jobs/README.md) |

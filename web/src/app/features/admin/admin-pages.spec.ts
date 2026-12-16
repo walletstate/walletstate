@@ -74,6 +74,7 @@ describe('administration access', () => {
     expect(all('.sidenav .navlink').map((a) => a.textContent?.trim())).toEqual([
       'До гаманця',
       'Глобальні активи',
+      'Ринкові ціни',
       'Іконки',
       'Користувачі',
       'Ціни з джерел',

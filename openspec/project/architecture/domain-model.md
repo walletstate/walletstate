@@ -442,7 +442,10 @@ One unit of `base` is worth `value` units of `quote` at the instant `at`.
 
 - **Market** prices are global, shared by all wallets, written by administrators
   (`/api/admin/prices`) and every day by the price jobs of `marketdata` through `wallets.api`
-  (`MarketPrices`, with an idempotent upsert by `(base, quote, at)`).
+  (`MarketPrices`, with an idempotent upsert by `(base, quote, at)`). Administrators list them
+  all on «Ринкові ціни» (`GET /api/admin/prices`), newest first, narrowed by an asset on either
+  side (with an optional counter), by the base and quote assets of the pair and by the instants
+  `[from, to)`.
 - **Manual** prices belong to one wallet and are entered by members for its enabled assets (the
   only prices a custom asset can have).
 - **Derived** prices are never stored: every current entry whose `Conversion` postings involve
@@ -686,7 +689,7 @@ accounts and the wallet registry have no RLS.
 | marketdata | `job_runs` | `id` PK, `job`, `trigger`, `requested_by`*, `date_from` ≤ `date_to`, `started_at`, `heartbeat_at`, `finished_at`, `status`, `prices_written`, `problems` jsonb, `problems_more`; index `(job, started_at DESC, id DESC)`; partial unique `(job)` where `status = 'Running'`; no RLS (global) |
 | icons | `icons` | `wallet_id` nullable (null = global; logical reference), `id` (64 hex), `content_type`, `content` bytea (≤ 102 400), `purposes`, `keywords`, `created_at`; unique `icons_key (wallet_id, id) NULLS NOT DISTINCT`, indexes `(id)`, `(wallet_id, created_at, id)`; RLS `wallet_isolation` + `global_read` + `global_write` |
 | wallets | `assets` | `id` PK, `scope`, `wallet_id` nullable FK, `type`, `ticker`, `name`, `symbol`, `scale`, `identifiers` jsonb (GIN), `is_active`, `owner_id` (generated `COALESCE(wallet_id, 0)`), unique `(id, owner_id)` and `(id, owner_id, type)` (targets of the keys that keep an asset's owner and type); index `(wallet_id, lower(ticker), id)`; RLS `wallet_isolation` + `global_read` + `global_write` (global rows written only without a wallet) |
-| wallets | `prices` | PK `id`, `wallet_id` nullable (null = market), `base_id`, `quote_id` FK → `assets` and, for a manual price, FK `(wallet_id, base_id)` / `(wallet_id, quote_id)` → `wallet_assets`, `at`, `value` (> 0), check `base_id <> quote_id`; unique `prices_key (wallet_id, base_id, quote_id, at) NULLS NOT DISTINCT`, indexes `prices_pair (base_id, quote_id, at DESC)`, `prices_by_quote (quote_id, base_id, at DESC)`; no source column, derived prices are not rows |
+| wallets | `prices` | PK `id`, `wallet_id` nullable (null = market), `base_id`, `quote_id` FK → `assets` and, for a manual price, FK `(wallet_id, base_id)` / `(wallet_id, quote_id)` → `wallet_assets`, `at`, `value` (> 0), check `base_id <> quote_id`; unique `prices_key (wallet_id, base_id, quote_id, at) NULLS NOT DISTINCT`, indexes `prices_pair (base_id, quote_id, at DESC)`, `prices_by_quote (quote_id, base_id, at DESC)`, partial `prices_market_at (at DESC, id DESC) WHERE wallet_id IS NULL` (the admin list); no source column, derived prices are not rows |
 
 `*` — cross-module reference: a logical id validated in the application, not a
 foreign key. Global rows (`assets`, `prices`, `icons` with `wallet_id IS NULL`) are

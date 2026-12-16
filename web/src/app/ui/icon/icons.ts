@@ -69,6 +69,7 @@ export const Icons = {
   swap: [{ path: 'M4 8h13l-3-3M20 16H7l3 3' }],
   flag: [{ path: 'M5 21V4M5 4h11l-2 4 2 4H5' }],
   forward: [{ path: 'M5 12h14M13 6l6 6-6 6' }],
+  prices: [{ path: 'M4 19h16M6 15l4-5 3 3 5-7' }],
   lines: [{ path: 'M4 6h16M4 12h16M4 18h10' }],
   filters: [{ path: 'M4 6h16M7 12h10M10 18h4' }],
   target: [{ circle: [12, 12, 8] }, { circle: [12, 12, 3] }],

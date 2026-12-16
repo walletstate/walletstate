@@ -5,7 +5,7 @@ import zio.*
 
 /** Management of the global market prices; every write runs in a system transaction inside `wallets`. */
 trait MarketPrices {
-  def list(filter: PriceFilter): IO[AssetNotFound, Page[PriceView]]
+  def list(filter: MarketPriceFilter): IO[AssetNotFound, Page[PriceView]]
   def create(data: PriceData): IO[PriceAssetNotGlobal | PriceTaken, Price]
   def update(id: PriceId, data: PriceData): IO[PriceNotFound | PriceAssetNotGlobal | PriceTaken, Price]
   def delete(id: PriceId): IO[PriceNotFound, Unit]

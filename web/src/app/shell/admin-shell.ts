@@ -29,6 +29,15 @@ import { UserMenu } from './user-menu';
       </a>
       <a
         class="navlink"
+        routerLink="/admin/prices"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+      >
+        <ws-icon name="prices" [size]="20" />
+        <span i18n="@@admin.marketPrices">Market prices</span>
+      </a>
+      <a
+        class="navlink"
         routerLink="/admin/icons"
         routerLinkActive="active"
         ariaCurrentWhenActive="page"

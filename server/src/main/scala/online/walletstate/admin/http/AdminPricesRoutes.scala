@@ -10,7 +10,7 @@ final case class AdminPricesRoutes(marketPrices: MarketPrices) extends WalletSta
   override val adminRoutes: Routes[UserContext, Response] = Routes(
     listMarketPrices.implement { query =>
       for {
-        filter <- PriceBodyValidation.list.validate(query)
+        filter <- PriceBodyValidation.adminList.validate(query)
         page   <- marketPrices.list(filter)
       } yield page
     },

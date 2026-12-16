@@ -62,6 +62,12 @@ export const routes: Routes = [
           import('./features/admin/global-assets-page').then((m) => m.GlobalAssetsPage),
       },
       {
+        path: 'prices',
+        title: $localize`:@@admin.marketPrices:Market prices`,
+        loadComponent: () =>
+          import('./features/admin/market-prices-page').then((m) => m.MarketPricesPage),
+      },
+      {
         path: 'users',
         title: $localize`:@@admin.users:Users`,
         loadComponent: () => import('./features/admin/users-page').then((m) => m.UsersPage),

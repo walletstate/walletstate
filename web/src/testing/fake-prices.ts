@@ -67,21 +67,30 @@ export function pricesApi(
   const known = (id: string) => state.assets.find((a) => a.id === id);
 
   if (list && m[1] === 'GET') {
-    const asset = req.params.get('asset') ?? '';
-    if (!known(asset)) return fail(404, 'AssetNotFound', { id: asset });
+    const asset = req.params.get('asset');
+    // The wallet route needs the asset; the admin list takes none and lists every market price.
+    if (asset ? !known(asset) : !admin) return fail(404, 'AssetNotFound', { id: asset ?? '' });
     const counter = req.params.get('counter');
+    const bases = req.params.getAll('base') ?? [];
+    const quotes = req.params.getAll('quote') ?? [];
+    const from = req.params.get('from');
+    const to = req.params.get('to');
     const rows = state.prices
       .filter((p) => (admin ? p.source === 'Market' : true))
-      .filter((p) => p.base === asset || p.quote === asset)
+      .filter((p) => !asset || p.base === asset || p.quote === asset)
       .filter((p) => !counter || p.base === counter || p.quote === counter)
+      .filter((p) => bases.length === 0 || bases.includes(p.base))
+      .filter((p) => quotes.length === 0 || quotes.includes(p.quote))
+      .filter((p) => !from || Date.parse(p.at) >= Date.parse(from))
+      .filter((p) => !to || Date.parse(p.at) < Date.parse(to))
       .sort(newestFirst);
     const size = Math.min(Number(req.params.get('limit') ?? state.pageSize), state.pageSize);
-    const from = Number(req.params.get('cursor') ?? 0);
-    const end = from + size;
+    const start = Number(req.params.get('cursor') ?? 0);
+    const end = start + size;
     return ok({
-      items: rows.slice(from, end),
+      items: rows.slice(start, end),
       next: end < rows.length ? String(end) : null,
-      prev: from > 0 ? String(Math.max(0, from - size)) : null,
+      prev: start > 0 ? String(Math.max(0, start - size)) : null,
     });
   }
 
