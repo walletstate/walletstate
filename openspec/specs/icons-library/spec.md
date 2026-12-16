@@ -196,7 +196,9 @@ text, ignoring case; «Без іконки» and the upload tile stay. Each icon
 name is its first keyword, or «Іконка» without keywords. An upload from the picker SHALL use
 the form's purpose and the keywords typed in the upload step, and the uploaded icon SHALL become
 the selection. The selected icon of the current wallet SHALL offer «Редагувати», which edits its
-purposes and keywords (see **Edit a wallet icon**); global icons offer no editing. The picker SHALL work with the keyboard as a radio group and on wide and phone
+purposes and keywords (see **Edit a wallet icon**); global icons offer no editing. The picker SHALL
+load an icon's picture only when its cell comes near the visible part of the list, so that a library of
+hundreds of icons does not hold up the form's own requests. The picker SHALL work with the keyboard as a radio group and on wide and phone
 layouts. Upload and edit errors SHALL be shown in the picker by code: `ValidationFailed` naming
 `content` or `contentType` as «Файл не підходить: PNG, JPEG, WebP, AVIF або SVG до 100 КБ.»,
 naming `keywords` as «Ключові слова: до 20, кожне до 32 символів, без повторів.»,
@@ -220,6 +222,11 @@ characters and a 21st word before anything is sent.
 #### Scenario: Member edits a wallet icon in the picker
 - **WHEN** a member selects a wallet icon in the picker, chooses «Редагувати», adds the keyword «кешбек» and saves
 - **THEN** searching «кеш» in the picker finds that icon
+
+#### Scenario: Pictures load as they come into view
+- **GIVEN** the seeded library of hundreds of icons
+- **WHEN** a member opens the picker from the category dialog
+- **THEN** fewer than half of the icons' pictures are requested, and the last icon's picture loads once the member scrolls to it
 
 #### Scenario: Wrong file
 - **WHEN** a member picks a 300 KB JPEG in the picker

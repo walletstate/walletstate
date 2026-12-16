@@ -30,6 +30,7 @@ import { watchPhone } from '../../core/page/breakpoints';
 import { Button, IconButton } from '../button/button';
 import { EntityIcon } from '../entity-icon/entity-icon';
 import { Icon } from '../icon/icon';
+import { InView } from '../in-view/in-view';
 import { KeywordInput } from '../keyword-input/keyword-input';
 import { PurposePills } from '../purpose-pills/purpose-pills';
 
@@ -40,7 +41,8 @@ let nextPicker = 0;
 /**
  * The icon of an account, category, asset or subject, chosen from the wallet's library. It shows the picked icon
  * and opens a panel under it: search, «Без іконки», the icons made for the form's purpose, the others, and an
- * upload tile. Uploading and editing go through `actions`; their errors are shown in the panel.
+ * upload tile; a picture is loaded only when its cell comes into view. Uploading and editing go through `actions`;
+ * their errors are shown in the panel.
  */
 @Component({
   selector: 'ws-icon-picker',
@@ -346,12 +348,26 @@ let nextPicker = 0;
         [attr.tabindex]="tabStop() === icon.id ? 0 : -1"
         (click)="choose(icon.id)"
         (keydown)="radioKey($event)"
+        (wsInView)="markInView(icon.id)"
       >
-        <ws-entity-icon [iconId]="icon.id" [global]="global()" [round]="purpose() === 'Assets'" />
+        <ws-entity-icon
+          [iconId]="inView().has(icon.id) ? icon.id : null"
+          [global]="global()"
+          [round]="purpose() === 'Assets'"
+        />
       </button>
     </ng-template>
   `,
-  imports: [Button, EntityIcon, Icon, IconButton, KeywordInput, NgTemplateOutlet, PurposePills],
+  imports: [
+    Button,
+    EntityIcon,
+    Icon,
+    IconButton,
+    InView,
+    KeywordInput,
+    NgTemplateOutlet,
+    PurposePills,
+  ],
 })
 export class IconPicker implements FormValueControl<string | null> {
   private readonly injector = inject(Injector);
@@ -381,6 +397,8 @@ export class IconPicker implements FormValueControl<string | null> {
   protected readonly previewUrl = signal<string | null>(null);
   protected readonly keywords = signal<readonly string[]>([]);
   protected readonly editPurposes = signal<readonly IconPurpose[]>([]);
+  /** The icons whose cells have come into view: only their pictures are loaded, the library can be hundreds. */
+  protected readonly inView = signal<ReadonlySet<string>>(new Set());
 
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
@@ -429,6 +447,10 @@ export class IconPicker implements FormValueControl<string | null> {
     const { matching, others } = this.groups();
     return [...matching, ...others].some((i) => i.id === id) ? id : '';
   });
+
+  protected markInView(id: string): void {
+    this.inView.update((ids) => new Set(ids).add(id));
+  }
 
   protected iconLabel(icon: IconView): string {
     return iconName(icon);
