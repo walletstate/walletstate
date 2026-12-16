@@ -52,7 +52,7 @@ point server and web work at the coding rules.
 
 Read these before changing anything:
 
-- `openspec/project/constitution.md` — **non-negotiable principles** (v3.0.0)
+- `openspec/project/constitution.md` — **non-negotiable principles** (v3.0.3)
 - `openspec/project/product-overview.md` — vision, personas, scope, glossary
 - `openspec/project/architecture/domain-model.md` — entities, invariants, data model
 - `openspec/project/architecture/coding-rules.md` — **how server code is written**
@@ -89,7 +89,7 @@ Commands (sbt 2 runs as a server; chain commands with `;` in one argument):
 
 ```
 server/   modular monolith: common (kernel) + auth (infra) + users, wallets (the
-          wallet core, in area sub-packages), imports, analytics, marketdata, icons, admin
+          wallet core, in area sub-packages, analytics queries among them), imports, dashboards, marketdata, icons, admin
 design/   design tokens (single source), components, per-feature mockups
 web/      Angular SPA on a client generated from the endpoint declarations
 tools/    dev tools: codegen (web client generator, sbt project), design generators,
