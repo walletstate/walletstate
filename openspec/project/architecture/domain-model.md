@@ -458,9 +458,14 @@ One unit of `base` is worth `value` units of `quote` at the instant `at`.
 2. otherwise the price with the latest `at` at-or-before T among A → B and B → A of every
    source (inverse divides); at the same instant `Manual` > `Derived` > `Market`, direct >
    inverse;
-3. otherwise one hop A → P → B through the **pivot** P, the active global asset whose
-   `iso4217` identifier is `PRICES_PIVOT` (default USD), when neither side is P;
-4. otherwise the amount is reported **unconverted** in its own asset, never as zero.
+3. otherwise one hop A → P → B through a **pivot** P, trying the pivots in order; the pivots are
+   the active global assets whose `iso4217` identifiers are listed in `PRICES_PIVOTS` (default
+   `USD,UAH`), and a pivot that is A or B is never a hop;
+4. otherwise two hops A → P1 → P2 → B through two different pivots, by P1's order, then P2's;
+5. otherwise the amount is reported **unconverted** in its own asset, never as zero.
+
+Each hop is step 2 at T. Nothing is stored: paths cover market, manual and derived prices and all
+history alike.
 
 **Valuation** converts the balances of `Asset` and `Liability` accounts at an instant into the
 reporting currency (or a requested asset): per account and in total (net worth), with
