@@ -80,7 +80,7 @@ erDiagram
 | `icons` | `Icon` (global and wallet); `IconId`, `Icons.requireVisible` and `GlobalIcons` in `icons.api` |
 | `admin` | no entities yet; administration endpoints over other modules' `api` |
 | `marketdata` | `PriceJob` (fixed in code), `JobAsset`, `PriceRun`; reads global assets and bond terms and writes `Price` through `wallets.api` |
-| `analytics` | dashboards / saved queries (config only); queries through `wallets.api` |
+| `dashboards` | dashboards / saved queries (config only); queries through `wallets.api` |
 | `imports` | `Lookup`, `Mapper`, `Source`, `Delivery`, `Item`: its own journal; reads, checks and writes entries only through `wallets.api` (`LedgerRefs`, `EntryDrafts`, `TransferPairs`), each call in a ledger transaction of its own |
 
 References across modules are logical typed ids, never foreign keys (constitution
@@ -614,7 +614,7 @@ days of the month or year before, whole months by whole months, otherwise as man
 before) or chosen dates; both are read in one transaction with one «now».
 
 Conversion to the reporting currency, other groupings and time series are agreed but not specified
-yet (`add-analytics-trends`). The `analytics` module will own only saved dashboard configuration
+yet (`add-analytics-trends`). The `dashboards` module will own only saved dashboard configuration
 and query through `wallets.api`.
 
 ## Invariants

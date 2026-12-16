@@ -18,7 +18,7 @@ typed errors, wallet isolation and module boundaries.
 
 ## 1. Module layout
 
-Each bounded context (`users`, `wallets`, `imports`, `analytics`, `marketdata`, `icons`, `admin`)
+Each bounded context (`users`, `wallets`, `imports`, `dashboards`, `marketdata`, `icons`, `admin`)
 is one package with the same shape:
 
 ```

@@ -7,7 +7,7 @@ context: |
   PostgreSQL 19 (RLS), Flyway, JWT, Snowflake opaque ids. Frontend: Angular
   consuming a client generated from OpenAPI; design tokens and mockups in design/.
   Every feature is a vertical slice: backend + design + web + e2e in one change.
-  Modular monolith: users / wallets / imports / analytics / marketdata / icons / admin bounded
+  Modular monolith: users / wallets / imports / dashboards / marketdata / icons / admin bounded
   contexts on top of the common kernel and auth infrastructure — a module never
   imports another's internals or reads its tables; cross-module refs are typed ids
   via a published `api` package only.
@@ -20,7 +20,7 @@ rules:
     - A feature is a vertical slice — backend, design and web in one change. State
       the UI scope (screens, components) or say explicitly that the change has no
       UI.
-    - State which module (users/wallets/imports/analytics/marketdata/icons/admin) and, for
+    - State which module (users/wallets/imports/dashboards/marketdata/icons/admin) and, for
       wallets, which area owns
       each new or modified capability and which other modules' `api` it uses.
     - If the capability touches wallet data, state its isolation story — the

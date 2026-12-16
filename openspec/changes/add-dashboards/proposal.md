@@ -14,14 +14,14 @@ A configurable home page with balances, recent activity and charts, instead of a
 ## Capabilities
 
 ### New Capabilities
-- `analytics-dashboards`: configurable multi-tab dashboards
+- `dashboards`: configurable multi-tab dashboards
 
 ### Modified Capabilities
 - None
 
 ## Impact
 
-- **Module:** `analytics`; UI in `design/` and `web/`
+- **Module:** `dashboards` (saved configuration only; the queries stay in `wallets`, area `analytics`); UI in `design/` and `web/`
 - **Depends on:** `add-analytics-queries`, `add-analytics-trends`, `add-multi-currency-valuation`, `scaffold-web-foundation`
 - Panel queries use `wallets-analytics`.
 
