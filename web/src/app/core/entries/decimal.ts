@@ -105,7 +105,7 @@ export function reciprocalAmount(a: string, digits = 8): string {
 export const MaxFractionDigits = 18;
 const MaxSignificantDigits = 38;
 
-export type AmountProblem = 'format' | 'zero' | 'negative' | 'scale';
+export type AmountProblem = 'format' | 'zero' | 'negative' | 'scale' | 'assetScale';
 
 export type CheckedAmount =
   | { readonly ok: true; readonly value: string }
@@ -113,9 +113,10 @@ export type CheckedAmount =
 
 /**
  * Reads what the user typed (decimal comma or point, spaces between thousands, a typographic minus) as a decimal
- * string for the API. Without `signed` only positive amounts are accepted.
+ * string for the API. Without `signed` only positive amounts are accepted. With a `scale` (an asset's decimal places)
+ * an amount with more significant decimal places is refused: trailing zeros do not count, 12,340 is 12,34.
  */
-export function checkAmount(text: string, signed = false): CheckedAmount {
+export function checkAmount(text: string, signed = false, scale?: number): CheckedAmount {
   const typed = text.replace(/\s/g, '').replace(',', '.').replace(Minus, '-');
   const m = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(typed);
   if (!m) return { ok: false, problem: 'format' };
@@ -127,6 +128,8 @@ export function checkAmount(text: string, signed = false): CheckedAmount {
   const value = `${m[1] === '-' ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''}`;
   if (signOf(value) === 0) return { ok: false, problem: 'zero' };
   if (!signed && m[1] !== '') return { ok: false, problem: m[1] === '-' ? 'negative' : 'format' };
+  if (scale !== undefined && fraction.replace(/0+$/, '').length > scale)
+    return { ok: false, problem: 'assetScale' };
   return { ok: true, value };
 }
 

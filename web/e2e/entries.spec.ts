@@ -1,6 +1,13 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { choose, createIncome, createSpending, registerWithWallet, seedBooks } from './helpers';
+import {
+  type Books,
+  choose,
+  createIncome,
+  createSpending,
+  registerWithWallet,
+  seedBooks,
+} from './helpers';
 
 /** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
 const money = (text: string): RegExp =>
@@ -258,4 +265,78 @@ test('«Рахунки» shows the balances next to the accounts and links to th
   await expect(page.locator('.tree-item').filter({ hasText: 'Bank UAH' })).toContainText('UAH');
   await mono.getByRole('link', { name: 'Mono Black' }).click();
   await expect(page).toHaveURL(new RegExp(`/accounts/${b.monoBlack}$`));
+});
+
+/** An exchange written through the API with its postings in an order the «Обмін» form never writes. */
+async function createReorderedExchange(page: Page, b: Books): Promise<string> {
+  const accounts = (await (await page.request.get('/api/accounts')).json()) as {
+    id: string;
+    role?: string | null;
+  }[];
+  const conversion = accounts.find((a) => a.role === 'Conversion')!.id;
+  const posting = (account: string, asset: string, amount: string) => ({
+    account,
+    asset,
+    amount,
+    subject: null,
+    tags: [],
+  });
+  const response = await page.request.post('/api/entries', {
+    data: {
+      datetime: new Date().toISOString(),
+      description: 'Купівля доларів',
+      kind: 'Exchange',
+      tags: [],
+      postings: [
+        posting(b.bankUsd, b.usd, '100'),
+        posting(conversion, b.usd, '-100'),
+        posting(b.bankUah, b.uah, '-4100'),
+        posting(conversion, b.uah, '4100'),
+      ],
+    },
+  });
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+test('a reordered exchange reads as an exchange', async ({ page }) => {
+  await registerWithWallet(page);
+  const b = await seedBooks(page);
+  await createReorderedExchange(page, b);
+  await page.goto('/entries');
+  const row = page.locator('main .row').filter({ hasText: 'Купівля доларів' });
+  await expect(row).toContainText('Bank UAH → Bank USD');
+  await expect(row).toContainText(money('−4 100,00 ₴ +100,00 $'));
+  await expect(row).not.toContainText('Рухів');
+});
+
+test('a reordered exchange opens on «Обмін»', async ({ page }) => {
+  await registerWithWallet(page);
+  const b = await seedBooks(page);
+  const id = await createReorderedExchange(page, b);
+  await page.goto(`/entries/${id}`);
+  await page.getByRole('button', { name: 'Редагувати' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('tab', { selected: true })).toHaveText('Обмін');
+  await expect(dialog.locator('#entry-from-account')).toHaveValue(b.bankUah);
+  await expect(dialog.locator('#entry-to-account')).toHaveValue(b.bankUsd);
+  await expect(dialog.getByLabel('Сума').first()).toHaveValue('4100');
+  await expect(dialog.getByLabel('Сума').nth(1)).toHaveValue('100');
+});
+
+test('an amount finer than the asset is refused and nothing is saved', async ({ page }) => {
+  await registerWithWallet(page);
+  await seedBooks(page, 2);
+  await page.goto('/entries');
+  const dialog = await spendingDialog(page);
+  await choose(dialog.getByLabel('З рахунку'), 'Bank UAH');
+  await choose(dialog.getByLabel('Категорія'), 'Продукти');
+  const amount = dialog.getByLabel('Сума', { exact: true });
+  await amount.fill('12,345');
+  await amount.blur();
+  await expect(dialog.getByText('Не більше 2 знаків після коми.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Зберегти' }).click();
+  await expect(dialog).toBeVisible();
+  const saved = (await (await page.request.get('/api/entries')).json()) as { items: unknown[] };
+  expect(saved.items).toEqual([]);
 });

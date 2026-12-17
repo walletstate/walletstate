@@ -85,6 +85,7 @@ export async function createAsset(
     ticker: string;
     name: string;
     symbol?: string;
+    scale?: number;
     identifiers?: { key: string; value: string }[];
   },
 ): Promise<string> {
@@ -237,18 +238,21 @@ export interface Books {
   readonly salary: string;
 }
 
-export async function seedBooks(page: Page): Promise<Books> {
+/** `scale` is the decimal places of both currencies; none by default. */
+export async function seedBooks(page: Page, scale?: number): Promise<Books> {
   const uah = await createAsset(page, {
     type: 'Fiat',
     ticker: 'UAH',
     name: 'Гривня',
     symbol: '₴',
+    scale,
   });
   const usd = await createAsset(page, {
     type: 'Fiat',
     ticker: 'USD',
     name: 'Долар США',
     symbol: '$',
+    scale,
   });
   const banks = await createFolder(page, 'Банки');
   const monoBlack = await createAccount(page, {

@@ -316,7 +316,23 @@ export function allowedAssets(
     });
 }
 
-const problemText = (problem: AmountProblem, signed: boolean): string => {
+/** «Не більше N знаків після коми.» in the plural form of N (a code message cannot hold an ICU plural, so one unit per form). */
+function assetScaleText(scale: number): string {
+  switch (scale === 0 ? 'zero' : new Intl.PluralRules('uk-UA').select(scale)) {
+    case 'zero':
+      return $localize`:@@entry.amountAssetScale.zero:Enter a whole number.`;
+    case 'one':
+      return $localize`:@@entry.amountAssetScale.one:At most ${scale}:scale: decimal place.`;
+    case 'few':
+      return $localize`:@@entry.amountAssetScale.few:At most ${scale}:scale: decimal places.`;
+    case 'many':
+      return $localize`:@@entry.amountAssetScale.many:At most ${scale}:scale: decimal places.`;
+    default:
+      return $localize`:@@entry.amountAssetScale.other:At most ${scale}:scale: decimal places.`;
+  }
+}
+
+const problemText = (problem: AmountProblem, signed: boolean, scale?: number): string => {
   switch (problem) {
     case 'zero':
       return ruleText({ kind: signed ? 'nonZero' : 'positive' });
@@ -324,16 +340,30 @@ const problemText = (problem: AmountProblem, signed: boolean): string => {
       return $localize`:@@entry.amountPositive:Enter a positive amount: the form sets the direction.`;
     case 'scale':
       return $localize`:@@entry.amountScale:At most 18 decimal places.`;
+    case 'assetScale':
+      return assetScaleText(scale ?? 0);
     case 'format':
       return $localize`:@@entry.amountFormat:Enter a number, for example 810,74.`;
   }
 };
 
-/** The message for a typed amount that cannot be sent, or null when it can. */
-export function amountError(text: string, signed = false): string | null {
+/**
+ * The message for a typed amount that cannot be sent, or null when it can. With the `scale` of the amount's asset a
+ * finer amount is refused (trailing zeros do not count), unless it equals an amount the edited entry already has
+ * (`keepsOriginal`): an older amount stays editable.
+ */
+export function amountError(
+  text: string,
+  signed = false,
+  scale?: number,
+  keepsOriginal = false,
+): string | null {
   if (text.trim() === '') return $localize`:@@entry.amountRequired:Enter the amount.`;
-  const r = checkAmount(text, signed);
-  return r.ok ? null : problemText(r.problem, signed);
+  const plain = checkAmount(text, signed);
+  if (!plain.ok) return problemText(plain.problem, signed);
+  if (scale === undefined || keepsOriginal) return null;
+  const r = checkAmount(text, signed, scale);
+  return r.ok ? null : problemText(r.problem, signed, scale);
 }
 
 const chooseAccount = () => $localize`:@@entry.accountRequired:Choose an account.`;
@@ -343,11 +373,24 @@ const chooseAsset = () => $localize`:@@entry.assetRequired:Choose an asset.`;
 const required = (value: string, message: () => string) =>
   value === '' ? { kind: 'required', message: message() } : null;
 
+/** What the dialog knows about the assets of its amounts: their decimal places and the amounts the entry already has. */
+export interface AmountLimits {
+  /** The decimal places of an asset; undefined when it has none. */
+  readonly scaleOf: (asset: string) => number | undefined;
+  /** Whether the typed amount equals an amount the entry being edited already has in this asset, in any field (it skips the scale check). */
+  readonly originalOf: (asset: string, text: string) => boolean;
+}
+
+const noLimits: AmountLimits = { scaleOf: () => undefined, originalOf: () => false };
+
 /** The dialog's form: each tab's fields are checked only while its tab is shown. */
 export function entryForm(
   model: WritableSignal<EntryModel>,
   tab: Signal<EntryTab>,
+  limits: AmountLimits = noLimits,
 ): FieldTree<EntryModel> {
+  const amountCheck = (text: string, asset: string, signed = false) =>
+    amountError(text, signed, limits.scaleOf(asset), limits.originalOf(asset, text));
   return form(model, (p) => {
     const on =
       (...tabs: EntryTab[]) =>
@@ -381,8 +424,8 @@ export function entryForm(
     validate(p.account, ({ value }) => required(value(), chooseAccount));
     validate(p.category, ({ value }) => required(value(), chooseCategory));
     validate(p.asset, ({ value }) => required(value(), chooseAsset));
-    validate(p.amount, ({ value }) => {
-      const message = amountError(value());
+    validate(p.amount, ({ value, valueOf }) => {
+      const message = amountCheck(value(), valueOf(p.asset));
       return message ? { kind: 'amount', message } : null;
     });
     validate(p.from, ({ value }) => required(value(), chooseAccount));
@@ -399,8 +442,8 @@ export function entryForm(
     );
     validate(p.fromAccount, ({ value }) => required(value(), chooseAccount));
     validate(p.fromAsset, ({ value }) => required(value(), chooseAsset));
-    validate(p.fromAmount, ({ value }) => {
-      const message = amountError(value());
+    validate(p.fromAmount, ({ value, valueOf }) => {
+      const message = amountCheck(value(), valueOf(p.fromAsset));
       return message ? { kind: 'amount', message } : null;
     });
     validate(p.toAccount, ({ value }) => required(value(), chooseAccount));
@@ -412,8 +455,8 @@ export function entryForm(
           ? { kind: 'same', message: $localize`:@@entry.sameAsset:Choose a different asset.` }
           : null),
     );
-    validate(p.toAmount, ({ value }) => {
-      const message = amountError(value());
+    validate(p.toAmount, ({ value, valueOf }) => {
+      const message = amountCheck(value(), valueOf(p.toAsset));
       return message ? { kind: 'amount', message } : null;
     });
     validate(p.feeCategory, ({ value, valueOf }) =>
@@ -432,14 +475,14 @@ export function entryForm(
               kind: 'required',
               message: $localize`:@@entry.feeAmountRequired:Enter the fee amount.`,
             };
-      const message = amountError(value());
+      const message = amountCheck(value(), valueOf(tab() === 'Exchange' ? p.fromAsset : p.asset));
       return message ? { kind: 'amount', message } : null;
     });
     applyEach(p.lines, (line) => {
       validate(line.account, ({ value }) => required(value(), chooseAccount));
       validate(line.asset, ({ value }) => required(value(), chooseAsset));
-      validate(line.amount, ({ value }) => {
-        const message = amountError(value(), true);
+      validate(line.amount, ({ value, valueOf }) => {
+        const message = amountCheck(value(), valueOf(line.asset), true);
         return message ? { kind: 'amount', message } : null;
       });
     });

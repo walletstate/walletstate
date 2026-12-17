@@ -30,7 +30,7 @@ import { Wallets } from '../wallet/wallets';
 import { WalletAssetsStore } from '../wallet-assets/wallet-assets-store';
 import { AssetSwitch } from './asset-switch';
 import { BalancesStore } from './balances-store';
-import { signOf } from './decimal';
+import { negateAmount, sameAmount, signOf } from './decimal';
 import { EntriesStore } from './entries-store';
 import {
   type AssetOption,
@@ -130,7 +130,6 @@ export class EntryDialog {
   protected readonly tab = signal<EntryTab>('Spending');
   private advancedAtStart = false;
   protected readonly model = signal<EntryModel>(blankModel(this.zone, new Date().toISOString()));
-  protected readonly form = entryForm(this.model, this.tab);
   private lastDerived = JSON.stringify(this.model().lines);
 
   protected readonly tabs: readonly TabOption<EntryTab>[] = [
@@ -157,6 +156,24 @@ export class EntryDialog {
   );
 
   private readonly enabled = computed(() => this.walletAssets.active());
+
+  /** The amounts of the version being edited, per asset (the server's newer one after a conflict reload). */
+  private readonly originalAmounts = computed(() =>
+    (this.editing()?.postings ?? []).map((p) => ({ asset: p.asset as string, amount: p.amount })),
+  );
+
+  protected readonly form = entryForm(this.model, this.tab, {
+    scaleOf: (asset) => this.walletAssets.of(asset as AssetId)?.asset.scale ?? undefined,
+    originalOf: (asset, text) => {
+      const typed = amountOf(text, true);
+      if (typed === null) return false;
+      return this.originalAmounts().some(
+        (o) =>
+          o.asset === asset &&
+          (sameAmount(o.amount, typed) || sameAmount(o.amount, negateAmount(typed))),
+      );
+    },
+  });
 
   /** The active subjects, plus a retired one already on the entry or chosen now. */
   protected readonly subjectChoices = computed<Choice[]>(() => {
