@@ -1,0 +1,75 @@
+## Context
+
+A QA pass (2026-12-17) listed thirteen visual and text defects in the web app. Most break a rule
+the design system or a spec already states; three need a small layout decision (the lookup records
+table, «Свій період», the advanced postings). Every fix lands in `design/` first and the web app
+follows, as `design/README.md` asks. No server, contract or data change.
+
+## Goals / Non-Goals
+
+**Goals:** fix the thirteen defects at their source (the token or component rule, not a local
+override per screen), with tests where the defect can come back unnoticed.
+
+**Non-Goals:** posting order and amount scale (`fix-entry-shape-and-amount-scale`); folder sums
+(the owner decided to keep full precision, as `wallets-prices` says); the QA observations.
+
+## Decisions
+
+### Design system (`design/tokens/`)
+
+- **Tree highlight inside a card.** A tree placed directly in a card gets an inner padding of
+  `var(--sp-1)` (4 px), so every row's highlight keeps its `--r-sm` corners with an even gap to
+  the card's edge. Rounding only the first and last row was rejected: the last visible row of a
+  tree can sit deep in an expanded folder, and the selected and drop-target states need the same
+  shape on every row.
+- **List row hover inside a card.** The rule `.un-row` already has becomes the general one: the
+  first and last `.row` of a `.list` get the card's inner radius (`calc(var(--r-lg) - 1px)`) on
+  their outer corners. `overflow: clip` on the card was rejected: menus and tooltips anchored in
+  rows would be cut.
+- **Disabled icon button.** `.icon-btn:disabled { opacity: .5; pointer-events: none; }`, the same
+  as `.btn:disabled`; the hover rule is limited to `:not(:disabled)` so the state is right even
+  where pointer events come through (keyboard focus, tests).
+- **Stable gutter.** `.scroll-area` gets `scrollbar-gutter: stable`. Overlay scroll bars (macOS
+  default, phones) take no room, so nothing changes there.
+- **Values inside uppercase labels.** A `.menu-value` class (no transform, no extra tracking,
+  mono) for the value part of a label line; the user menu wraps the version in it.
+- **Total rows.** The total row of `.report-table` (its `tfoot` or `tr.total`) aligns its cells to
+  the baseline; the other rows keep `top`, so multi-currency cells stay aligned to the first line.
+
+### Web
+
+- **Move-up arrow.** `ws-icon` renders with `display: contents`, so a transform on the host does
+  nothing. The page rotates the inner `svg` (`.icon-up svg { transform: rotate(180deg) }`) rather
+  than adding a second caret icon to the set.
+- **Lookup records table.** The page stays a form page (≤ 760 px). The table gets
+  `table-layout: fixed` with column widths: matcher wide enough for «Діапазон» plus the select's
+  chevron, value fixed, actions sized to three icon buttons, target the rest; headers
+  `white-space: nowrap`. The mockup checks that «Продукти, супермаркети» fits.
+- **Lookup default hint.** `lookup.defaultHint` in `messages.uk.json` gets the leading space of
+  the source text.
+- **Import rows.** The «·» separators move out of the translated strings into the template as a
+  separator element (the pattern of other list rows, `row-sub` with its gap), so both sides get the
+  flex gap; the extra `margin-inline-start` goes.
+- **«Свій період».** In the filter column the two date fields stack, «Від» above «До», each at the
+  full width of the column; in a wider sheet they may sit side by side when both fit. The mockup
+  shows both.
+- **User menu.** The desktop «Налаштування» item gets the same icon as on the phone menu.
+- **«Розширена».** The posting block is laid out in the tokens (`.line-row`): the account takes the
+  whole first line (with remove at its end), subject and asset share the second line, and the
+  amount takes the rest of it; the asset column fits a ten-character ticker. On the phone each
+  field keeps its own line, as today. The mockup starts from `design/real-data-fixes/mockup/advanced.html`.
+
+## Risks / Trade-offs
+
+- `scrollbar-gutter: stable` leaves an empty strip on short pages where the scroll bar is
+  classic; it matches the strip pages already have when they scroll.
+- Moving the import separators out of the translations changes four translation units; the
+  Ukrainian file is updated in the same commit (`npm run check` catches a missing unit).
+
+## Migration Plan
+
+None: design and web only.
+
+## Open Questions
+
+None.
