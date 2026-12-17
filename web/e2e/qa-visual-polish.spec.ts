@@ -1,0 +1,295 @@
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
+import {
+  choose,
+  createAccount,
+  createAsset,
+  createSpending,
+  openUserMenu,
+  registerWithWallet,
+  seedBooks,
+} from './helpers';
+
+// Playwright hides scroll bars in headless Chromium; the scroll bar scenario needs the classic ones.
+test.use({
+  launchOptions: {
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+    args: ['--disable-features=OverlayScrollbar'],
+  },
+});
+
+test.beforeEach(({ browserName: _browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'wide', 'sets its own viewports');
+});
+
+const px = (value: string): number => Number.parseFloat(value);
+
+/** The text of a select's chosen option is as wide as the select allows: nothing is cut. */
+async function textFits(select: Locator): Promise<boolean> {
+  return select.evaluate((e) => {
+    const element = e as HTMLSelectElement;
+    const style = getComputedStyle(element);
+    const text = element.selectedOptions[0]?.textContent?.trim() ?? '';
+    const probe = document.createElement('span');
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${style.font};letter-spacing:${style.letterSpacing}`;
+    probe.textContent = text;
+    document.body.append(probe);
+    const wide = probe.getBoundingClientRect().width;
+    probe.remove();
+    const pad =
+      (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+    return element.scrollWidth <= element.clientWidth && wide <= element.clientWidth - pad + 1;
+  });
+}
+
+const fitsItself = (field: Locator): Promise<boolean> =>
+  field.evaluate((e) => e.scrollWidth <= e.clientWidth);
+
+test('hovering the first and the last row of a tree in a card keeps the highlight inside the card', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await seedBooks(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/accounts');
+  await expect(page.locator('section.card', { hasText: 'Чиста вартість' })).toBeVisible();
+  const card = page.locator('main .card', { has: page.locator('> ws-tree') });
+  await expect(card.locator('.tree-item').first()).toBeVisible();
+  const items = card.locator('.tree-item');
+  for (const row of [items.first(), items.last()]) {
+    await row.hover();
+    const box = (await row.boundingBox())!;
+    const outer = (await card.boundingBox())!;
+    expect(box.x - outer.x).toBeGreaterThanOrEqual(8);
+    expect(outer.x + outer.width - (box.x + box.width)).toBeGreaterThanOrEqual(8);
+    expect(box.y + box.height).toBeLessThanOrEqual(outer.y + outer.height - 8 + 1);
+    expect(px(await row.evaluate((e) => getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(
+      0,
+    );
+    expect(await row.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(
+      'rgba(0, 0, 0, 0)',
+    );
+  }
+});
+
+test('hovering the first row of a day card follows the card corners', async ({ page }) => {
+  await registerWithWallet(page);
+  const b = await seedBooks(page);
+  await createSpending(page, {
+    account: b.monoBlack,
+    category: b.groceries,
+    asset: b.uah,
+    amount: '120',
+    description: 'Хліб',
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/entries');
+  const card = page.locator('main .card.list').first();
+  const rows = card.locator('> .row');
+  await expect(rows.first()).toBeVisible();
+  const radius = px(await card.evaluate((e) => getComputedStyle(e).borderTopLeftRadius));
+  await rows.first().hover();
+  for (const corner of ['borderTopLeftRadius', 'borderTopRightRadius'] as const) {
+    const own = await rows.first().evaluate((e, c) => getComputedStyle(e)[c], corner);
+    expect(px(own)).toBeCloseTo(radius - 1, 0);
+  }
+  for (const corner of ['borderBottomLeftRadius', 'borderBottomRightRadius'] as const) {
+    const own = await rows.last().evaluate((e, c) => getComputedStyle(e)[c], corner);
+    expect(px(own)).toBeCloseTo(radius - 1, 0);
+  }
+});
+
+/** A lookup of accounts with four records, made through the pages; a long target and a range among them. */
+async function seedLookup(page: Page): Promise<void> {
+  const b = await seedBooks(page);
+  await createAccount(page, { name: 'Продукти, супермаркети', type: 'Expense' });
+  await createAccount(page, { name: 'Ресторани', type: 'Expense' });
+  expect(b.groceries).toBeTruthy();
+  await page.goto('/imports/lookups/new');
+  await page.getByLabel('Назва', { exact: true }).fill('Картки MCC');
+  const records: { kind: 'Exact' | 'Range'; value: string; to?: string; target: string }[] = [
+    { kind: 'Exact', value: '4121', target: 'Продукти, супермаркети' },
+    { kind: 'Range', value: '5811', to: '5814', target: 'Ресторани' },
+  ];
+  for (const [i, record] of records.entries()) {
+    const n = i + 1;
+    await page.getByRole('button', { name: 'Додати запис' }).click();
+    if (record.kind === 'Range') {
+      await page.getByLabel(`Як порівнювати, запис ${n}`).selectOption({ label: 'Діапазон' });
+      await page.getByLabel(`Від, запис ${n}`).fill(record.value);
+      await page.getByLabel(`До, запис ${n}`).fill(record.to ?? record.value);
+    } else {
+      await page.getByLabel(`Значення, запис ${n}`).fill(record.value);
+    }
+    await choose(page.getByLabel(`Рахунок або категорія, запис ${n}`), record.target);
+  }
+  await page.getByRole('button', { name: 'Зберегти', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/imports\/lookups$/);
+  await page.getByRole('link', { name: /^Картки MCC/ }).click();
+  await expect(page.getByLabel('Значення, запис 1')).toBeVisible();
+}
+
+test('the first «вище» of a lookup is disabled and dimmed, the «нижче» beside it is not', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await seedLookup(page);
+  const up = page.getByRole('button', { name: 'Посунути запис 1 вище' });
+  const down = page.getByRole('button', { name: 'Посунути запис 1 нижче' });
+  await expect(up).toBeDisabled();
+  await expect(down).toBeEnabled();
+  expect(Number(await up.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
+  expect(Number(await down.evaluate((e) => getComputedStyle(e).opacity))).toBe(1);
+  const before = await up.evaluate((e) => getComputedStyle(e).backgroundColor);
+  await up.hover({ force: true });
+  expect(await up.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(before);
+});
+
+test('the records table reads at a glance at 1440 px: nothing is cut, the headers stay on a line', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await seedLookup(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const n of [1, 2]) {
+    expect(await textFits(page.getByLabel(`Як порівнювати, запис ${n}`))).toBe(true);
+    expect(await textFits(page.getByLabel(`Рахунок або категорія, запис ${n}`))).toBe(true);
+  }
+  const heads = page.locator('.lk-table th');
+  for (const head of await heads.all()) {
+    expect(await head.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(40);
+  }
+  await expect(page.getByLabel('Від, запис 2')).toHaveValue('5811');
+  expect(await fitsItself(page.getByLabel('Від, запис 2'))).toBe(true);
+  expect(await fitsItself(page.getByLabel('До, запис 2'))).toBe(true);
+});
+
+test('a page that grows a scroll bar does not move the tabs', async ({ page }) => {
+  await registerWithWallet(page);
+  await seedBooks(page);
+  for (let i = 1; i <= 40; i++)
+    await createAccount(page, { name: `Витрата ${String(i).padStart(2, '0')}`, type: 'Expense' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/categories/income');
+  const income = page.getByRole('tab', { name: 'Доходи' });
+  await expect(income).toBeVisible();
+  const area = page.locator('main.scroll-area');
+  // a stable gutter is the rule itself; the position below is what a member sees of it
+  await expect(area).toHaveCSS('scrollbar-gutter', 'stable');
+  const before = (await income.boundingBox())!.x;
+  await page.getByRole('tab', { name: 'Витрати' }).click();
+  await expect(page.getByText('Витрата 40')).toBeVisible();
+  expect(await area.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  expect((await income.boundingBox())!.x).toBe(before);
+});
+
+test('the version in the user menu keeps its case under an uppercase label', async ({
+  page,
+  request,
+}) => {
+  await registerWithWallet(page);
+  const version = ((await (await request.get('/version')).json()) as { version: string }).version;
+  await openUserMenu(page);
+  const label = page.locator('.menu .menu-label', { hasText: 'Версія' });
+  await expect(label).toBeVisible();
+  const value = label.locator('.menu-value');
+  await expect(value).toHaveText(version);
+  await expect(value).toHaveCSS('text-transform', 'none');
+  await expect(label).toHaveCSS('text-transform', 'uppercase');
+  await expect(page.getByRole('menuitem', { name: 'Налаштування' }).locator('svg')).toBeVisible();
+});
+
+test('«Свій період» in the filter column keeps whole dates in both fields at 1800 px', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const b = await seedBooks(page);
+  await createSpending(page, {
+    account: b.monoBlack,
+    category: b.groceries,
+    asset: b.uah,
+    amount: '50',
+  });
+  await page.setViewportSize({ width: 1800, height: 1000 });
+  await page.goto('/entries');
+  const panel = page.locator('main .has-filter-column .filter-panel');
+  await expect(panel).toBeVisible();
+  const head = panel.locator('.filter-section-head').filter({ hasText: 'Період' });
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
+  await panel.getByRole('button', { name: 'Свій період' }).click();
+  const from = panel.getByLabel('Від', { exact: true });
+  const to = panel.getByLabel('До', { exact: true });
+  await from.fill('2026-12-15');
+  await expect(from).toHaveValue('2026-12-15');
+  await to.fill('2026-12-31');
+  for (const field of [from, to]) {
+    expect(await fitsItself(field)).toBe(true);
+    expect((await field.boundingBox())!.width).toBeGreaterThanOrEqual(150);
+  }
+  // stacked: «До» sits below «Від»
+  expect((await to.boundingBox())!.y).toBeGreaterThan((await from.boundingBox())!.y);
+});
+
+test('«Розширена» shows a long account, a long subject and a twelve-character ISIN in full', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const b = await seedBooks(page);
+  const ticker = 'UA4000917755';
+  const coin = await createAsset(page, { type: 'Bond', ticker, name: 'Облігація' });
+  const longName = 'Мій накопичувальний рахунок у Моно';
+  await createAccount(page, { name: longName, supportedAssets: [b.uah, coin] });
+  const subject = await page.request.post('/api/subjects', {
+    data: { name: 'Квартира на Оболоні, 2 кімнати', folder: null, link: null, tags: [] },
+  });
+  expect(subject.status()).toBe(201);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto('/entries');
+  await page.locator('.new-entry, .fab').filter({ visible: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab', { name: 'Розширена' }).click();
+  const account = dialog.getByLabel('Рахунок, рух 1');
+  const asset = dialog.getByLabel('Актив, рух 1');
+  const who = dialog.getByLabel("Об'єкт, рух 1");
+  await choose(account, longName);
+  await choose(asset, ticker);
+  await choose(who, 'Квартира на Оболоні, 2 кімнати');
+  for (const select of [account, asset, who]) {
+    expect(await textFits(select)).toBe(true);
+  }
+});
+
+test('a total row in analytics puts its label and its first amount on one baseline', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const b = await seedBooks(page);
+  await createSpending(page, {
+    account: b.monoBlack,
+    category: b.groceries,
+    asset: b.uah,
+    amount: '300',
+  });
+  await createSpending(page, {
+    account: b.monoBlack,
+    category: b.groceries,
+    asset: b.usd,
+    amount: '12',
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/analytics');
+  const total = page
+    .locator('main .totals-card')
+    .filter({ has: page.getByRole('heading', { name: 'Витрати' }) })
+    .locator('tfoot tr');
+  await expect(total).toBeVisible();
+  const bottoms = await total.evaluate((row) => {
+    const firstLine = (node: Element): number => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects()[0]!.bottom;
+    };
+    return [firstLine(row.querySelector('th')!), firstLine(row.querySelector('td .amount')!)];
+  });
+  expect(Math.abs(bottoms[0]! - bottoms[1]!)).toBeLessThanOrEqual(1);
+});

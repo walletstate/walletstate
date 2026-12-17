@@ -56,11 +56,13 @@
                   <div class="row-title">{{ s.name }}</div>
                   <div class="row-sub">
                     <span i18n="@@sources.subWebhook">Webhook</span>
-                    <span i18n="@@sources.subMapper">· mapper “{{ mapperName(s) }}”</span>
+                    <span class="row-sep" aria-hidden="true">·</span>
+                    <span i18n="@@sources.subMapper">mapper “{{ mapperName(s) }}”</span>
+                    <span class="row-sep" aria-hidden="true">·</span>
                     @if (lastDelivery(s); as when) {
-                      <span i18n="@@sources.subLast">· last delivery {{ when }}</span>
+                      <span i18n="@@sources.subLast">last delivery {{ when }}</span>
                     } @else {
-                      <span i18n="@@sources.subNone">· no deliveries yet</span>
+                      <span i18n="@@sources.subNone">no deliveries yet</span>
                     }
                   </div>
                 </div>
@@ -134,12 +136,14 @@
                     } @else {
                       <span i18n="@@mappers.subCsv">CSV · delimiter “{{ delimiter(m) }}”</span>
                       @if (m.extract.header) {
-                        <span i18n="@@mappers.subHeader">· header</span>
+                        <span class="row-sep" aria-hidden="true">·</span>
+                        <span i18n="@@mappers.subHeader">header</span>
                       }
                     }
+                    <span class="row-sep" aria-hidden="true">·</span>
                     <span i18n="@@mappers.subFields">{m.extract.fields.length, plural,
-                      one {· {{ m.extract.fields.length }} field}
-                      other {· {{ m.extract.fields.length }} fields}
+                      one {{{ m.extract.fields.length }} field}
+                      other {{{ m.extract.fields.length }} fields}
                     }</span>
                   </div>
                 </div>
@@ -195,9 +199,10 @@
                     } @else {
                       <span i18n="@@lookups.subAssets">Assets</span>
                     }
+                    <span class="row-sep" aria-hidden="true">·</span>
                     <span i18n="@@lookups.subRecords">{l.entries.length, plural,
-                      one {· {{ l.entries.length }} record}
-                      other {· {{ l.entries.length }} records}
+                      one {{{ l.entries.length }} record}
+                      other {{{ l.entries.length }} records}
                     }</span>
                   </div>
                 </div>

@@ -61,6 +61,16 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
       width: 100%;
       border-collapse: collapse;
       font-size: 14px;
+      table-layout: fixed;
+    }
+    .col-kind {
+      width: 8rem;
+    }
+    .col-value {
+      width: 9.5rem;
+    }
+    .col-acts {
+      width: 7.75rem;
     }
     .lk-table th {
       font-size: 12px;
@@ -69,6 +79,7 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
       text-align: left;
       padding: 8px var(--sp-2);
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
     .lk-table td {
       padding: 8px var(--sp-2);
@@ -80,16 +91,20 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
     }
     .lk-range {
       display: flex;
-      gap: var(--sp-2);
+      gap: var(--sp-1);
       align-items: center;
+    }
+    .lk-range input {
+      min-width: 0;
     }
     .lk-acts {
       display: flex;
       gap: 2px;
       justify-content: flex-end;
     }
+    /* ws-icon's host is display: contents, so the turn goes on this wrapper */
     .icon-up {
-      display: inline-block;
+      display: inline-flex;
       transform: rotate(180deg);
     }
     .lk-table-wrap {
@@ -97,11 +112,17 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
       overflow-x: auto;
     }
     @media (max-width: 767px) {
+      .lk-table,
+      .lk-table tbody {
+        display: block;
+      }
+      .lk-table colgroup,
       .lk-table thead {
         display: none;
       }
       .lk-table tr {
         display: grid;
+        grid-template-columns: 9.5rem minmax(0, 1fr);
         gap: var(--sp-2);
         padding: var(--sp-3) 0;
         border-bottom: 1px solid var(--border);
@@ -109,6 +130,10 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
       .lk-table td {
         border: 0;
         padding: 0;
+      }
+      .lk-table td.lk-target,
+      .lk-table td.lk-acts-cell {
+        grid-column: 1 / -1;
       }
     }
   `,

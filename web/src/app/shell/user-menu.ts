@@ -52,7 +52,10 @@ import { ServerVersion } from './server-version';
             </a>
           }
         } @else {
-          <a class="menu-item" cdkMenuItem routerLink="/settings" i18n="@@nav.settings">Settings</a>
+          <a class="menu-item" cdkMenuItem routerLink="/settings">
+            <ws-icon name="settings" [size]="16" />
+            <span i18n="@@nav.settings">Settings</span>
+          </a>
         }
         @if (session.isAdmin()) {
           <a class="menu-item" cdkMenuItem routerLink="/admin/assets">
@@ -76,7 +79,9 @@ import { ServerVersion } from './server-version';
           <span i18n="@@user.signOut">Sign out</span>
         </button>
         @if (version.value(); as v) {
-          <div class="menu-label"><span i18n="@@user.version">Version</span> {{ v }}</div>
+          <div class="menu-label">
+            <span i18n="@@user.version">Version</span>&ngsp;<span class="menu-value">{{ v }}</span>
+          </div>
         }
       </div>
     </ng-template>

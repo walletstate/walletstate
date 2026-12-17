@@ -155,6 +155,26 @@ describe('lookup page', () => {
     expect(url()).toBe('/imports/lookups');
   });
 
+  it('turns only the «вище» caret upside down', async () => {
+    const l = books();
+    const mcc = lookup('MCC', 'Account', {
+      entries: [exact('4121', l.salary.id), range('5411', '5411', l.groceries.id)],
+    });
+    l.state.lookups = [mcc];
+    await startApp(l.state, `/imports/lookups/${mcc.id}`);
+    const turn = (name: string) => {
+      const svg = $(label(name)).querySelector('svg')!;
+      return getComputedStyle(svg.closest('.icon-up') ?? svg).transform;
+    };
+    expect(turn('Посунути запис 1 вище')).toMatch(/rotate\(180deg\)|matrix\(-1/);
+    expect(turn('Посунути запис 1 нижче')).not.toMatch(/rotate|matrix/);
+  });
+
+  it('puts a space before the hint of the default, so the label does not run into the dot', async () => {
+    await startApp(books().state, '/imports/lookups/new');
+    expect($('label[for="lk-default"] .field-optional').textContent).toMatch(/^ · якщо/);
+  });
+
   it('removes a record', async () => {
     const l = books();
     const mcc = lookup('MCC', 'Account', {

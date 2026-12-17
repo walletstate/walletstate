@@ -53,6 +53,12 @@
           @if (model().entries.length) {
             <div class="lk-table-wrap">
               <table class="lk-table">
+                <colgroup>
+                  <col class="col-kind" />
+                  <col class="col-value" />
+                  <col />
+                  <col class="col-acts" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th i18n="@@lookup.colKind">How to compare</th>
@@ -129,7 +135,7 @@
                           }
                         }
                       </td>
-                      <td>
+                      <td class="lk-target">
                         <ws-target-select
                           [kind]="isAccount() ? 'account' : 'asset'"
                           [label]="rowLabel('target', i + 1)"
@@ -143,7 +149,7 @@
                           }
                         }
                       </td>
-                      <td>
+                      <td class="lk-acts-cell">
                         <div class="lk-acts">
                           <button
                             type="button"
@@ -152,7 +158,7 @@
                             [disabled]="i === 0"
                             (click)="move(i, -1)"
                           >
-                            <ws-icon name="caret" [size]="16" class="icon-up" />
+                            <span class="icon-up"><ws-icon name="caret" [size]="16" /></span>
                           </button>
                           <button
                             type="button"

@@ -55,10 +55,11 @@ override per screen), with tests where the defect can come back unnoticed.
   full width of the column; in a wider sheet they may sit side by side when both fit. The mockup
   shows both.
 - **User menu.** The desktop «Налаштування» item gets the same icon as on the phone menu.
-- **«Розширена».** The posting block is laid out in the tokens (`.line-row`): the account takes the
-  whole first line (with remove at its end), subject and asset share the second line, and the
-  amount takes the rest of it; the asset column fits a ten-character ticker. On the phone each
-  field keeps its own line, as today. The mockup starts from `design/real-data-fixes/mockup/advanced.html`.
+- **«Розширена».** The posting block is laid out in the tokens (`.line-row`) the same on every width: the
+  account takes the first line (with remove at its end), the subject the whole second line, then the asset
+  (10.5rem, room for a 12-character ISIN) and the amount. Two lines (subject, asset and amount sharing the
+  second) were drawn first; in the 600 px dialog they cut ISINs and subjects over ~15 characters, so the
+  owner chose three lines.
 
 ## Risks / Trade-offs
 
