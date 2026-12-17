@@ -38,7 +38,8 @@ the label's words are upper-cased.
 - **THEN** the label reads «ВЕРСІЯ» in capitals and the version reads `0.3.0-2-ab12cd3` as written
 
 ### Requirement: Total rows share a baseline
-In a report table, the label of a total row and its amounts SHALL share one baseline.
+In the totals table of «Аналітика», the label of a total row and its first amount SHALL share one
+baseline.
 
 #### Scenario: A total row in analytics
 - **WHEN** a member reads the «Разом» row of «Витрати» on «Аналітика»

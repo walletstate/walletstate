@@ -28,14 +28,14 @@ Web:
 - Import source and mapper rows space «·» evenly, as other rows do.
 - «Свій період» shows whole dates in its two fields in the filter column.
 - The desktop user menu shows the icon of «Налаштування», as the other items and the phone menu do.
-- «Розширена» in the entry dialog makes the account and subject pickers wide enough to read their
-  choice and the asset picker wide enough for a whole ticker, as its spec already requires.
+- «Розширена» in the entry dialog lays each posting out on three lines (account and remove; subject;
+  asset and amount) on every width, so the account, the subject and a 12-character ticker read in full.
 
 Not in this change: posting order and amount scale in the entry dialog (`fix-entry-shape-and-amount-scale`);
 folder totals (kept at full precision per `wallets-prices`).
 
-**UI (design + web):** existing screens only. A mockup for the two layout changes (the lookup
-records table, «Свій період»); the rest restores what the design system and specs already describe.
+**UI (design + web):** existing screens only. A mockup for the three layout changes (the lookup
+records table, «Свій період», «Розширена»); the rest restores what the design system and specs already describe.
 
 ## Capabilities
 
@@ -47,6 +47,7 @@ records table, «Свій період»); the rest restores what the design sys
   values inside uppercase labels, total rows on one baseline
 - `imports-mappers`: the lookup records table is readable at the form page width
 - `wallets-ledger-filter`: «Свій період» shows whole dates
+- `wallets-entries`: the «Розширена» posting block on three lines
 
 ## Impact
 
