@@ -155,6 +155,32 @@ describe('lookup page', () => {
     expect(url()).toBe('/imports/lookups');
   });
 
+  it('turns only the «вище» caret upside down', async () => {
+    const l = books();
+    const mcc = lookup('MCC', 'Account', {
+      entries: [exact('4121', l.salary.id), range('5411', '5411', l.groceries.id)],
+    });
+    l.state.lookups = [mcc];
+    await startApp(l.state, `/imports/lookups/${mcc.id}`);
+    // ws-icon's host is display: contents (a transform on it does nothing): the turn is on the wrapper span
+    const up = $(label('Посунути запис 1 вище')).querySelector('.icon-up')!;
+    expect(up.tagName).toBe('SPAN');
+    expect(up.querySelector('ws-icon')).not.toBeNull();
+    expect(getComputedStyle(up).display).not.toBe('contents');
+    expect(getComputedStyle(up).transform).toMatch(/rotate\(180deg\)|matrix\(-1, ?0/);
+    const down = $(label('Посунути запис 1 нижче'));
+    expect(down.querySelector('.icon-up')).toBeNull();
+    expect(getComputedStyle(down.querySelector('ws-icon')!).transform).not.toMatch(/rotate|matrix/);
+    expect(getComputedStyle(down.querySelector('svg')!).transform).not.toMatch(/rotate|matrix/);
+  });
+
+  it('separates the default label from its hint with one space', async () => {
+    await startApp(books().state, '/imports/lookups/new');
+    expect($('label[for="lk-default"]').textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Типово · якщо нічого не підійшло',
+    );
+  });
+
   it('removes a record', async () => {
     const l = books();
     const mcc = lookup('MCC', 'Account', {

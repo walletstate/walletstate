@@ -30,8 +30,8 @@ is missing here or a link is broken.
 | New or edited account, category, folder | [accounts/account-dialog](accounts/mockup/account-dialog.html) | icon: [icons/main](icons/mockup/main.html), [category-icons/picker](category-icons/mockup/picker.html); asset choice: [wallet-assets/account-picker](wallet-assets/mockup/account-picker.html); tags: [tags/tag-input](tags/mockup/tag-input.html); folder: [folders/folder-dialog](folders/mockup/folder-dialog.html) |
 | Категорії | [real-data-fixes/income](real-data-fixes/mockup/income.html) | rows follow «Рахунки»; archived and empty: [accounts/expenses-archived](accounts/mockup/expenses-archived.html), [accounts/empty-phone](accounts/mockup/empty-phone.html); icons: [category-icons/tree](category-icons/mockup/tree.html) |
 | Account page | [page-layouts/account](page-layouts/mockup/account.html) | register filters: [entry-filters/account-1440](entry-filters/mockup/account-1440.html); narrow: [page-layouts/account-1024-dark](page-layouts/mockup/account-1024-dark.html); phone: [entries/account-phone](entries/mockup/account-phone.html) |
-| Операції | [page-layouts/entries](page-layouts/mockup/entries.html) | filters: [entry-filters/entries-2000](entry-filters/mockup/entries-2000.html), [entry-filters/entries-1280-sheet](entry-filters/mockup/entries-1280-sheet.html), [entry-filters/entries-phone](entry-filters/mockup/entries-phone.html); link to «Нерозібране»: [unsorted/entries-link-1280](unsorted/mockup/entries-link-1280.html); empty: [entries/events-empty-phone](entries/mockup/events-empty-phone.html) |
-| Entry dialog | [entries/dialog-spending](entries/mockup/dialog-spending.html), [entries/dialog-exchange](entries/mockup/dialog-exchange.html) | «Розширена»: [real-data-fixes/advanced](real-data-fixes/mockup/advanced.html); subject: [subjects/entry-spending](subjects/mockup/entry-spending.html); version conflict: [entries/dialog-conflict](entries/mockup/dialog-conflict.html) |
+| Операції | [page-layouts/entries](page-layouts/mockup/entries.html) | filters: [entry-filters/entries-2000](entry-filters/mockup/entries-2000.html), [entry-filters/entries-1280-sheet](entry-filters/mockup/entries-1280-sheet.html), «Свій період»: [fix-qa-visual-polish/period-1800](fix-qa-visual-polish/mockup/period-1800.html), [fix-qa-visual-polish/period-1280-sheet](fix-qa-visual-polish/mockup/period-1280-sheet.html), [entry-filters/entries-phone](entry-filters/mockup/entries-phone.html); link to «Нерозібране»: [unsorted/entries-link-1280](unsorted/mockup/entries-link-1280.html); empty: [entries/events-empty-phone](entries/mockup/events-empty-phone.html) |
+| Entry dialog | [entries/dialog-spending](entries/mockup/dialog-spending.html), [entries/dialog-exchange](entries/mockup/dialog-exchange.html) | «Розширена»: [fix-qa-visual-polish/advanced-1024](fix-qa-visual-polish/mockup/advanced-1024.html); subject: [subjects/entry-spending](subjects/mockup/entry-spending.html); version conflict: [entries/dialog-conflict](entries/mockup/dialog-conflict.html) |
 | Entry page | [unsorted/merged-entry-1280](unsorted/mockup/merged-entry-1280.html) | subjects on postings: [subjects/entry-page](subjects/mockup/entry-page.html); delete: [entries/delete-phone](entries/mockup/delete-phone.html) |
 | Нерозібране | [unsorted/unsorted-1280](unsorted/mockup/unsorted-1280.html) | all of [unsorted](unsorted/README.md) |
 | Аналітика | [analytics/analytics-1600](analytics/mockup/analytics-1600.html) | all of [analytics](analytics/README.md) |
@@ -58,7 +58,7 @@ is missing here or a link is broken.
 | Screen | Start from | Also |
 | --- | --- | --- |
 | Sources and source page | [imports-webhook/main](imports-webhook/mockup/main.html), [imports-webhook/source](imports-webhook/mockup/source.html) | all of [imports-webhook](imports-webhook/README.md) |
-| Mappers and lookups | [imports-mappers/main](imports-mappers/mockup/main.html), [imports-mappers/mapper-editor](imports-mappers/mockup/mapper-editor.html) | all of [imports-mappers](imports-mappers/README.md); «Джерела» is now the first tab |
+| Mappers and lookups | [imports-mappers/main](imports-mappers/mockup/main.html), [imports-mappers/mapper-editor](imports-mappers/mockup/mapper-editor.html) | all of [imports-mappers](imports-mappers/README.md); «Джерела» is now the first tab; lookup records table: [fix-qa-visual-polish/lookup-1440](fix-qa-visual-polish/mockup/lookup-1440.html), [fix-qa-visual-polish/lookup-phone](fix-qa-visual-polish/mockup/lookup-phone.html) |
 
 ## Administration
 
@@ -79,6 +79,8 @@ is missing here or a link is broken.
 | `entries/main`, `tags/main`, `tags/register`, `tags/phone-dark` | operations and register before the shared filters; the tag is one of the filter sections |
 | `entries/account-page`, `entries/entry-page`, `prices/main`, `subjects/subject-page`, `deposits/deposit-page` | one column: facts and actions are now in a side column |
 | `subjects/entry-advanced`, `entries/dialog-advanced` | postings in one row: each is now a block |
+| `real-data-fixes/advanced`, `real-data-fixes/advanced-phone` | the posting block: account, subject and asset with amount each on their own line now, the asset 10.5rem wide |
+| `imports-mappers/lookup-editor` | records table column widths: see `fix-qa-visual-polish/lookup-1440` |
 | `deposits/deposits-tab`, `deposits/subjects-tree` | the tab «Депозити»: it is «Інструменти» now |
 | `bonds/holding-page`, `bonds/payout-dialog` | one payment for all accounts: payments are split per account |
 | `wallet-assets/main`, `wallet-assets/disabled-dark`, `real-data-fixes/assets` | the card «Валюта звітності»: it is in «Налаштування» now |

@@ -180,8 +180,8 @@ def rows():
     )
     uah = '{"type":"fiat","ticker":"UAH","symbol":"₴"}'
     body = ('<div class="card list" style="width:100%">' +
-            r("", "cart", "Сільпо", "Продукти · Mono Black · 21.11.2026", "-810.74", uah) +
-            r("is-hover", "coin", "Відсотки за депозитом", "Відсотки · Депозит березень", "157.41", uah) +
+            r("is-hover", "cart", "Сільпо", "Продукти · Mono Black · 21.11.2026", "-810.74", uah) +
+            r("", "coin", "Відсотки за депозитом", "Відсотки · Депозит березень", "157.41", uah) +
             r("is-focus", "card", "Переказ на Mono White", "Переказ · 20.11.2026", "-1000", uah, "false") +
             '</div>')
     user = (
@@ -213,9 +213,14 @@ def rows():
         f'<div class="row-amt row-amt-stack"><span data-amount="-810.74" data-direction="true" data-asset=\'{uah}\'></span></div></div>'
     )
     linked = ('<div class="card list" style="width:100%">' + stretch() + stretch() + '</div>')
+    headed = ('<div class="card" style="width:100%"><div class="card-head"><h3>Історія</h3></div><div class="list">' +
+              r("is-hover", "cart", "Сільпо", "Продукти · Mono Black · 21.11.2026", "-810.74", uah) +
+              r("is-hover", "coin", "Відсотки за депозитом", "Відсотки · Депозит березень", "157.41", uah) +
+              '</div><div class="list-more"><button class="btn btn-ghost btn-sm" type="button">Показати ще</button></div></div>')
     linked_wide = ('<div class="ref-scroll"><div class="page page-list" style="width:1000px;padding:0"><div class="list-box"><div class="card list">' +
                    stretch() + stretch() + '</div></div></div></div>')
     return (group("Рядки списку: типово, hover, focus", body, "ref-stack")
+            + group("Список під заголовком картки і над «Показати ще»: кутів картки торкаються лише рядки, що стоять до її краю (тут жоден)", headed, "ref-stack")
             + group("Рядок-посилання з тегами: усе посилання за назвою (кнопки тегів поза ним); вузький список: теги другим рядком", linked, "ref-stack")
             + group("Той самий рядок у табличному списку: назва · теги · сума", linked_wide, "ref-stack")
             + group("Табличні рядки (список від 880 px): назва · роль в колонці тегів · дата в колонці залишків", wide, "ref-stack")
@@ -231,16 +236,16 @@ def tree():
         + (f'<span data-amount="{amt}" data-asset=\'{{"type":"fiat","ticker":"UAH","symbol":"₴"}}\'></span>' if amt else "")
         + '</div>'
     )
-    body = ('<div class="tree" style="width:100%">' +
-            it(0, "folder", "Банки") +
+    body = ('<div class="card" style="width:100%"><div class="tree">' +
+            it(0, "folder", "Банки", "is-hover") +
             it(1, "folder", "[A] Monobank") +
             it(2, "card", "[A] Mono Black", "selected", "26206.74", False) +
             it(2, "card", "[A] Mono White", "is-hover", "4040", False) +
             it(1, "folder", "[B] Monobank", "collapsed") +
             it(0, "folder", "Фінансова подушка", "drop-target") +
             it(1, "coin", "Депозит березень", "", "30000", False) +
-            '</div>')
-    first = group("Вибрано, hover, згорнуто, ціль перетягування", body, "ref-stack")
+            '</div></div>')
+    first = group("У картці: вибрано, hover першого рядка, згорнуто, ціль перетягування", body, "ref-stack")
     row = lambda depth, name, cls="", caret=False, action="": (
         f'<div class="tree-item {cls}" style="--depth:{depth}">'
         + (f'<span class="tree-caret">{icon("caret", 14)}</span>' if caret else '<span class="tree-caret"></span>')
@@ -351,7 +356,9 @@ def menu():
         '<a class="menu-item" role="menuitem" href="#">Профіль</a>'
         '<a class="menu-item" role="menuitem" href="#">Налаштування</a>'
         '<div class="menu-sep"></div>'
-        '<button class="menu-item" role="menuitem">Вийти</button></div>'
+        '<button class="menu-item" role="menuitem">Вийти</button>'
+        '<div class="menu-sep"></div>'
+        '<div class="menu-label">Версія <span class="menu-value">0.3.0-2-ab12cd3</span></div></div>'
     )
     return group("Меню з групою, hover і небезпечною дією", body) + group("Меню користувача: ім'я й логін угорі", user)
 

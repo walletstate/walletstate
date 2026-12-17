@@ -83,6 +83,18 @@ describe('shell', () => {
     expect(menu.textContent).toContain('1.2.3');
   });
 
+  it('gives the desktop Settings item an icon and wraps the version in a value that keeps its case', async () => {
+    root.querySelector<HTMLButtonElement>('.avatar')!.click();
+    await settle();
+    const settings = document.querySelector('.menu a[href="/settings"]')!;
+    expect(settings.querySelector('ws-icon svg')).toBeTruthy();
+    expect(settings.querySelector('span')?.textContent).toBe('Налаштування');
+    expect(document.querySelector('.menu .menu-label .menu-value')?.textContent).toBe('1.2.3');
+    expect(document.querySelector('.menu .menu-label:has(.menu-value)')?.textContent?.trim()).toBe(
+      'Версія 1.2.3',
+    );
+  });
+
   it('follows the system theme until a choice, which persists across reloads', async () => {
     expect(TestBed.inject(Theme).choice()).toBe('system');
     root.querySelector<HTMLButtonElement>('.avatar')!.click();
