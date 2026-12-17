@@ -53,98 +53,132 @@ const isCategory = (a: AccountView | undefined, type: 'Income' | 'Expense'): boo
 
 const isConversion = (a: AccountView | undefined): boolean => a?.role === 'Conversion';
 
+/** What `shapeOf` found: the form's values and which postings (indices into `entry.postings`) carry its subject. */
+export interface ShapeMatch {
+  readonly values: SimpleValues;
+  /** The form's «s» postings: the category of a spending or income, all of a transfer, the holdings and fee of an exchange; never a conversion leg. */
+  readonly subjectSlots: readonly number[];
+}
+
+interface Classified {
+  readonly index: number;
+  readonly account: AccountId;
+  readonly asset: AssetId;
+  readonly amount: string;
+  readonly sign: -1 | 0 | 1;
+}
+
+type PostingClass = 'holding' | 'conversion' | 'expense' | 'income' | 'other';
+
+function classOf(account: AccountView | undefined): PostingClass {
+  if (isHolding(account)) return 'holding';
+  if (isConversion(account)) return 'conversion';
+  if (isCategory(account, 'Expense')) return 'expense';
+  if (isCategory(account, 'Income')) return 'income';
+  return 'other';
+}
+
+/** The only posting of a list, or undefined when there is none or more than one. */
+const only = <T>(list: readonly T[]): T | undefined => (list.length === 1 ? list[0] : undefined);
+
 /**
- * The simple form an entry's postings have the shape of (subjects aside), if its kind names one: the postings the server derives from
- * that form, in that order. Anything else (another kind, another shape) is edited on the advanced form.
+ * The simple form an entry's postings have the shape of (subjects aside), if its kind names one. Each posting is
+ * matched by its account's role, its sign and its asset, whatever the order of the postings. Anything else (another
+ * kind, another shape, a posting left over, two candidates for one slot) is edited on the advanced form.
  */
-export function shapeOf(entry: EntryView, accounts: AccountIndex): SimpleValues | null {
+export function matchShape(entry: EntryView, accounts: AccountIndex): ShapeMatch | null {
   // A simple form cannot carry posting tags, so saving it would drop them.
   if (entry.postings.some((p) => p.tags.length > 0)) return null;
-  const p = entry.postings;
-  const at = (i: number) => {
-    const posting = p[i];
-    return posting ? { posting, account: accounts.get(posting.account) } : undefined;
-  };
-  const [a, b, c, d, e] = [at(0), at(1), at(2), at(3), at(4)];
+  const all = entry.postings.map((posting, index) => ({
+    cls: classOf(accounts.get(posting.account)),
+    c: {
+      index,
+      account: posting.account,
+      asset: posting.asset,
+      amount: posting.amount,
+      sign: signOf(posting.amount),
+    } satisfies Classified,
+  }));
+  const of = (cls: PostingClass) => all.filter((x) => x.cls === cls).map((x) => x.c);
+  const holdings = of('holding');
+  const conversions = of('conversion');
+  const expenses = of('expense');
+  const incomes = of('income');
+  const count = all.length;
+  const none = all.length - holdings.length - conversions.length - expenses.length - incomes.length;
+  if (none !== 0) return null;
+
   switch (entry.kind) {
     case 'Spending':
     case 'Income': {
-      if (p.length !== 2 || !a || !b || a.posting.asset !== b.posting.asset) return null;
-      if (!sameAmount(a.posting.amount, negateAmount(b.posting.amount))) return null;
       const spending = entry.kind === 'Spending';
-      if (signOf(a.posting.amount) >= 0 || signOf(b.posting.amount) <= 0) return null;
-      const account = spending ? a : b;
-      const category = spending ? b : a;
-      if (
-        !isHolding(account.account) ||
-        !isCategory(category.account, spending ? 'Expense' : 'Income')
-      )
-        return null;
+      if (count !== 2 || conversions.length > 0) return null;
+      const account = only(holdings);
+      const category = only(spending ? expenses : incomes);
+      if (!account || !category || incomes.length + expenses.length !== 1) return null;
+      if (account.asset !== category.asset) return null;
+      if (!sameAmount(account.amount, negateAmount(category.amount))) return null;
+      if (spending ? account.sign >= 0 : account.sign <= 0) return null;
+      if (spending ? category.sign <= 0 : category.sign >= 0) return null;
       return {
-        kind: entry.kind,
-        account: account.posting.account,
-        category: category.posting.account,
-        asset: a.posting.asset,
-        amount: b.posting.amount,
+        values: {
+          kind: entry.kind,
+          account: account.account,
+          category: category.account,
+          asset: account.asset,
+          amount: spending ? category.amount : account.amount,
+        },
+        subjectSlots: [category.index],
       };
     }
     case 'Transfer': {
-      if ((p.length !== 2 && p.length !== 3) || !a || !b) return null;
-      if (a.posting.asset !== b.posting.asset) return null;
-      if (!isHolding(a.account) || !isHolding(b.account)) return null;
-      if (signOf(a.posting.amount) >= 0 || signOf(b.posting.amount) <= 0) return null;
-      if (p.length === 2) {
-        if (!sameAmount(a.posting.amount, negateAmount(b.posting.amount))) return null;
-        return {
-          kind: 'Transfer',
-          from: a.posting.account,
-          to: b.posting.account,
-          asset: a.posting.asset,
-          amount: b.posting.amount,
-          fee: null,
-        };
+      if (holdings.length !== 2 || conversions.length > 0 || incomes.length > 0) return null;
+      if (expenses.length > 1) return null;
+      const from = only(holdings.filter((h) => h.sign < 0));
+      const to = only(holdings.filter((h) => h.sign > 0));
+      if (!from || !to || from.asset !== to.asset) return null;
+      const fee = expenses[0];
+      if (!fee) {
+        if (!sameAmount(from.amount, negateAmount(to.amount))) return null;
+      } else {
+        if (fee.asset !== from.asset || fee.sign <= 0) return null;
+        if (!sameAmount(from.amount, negateAmount(addAmounts(to.amount, fee.amount)))) return null;
       }
-      if (!c || c.posting.asset !== a.posting.asset || !isCategory(c.account, 'Expense'))
-        return null;
-      if (signOf(c.posting.amount) <= 0) return null;
-      if (
-        !sameAmount(a.posting.amount, negateAmount(addAmounts(b.posting.amount, c.posting.amount)))
-      )
-        return null;
       return {
-        kind: 'Transfer',
-        from: a.posting.account,
-        to: b.posting.account,
-        asset: a.posting.asset,
-        amount: b.posting.amount,
-        fee: { category: c.posting.account, amount: c.posting.amount },
+        values: {
+          kind: 'Transfer',
+          from: from.account,
+          to: to.account,
+          asset: from.asset,
+          amount: to.amount,
+          fee: fee ? { category: fee.account, amount: fee.amount } : null,
+        },
+        subjectSlots: all.map((x) => x.c.index),
       };
     }
     case 'Exchange': {
-      if ((p.length !== 4 && p.length !== 5) || !a || !b || !c || !d) return null;
-      if (a.posting.asset !== b.posting.asset || c.posting.asset !== d.posting.asset) return null;
-      if (a.posting.asset === c.posting.asset) return null;
-      if (!isHolding(a.account) || !isHolding(d.account)) return null;
-      if (!isConversion(b.account) || !isConversion(c.account)) return null;
-      if (signOf(a.posting.amount) >= 0 || signOf(b.posting.amount) <= 0) return null;
-      if (signOf(c.posting.amount) >= 0 || signOf(d.posting.amount) <= 0) return null;
-      if (!sameAmount(c.posting.amount, negateAmount(d.posting.amount))) return null;
-      const fee =
-        p.length === 5 && e
-          ? e.posting.asset === a.posting.asset &&
-            isCategory(e.account, 'Expense') &&
-            signOf(e.posting.amount) > 0
-            ? { category: e.posting.account, amount: e.posting.amount }
-            : undefined
-          : null;
-      if (fee === undefined) return null;
-      const given = addAmounts(b.posting.amount, fee?.amount ?? '0');
-      if (!sameAmount(a.posting.amount, negateAmount(given))) return null;
+      if (holdings.length !== 2 || conversions.length !== 2 || incomes.length > 0) return null;
+      if (expenses.length > 1) return null;
+      const out = only(holdings.filter((h) => h.sign < 0));
+      const inn = only(holdings.filter((h) => h.sign > 0));
+      const given = only(conversions.filter((x) => x.sign > 0));
+      const taken = only(conversions.filter((x) => x.sign < 0));
+      if (!out || !inn || !given || !taken) return null;
+      if (given.asset !== out.asset || taken.asset !== inn.asset) return null;
+      if (out.asset === inn.asset) return null;
+      if (!sameAmount(taken.amount, negateAmount(inn.amount))) return null;
+      const fee = expenses[0];
+      if (fee && (fee.asset !== out.asset || fee.sign <= 0)) return null;
+      const total = addAmounts(given.amount, fee?.amount ?? '0');
+      if (!sameAmount(out.amount, negateAmount(total))) return null;
       return {
-        kind: 'Exchange',
-        from: { account: a.posting.account, asset: a.posting.asset, amount: b.posting.amount },
-        to: { account: d.posting.account, asset: d.posting.asset, amount: d.posting.amount },
-        fee,
+        values: {
+          kind: 'Exchange',
+          from: { account: out.account, asset: out.asset, amount: given.amount },
+          to: { account: inn.account, asset: inn.asset, amount: inn.amount },
+          fee: fee ? { category: fee.account, amount: fee.amount } : null,
+        },
+        subjectSlots: [out.index, inn.index, ...(fee ? [fee.index] : [])],
       };
     }
     default:
@@ -152,18 +186,9 @@ export function shapeOf(entry: EntryView, accounts: AccountIndex): SimpleValues 
   }
 }
 
-/** The positions of the postings a simple form puts its subject on (the «s» postings of the spec); never the conversion legs. */
-function subjectSlots(form: SimpleValues, count: number): readonly number[] {
-  switch (form.kind) {
-    case 'Spending':
-      return [1];
-    case 'Income':
-      return [0];
-    case 'Transfer':
-      return count === 3 ? [0, 1, 2] : [0, 1];
-    case 'Exchange':
-      return count === 5 ? [0, 3, 4] : [0, 3];
-  }
+/** The values of the simple form an entry's postings have the shape of, in whatever order (subjects aside). */
+export function shapeOf(entry: EntryView, accounts: AccountIndex): SimpleValues | null {
+  return matchShape(entry, accounts)?.values ?? null;
 }
 
 /**
@@ -171,14 +196,14 @@ function subjectSlots(form: SimpleValues, count: number): readonly number[] {
  * form's subject postings (one subject on all of them, or none); anything else is edited on the advanced form.
  */
 export function formOf(entry: EntryView, accounts: AccountIndex): SimpleValues | null {
-  const form = shapeOf(entry, accounts);
-  if (!form) return null;
-  const slots = subjectSlots(form, entry.postings.length);
+  const match = matchShape(entry, accounts);
+  if (!match) return null;
+  const { values, subjectSlots: slots } = match;
   const subjects = entry.postings.map((p) => p.subject ?? null);
   const first = subjects[slots[0] ?? 0] ?? null;
   if (!slots.every((i) => (subjects[i] ?? null) === first)) return null;
   if (subjects.some((s, i) => s !== null && !slots.includes(i))) return null;
-  return { ...form, subject: first };
+  return { ...values, subject: first };
 }
 
 export interface Sum {

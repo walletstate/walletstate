@@ -20,7 +20,7 @@ import type {
 import type { KeyValueTag } from '../../ui/tag-input/tag-input';
 import { ruleText } from '../errors/rule-text';
 import { walletAssetName } from '../wallet-assets/wallet-asset-order';
-import { type AmountProblem, checkAmount, toInput } from './decimal';
+import { type AmountProblem, checkAmount, sameAmount, toInput } from './decimal';
 import { instantToLocal, localToInstant } from './entry-time';
 import type { Completion, SimpleValues } from './entry-shape';
 
@@ -316,7 +316,7 @@ export function allowedAssets(
     });
 }
 
-const problemText = (problem: AmountProblem, signed: boolean): string => {
+const problemText = (problem: AmountProblem, signed: boolean, scale?: number): string => {
   switch (problem) {
     case 'zero':
       return ruleText({ kind: signed ? 'nonZero' : 'positive' });
@@ -324,16 +324,30 @@ const problemText = (problem: AmountProblem, signed: boolean): string => {
       return $localize`:@@entry.amountPositive:Enter a positive amount: the form sets the direction.`;
     case 'scale':
       return $localize`:@@entry.amountScale:At most 18 decimal places.`;
+    case 'assetScale':
+      return $localize`:@@entry.amountAssetScale:At most ${scale}:scale: decimal places.`;
     case 'format':
       return $localize`:@@entry.amountFormat:Enter a number, for example 810,74.`;
   }
 };
 
-/** The message for a typed amount that cannot be sent, or null when it can. */
-export function amountError(text: string, signed = false): string | null {
+/**
+ * The message for a typed amount that cannot be sent, or null when it can. With the `scale` of the amount's asset a
+ * finer amount is refused (trailing zeros do not count), unless it is the field's `original` value: an older amount
+ * stays editable.
+ */
+export function amountError(
+  text: string,
+  signed = false,
+  scale?: number,
+  original?: string | null,
+): string | null {
   if (text.trim() === '') return $localize`:@@entry.amountRequired:Enter the amount.`;
-  const r = checkAmount(text, signed);
-  return r.ok ? null : problemText(r.problem, signed);
+  const plain = checkAmount(text, signed);
+  if (!plain.ok) return problemText(plain.problem, signed);
+  if (scale === undefined || (original != null && sameAmount(plain.value, original))) return null;
+  const r = checkAmount(text, signed, scale);
+  return r.ok ? null : problemText(r.problem, signed, scale);
 }
 
 const chooseAccount = () => $localize`:@@entry.accountRequired:Choose an account.`;
@@ -343,11 +357,24 @@ const chooseAsset = () => $localize`:@@entry.assetRequired:Choose an asset.`;
 const required = (value: string, message: () => string) =>
   value === '' ? { kind: 'required', message: message() } : null;
 
+/** What the dialog knows about the assets of its amounts: their decimal places and the amounts the entry already has. */
+export interface AmountLimits {
+  /** The decimal places of an asset; undefined when it has none. */
+  readonly scaleOf: (asset: string) => number | undefined;
+  /** The amount the entry being edited already has in this asset that the typed one equals, if any (it skips the scale check). */
+  readonly originalOf: (asset: string, text: string) => string | null;
+}
+
+const noLimits: AmountLimits = { scaleOf: () => undefined, originalOf: () => null };
+
 /** The dialog's form: each tab's fields are checked only while its tab is shown. */
 export function entryForm(
   model: WritableSignal<EntryModel>,
   tab: Signal<EntryTab>,
+  limits: AmountLimits = noLimits,
 ): FieldTree<EntryModel> {
+  const amountCheck = (text: string, asset: string, signed = false) =>
+    amountError(text, signed, limits.scaleOf(asset), limits.originalOf(asset, text));
   return form(model, (p) => {
     const on =
       (...tabs: EntryTab[]) =>
@@ -381,8 +408,8 @@ export function entryForm(
     validate(p.account, ({ value }) => required(value(), chooseAccount));
     validate(p.category, ({ value }) => required(value(), chooseCategory));
     validate(p.asset, ({ value }) => required(value(), chooseAsset));
-    validate(p.amount, ({ value }) => {
-      const message = amountError(value());
+    validate(p.amount, ({ value, valueOf }) => {
+      const message = amountCheck(value(), valueOf(p.asset));
       return message ? { kind: 'amount', message } : null;
     });
     validate(p.from, ({ value }) => required(value(), chooseAccount));
@@ -399,8 +426,8 @@ export function entryForm(
     );
     validate(p.fromAccount, ({ value }) => required(value(), chooseAccount));
     validate(p.fromAsset, ({ value }) => required(value(), chooseAsset));
-    validate(p.fromAmount, ({ value }) => {
-      const message = amountError(value());
+    validate(p.fromAmount, ({ value, valueOf }) => {
+      const message = amountCheck(value(), valueOf(p.fromAsset));
       return message ? { kind: 'amount', message } : null;
     });
     validate(p.toAccount, ({ value }) => required(value(), chooseAccount));
@@ -412,8 +439,8 @@ export function entryForm(
           ? { kind: 'same', message: $localize`:@@entry.sameAsset:Choose a different asset.` }
           : null),
     );
-    validate(p.toAmount, ({ value }) => {
-      const message = amountError(value());
+    validate(p.toAmount, ({ value, valueOf }) => {
+      const message = amountCheck(value(), valueOf(p.toAsset));
       return message ? { kind: 'amount', message } : null;
     });
     validate(p.feeCategory, ({ value, valueOf }) =>
@@ -432,14 +459,14 @@ export function entryForm(
               kind: 'required',
               message: $localize`:@@entry.feeAmountRequired:Enter the fee amount.`,
             };
-      const message = amountError(value());
+      const message = amountCheck(value(), valueOf(tab() === 'Exchange' ? p.fromAsset : p.asset));
       return message ? { kind: 'amount', message } : null;
     });
     applyEach(p.lines, (line) => {
       validate(line.account, ({ value }) => required(value(), chooseAccount));
       validate(line.asset, ({ value }) => required(value(), chooseAsset));
-      validate(line.amount, ({ value }) => {
-        const message = amountError(value(), true);
+      validate(line.amount, ({ value, valueOf }) => {
+        const message = amountCheck(value(), valueOf(line.asset), true);
         return message ? { kind: 'amount', message } : null;
       });
     });

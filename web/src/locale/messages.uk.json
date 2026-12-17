@@ -622,6 +622,7 @@
     "entry.amountFormat": "Введіть число, наприклад 810,74.",
     "entry.amountPositive": "Введіть додатну суму: напрям задає форма.",
     "entry.amountRequired": "Введіть суму.",
+    "entry.amountAssetScale": "Не більше {$scale} знаків після коми.",
     "entry.amountScale": "Не більше 18 знаків після коми.",
     "entry.asset": "Актив",
     "entry.assetRequired": "Оберіть актив.",
