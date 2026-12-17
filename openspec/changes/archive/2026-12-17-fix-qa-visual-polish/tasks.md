@@ -36,4 +36,4 @@ No contract and no server change: groups 2 and 3 are empty.
 ## 6. Docs sync
 
 - [x] 6.1 `design/mockups.md` names the new mockup for the lookup page, the filter panel and «Розширена»
-- [ ] 6.2 Archive the change with `/openspec-archive-change`
+- [x] 6.2 Archive the change with `/openspec-archive-change`

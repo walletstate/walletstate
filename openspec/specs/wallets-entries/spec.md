@@ -264,10 +264,11 @@ and the date and time default to now in the wallet's zone, and the time
 entered is read in the wallet's zone. Each simple tab has an optional
 «Об'єкт» picker of the active subjects. «Розширена» edits any number of
 postings (account, asset, signed amount, optional subject, tags) and shows the sum per asset live, with saving
-disabled while an asset is unbalanced. Each posting there is a block in which the account and the
-subject pickers are wide enough to read their choice (the account first and widest; on the phone
-layout each on its own line), then asset, amount and remove, then the posting's tags as an input
-with the placeholder «Теги». The sum per asset appears once a posting has an amount; before that
+disabled while an asset is unbalanced. Each posting there is a block, the same on every width: the account
+(the widest field) with remove at the end of its line, then the subject on its own line, then the
+asset (wide enough for a 12-character ticker such as an ISIN) and the amount, then the posting's
+tags as an input with the placeholder «Теги»; the account and subject pickers are wide enough to
+read their choice. The sum per asset appears once a posting has an amount; before that
 the line is not shown. Editing an entry opens the simple tab of its kind when
 its postings have that form's shape and its subjects sit exactly on that form's «s» postings
 (one subject on all of them, or none), the prefilled simple tabs for an entry on `Unsorted` (see
@@ -289,8 +290,8 @@ reloads it.
 - **THEN** the entry page shows «Квартира» on the Utilities posting
 
 #### Scenario: Advanced tab reads its postings
-- **WHEN** a member opens «Розширена» at 1024 px and picks «[B] MonoBank › [B] Mono Black» and the subject «Квартира» on the first posting
-- **THEN** both choices are readable, the tags input reads «Теги», and «Баланс за активами» is not shown until an amount is entered
+- **WHEN** a member opens «Розширена» at 1024 px and picks «[B] MonoBank › [B] Mono Black», the subject «Квартира на Оболоні, 2 кімнати» and the asset UA4000917755 on the first posting
+- **THEN** all three choices are readable, the tags input reads «Теги», and «Баланс за активами» is not shown until an amount is entered
 
 ### Requirement: Entry page
 The entry page SHALL show the header, the postings with accounts, amounts and subjects (each a
