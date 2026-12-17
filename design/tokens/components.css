@@ -33,7 +33,7 @@
   display: grid; place-items: center;
   transition: background 0.13s, color 0.13s, border-color 0.13s;
 }
-.icon-btn:not(:disabled):hover { background: var(--surface-2); color: var(--text); border-color: var(--border-hi); }
+.icon-btn:hover:where(:not(:disabled)) { background: var(--surface-2); color: var(--text); border-color: var(--border-hi); }
 .icon-btn:disabled { opacity: 0.5; pointer-events: none; }
 
 /* ---- Card ---- */
@@ -118,9 +118,10 @@
 .row:last-child { border-bottom: 0; }
 .row.clickable { cursor: pointer; }
 .row.clickable:hover { background: var(--surface-2); }
-/* The first and last row of a list in a card keep the card's inner corners, so a highlight never covers its curve. */
-.list > .row:first-child { border-top-left-radius: calc(var(--r-lg) - 1px); border-top-right-radius: calc(var(--r-lg) - 1px); }
-.list > .row:last-child { border-bottom-left-radius: calc(var(--r-lg) - 1px); border-bottom-right-radius: calc(var(--r-lg) - 1px); }
+/* A row that touches the card's edge keeps the card's inner corners, so a highlight never covers its curve; a list under a
+   card head or above a «more» link has square corners. */
+.card.list > .row:first-child, .card > .list:first-child > .row:first-child { border-top-left-radius: calc(var(--r-lg) - 1px); border-top-right-radius: calc(var(--r-lg) - 1px); }
+.card.list > .row:last-child, .card > .list:last-child > .row:last-child { border-bottom-left-radius: calc(var(--r-lg) - 1px); border-bottom-right-radius: calc(var(--r-lg) - 1px); }
 .row-main { min-width: 0; flex: 1; }
 .row-title { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-sub { font-size: 12.5px; color: var(--text-3); margin-top: 1px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -855,8 +856,7 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
 .period-opt[aria-pressed="true"] { background: var(--accent-soft); border-color: transparent; color: var(--accent-2); }
 .amount-range { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 /* Each date field needs room for a whole date and the calendar button: side by side in a wide sheet, stacked in the column. */
-.period-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 6px; }
-.period-dates { margin-top: 4px; }
+.period-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 6px; margin-top: 4px; }
 .period-dates .field, .amount-range .field { gap: 4px; min-width: 0; }
 .period-dates .input, .amount-range .input { height: 34px; min-width: 0; width: 100%; box-sizing: border-box; }
 
@@ -939,9 +939,8 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
 .totals-table:not(.is-compared) thead th:first-child { width: 70%; }
 .totals-table:not(.is-compared) thead th:last-child { width: 30%; }
 .totals-table tbody tr:last-child > * { border-bottom: 0; }
-.totals-table tfoot th, .totals-table tfoot td { border-top: 1px solid var(--border-hi); border-bottom: 0; font-weight: 600; }
 /* The total row's label (sans) and its first amount (mono) share a baseline; further currencies follow below. */
-.totals-table tfoot th, .totals-table tfoot td { vertical-align: baseline; }
+.totals-table tfoot th, .totals-table tfoot td { border-top: 1px solid var(--border-hi); border-bottom: 0; font-weight: 600; vertical-align: baseline; }
 .totals-table .is-folder > * { font-weight: 600; }
 .totals-name { display: flex; align-items: center; gap: var(--sp-2); min-height: 24px; padding-inline-start: calc(var(--depth, 0) * 24px); }
 .totals-name > span { min-width: 0; overflow-wrap: anywhere; }

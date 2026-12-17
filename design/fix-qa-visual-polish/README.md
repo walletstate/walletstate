@@ -20,11 +20,11 @@
 
 - The lookup page stays a form page (up to 760 px). Its table has fixed columns: matcher 8rem («Діапазон» fits), value 9.5rem (two range fields), actions 7.75rem (three icon buttons); the target takes the rest, and a name longer than that is cut with «…». Headers stay on one line.
 - A disabled icon button is dimmed (opacity 0.5) and gets no hover, as a disabled button.
-- «Свій період»: each date field needs about 10rem for a whole date and the calendar button. In the 272 px filter column the two fields stack; in the 360 px sheet they sit side by side.
+- «Свій період»: each date field needs about 9.5rem (147 px measured) for a whole date and the calendar button. In the 272 px filter column the two fields stack; in the 360 px sheet they sit side by side.
 - «Розширена» (changed after the first approval, owner's choice): the account takes the first line with remove at its end, the subject the whole second line, then the asset (10.5rem, a 12-character ISIN fits) and the amount. The same layout on the phone.
 - A list card's first and last rows keep the card's rounded corners when hovered; a tree in a card is inset by 8 px, as `page-layouts/accounts` already draws it.
 
 ## Known gaps
 
 - Sample data is made up.
-- Not drawn (token rules shown on the component reference pages instead): the tree highlight in a card, the stable scroll gutter, the version in the user menu, the analytics total row's baseline.
+- Not drawn (token rules shown on the component reference pages instead): the tree highlight in a card, the always-present scroll bar track, the version in the user menu, the analytics total row's baseline.

@@ -213,9 +213,14 @@ def rows():
         f'<div class="row-amt row-amt-stack"><span data-amount="-810.74" data-direction="true" data-asset=\'{uah}\'></span></div></div>'
     )
     linked = ('<div class="card list" style="width:100%">' + stretch() + stretch() + '</div>')
+    headed = ('<div class="card" style="width:100%"><div class="card-head"><h3>Історія</h3></div><div class="list">' +
+              r("is-hover", "cart", "Сільпо", "Продукти · Mono Black · 21.11.2026", "-810.74", uah) +
+              r("is-hover", "coin", "Відсотки за депозитом", "Відсотки · Депозит березень", "157.41", uah) +
+              '</div><div class="list-more"><button class="btn btn-ghost btn-sm" type="button">Показати ще</button></div></div>')
     linked_wide = ('<div class="ref-scroll"><div class="page page-list" style="width:1000px;padding:0"><div class="list-box"><div class="card list">' +
                    stretch() + stretch() + '</div></div></div></div>')
     return (group("Рядки списку: типово, hover, focus", body, "ref-stack")
+            + group("Список під заголовком картки і над «Показати ще»: кутів картки торкаються лише рядки, що стоять до її краю (тут жоден)", headed, "ref-stack")
             + group("Рядок-посилання з тегами: усе посилання за назвою (кнопки тегів поза ним); вузький список: теги другим рядком", linked, "ref-stack")
             + group("Той самий рядок у табличному списку: назва · теги · сума", linked_wide, "ref-stack")
             + group("Табличні рядки (список від 880 px): назва · роль в колонці тегів · дата в колонці залишків", wide, "ref-stack")

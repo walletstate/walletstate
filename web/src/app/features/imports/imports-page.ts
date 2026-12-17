@@ -38,9 +38,6 @@ const delimiterText: Record<Delimiter, string> = {
       align-items: center;
       flex-wrap: wrap;
     }
-    .row-sep {
-      color: var(--text-3);
-    }
     .im-row {
       color: inherit;
       text-decoration: none;

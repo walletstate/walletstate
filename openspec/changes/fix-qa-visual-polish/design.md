@@ -22,15 +22,20 @@ override per screen), with tests where the defect can come back unnoticed.
   so every row's highlight keeps its `--r-sm` corners with an even gap to the card's edge. Rounding only the first and last row was rejected: the last visible row of a
   tree can sit deep in an expanded folder, and the selected and drop-target states need the same
   shape on every row.
-- **List row hover inside a card.** The rule `.un-row` already has becomes the general one: the
-  first and last `.row` of a `.list` get the card's inner radius (`calc(var(--r-lg) - 1px)`) on
-  their outer corners. `overflow: clip` on the card was rejected: menus and tooltips anchored in
+- **List row hover inside a card.** The rule `.un-row` already has becomes the general one: a first or last
+  `.row` that touches the card's edge gets the card's inner radius (`calc(var(--r-lg) - 1px)`) on
+  its outer corners. `overflow: clip` on the card was rejected: menus and tooltips anchored in
   rows would be cut.
+  The selectors are `.card.list > .row` and `.card > .list:first-child / :last-child > .row`; a list under a card
+  head or above a «more» link keeps square corners.
 - **Disabled icon button.** `.icon-btn:disabled { opacity: .5; pointer-events: none; }`, the same
   as `.btn:disabled`; the hover rule is limited to `:not(:disabled)` so the state is right even
   where pointer events come through (keyboard focus, tests).
-- **Stable gutter.** `.scroll-area` gets `scrollbar-gutter: stable`. Overlay scroll bars (macOS
-  default, phones) take no room, so nothing changes there.
+- **Stable gutter.** `.scroll-area` gets `overflow-y: scroll`, so its track is there whether or not the page
+  scrolls. `scrollbar-gutter: stable` was tried first and rejected: headless Chromium (the e2e browser) reserves
+  about 11 px for it although its scroll bars are hidden, which broke the centring of list pages and pushed the
+  detail page's container under its 788 px two-column breakpoint at 1100 px. Overlay scroll bars (macOS default,
+  phones) take no room either way.
 - **Values inside uppercase labels.** A `.menu-value` class (no transform, no extra tracking,
   mono) for the value part of a label line; the user menu wraps the version in it.
 - **Total rows.** The analytics totals are a `.totals-table`; its `tfoot` cells align to the
@@ -52,7 +57,8 @@ override per screen), with tests where the defect can come back unnoticed.
   separator element (the pattern of other list rows, `row-sub` with its gap), so both sides get the
   flex gap; the extra `margin-inline-start` goes.
 - **«Свій період».** In the filter column the two date fields stack, «Від» above «До», each at the
-  full width of the column; in a wider sheet they may sit side by side when both fit. The mockup
+  full width of the column; in a wider sheet they may sit side by side when both fit (each needs 9.5rem: a whole
+  date and the calendar button measure 147 px). The mockup
   shows both.
 - **User menu.** The desktop «Налаштування» item gets the same icon as on the phone menu.
 - **«Розширена».** The posting block is laid out in the tokens (`.line-row`) the same on every width: the
@@ -63,8 +69,8 @@ override per screen), with tests where the defect can come back unnoticed.
 
 ## Risks / Trade-offs
 
-- `scrollbar-gutter: stable` leaves an empty strip on short pages where the scroll bar is
-  classic; it matches the strip pages already have when they scroll.
+- `overflow-y: scroll` shows an empty (disabled) track on short pages where the scroll bar is
+  classic; it is the track pages already have when they scroll.
 - Moving the import separators out of the translations changes four translation units; the
   Ukrainian file is updated in the same commit (`npm run check` catches a missing unit).
 

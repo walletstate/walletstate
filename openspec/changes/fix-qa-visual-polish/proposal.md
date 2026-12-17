@@ -43,7 +43,7 @@ records table, «Свій період», «Розширена»); the rest rest
 - None
 
 ### Modified Capabilities
-- `design-system`: highlights inside rounded cards, disabled icon buttons, stable scroll gutter,
+- `design-system`: highlights inside rounded cards, disabled icon buttons, scroll bar track that is always there,
   values inside uppercase labels, total rows on one baseline
 - `imports-mappers`: the lookup records table is readable at the form page width
 - `wallets-ledger-filter`: «Свій період» shows whole dates

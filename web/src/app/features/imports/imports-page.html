@@ -126,15 +126,17 @@
                 <div class="row-main">
                   <div class="row-title">{{ m.name }}</div>
                   <div class="row-sub">
+                    <span>{{ m.format === 'Json' ? 'JSON' : 'CSV' }}</span>
+                    <span class="row-sep" aria-hidden="true">·</span>
                     @if (m.format === 'Json') {
                       @if (m.extract.itemsPath) {
-                        <span i18n="@@mappers.subJsonPath">JSON · rows from</span>
+                        <span i18n="@@mappers.subJsonPath">rows from</span>
                         <span class="mono">{{ m.extract.itemsPath }}</span>
                       } @else {
-                        <span i18n="@@mappers.subJsonRoot">JSON · rows from the root</span>
+                        <span i18n="@@mappers.subJsonRoot">rows from the root</span>
                       }
                     } @else {
-                      <span i18n="@@mappers.subCsv">CSV · delimiter “{{ delimiter(m) }}”</span>
+                      <span i18n="@@mappers.subCsv">delimiter “{{ delimiter(m) }}”</span>
                       @if (m.extract.header) {
                         <span class="row-sep" aria-hidden="true">·</span>
                         <span i18n="@@mappers.subHeader">header</span>
