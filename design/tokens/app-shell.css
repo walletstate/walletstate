@@ -84,7 +84,7 @@
 .topbar-eyebrow { display: none; font-size: 11.5px; color: var(--text-3); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .topbar-spacer { flex: 1; }
 
-.scroll-area { flex: 1; overflow-y: auto; }
+.scroll-area { flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
 .page { max-width: 1180px; margin: 0 auto; padding: var(--sp-7) var(--sp-7) var(--sp-9); container: page / inline-size; }
 /* Page layouts: every page root is `.page` plus one of these, by what the page is. */
 .page-list { max-width: 1440px; }

@@ -180,8 +180,8 @@ def rows():
     )
     uah = '{"type":"fiat","ticker":"UAH","symbol":"₴"}'
     body = ('<div class="card list" style="width:100%">' +
-            r("", "cart", "Сільпо", "Продукти · Mono Black · 21.11.2026", "-810.74", uah) +
-            r("is-hover", "coin", "Відсотки за депозитом", "Відсотки · Депозит березень", "157.41", uah) +
+            r("is-hover", "cart", "Сільпо", "Продукти · Mono Black · 21.11.2026", "-810.74", uah) +
+            r("", "coin", "Відсотки за депозитом", "Відсотки · Депозит березень", "157.41", uah) +
             r("is-focus", "card", "Переказ на Mono White", "Переказ · 20.11.2026", "-1000", uah, "false") +
             '</div>')
     user = (
@@ -231,16 +231,16 @@ def tree():
         + (f'<span data-amount="{amt}" data-asset=\'{{"type":"fiat","ticker":"UAH","symbol":"₴"}}\'></span>' if amt else "")
         + '</div>'
     )
-    body = ('<div class="tree" style="width:100%">' +
-            it(0, "folder", "Банки") +
+    body = ('<div class="card" style="width:100%"><div class="tree">' +
+            it(0, "folder", "Банки", "is-hover") +
             it(1, "folder", "[A] Monobank") +
             it(2, "card", "[A] Mono Black", "selected", "26206.74", False) +
             it(2, "card", "[A] Mono White", "is-hover", "4040", False) +
             it(1, "folder", "[B] Monobank", "collapsed") +
             it(0, "folder", "Фінансова подушка", "drop-target") +
             it(1, "coin", "Депозит березень", "", "30000", False) +
-            '</div>')
-    first = group("Вибрано, hover, згорнуто, ціль перетягування", body, "ref-stack")
+            '</div></div>')
+    first = group("У картці: вибрано, hover першого рядка, згорнуто, ціль перетягування", body, "ref-stack")
     row = lambda depth, name, cls="", caret=False, action="": (
         f'<div class="tree-item {cls}" style="--depth:{depth}">'
         + (f'<span class="tree-caret">{icon("caret", 14)}</span>' if caret else '<span class="tree-caret"></span>')
@@ -351,7 +351,9 @@ def menu():
         '<a class="menu-item" role="menuitem" href="#">Профіль</a>'
         '<a class="menu-item" role="menuitem" href="#">Налаштування</a>'
         '<div class="menu-sep"></div>'
-        '<button class="menu-item" role="menuitem">Вийти</button></div>'
+        '<button class="menu-item" role="menuitem">Вийти</button>'
+        '<div class="menu-sep"></div>'
+        '<div class="menu-label">Версія <span class="menu-value">0.3.0-2-ab12cd3</span></div></div>'
     )
     return group("Меню з групою, hover і небезпечною дією", body) + group("Меню користувача: ім'я й логін угорі", user)
 

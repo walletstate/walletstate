@@ -18,8 +18,8 @@ override per screen), with tests where the defect can come back unnoticed.
 ### Design system (`design/tokens/`)
 
 - **Tree highlight inside a card.** A tree placed directly in a card gets an inner padding of
-  `var(--sp-1)` (4 px), so every row's highlight keeps its `--r-sm` corners with an even gap to
-  the card's edge. Rounding only the first and last row was rejected: the last visible row of a
+  `var(--sp-2)` (8 px), as the approved `design/page-layouts/mockup/accounts.html` already draws it,
+  so every row's highlight keeps its `--r-sm` corners with an even gap to the card's edge. Rounding only the first and last row was rejected: the last visible row of a
   tree can sit deep in an expanded folder, and the selected and drop-target states need the same
   shape on every row.
 - **List row hover inside a card.** The rule `.un-row` already has becomes the general one: the
@@ -33,8 +33,9 @@ override per screen), with tests where the defect can come back unnoticed.
   default, phones) take no room, so nothing changes there.
 - **Values inside uppercase labels.** A `.menu-value` class (no transform, no extra tracking,
   mono) for the value part of a label line; the user menu wraps the version in it.
-- **Total rows.** The total row of `.report-table` (its `tfoot` or `tr.total`) aligns its cells to
-  the baseline; the other rows keep `top`, so multi-currency cells stay aligned to the first line.
+- **Total rows.** The analytics totals are a `.totals-table`; its `tfoot` cells align to the
+  baseline (a flex column of amounts takes its first line's baseline), as `.totals-summary` already
+  does; the other rows keep `top`.
 
 ### Web
 
