@@ -29,4 +29,4 @@ Web only: no mockup (no new layout), no contract and no server change.
 
 ## 6. Docs sync
 
-- [ ] 6.1 Archive the change with `/openspec-archive-change`
+- [x] 6.1 Archive the change with `/openspec-archive-change`
