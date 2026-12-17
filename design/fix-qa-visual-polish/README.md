@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Draft |
+| Status | Approved by the owner on 2026-12-17 |
 | Mockup | `mockup/` — one static page per screen; `mockup/index.html` shows each in a frame of its own width |
 | Change | `openspec/changes/fix-qa-visual-polish` |
 

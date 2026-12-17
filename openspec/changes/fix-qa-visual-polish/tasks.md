@@ -4,10 +4,10 @@ No contract and no server change: groups 2 and 3 are empty.
 
 ## 1. Design
 
-- [ ] 1.1 Tokens: tree inside a card padded by `var(--sp-2)`; `.list > .row:first-child / :last-child` outer corners `calc(var(--r-lg) - 1px)` (the `.un-row` rule folded into it); `.icon-btn:disabled` dimmed, no pointer events, hover only `:not(:disabled)`; `.scroll-area { scrollbar-gutter: stable }`; `.menu-value` (no transform); baseline for the `tfoot` of `.totals-table`; `.line-row` laid out as account line, then subject, asset and amount
-- [ ] 1.2 Component reference pages: tree in a card (hover, selected on the first and last row), list card hover on the first and last row, disabled icon button beside an enabled one, the user menu with the version; `node tools/check-design-refs.mjs components patterns` passes
-- [ ] 1.3 Mockup `design/fix-qa-visual-polish/`: the lookup records table at 1440 px and 375 px, «Свій період» in the filter column (empty and filled) and in a sheet, «Розширена» at 1024 px with a long account, a subject and a ten-character ticker; README; `node tools/check-mockups.mjs` passes
-- [ ] 1.4 Owner approves the mockup; README status and `design/mockups.md` updated
+- [x] 1.1 Tokens: tree inside a card padded by `var(--sp-2)`; `.list > .row:first-child / :last-child` outer corners `calc(var(--r-lg) - 1px)` (the `.un-row` rule folded into it); `.icon-btn:disabled` dimmed, no pointer events, hover only `:not(:disabled)`; `.scroll-area { scrollbar-gutter: stable }`; `.menu-value` (no transform); baseline for the `tfoot` of `.totals-table`; `.line-row` laid out as account line, then subject, asset and amount
+- [x] 1.2 Component reference pages: tree in a card (hover, selected on the first and last row), list card hover on the first and last row, disabled icon button beside an enabled one, the user menu with the version; `node tools/check-design-refs.mjs components patterns` passes
+- [x] 1.3 Mockup `design/fix-qa-visual-polish/`: the lookup records table at 1440 px and 375 px, «Свій період» in the filter column (empty and filled) and in a sheet, «Розширена» at 1024 px with a long account, a subject and a ten-character ticker; README; `node tools/check-mockups.mjs` passes
+- [x] 1.4 Owner approves the mockup; README status and `design/mockups.md` updated
 
 ## 4. Web
 
@@ -34,5 +34,5 @@ No contract and no server change: groups 2 and 3 are empty.
 
 ## 6. Docs sync
 
-- [ ] 6.1 `design/mockups.md` names the new mockup for the lookup page, the filter panel and «Розширена»
+- [x] 6.1 `design/mockups.md` names the new mockup for the lookup page, the filter panel and «Розширена»
 - [ ] 6.2 Archive the change with `/openspec-archive-change`
