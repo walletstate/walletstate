@@ -34,18 +34,24 @@ sums.
   - Exchange: one negative holding (asset A), one positive holding (asset B ≠ A), one positive
     conversion posting in A and one negative in B, and optionally a positive expense posting in A;
     the amounts balance as today.
-  Any posting left over, or two candidates for one slot, means no shape (the advanced form).
+    Any posting left over, or two candidates for one slot, means no shape (the advanced form).
 - **Subjects by role.** `formOf` checks subjects on the postings the shape matched as «s» (the
   category of a spending or income, every posting of a transfer, the holdings and fee of an
   exchange), returned by `shapeOf` alongside the values, instead of fixed indices.
 - **Saving rewrites the order.** Saving a reordered entry through a simple tab stores the form's
   canonical order (the server derives the postings). The postings themselves are equal, so this is
   not a change the member sees.
-- **Scale in the dialog.** `amountError` gains an optional `scale`. The dialog passes the scale of
-  the field's chosen asset (`walletAssets.of(id)?.asset.scale`; none when the asset has none) and,
-  when editing, the field's original value: an unchanged value skips the scale check. The message
-  reuses the wording of `bond.amountScale`: «Не більше {$scale} знаків після коми.», with a new
-  unit `entry.amountAssetScale`. Changing the asset re-validates the amount.
+- **Scale in the dialog.** `amountError` gains an optional `scale` and a boolean `keepsOriginal`. The
+  dialog passes the scale of the field's chosen asset (`walletAssets.of(id)?.asset.scale`; none when the
+  asset has none). When editing, an amount the member types is not checked against the scale if it
+  equals (in either sign) one of the amounts the edited version of the entry already has in that asset,
+  in any field: an untouched older amount stays editable, and switching a simple tab to «Розширена»
+  keeps the values. The originals follow the version being edited, so a conflict reload replaces them
+  with the server's. The message reuses the wording of `bond.amountScale` as units
+  `entry.amountAssetScale.{one,few,many,other}` (one unit per Ukrainian plural form, chosen with
+  `Intl.PluralRules`, because a `$localize` message cannot hold an ICU plural) and
+  `entry.amountAssetScale.zero` («Введіть ціле число.») for scale 0. Changing the asset re-validates
+  the amount.
 
 ## Risks / Trade-offs
 

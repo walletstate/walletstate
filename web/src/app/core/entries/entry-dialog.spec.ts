@@ -425,12 +425,97 @@ describe('entry dialog', () => {
       'Розширена',
     );
     await fill('#entry-description', 'Обмін, змінено');
+    await fill('input[aria-label="Сума, рух 1"]', '-0,1234567891');
     await submitDialog();
-    expect(text(all('.cdk-dialog-container .field-error'))).toEqual([]);
+    expect($('input[aria-label="Сума, рух 1"]').classList.contains('is-error')).toBe(true);
+    expect(l.state.entries[0]!.version).toBe(1);
+    await fill('input[aria-label="Сума, рух 1"]', '-0,123456789');
+    expect($('input[aria-label="Сума, рух 1"]').classList.contains('is-error')).toBe(false);
+    await submitDialog();
     expect(l.state.entries[0]!.version).toBe(2);
     expect(l.state.entries[0]!.postings.map((p) => p.amount)).toEqual([
       '-0.123456789',
       '0.123456789',
     ]);
+  });
+
+  it('refuses an exchange amount and fee finer than their assets', async () => {
+    const l = ledger();
+    withScale(l.state, 'UAH', 2);
+    withScale(l.state, 'USD', 4);
+    await open(l.state);
+    await pickTab('Обмін');
+    await choose($('#entry-from-account'), 'Банки › Bank UAH');
+    await fill('#entry-from-amount', '100');
+    await choose($('#entry-to-account'), 'Банки › Bank USD');
+    await fill('#entry-to-amount', '1,23456');
+    await choose($('#entry-fee-category'), 'Банк › Комісії');
+    await fill('#entry-fee-amount', '0,255');
+    await submitDialog();
+    expect(text(all('.cdk-dialog-container .field-error'))).toEqual([
+      'Не більше 4 знаків після коми.',
+      'Не більше 2 знаків після коми.',
+    ]);
+    expect(l.state.entries).toHaveLength(0);
+    await fill('#entry-to-amount', '1,2345');
+    await fill('#entry-fee-amount', '0,25');
+    await submitDialog();
+    expect(l.state.entries[0]!.kind).toBe('Exchange');
+  });
+
+  it('refuses an advanced line finer than its asset', async () => {
+    const l = ledger();
+    withScale(l.state, 'UAH', 2);
+    await open(l.state);
+    await pickTab('Розширена');
+    await choose($('select[aria-label="Рахунок, рух 1"]'), 'Банки › Bank UAH');
+    await fill('input[aria-label="Сума, рух 1"]', '-0,001');
+    await choose($('select[aria-label="Рахунок, рух 2"]'), 'Їжа › Продукти');
+    await fill('input[aria-label="Сума, рух 2"]', '0,001');
+    await submitDialog();
+    expect($('input[aria-label="Сума, рух 1"]').classList.contains('is-error')).toBe(true);
+    expect($('input[aria-label="Сума, рух 2"]').classList.contains('is-error')).toBe(true);
+    expect(l.state.entries).toHaveLength(0);
+    await fill('input[aria-label="Сума, рух 1"]', '-0,01');
+    await fill('input[aria-label="Сума, рух 2"]', '0,01');
+    await submitDialog();
+    expect(l.state.entries).toHaveLength(1);
+  });
+
+  it('checks the untouched amounts against the version the conflict reload brought', async () => {
+    const l = ledger((f) => [
+      entry(
+        [
+          [f.monoBlack, f.uah.id, '-10'],
+          [f.groceries, f.uah.id, '10'],
+        ],
+        { kind: 'Spending', description: 'Кава' },
+      ),
+    ]);
+    withScale(l.state, 'UAH', 2);
+    const e = l.state.entries[0]!;
+    await startApp(l.state, `/entries/${e.id}`);
+    $<HTMLButtonElement>('.scroll-area .btn-soft').click();
+    await settle();
+    await fill('#entry-description', 'Мій опис');
+    // Someone saved an amount finer than the asset first.
+    l.state.entries = [
+      {
+        ...e,
+        version: 3,
+        postings: e.postings.map((p) => ({
+          ...p,
+          amount: p.amount.startsWith('-') ? '-10.123' : '10.123',
+        })),
+      },
+    ];
+    await submitDialog();
+    expect($('.cdk-dialog-container .form-note').textContent).toBe('Версія 3');
+    expect($<HTMLInputElement>('#entry-amount').value).toBe('10,123');
+    expect(text(all('.cdk-dialog-container .field-error'))).toEqual([]);
+    await submitDialog();
+    expect(document.querySelector('.cdk-dialog-container')).toBeNull();
+    expect(l.state.entries[0]!.version).toBe(4);
+    expect(l.state.entries[0]!.postings.map((p) => p.amount)).toEqual(['-10.123', '10.123']);
   });
 });

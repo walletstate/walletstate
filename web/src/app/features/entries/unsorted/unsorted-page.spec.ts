@@ -363,6 +363,23 @@ describe('«Нерозібране»', () => {
       expect($<HTMLSelectElement>('#entry-to-account').value).toBe('');
     });
 
+    it('saves a completed entry that holds an amount finer than its asset, untouched', async () => {
+      const l = unsortedLedger((f, half) => {
+        return [half(f.monoBlack, '-0.123456789', { description: 'Дрібна сума' }, f.usd.id)];
+      });
+      l.state.assets = l.state.assets.map((a) => (a.ticker === 'USD' ? { ...a, scale: 8 } : a));
+      await startApp(l.state, '/entries/unsorted');
+      button('Завершити').click();
+      await settle();
+      expect($<HTMLInputElement>('#entry-amount').value).toBe('0,123456789');
+      await choose($('#entry-category'), 'Їжа › Продукти');
+      await submitDialog();
+      expect(text(all('.cdk-dialog-container .field-error'))).toEqual([]);
+      const saved = l.state.entries.find((e) => e.description === 'Дрібна сума')!;
+      expect(saved.kind).toBe('Spending');
+      expect(saved.postings.map((p) => p.amount)).toContain('0.123456789');
+    });
+
     it('opens «Розширена» for an entry with a fee', async () => {
       const l = unsortedLedger((f, half) => [
         {

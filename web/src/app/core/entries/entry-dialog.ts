@@ -157,23 +157,21 @@ export class EntryDialog {
 
   private readonly enabled = computed(() => this.walletAssets.active());
 
-  /** The amounts the entry being edited already has, per asset: an older amount finer than its asset stays editable. */
-  private readonly originalAmounts =
-    this.data.mode === 'edit'
-      ? this.data.entry.postings.map((p) => ({ asset: p.asset as string, amount: p.amount }))
-      : [];
+  /** The amounts of the version being edited, per asset (the server's newer one after a conflict reload). */
+  private readonly originalAmounts = computed(() =>
+    (this.editing()?.postings ?? []).map((p) => ({ asset: p.asset as string, amount: p.amount })),
+  );
 
   protected readonly form = entryForm(this.model, this.tab, {
     scaleOf: (asset) => this.walletAssets.of(asset as AssetId)?.asset.scale ?? undefined,
     originalOf: (asset, text) => {
       const typed = amountOf(text, true);
-      if (typed === null) return null;
-      const same = this.originalAmounts.find(
+      if (typed === null) return false;
+      return this.originalAmounts().some(
         (o) =>
           o.asset === asset &&
           (sameAmount(o.amount, typed) || sameAmount(o.amount, negateAmount(typed))),
       );
-      return same ? typed : null;
     },
   });
 

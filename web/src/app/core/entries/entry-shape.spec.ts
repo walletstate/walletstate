@@ -24,8 +24,9 @@ const groceries = account('Продукти', 'Expense');
 const fees = account('Комісії', 'Expense');
 const salary = account('Зарплата', 'Income');
 const conversion = account('Conversion', 'Equity', { role: 'Conversion' });
+const unsorted = account('Unsorted', 'Expense', { role: 'Unsorted' });
 const index: AccountIndex = new Map(
-  [mono, bank, bankUsd, groceries, fees, salary, conversion].map((a) => [a.id, a]),
+  [mono, bank, bankUsd, groceries, fees, salary, conversion, unsorted].map((a) => [a.id, a]),
 );
 
 const of = (kind: EntryKind | null, postings: Parameters<typeof entry>[0]) =>
@@ -254,6 +255,38 @@ describe('what a list shows', () => {
     ]);
   });
 
+  it('shows an exchange with the given asset first, whatever the order of the postings', () => {
+    expect(
+      entryAmounts(
+        of('Exchange', [
+          [bankUsd, usd, '100'],
+          [conversion, usd, '-100'],
+          [bank, uah, '-4100'],
+          [conversion, uah, '4100'],
+        ]),
+        index,
+      ),
+    ).toEqual([
+      { asset: uah, amount: '-4100', tone: 'neg' },
+      { asset: usd, amount: '100', tone: 'pos' },
+    ]);
+    expect(
+      entryAmounts(
+        of('Exchange', [
+          [fees, uah, '10'],
+          [bankUsd, usd, '100'],
+          [conversion, usd, '-100'],
+          [bank, uah, '-4110'],
+          [conversion, uah, '4100'],
+        ]),
+        index,
+      ),
+    ).toEqual([
+      { asset: uah, amount: '-4110', tone: 'neg' },
+      { asset: usd, amount: '100', tone: 'pos' },
+    ]);
+  });
+
   it('shows what moved, muted, when a free-form entry changes no balance', () => {
     expect(
       entryAmounts(
@@ -474,7 +507,7 @@ describe('the shape ignores the order of the postings', () => {
       expect(shapeOf(of('Transfer', order), index)).toEqual(expected);
   });
 
-  it('is null with an unknown posting, a duplicate conversion leg or two candidates for a slot', () => {
+  it('is null with a zero fee, a duplicate conversion leg or two candidates for a slot', () => {
     expect(shapeOf(of('Exchange', [...exchange, [groceries, uah, '0']]), index)).toBeNull();
     expect(shapeOf(of('Exchange', [...exchange, [conversion, usd, '-100']]), index)).toBeNull();
     expect(
@@ -502,6 +535,50 @@ describe('the shape ignores the order of the postings', () => {
     expect(
       shapeOf(of('Transfer', [...transfer, [fees, uah, '1'], [bank, uah, '-1']]), index),
     ).toBeNull();
+  });
+
+  it('is null with a posting of another class', () => {
+    expect(shapeOf(of('Exchange', [...exchange, [unsorted, uah, '10']]), index)).toBeNull();
+    expect(
+      shapeOf(
+        of('Spending', [
+          [mono, uah, '-10'],
+          [unsorted, uah, '10'],
+        ]),
+        index,
+      ),
+    ).toBeNull();
+  });
+
+  it('is null for a transfer within one account', () => {
+    expect(
+      shapeOf(
+        of('Transfer', [
+          [mono, uah, '-10'],
+          [mono, uah, '10'],
+        ]),
+        index,
+      ),
+    ).toBeNull();
+  });
+
+  it('matches an exchange inside one multi-currency account in a mixed order', () => {
+    expect(
+      shapeOf(
+        of('Exchange', [
+          [bank, usd, '100'],
+          [conversion, usd, '-100'],
+          [bank, uah, '-4100'],
+          [conversion, uah, '4100'],
+        ]),
+        index,
+      ),
+    ).toEqual({
+      kind: 'Exchange',
+      from: { account: bank.id, asset: uah, amount: '4100' },
+      to: { account: bank.id, asset: usd, amount: '100' },
+      fee: null,
+    });
   });
 
   it('opens a reordered exchange with one subject on both holdings on the exchange form', () => {

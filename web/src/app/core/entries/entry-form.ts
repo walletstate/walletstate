@@ -20,7 +20,7 @@ import type {
 import type { KeyValueTag } from '../../ui/tag-input/tag-input';
 import { ruleText } from '../errors/rule-text';
 import { walletAssetName } from '../wallet-assets/wallet-asset-order';
-import { type AmountProblem, checkAmount, sameAmount, toInput } from './decimal';
+import { type AmountProblem, checkAmount, toInput } from './decimal';
 import { instantToLocal, localToInstant } from './entry-time';
 import type { Completion, SimpleValues } from './entry-shape';
 
@@ -316,6 +316,22 @@ export function allowedAssets(
     });
 }
 
+/** «Не більше N знаків після коми.» in the plural form of N (a code message cannot hold an ICU plural, so one unit per form). */
+function assetScaleText(scale: number): string {
+  switch (scale === 0 ? 'zero' : new Intl.PluralRules('uk-UA').select(scale)) {
+    case 'zero':
+      return $localize`:@@entry.amountAssetScale.zero:Enter a whole number.`;
+    case 'one':
+      return $localize`:@@entry.amountAssetScale.one:At most ${scale}:scale: decimal place.`;
+    case 'few':
+      return $localize`:@@entry.amountAssetScale.few:At most ${scale}:scale: decimal places.`;
+    case 'many':
+      return $localize`:@@entry.amountAssetScale.many:At most ${scale}:scale: decimal places.`;
+    default:
+      return $localize`:@@entry.amountAssetScale.other:At most ${scale}:scale: decimal places.`;
+  }
+}
+
 const problemText = (problem: AmountProblem, signed: boolean, scale?: number): string => {
   switch (problem) {
     case 'zero':
@@ -325,7 +341,7 @@ const problemText = (problem: AmountProblem, signed: boolean, scale?: number): s
     case 'scale':
       return $localize`:@@entry.amountScale:At most 18 decimal places.`;
     case 'assetScale':
-      return $localize`:@@entry.amountAssetScale:At most ${scale}:scale: decimal places.`;
+      return assetScaleText(scale ?? 0);
     case 'format':
       return $localize`:@@entry.amountFormat:Enter a number, for example 810,74.`;
   }
@@ -333,19 +349,19 @@ const problemText = (problem: AmountProblem, signed: boolean, scale?: number): s
 
 /**
  * The message for a typed amount that cannot be sent, or null when it can. With the `scale` of the amount's asset a
- * finer amount is refused (trailing zeros do not count), unless it is the field's `original` value: an older amount
- * stays editable.
+ * finer amount is refused (trailing zeros do not count), unless it equals an amount the edited entry already has
+ * (`keepsOriginal`): an older amount stays editable.
  */
 export function amountError(
   text: string,
   signed = false,
   scale?: number,
-  original?: string | null,
+  keepsOriginal = false,
 ): string | null {
   if (text.trim() === '') return $localize`:@@entry.amountRequired:Enter the amount.`;
   const plain = checkAmount(text, signed);
   if (!plain.ok) return problemText(plain.problem, signed);
-  if (scale === undefined || (original != null && sameAmount(plain.value, original))) return null;
+  if (scale === undefined || keepsOriginal) return null;
   const r = checkAmount(text, signed, scale);
   return r.ok ? null : problemText(r.problem, signed, scale);
 }
@@ -361,11 +377,11 @@ const required = (value: string, message: () => string) =>
 export interface AmountLimits {
   /** The decimal places of an asset; undefined when it has none. */
   readonly scaleOf: (asset: string) => number | undefined;
-  /** The amount the entry being edited already has in this asset that the typed one equals, if any (it skips the scale check). */
-  readonly originalOf: (asset: string, text: string) => string | null;
+  /** Whether the typed amount equals an amount the entry being edited already has in this asset, in any field (it skips the scale check). */
+  readonly originalOf: (asset: string, text: string) => boolean;
 }
 
-const noLimits: AmountLimits = { scaleOf: () => undefined, originalOf: () => null };
+const noLimits: AmountLimits = { scaleOf: () => undefined, originalOf: () => false };
 
 /** The dialog's form: each tab's fields are checked only while its tab is shown. */
 export function entryForm(

@@ -58,12 +58,19 @@ describe('amount within the asset scale', () => {
     expect(amountError('0,123456789012345678', false, undefined)).toBeNull();
   });
 
-  it('accepts the value the field started with, however fine', () => {
-    expect(amountError('0,123456789', false, 8, '0.123456789')).toBeNull();
-    expect(amountError('0,123456789', false, 8, '0.12345678')).toBe(
-      'Не більше 8 знаків після коми.',
-    );
-    expect(amountError('0,123456789', false, 8, null)).toBe('Не більше 8 знаків після коми.');
+  it('accepts an amount the edited entry already has, however fine', () => {
+    expect(amountError('0,123456789', false, 8, true)).toBeNull();
+    expect(amountError('0,123456789', false, 8, false)).toBe('Не більше 8 знаків після коми.');
+    expect(amountError('0,123456789', false, 8)).toBe('Не більше 8 знаків після коми.');
+  });
+
+  it('words the limit in the plural form of the scale', () => {
+    expect(amountError('0,12', false, 1)).toBe('Не більше 1 знака після коми.');
+    expect(amountError('0,123', false, 2)).toBe('Не більше 2 знаків після коми.');
+    expect(amountError('0,12345', false, 4)).toBe('Не більше 4 знаків після коми.');
+    expect(amountError('0,123456', false, 5)).toBe('Не більше 5 знаків після коми.');
+    expect(amountError('0,5', false, 0)).toBe('Введіть ціле число.');
+    expect(amountError('5', false, 0)).toBeNull();
   });
 
   it('still reports a wrong format first', () => {

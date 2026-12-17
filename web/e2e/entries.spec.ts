@@ -288,10 +288,10 @@ async function createReorderedExchange(page: Page, b: Books): Promise<string> {
       kind: 'Exchange',
       tags: [],
       postings: [
-        posting(b.bankUah, b.uah, '-4100'),
         posting(b.bankUsd, b.usd, '100'),
-        posting(conversion, b.uah, '4100'),
         posting(conversion, b.usd, '-100'),
+        posting(b.bankUah, b.uah, '-4100'),
+        posting(conversion, b.uah, '4100'),
       ],
     },
   });
@@ -306,8 +306,7 @@ test('a reordered exchange reads as an exchange', async ({ page }) => {
   await page.goto('/entries');
   const row = page.locator('main .row').filter({ hasText: 'Купівля доларів' });
   await expect(row).toContainText('Bank UAH → Bank USD');
-  await expect(row).toContainText(money('−4 100,00 ₴'));
-  await expect(row).toContainText(money('+100,00 $'));
+  await expect(row).toContainText(money('−4 100,00 ₴ +100,00 $'));
   await expect(row).not.toContainText('Рухів');
 });
 
@@ -319,6 +318,8 @@ test('a reordered exchange opens on «Обмін»', async ({ page }) => {
   await page.getByRole('button', { name: 'Редагувати' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('tab', { selected: true })).toHaveText('Обмін');
+  await expect(dialog.locator('#entry-from-account')).toHaveValue(b.bankUah);
+  await expect(dialog.locator('#entry-to-account')).toHaveValue(b.bankUsd);
   await expect(dialog.getByLabel('Сума').first()).toHaveValue('4100');
   await expect(dialog.getByLabel('Сума').nth(1)).toHaveValue('100');
 });
@@ -330,10 +331,12 @@ test('an amount finer than the asset is refused and nothing is saved', async ({ 
   const dialog = await spendingDialog(page);
   await choose(dialog.getByLabel('З рахунку'), 'Bank UAH');
   await choose(dialog.getByLabel('Категорія'), 'Продукти');
-  await dialog.getByLabel('Сума', { exact: true }).fill('12,345');
-  await dialog.getByRole('button', { name: 'Зберегти' }).click();
+  const amount = dialog.getByLabel('Сума', { exact: true });
+  await amount.fill('12,345');
+  await amount.blur();
   await expect(dialog.getByText('Не більше 2 знаків після коми.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Зберегти' }).click();
   await expect(dialog).toBeVisible();
-  const saved = (await (await page.request.get('/api/entries')).json()) as unknown;
-  expect(JSON.stringify(saved)).not.toContain('12.345');
+  const saved = (await (await page.request.get('/api/entries')).json()) as { items: unknown[] };
+  expect(saved.items).toEqual([]);
 });

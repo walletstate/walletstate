@@ -53,7 +53,7 @@ const isCategory = (a: AccountView | undefined, type: 'Income' | 'Expense'): boo
 
 const isConversion = (a: AccountView | undefined): boolean => a?.role === 'Conversion';
 
-/** What `shapeOf` found: the form's values and which postings (indices into `entry.postings`) carry its subject. */
+/** What `matchShape` found: the form's values and which postings (indices into `entry.postings`) carry its subject. */
 export interface ShapeMatch {
   readonly values: SimpleValues;
   /** The form's «s» postings: the category of a spending or income, all of a transfer, the holdings and fee of an exchange; never a conversion leg. */
@@ -136,7 +136,7 @@ export function matchShape(entry: EntryView, accounts: AccountIndex): ShapeMatch
       if (expenses.length > 1) return null;
       const from = only(holdings.filter((h) => h.sign < 0));
       const to = only(holdings.filter((h) => h.sign > 0));
-      if (!from || !to || from.asset !== to.asset) return null;
+      if (!from || !to || from.asset !== to.asset || from.account === to.account) return null;
       const fee = expenses[0];
       if (!fee) {
         if (!sameAmount(from.amount, negateAmount(to.amount))) return null;
@@ -240,6 +240,17 @@ export interface ShownAmount {
 export function entryAmounts(entry: EntryView, accounts: AccountIndex): ShownAmount[] {
   const form = shapeOf(entry, accounts);
   if (form?.kind === 'Transfer') return [{ asset: form.asset, amount: form.amount, tone: 'muted' }];
+  if (form?.kind === 'Exchange') {
+    // The given money first, as the path «from → to» reads, whatever the order of the postings.
+    const given = sums([
+      { asset: form.from.asset, amount: negateAmount(form.from.amount) },
+      ...(form.fee ? [{ asset: form.from.asset, amount: negateAmount(form.fee.amount) }] : []),
+    ]);
+    return [
+      ...given.map((s) => ({ asset: s.asset, amount: s.sum, tone: 'neg' as const })),
+      { asset: form.to.asset, amount: form.to.amount, tone: 'pos' as const },
+    ];
+  }
   const held = entry.postings.filter((p) => isHolding(accounts.get(p.account)));
   const net = sums(held.map((p) => ({ asset: p.asset, amount: p.amount })));
   const changed = net.filter((s) => signOf(s.sum) !== 0);
