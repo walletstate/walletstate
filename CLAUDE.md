@@ -89,7 +89,8 @@ Commands (sbt 2 runs as a server; chain commands with `;` in one argument):
 
 ```
 server/   modular monolith: common (kernel) + auth (infra) + users, wallets (the
-          wallet core, in area sub-packages, analytics queries among them), imports, dashboards, marketdata, icons, admin
+          wallet core, in area sub-packages, analytics queries among them), imports, marketdata, icons, admin,
+          mcp (infra: the MCP endpoint); dashboards comes later
 design/   design tokens (single source), components, per-feature mockups
 web/      Angular SPA on a client generated from the endpoint declarations
 tools/    dev tools: codegen (web client generator, sbt project), design generators,

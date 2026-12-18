@@ -1,14 +1,14 @@
 ---
 name: change
 description: Take one change (a feature, a fix or an improvement) from its OpenSpec proposal to a pull request in its own worktree, stopping at the owner's gates for the plan, the mockup and the final review. Started only by the owner with /change.
-argument-hint: <change-name> | "<description of a new idea>"
+argument-hint: <change-name> [build] | "<description of a new idea>"
 disable-model-invocation: true
 ---
 
 # /change — from proposal to pull request
 
 You orchestrate one change in this repository. You make the decisions, talk to the
-owner and review; subagents in `.claude/agents/` do the long mechanical stretches.
+owner and judge the findings; subagents in `.claude/agents/` do the long mechanical stretches.
 Run this session on **Opus** (`/model opus`); the subagents choose their own models.
 
 Read first: `CLAUDE.md`, `openspec/project/constitution.md`, the change's files under
@@ -51,6 +51,10 @@ Decide the type from the argument and confirm it at gate 1.
 3. Argument is an existing `openspec/changes/<name>`: use it. Argument is a description:
    choose a kebab-case name, check `openspec list` for overlap and, if one exists, ask
    whether to extend that change instead.
+4. `/change <name> build` continues an expanded change in a new session: work in its
+   existing worktree, read the change's files and the mockup, and go to stage 3. The
+   owner's command stands for the gates before it; if `design.md` or the mockup's `Status`
+   shows one is still open, ask at that gate first.
 
 ### 1 · Expand (you)
 
@@ -88,20 +92,31 @@ saves it into the folder, and the owner approves the pages there.
 request. Then set the README's `Status` to `Approved by the owner on <date>` and update
 `design/mockups.md`, the table of the current mockup of each screen.
 
-### 3 · Build (subagents, you review)
+### 3 · Build
 
-Give each agent the change name, the task numbers and anything decided at the gates;
-they start cold. After each one, read its report and the diff before going on.
+Before a sizeable build, write what was decided at the gates into the change's `design.md`
+and suggest that the owner continues in a new session in this worktree with
+`/change <name> build`: planning and mockups leave a long context that every later request
+reads again. If the owner prefers to stay, go on here.
+
+Build a part yourself when it is a handful of edits. Hand the server or the web part to its
+agent when it is a sizeable piece of work: the agent runs on a cheaper model and keeps the
+long reading out of this session, but it starts cold and reads the change and the rules again.
+
+Give each agent the change name, the task numbers and anything decided at the gates.
+After each one, read its report and settle its open questions before going on; the
+`reviewer` reads the whole diff once the build is complete.
 
 1. **`server-dev`** — migrations, domain, validation, service, routes, tests, then
    `sbt updateContract` for the web clients.
 2. **`web-dev`** — screens on the generated client per the snapshot, texts with
    Ukrainian translations, unit tests, e2e.
-3. **`verifier`** — `node tools/check-migrations.mjs`, `sbt "scalafmtCheckAll; scalafmtSbtCheck; test"`, `npm run check`, images and
-   `npm run e2e`. Failures go back to the agent that owns the code.
-4. **`reviewer`** — reads the diff against the specs, the coding rules and the
-   snapshot and lists findings. You decide which are real; the owning agent fixes them,
-   then `verifier` runs again.
+3. **`reviewer`** — reads the diff against the specs, the coding rules and the
+   snapshot and lists findings. You decide which are real; whoever wrote the code fixes them.
+4. **`verifier`** — after the review fixes, so the full checks run on the finished code:
+   every check listed in `.claude/agents/verifier.md`, images and e2e included (ask for them
+   explicitly). Failures go back to whoever wrote the code, then `verifier` runs again; if
+   the checks still fail after two rounds of fixes, stop and show the owner what fails.
 
 Mark tasks done in `tasks.md` as they really are done. When an agent reports a blocker
 or a question only the owner can answer, ask the owner; do not guess.
@@ -131,8 +146,8 @@ request, which only the owner merges. Stop there.
 
 | Work | Who | Model |
 | --- | --- | --- |
-| expanding, questions, design, decisions, review of agents' work | you | Opus |
-| server and web implementation, fixes | `server-dev`, `web-dev` | Sonnet |
+| expanding, questions, design, decisions, small builds and fixes | you | Opus |
+| sizeable server and web implementation | `server-dev`, `web-dev` | Sonnet |
 | running checks, saving a mockup drawn as an artifact | `verifier`, `snapshotter` | Haiku |
 | independent code review | `reviewer` | Opus |
 
