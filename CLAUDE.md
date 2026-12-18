@@ -126,6 +126,8 @@ Modules are created when their first capability is implemented.
 OpenSpec 2.x installs its workflows as skills in `.agents/skills/` (linked from
 `.claude/skills/`); refresh them with `openspec update` after upgrading the CLI.
 
+- `/openspec` — routes a request in plain words to the right OpenSpec skill, or says where
+  a change stands.
 - `/openspec-propose` — start a new change: `openspec/changes/<name>/` with
   `proposal.md`, delta `specs/`, `design.md` and `tasks.md`.
 - `/openspec-apply-change` — implement the tasks of an in-flight change.

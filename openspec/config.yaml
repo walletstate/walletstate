@@ -1,4 +1,5 @@
 schema: spec-driven
+skillsScope: project
 
 context: |
   WalletState: personal-finance and investment tracker on a double-entry
