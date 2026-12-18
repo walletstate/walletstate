@@ -88,7 +88,12 @@ test('hovering the first row of a day card follows the card corners', async ({ p
   const card = page.locator('main .card.list').first();
   const rows = card.locator('> .row');
   await expect(rows.first()).toBeVisible();
-  const radius = px(await card.evaluate((e) => getComputedStyle(e).borderTopLeftRadius));
+  // The list may be drawn again while it loads: a replaced card has no computed style.
+  let radius = Number.NaN;
+  await expect(async () => {
+    radius = px(await card.evaluate((e) => getComputedStyle(e).borderTopLeftRadius));
+    expect(radius).toBeGreaterThan(0);
+  }).toPass();
   await rows.first().hover();
   for (const corner of ['borderTopLeftRadius', 'borderTopRightRadius'] as const) {
     const own = await rows.first().evaluate((e, c) => getComputedStyle(e)[c], corner);

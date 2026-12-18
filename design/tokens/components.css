@@ -160,7 +160,7 @@
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
   background-position: calc(100% - 17px) 53%, calc(100% - 12px) 53%;
-  background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 34px;
+  background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: var(--select-pad-end, 34px);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* A select in a list row keeps its own width beside the title; on the phone it goes under the text. */
@@ -255,9 +255,11 @@
 .tree { display: flex; flex-direction: column; gap: 1px; }
 /* A tree straight in a card is inset, so its rows' highlight keeps an even gap to the card's rounded edge. */
 .card > .tree, .card > ws-tree { padding: var(--sp-2); }
+/* On the phone the inset comes out of the rows' own padding, so the names keep their room. */
+@media (max-width: 767px) { .card > .tree, .card > ws-tree { --tree-pad: var(--sp-1); } }
 .tree-item {
   display: flex; align-items: center; gap: var(--sp-2); min-height: var(--hit-min);
-  padding: 0 var(--sp-3) 0 calc(var(--sp-3) + var(--depth, 0) * 20px);
+  padding: 0 var(--tree-pad, var(--sp-3)) 0 calc(var(--tree-pad, var(--sp-3)) + var(--depth, 0) * 20px);
   border-radius: var(--r-sm); color: var(--text-2); font-size: 14px; cursor: pointer;
 }
 .tree-item:hover { background: var(--surface-2); color: var(--text); }
@@ -265,11 +267,11 @@
 .tree-item.drop-target { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); color: var(--accent-2); }
 .tree-item.drop-before, .tree-item.drop-after { position: relative; }
 .tree-item.drop-before::before, .tree-item.drop-after::before {
-  content: ""; position: absolute; left: calc(var(--sp-3) + var(--depth, 0) * 20px); right: var(--sp-2); top: -2px;
+  content: ""; position: absolute; left: calc(var(--tree-pad, var(--sp-3)) + var(--depth, 0) * 20px); right: var(--sp-2); top: -2px;
   height: 2px; border-radius: 2px; background: var(--accent);
 }
 .tree-item.drop-before::after, .tree-item.drop-after::after {
-  content: ""; position: absolute; left: calc(var(--sp-3) + var(--depth, 0) * 20px - 8px); top: -6px;
+  content: ""; position: absolute; left: calc(var(--tree-pad, var(--sp-3)) + var(--depth, 0) * 20px - 8px); top: -6px;
   width: 10px; height: 10px; box-sizing: border-box; border-radius: 99px; border: 2px solid var(--accent); background: var(--surface);
 }
 .tree-item.drop-after::before { top: auto; bottom: -2px; }

@@ -62,6 +62,8 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
       border-collapse: collapse;
       font-size: 14px;
       table-layout: fixed;
+      /* Ukrainian text is drawn in the system font, wider on some systems: the selects give it their spare room */
+      --select-pad-end: 28px;
     }
     .col-kind {
       width: 8rem;
