@@ -8,10 +8,22 @@ import zio.http.*
 final case class AnalyticsRoutes(analytics: AnalyticsService) extends WalletStateRoutes, AnalyticsEndpoints {
 
   override val walletRoutes: Routes[WalletContext, Response] = Routes(
-    getCategoryTotals.implement { (filter, compare) =>
+    getCategoryTotals.implement { (filter, compare, currency) =>
       for {
-        valid  <- AnalyticsValidation.categories.validate(CategoriesQuery(filter, compare))
-        result <- analytics.categories(valid._1, valid._2)
+        valid  <- AnalyticsValidation.categories.validate(CategoriesQuery(filter, compare, currency))
+        result <- analytics.categories(valid._1, valid._2, valid._3)
+      } yield result
+    },
+    getIncomeExpenses.implement { (filter, series) =>
+      for {
+        valid  <- AnalyticsValidation.incomeExpenses.validate(IncomeExpensesRequest(filter, series))
+        result <- analytics.incomeExpenses(valid._1, valid._2, valid._3)
+      } yield result
+    },
+    getNetWorth.implement { (query, series) =>
+      for {
+        valid  <- AnalyticsValidation.netWorth.validate(NetWorthRequest(query, series))
+        result <- analytics.netWorth(valid._1, valid._2, valid._3)
       } yield result
     }
   )

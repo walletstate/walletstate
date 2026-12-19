@@ -8,7 +8,7 @@ import online.walletstate.wallets.entries.domain.*
 import online.walletstate.wallets.api.SubjectId
 import zio.json.{DeriveJsonCodec, JsonCodec}
 
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 
 /** The `entries` row: the header of an entry; its postings live in `postings`. */
 final case class EntryRow(
@@ -152,6 +152,15 @@ final case class RegisterRecord(
 /** A sum of one account's postings in one asset. */
 final case class BalanceRow(accountId: AccountId, assetId: AssetId, amount: Amount)
 
+/** A sum of the counted postings on one category in one asset on one local day. */
+final case class CategoryDayRow(accountId: AccountId, assetId: AssetId, day: LocalDate, amount: Amount)
+
+/** A sum of the counted postings on the accounts of one type in one asset on one local day. */
+final case class FlowDayRow(accountType: AccountType, assetId: AssetId, day: LocalDate, amount: Amount)
+
+/** The change of the balances in one asset on one local day. */
+final case class AssetDayRow(day: LocalDate, assetId: AssetId, amount: Amount)
+
 /** A posting of the register's account with the running balance in its asset: the result of the window query the register is typed on top of. */
 final case class WindowedPosting(
     walletId: WalletId,
@@ -170,3 +179,6 @@ final case class AccountTypeRef(walletId: WalletId, id: AccountId, `type`: Accou
 
 /** The types of the accounts that are categories. */
 val CategoryTypes: Seq[String] = Seq(AccountType.Income.toString, AccountType.Expense.toString)
+
+/** The types of the accounts that hold value: their balances are the net worth. */
+val BalanceTypes: Seq[String] = Seq(AccountType.Asset.toString, AccountType.Liability.toString)

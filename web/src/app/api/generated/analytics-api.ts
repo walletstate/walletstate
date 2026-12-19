@@ -3,14 +3,22 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { queryParams, type ApiCall } from './client';
-import type { GetCategoryTotalsError } from './errors';
-import type { CategoryTotals } from './model';
+import type { GetCategoryTotalsError, GetIncomeExpensesError, GetNetWorthError } from './errors';
+import type { CategoryTotals, IncomeExpensesSeries, NetWorthSeries } from './model';
 
 @Injectable({ providedIn: 'root' })
 export class AnalyticsApi {
   private readonly http = inject(HttpClient);
 
-  getCategoryTotals(query: { readonly q?: string; readonly period?: string; readonly from?: string; readonly to?: string; readonly kind?: readonly string[]; readonly account?: readonly string[]; readonly category?: readonly string[]; readonly asset?: readonly string[]; readonly subject?: readonly string[]; readonly folder?: readonly string[]; readonly tag?: readonly string[]; readonly amountMin?: string; readonly amountMax?: string; readonly compare?: string; readonly compareFrom?: string; readonly compareTo?: string } = {}): ApiCall<CategoryTotals, GetCategoryTotalsError> {
+  getCategoryTotals(query: { readonly q?: string; readonly period?: string; readonly from?: string; readonly to?: string; readonly kind?: readonly string[]; readonly account?: readonly string[]; readonly category?: readonly string[]; readonly asset?: readonly string[]; readonly subject?: readonly string[]; readonly folder?: readonly string[]; readonly tag?: readonly string[]; readonly amountMin?: string; readonly amountMax?: string; readonly compare?: string; readonly compareFrom?: string; readonly compareTo?: string; readonly in?: string } = {}): ApiCall<CategoryTotals, GetCategoryTotalsError> {
     return this.http.request<CategoryTotals>('GET', `/api/analytics/categories`, { params: queryParams(query) });
+  }
+
+  getIncomeExpenses(query: { readonly q?: string; readonly period?: string; readonly from?: string; readonly to?: string; readonly kind?: readonly string[]; readonly account?: readonly string[]; readonly category?: readonly string[]; readonly asset?: readonly string[]; readonly subject?: readonly string[]; readonly folder?: readonly string[]; readonly tag?: readonly string[]; readonly amountMin?: string; readonly amountMax?: string; readonly step?: string; readonly in?: string } = {}): ApiCall<IncomeExpensesSeries, GetIncomeExpensesError> {
+    return this.http.request<IncomeExpensesSeries>('GET', `/api/analytics/income-expenses`, { params: queryParams(query) });
+  }
+
+  getNetWorth(query: { readonly period?: string; readonly from?: string; readonly to?: string; readonly account?: readonly string[]; readonly folder?: readonly string[]; readonly step?: string; readonly in?: string } = {}): ApiCall<NetWorthSeries, GetNetWorthError> {
+    return this.http.request<NetWorthSeries>('GET', `/api/analytics/net-worth`, { params: queryParams(query) });
   }
 }

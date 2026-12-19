@@ -1,8 +1,8 @@
 package online.walletstate.wallets.analytics.http
 
-import online.walletstate.wallets.api.{LedgerFilterValidation, LedgerFilter}
+import online.walletstate.wallets.api.{AssetId, LedgerFilter, LedgerFilterQuery, LedgerFilterValidation}
 import online.walletstate.common.validation.{Constraint, Rule, Validator}
-import online.walletstate.wallets.analytics.domain.ComparePeriod
+import online.walletstate.wallets.analytics.domain.{ComparePeriod, NetWorthFilter, SeriesStep}
 
 object AnalyticsValidation {
 
@@ -29,10 +29,40 @@ object AnalyticsValidation {
         } yield !f.isAfter(t)).getOrElse(true)
       )
 
-  /** The ledger filter and the comparison, every violation of both together. */
-  val categories: Validator[CategoriesQuery, (LedgerFilter, Option[ComparePeriod])] =
+  private val asset: Constraint[String, AssetId] = LedgerFilterValidation.idOf(AssetId)
+
+  private val currency: Validator[CurrencyQuery, Option[AssetId]] =
+    Validator.field("in", (q: CurrencyQuery) => q.in, Constraint.optional(asset))
+
+  private val series: Validator[SeriesQuery, (Option[SeriesStep], Option[AssetId])] =
+    Validator(
+      Validator.field("step", (q: SeriesQuery) => q.step, Constraint.optional(SeriesStep.constraint)),
+      Validator.field("in", (q: SeriesQuery) => q.in, Constraint.optional(asset))
+    )((step, in) => (step, in))
+
+  /** The ledger filter, the comparison and the currency, every violation of all together. */
+  val categories: Validator[CategoriesQuery, (LedgerFilter, Option[ComparePeriod], Option[AssetId])] =
     Validator(
       LedgerFilterValidation.filter.contramap[CategoriesQuery](_.filter),
-      comparison.contramap[CategoriesQuery](_.compare)
-    )((filter, compare) => (filter, compare))
+      comparison.contramap[CategoriesQuery](_.compare),
+      currency.contramap[CategoriesQuery](_.currency)
+    )((filter, compare, in) => (filter, compare, in))
+
+  /** The ledger filter, the step and the currency. */
+  val incomeExpenses: Validator[IncomeExpensesRequest, (LedgerFilter, Option[SeriesStep], Option[AssetId])] =
+    Validator(
+      LedgerFilterValidation.filter.contramap[IncomeExpensesRequest](_.filter),
+      series.contramap[IncomeExpensesRequest](_.series)
+    )((filter, chosen) => (filter, chosen._1, chosen._2))
+
+  // The net worth takes the period and the accounts of the ledger filter and nothing else, so they are checked by its rules.
+  private def asFilter(q: NetWorthQuery): LedgerFilterQuery =
+    LedgerFilterQuery(None, q.period, q.from, q.to, Nil, q.account, Nil, Nil, Nil, q.folder, Nil, None, None)
+
+  /** The period, the accounts and folders, the step and the currency. */
+  val netWorth: Validator[NetWorthRequest, (NetWorthFilter, Option[SeriesStep], Option[AssetId])] =
+    Validator(
+      LedgerFilterValidation.filter.contramap[NetWorthRequest](r => asFilter(r.query)),
+      series.contramap[NetWorthRequest](_.series)
+    )((filter, chosen) => (NetWorthFilter(filter.period, filter.accounts, filter.folders), chosen._1, chosen._2))
 }

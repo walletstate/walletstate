@@ -27,8 +27,15 @@ object Conversion {
     }
     candidates
       .maxByOption((q, direct) => (q.at.getEpochSecond, q.at.getNano, strength(q.source), if (direct) 1 else 0))
-      .map((q, direct) => if (direct) q.value else BigDecimal(java.math.BigDecimal.ONE.divide(q.value.bigDecimal, Precision)))
+      .map(oriented)
   }
+
+  /** The price of a quote read in the direction asked for: as it is when direct, else its inverse. */
+  def oriented(quote: Quote, direct: Boolean): BigDecimal =
+    if (direct) quote.value else BigDecimal(java.math.BigDecimal.ONE.divide(quote.value.bigDecimal, Precision))
+
+  /** The order in which two quotes of one pair compete: the later instant, then the stronger source. */
+  val quoteOrder: Ordering[Quote] = Ordering.by(q => (q.at, strength(q.source)))
 
   private def times(amount: BigDecimal, rate: BigDecimal): BigDecimal = BigDecimal(amount.bigDecimal.multiply(rate.bigDecimal))
 
@@ -38,9 +45,14 @@ object Conversion {
 
   /** `amount` of `from` in `to`; empty when no price path exists. */
   def convert(amount: BigDecimal, from: AssetId, to: AssetId, at: Instant, pivots: List[AssetId], quotes: Iterable[Quote]): Option[BigDecimal] =
+    convertBy(amount, from, to, pivots)(rate(_, _, at, quotes))
+
+  /** `amount` of `from` in `to` with the rate of a pair given by `leg`: direct, else through one pivot, else through two. */
+  def convertBy(amount: BigDecimal, from: AssetId, to: AssetId, pivots: List[AssetId])(
+      leg: (AssetId, AssetId) => Option[BigDecimal]
+  ): Option[BigDecimal] =
     if (from == to) Some(amount)
     else {
-      def leg(a: AssetId, b: AssetId): Option[BigDecimal] = rate(a, b, at, quotes)
 
       def direct = leg(from, to).map(times(amount, _))
 

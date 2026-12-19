@@ -267,7 +267,8 @@ trait EntriesQueries {
     }
   }
 
-  private inline def categoryTotalQuery(inline f: LedgerFilterSql) =
+  // The counted postings: those on `Income` and `Expense` accounts that meet the filter's own dimensions, of the entries that match the filter.
+  private inline def countedPostings(inline f: LedgerFilterSql) =
     postingRows
       .join(accountTypeRows)
       .on((p, a) => p.walletId == a.walletId && p.accountId == a.id)
@@ -282,6 +283,9 @@ trait EntriesQueries {
           (!lift(f.hasUntil) || p.datetime.below(lift(f.until))) &&
           entryRows.filter(e => e.walletId == p.walletId && e.id == p.entryId && entryMatches(e, f)).nonEmpty
       )
+
+  private inline def categoryTotalQuery(inline f: LedgerFilterSql) =
+    countedPostings(f)
       .groupByMap((p, _) => (p.accountId, p.assetId))((p, _) => (p.accountId, p.assetId, p.amount.total))
       .sortBy(r => (r._1, r._2))
       .map(r => BalanceRow(r._1, r._2, r._3))
@@ -293,6 +297,56 @@ trait EntriesQueries {
    */
   protected def categoryTotalRows(f: LedgerFilterSql): IO[SQLException, List[CategoryTotal]] =
     run(categoryTotalQuery(f)).map(_.map(r => CategoryTotal(r.accountId, r.assetId, Total.unchecked(r.amount.value))))
+
+  // Grouping by a local date needs raw SQL: with the zone as a parameter Postgres cannot tell the grouped expression from the selected one, so the
+  // select list names its columns by position. The counted postings themselves stay the typed query above.
+  private inline def countedFacts(inline f: LedgerFilterSql) =
+    countedPostings(f).map((p, a) => (p.accountId, a.`type`, p.assetId, p.datetime, p.amount))
+
+  /** The counted sums of `categoryTotalRows` per local day (in `zone`) as well. */
+  protected def categoryDayRows(f: LedgerFilterSql, zone: Zone): IO[SQLException, List[CategoryDayRow]] =
+    run(
+      quote(
+        sql"""SELECT c._1 AS account_id, c._3 AS asset_id, (c._4 AT TIME ZONE ${lift(zone.value)}::text)::date AS day, sum(c._5) AS amount
+              FROM (${countedFacts(f)}) c
+              GROUP BY 1, 2, 3""".as[Query[CategoryDayRow]]
+      )
+    )
+
+  /** The counted sums per type of account (`Income` or `Expense`), asset and local day (in `zone`). */
+  protected def flowDayRows(f: LedgerFilterSql, zone: Zone): IO[SQLException, List[FlowDayRow]] =
+    run(
+      quote(
+        sql"""SELECT c._2 AS account_type, c._3 AS asset_id, (c._4 AT TIME ZONE ${lift(zone.value)}::text)::date AS day, sum(c._5) AS amount
+              FROM (${countedFacts(f)}) c
+              GROUP BY 1, 2, 3""".as[Query[FlowDayRow]]
+      )
+    )
+
+  private inline def balancePostings(inline accounts: Seq[Long], inline hasAccounts: Boolean, inline until: Instant) =
+    postingRows
+      .join(accountTypeRows)
+      .on((p, a) => p.walletId == a.walletId && p.accountId == a.id)
+      .filter((p, a) =>
+        a.`type`.anyOfText(lift(BalanceTypes)) && p.datetime.atMost(lift(until)) && (!lift(hasAccounts) || p.accountId.anyOf(lift(accounts)))
+      )
+      .map((p, _) => (p.datetime, p.assetId, p.amount))
+
+  /**
+   * The change of the balances of the `Asset` and `Liability` accounts per local day (in `zone`) and asset, up to `until`; of the accounts in
+   * `accounts` when they are given (none of them matches nothing).
+   */
+  protected def balanceDayRows(accounts: Option[Seq[Long]], until: Instant, zone: Zone): IO[SQLException, List[AssetDayRow]] = {
+    val hasAccounts = accounts.isDefined
+    val ids         = accounts.getOrElse(Nil)
+    run(
+      quote(
+        sql"""SELECT (c._1 AT TIME ZONE ${lift(zone.value)}::text)::date AS day, c._2 AS asset_id, sum(c._3) AS amount
+              FROM (${balancePostings(ids, hasAccounts, until)}) c
+              GROUP BY 1, 2""".as[Query[AssetDayRow]]
+      )
+    )
+  }
 
   /** The accounts of the entries other than `account`, in posting order. */
   protected def otherAccountsOf(ids: List[EntryId], account: AccountId): IO[SQLException, Map[EntryId, List[AccountId]]] =

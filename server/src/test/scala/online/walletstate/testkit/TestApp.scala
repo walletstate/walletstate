@@ -201,7 +201,7 @@ object TestApp {
         SubjectsRoutes(subjects),
         EntriesRoutes(entries),
         UnsortedRoutes(unsorted),
-        AnalyticsRoutes(AnalyticsServiceLive(quill, entries, zones)),
+        AnalyticsRoutes(AnalyticsServiceLive(quill, entries, zones, conversion, displayAssets, accounts, folders)),
         PricesRoutes(prices),
         ValuationRoutes(valuation),
         DepositsRoutes(deposits),
