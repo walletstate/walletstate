@@ -1194,6 +1194,22 @@ a.dash-top-name:hover { color: var(--accent-2); }
 .dash-bar-track.is-rest > span { background: var(--text-3); }
 .dash-links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; font-size: 12.5px; }
 .dash-links a { color: var(--accent-2); }
+/* Rows of two lines (an entry, a payment): the name and, under it, what it is and when; a heading over a group of them; what did not fit. */
+.dash-line-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dash-line-text .dash-line-name { flex: none; }
+.dash-line-sub { font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
+.dash-line-sums .amount { white-space: nowrap; }
+.dash-line:has(> .dash-line-text) { padding: 4px 0; }
+@container (max-width: 230px) { /* the narrowest card: the amount goes under the name */
+  .dash-line:has(> .dash-line-text) { flex-wrap: wrap; row-gap: 2px; }
+  .dash-line:has(> .dash-line-text) > .dash-line-icon { display: none; }
+  .dash-line-text { flex-basis: 100%; }
+  .dash-line-text + .dash-line-sums { flex-flow: row wrap; align-items: baseline; gap: 0 var(--sp-3); }
+}
+.dash-group { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.dash-group:first-child, .dash-sub + .dash-group { margin-top: var(--sp-1); }
+.dash-more { margin: var(--sp-1) 0 0; font-size: 12.5px; color: var(--text-3); }
+.dash-more a { color: var(--accent-2); }
 .dash-message { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); font-size: 13.5px; color: var(--text-2); }
 .dash-message p { margin: 0; }
 
