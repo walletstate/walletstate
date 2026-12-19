@@ -93,7 +93,7 @@ object Series {
       val rows = (unconverted(in) ++ unconverted(out)).map(_.asset).distinct.sortBy(_.toLong).map { asset =>
         val of = (items: List[Converted]) => Total.unchecked(sum(items.filter(i => i.asset == asset && i.value.isEmpty).map(_.amount)))
         UnconvertedFlow(asset, of(in), of(out))
-      }
+      }.filterNot(r => r.income.isZero && r.expenses.isZero)
       FlowPoint(b.from, b.to, b.complete, total(in), total(out), rows)
     }
   }

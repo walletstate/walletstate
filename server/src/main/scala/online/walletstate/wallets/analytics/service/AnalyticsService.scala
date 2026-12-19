@@ -9,6 +9,7 @@ import online.walletstate.wallets.api.*
 import online.walletstate.wallets.entries.domain.{CategoryTotal, FlowDayTotal}
 import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.accounts.service.AccountsService
+import online.walletstate.wallets.assets.service.AssetsService
 import online.walletstate.wallets.folders.domain.FolderKind
 import online.walletstate.wallets.folders.service.FoldersService
 import online.walletstate.wallets.management.service.{DisplayAssets, WalletZones}
@@ -47,6 +48,7 @@ final case class AnalyticsServiceLive(
     zones: WalletZones,
     prices: Prices,
     displayAssets: DisplayAssets,
+    assets: AssetsService,
     accounts: AccountsService,
     folders: FoldersService
 ) extends AnalyticsService {
@@ -154,7 +156,7 @@ final case class AnalyticsServiceLive(
         (periodFrom, periodTo) = filter.period.fold((None, None))(_.days(today))
         from                   = periodFrom.orElse(changes.map(_.day).minByOption(_.toEpochDay))
         to                     = Some(periodTo.fold(today)(t => if (t.isAfter(today)) today else t))
-        planned <- plan(step, from, to, today)
+        planned <- if (changes.isEmpty) ZIO.none else plan(step, from, to, today)
         result  <- planned match {
           case None                  => ZIO.succeed(NetWorthSeries(target, step.getOrElse(SeriesStep.Month), None, None, Nil))
           case Some((used, buckets)) =>
@@ -189,9 +191,11 @@ final case class AnalyticsServiceLive(
         members <- if (inFolders.isEmpty) ZIO.succeed(Set.empty[AccountId]) else accounts.inFoldersInTransaction(inFolders)
       } yield Some(filter.accounts.toSet ++ members)
 
-  // The currency of a series: the one asked for, else the reporting currency.
-  private def target(in: Option[AssetId]): WalletIO[ValuationAssetRequired, AssetId] =
-    in.fold(displayAssets.current.someOrFail(ValuationAssetRequired()))(ZIO.succeed(_))
+  // The currency of a series: the one asked for, else the reporting currency; it must be an asset the wallet sees, whatever the series holds.
+  private def target(in: Option[AssetId]): WalletIO[ValuationAssetRequired | AssetNotFound, AssetId] =
+    in.fold(displayAssets.current.someOrFail(ValuationAssetRequired()))(id =>
+      assets.visibleInTransaction(List(id)).filterOrFail(_.contains(id))(AssetNotFound(id)).as(id)
+    )
 
   // The step and the points of the days from `from` to `to`, or nothing when the period holds no day.
   private def plan(

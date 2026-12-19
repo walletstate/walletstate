@@ -264,6 +264,16 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
             unconvertedOf(point, "income") == Map(w.gift -> BigDecimal(7))
           )
         },
+        test("An unpriced spending and its refund leave nothing unconverted") {
+          for {
+            routes <- TestApp.routes()
+            c      <- member(routes, "alice")
+            w      <- world(c)
+            _      <- spend(c, w, w.cafe, w.gift, "3", "2026-11-05T10:00:00Z")
+            _      <- entry(c, "2026-11-06T10:00:00Z", List(P(w.mono, w.gift, "3"), P(w.cafe, w.gift, "-3")))
+            r      <- flows(c, s"from=2026-11-01&to=2026-11-30&step=month&in=${w.uah}")
+          } yield assertTrue(objects(objects(r.at("points")).head.get("unconverted")).isEmpty)
+        },
         test("Equal to the totals") {
           val filter = (w: W) =>
             s"from=2026-10-01&to=2026-11-30&account=${w.mono}&account=${w.cash}&folder=${w.banks}&category=${w.travel}&category=${w.cafe}&category=${w.salary}" +
@@ -502,10 +512,69 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
             gone   <- worth(alice, s"from=2026-11-01&to=2026-11-30&step=month&in=${wa.uah}&folder=1")
             own    <- worth(alice, s"from=2026-11-01&to=2026-11-30&step=month&in=${wa.uah}")
           } yield assertTrue(
-            worthPoints(theirs) == List("2026-11-01..2026-11-23*:0"),
-            worthPoints(folder) == List("2026-11-01..2026-11-23*:0"),
-            worthPoints(gone) == List("2026-11-01..2026-11-23*:0"),
+            objects(theirs.at("points")).isEmpty,
+            theirs.at("period").contains(Json.Null),
+            theirs.at("opening").contains(Json.Null),
+            objects(folder.at("points")).isEmpty,
+            folder.at("period").contains(Json.Null),
+            folder.at("opening").contains(Json.Null),
+            objects(gone.at("points")).isEmpty,
+            gone.at("period").contains(Json.Null),
+            gone.at("opening").contains(Json.Null),
             worthPoints(own) == List("2026-11-01..2026-11-23*:100")
+          )
+        },
+        test("Wallet without entries") {
+          for {
+            routes <- TestApp.routes()
+            c      <- member(routes, "alice")
+            w      <- world(c)
+            year   <- worth(c, s"period=this-year&in=${w.uah}")
+            some   <- worth(c, s"period=this-year&in=${w.uah}&account=${w.cash}")
+          } yield assertTrue(
+            year.status == Status.Ok,
+            objects(year.at("points")).isEmpty,
+            year.at("period").contains(Json.Null),
+            year.at("opening").contains(Json.Null),
+            objects(some.at("points")).isEmpty,
+            some.at("period").contains(Json.Null)
+          )
+        },
+        test("A currency that is not visible is refused even without points") {
+          for {
+            routes <- TestApp.routes()
+            alice  <- member(routes, "alice")
+            bob    <- member(routes, "bob")
+            _      <- world(alice)
+            theirs <- asset(bob, "Fiat", "ZZZ")
+            net    <- worth(alice, s"period=this-year&in=$theirs")
+            flow   <- flows(alice, s"period=this-year&in=$theirs")
+            opened <- flows(alice, s"in=$theirs")
+          } yield assertTrue(
+            net.status == Status.NotFound,
+            net.str("error").contains("AssetNotFound"),
+            flow.status == Status.NotFound,
+            flow.str("error").contains("AssetNotFound"),
+            opened.status == Status.NotFound
+          )
+        },
+        test("An unpriced asset on an asset and on a liability account nets to nothing in the valuation") {
+          for {
+            routes <- TestApp.routes()
+            c      <- member(routes, "alice")
+            w      <- world(c)
+            debt   <- account(c, "Liability", "Позика")
+            _      <- entry(c, "2026-11-02T10:00:00Z", List(P(w.mono, w.gift, "1"), P(debt, w.gift, "-1")))
+            _      <- deposit(c, w, w.uah, "10", "2026-11-03T10:00:00Z")
+            v      <- c.get(s"/api/valuation?in=${w.uah}")
+            r      <- worth(c, s"period=this-month&in=${w.uah}")
+            accountsOf = objects(v.at("accounts")).map(a => field(a, "account").get -> objects(a.get("unconverted")).size).toMap
+          } yield assertTrue(
+            objects(v.at("unconverted")).isEmpty,
+            accountsOf(w.mono) == 1,
+            accountsOf(debt) == 1,
+            unconvertedOf(objects(r.at("points")).last, "amount").isEmpty,
+            v.str("total").map(BigDecimal(_)).contains(number(objects(r.at("points")).last, "total"))
           )
         },
         test("The series ends today and an open start begins with the first posting") {
@@ -535,6 +604,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
             bob    <- member(routes, "bob")
             w      <- world(alice)
             theirs <- asset(bob, "Fiat", "ZZZ")
+            _      <- deposit(alice, w, w.uah, "1", "2020-01-05T10:00:00Z")
             long   <- worth(alice, s"from=2020-01-01&step=day&in=${w.uah}")
             lost   <- worth(alice, s"period=this-month&in=$theirs")
             none   <- worth(alice, "period=this-month")
