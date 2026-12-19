@@ -1,0 +1,97 @@
+"""Static SVG of the two chart forms, for the reference page and for mockups. The web draws the same in `ui/chart/`."""
+import math
+
+
+def ticks(lo, hi, count=4):
+    """Round axis values that cover lo..hi."""
+    span = (hi - lo) or 1
+    raw = span / count
+    unit = 10 ** math.floor(math.log10(raw))
+    step = next(unit * m for m in (1, 2, 2.5, 5, 10) if unit * m >= raw)
+    first, last = math.floor(lo / step), math.ceil(hi / step)
+    return [i * step for i in range(first, last + 1)]
+
+
+def short(v):
+    def num(x):
+        return f"{x:.1f}".rstrip("0").rstrip(".").replace(".", ",").replace("-", "−")
+    if abs(v) >= 1_000_000:
+        return num(v / 1_000_000) + " млн"
+    return num(v / 1000) + " тис." if abs(v) >= 1000 else num(v)
+
+
+def thinned(labels, centers, marked, room=27):
+    """Labels that fit: every n-th counted from the marked or the last one."""
+    gap = centers[1] - centers[0] if len(centers) > 1 else room
+    every = max(1, math.ceil(room / gap)) if max(map(len, labels)) > 2 else 1
+    last = (marked if marked is not None else len(labels) - 1) % every
+    return [label if i % every == last else "" for i, label in enumerate(labels)]
+
+
+def frame(width, height, values, labels, centers, marked, left):
+    top, bottom = 10, height - 24
+    y = lambda v: bottom - (v - values[0]) / (values[-1] - values[0]) * (bottom - top)
+    out = []
+    for v in values:
+        cls = "chart-zero" if v == 0 or (v == values[0] and values[0] > 0) else "chart-grid"
+        out.append(f'<line class="{cls}" x1="{left}" x2="{width}" y1="{y(v):.1f}" y2="{y(v):.1f}"/>'
+                   f'<text class="chart-tick" x="{left - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{short(v)}</text>')
+    for i, (label, x) in enumerate(zip(thinned(labels, centers, marked), centers)):
+        if label:
+            cls = "chart-tick is-marked" if i == marked else "chart-tick"
+            at, anchor = (width, "end") if x > width - 14 else (x, "middle")
+            out.append(f'<text class="{cls}" x="{at:.1f}" y="{height - 6}" text-anchor="{anchor}">{label}</text>')
+    return y, "".join(out)
+
+
+def svg(width, height, name, body):
+    return (f'<div class="chart-plot" tabindex="0" role="group" aria-label="{name}">'
+            f'<svg viewBox="0 0 {width} {height}" aria-hidden="true">{body}</svg></div>')
+
+
+def column(x, w, y0, y1, cls):
+    """A bar from the zero line y0 to y1: square at the zero line, rounded at the other end."""
+    h = y0 - y1
+    if abs(h) < 0.5:
+        return ""
+    r = min(4, w / 2, abs(h))
+    s = 1 if h > 0 else -1
+    return (f'<path class="chart-bar {cls}" d="M{x:.1f} {y0:.1f}V{y1 + s * r:.1f}Q{x:.1f} {y1:.1f} {x + r:.1f} {y1:.1f}'
+            f'H{x + w - r:.1f}Q{x + w:.1f} {y1:.1f} {x + w:.1f} {y1 + s * r:.1f}V{y0:.1f}Z"/>')
+
+
+def bars(width, height, labels, points, partial=(), marked=None, name="Доходи й витрати", left=58):
+    """points: (income, expenses) per step."""
+    flat = [v for p in points for v in p] + [0]
+    values = ticks(min(flat), max(flat))
+    band = (width - left) / len(points)
+    centers = [left + band * (i + 0.5) for i in range(len(points))]
+    y, axis = frame(width, height, values, labels, centers, marked, left)
+    w = min(24, max(3, (band * 0.64 - 2) / 2))
+    back = (f'<rect class="chart-band" x="{left + band * marked:.1f}" y="4" width="{band:.1f}" height="{height - 28}" rx="6"/>'
+            if marked is not None else "")
+    marks = []
+    for i, (income, expenses) in enumerate(points):
+        state = " is-partial" if i in partial else ""
+        marks.append(column(centers[i] - 1 - w, w, y(0), y(income), "is-income" + state)
+                     + column(centers[i] + 1, w, y(0), y(expenses), "is-expenses" + state))
+    return svg(width, height, name, back + axis + "".join(marks))
+
+
+def line(width, height, labels, opening, points, partial=(), marked=None, name="Чиста вартість", left=58):
+    """opening: the value before the period, drawn at the start edge; points: the value at the end of each step."""
+    every = ([opening] if opening is not None else []) + points
+    values = ticks(min(every), max(every))
+    band = (width - left - 8) / len(points)
+    xs = [left + band * (i + 1) for i in range(len(points))]
+    y, axis = frame(width, height, values, labels, xs, marked, left)
+    path = ([(left, y(opening))] if opening is not None else []) + [(x, y(v)) for x, v in zip(xs, points)]
+    d = "M" + "L".join(f"{a:.1f} {b:.1f}" for a, b in path)
+    base = y(max(0, values[0]) if values[-1] > 0 else values[-1])
+    body = axis + f'<path class="chart-area" d="{d}L{path[-1][0]:.1f} {base:.1f}L{path[0][0]:.1f} {base:.1f}Z"/>'
+    if marked is not None:
+        body += f'<line class="chart-cross" x1="{xs[marked]:.1f}" x2="{xs[marked]:.1f}" y1="4" y2="{height - 24}"/>'
+    body += f'<path class="chart-line" d="{d}"/>'
+    for i in sorted({len(points) - 1} | ({marked} if marked is not None else set())):
+        body += f'<circle class="chart-dot{" is-partial" if i in partial else ""}" cx="{xs[i]:.1f}" cy="{y(points[i]):.1f}" r="5"/>'
+    return svg(width, height, name, body)

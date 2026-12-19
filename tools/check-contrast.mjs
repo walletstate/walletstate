@@ -53,6 +53,9 @@ const pairs = [
   ["accent", "surface", large],
   ["accent", "bg-sunken", large],
   ["crypto", "surface", large],
+  ["chart-income", "surface", large],
+  ["chart-expenses", "surface", large],
+  ["chart-line", "surface", large],
 ];
 
 for (const [fg, bg, min] of pairs) {
