@@ -467,9 +467,13 @@ One unit of `base` is worth `value` units of `quote` at the instant `at`.
 Each hop is step 2 at T. Nothing is stored: paths cover market, manual and derived prices and all
 history alike.
 
+**Conversion per day** (`Prices.convertDays`) converts many sums, each at the end of its local day
+by the same rule; today and later days use the time of the request, so no price from the future
+counts. The prices of the whole span are read once.
+
 **Valuation** converts the balances of `Asset` and `Liability` accounts at an instant into the
 reporting currency (or a requested asset): per account and in total (net worth), with
-unconverted amounts summed per asset.
+unconverted amounts summed per asset; an asset whose balances cancel out is not listed.
 
 ## Market data (`marketdata`)
 
@@ -608,13 +612,25 @@ it whole, under the same names.
 per category and asset: postings on `Income` and `Expense` accounts that themselves meet the
 filter's categories, assets, subjects, tags (the posting's or the entry's) and amount. Accounts,
 search, period and kind describe the entry and restrict nothing further. Sums keep the ledger's
-sign (the web flips income) and are never added or converted across assets; folder sums and the
-result are the client's. A query may compare with a second period: the **previous** one (the same
+sign (the web flips income) and without a currency are never added across assets; folder sums and the
+result are the client's. With a currency `in` the sums are added per local day first and converted
+per day (see Prices); what has no price stays a row in its own asset. A query may compare with a second period: the **previous** one (the same
 days of the month or year before, whole months by whole months, otherwise as many days right
 before) or chosen dates; both are read in one transaction with one «now».
 
-Conversion to the reporting currency, other groupings and time series are agreed but not specified
-yet (`add-analytics-trends`). Dashboard cards read these queries from the browser, like any screen.
+**Series** split a period into calendar steps (`day`, `week`, `month`, `quarter`, `year`; picked by
+the length of the period when not given, at most 400 points) and are always in one currency, the
+reporting one by default:
+- **income and expenses**: the counted postings per step, converted per day, so the points add up
+  to the totals by category;
+- **net worth**: the balances of the **covered accounts** at the end of each step, converted at
+  that instant, so the last point is the valuation. Covered are the `Asset` and `Liability`
+  accounts, retired ones included: all, or the chosen ones and those in the chosen folders. The
+  series ends today; without a posting on a covered account it has no points.
+
+Nothing is stored: every sum is computed from postings and prices on request.
+
+Other groupings are agreed but not specified yet (`add-analytics-groupings`). Dashboard cards read these queries from the browser, like any screen.
 
 ## Dashboards (`dashboards`)
 

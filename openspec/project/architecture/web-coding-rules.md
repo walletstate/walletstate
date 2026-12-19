@@ -67,6 +67,9 @@ WalletState additions:
   trap and live announcer.
 - `src/styles.css` holds framework glue only (CDK overlay placement, host display, the
   toast stack), using tokens.
+- Charts are `ui/chart` (`ws-bar-chart`, `ws-line-chart`), SVG without a library. They only draw:
+  the page gives points and texts and loads the data, so a dashboard card uses them as they are.
+  Every chart has the same figures as a table and is read by arrow keys.
 
 ### 3a. Page layout
 
@@ -105,7 +108,8 @@ WalletState additions:
 - Ids are branded strings (`WalletId`); a string from the router becomes an id in one
   place (the route's input transform), never by casting in templates.
 - Money and other decimals are strings end to end; format them with `formatAmount` /
-  `<ws-amount>`, never `Number()` for display or arithmetic.
+  `<ws-amount>`, never `Number()` for display or arithmetic. The one exception is the position of
+  a mark and the round values of an axis in `ui/chart`; amounts beside them stay strings.
 - Calls return `ApiCall<T, E>`; `await request(call)` gives one `ApiResult` value
   (`apiResult()` for a stream), or catch `ApiFailure<E>` — `E` is the endpoint's declared
   errors plus the common ones.

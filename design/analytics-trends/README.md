@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Approved by the owner on 2026-12-19 |
 | Mockup | `mockup/` — one static page per screen; `mockup/index.html` shows each in a frame of its own width |
-| Change | `openspec/changes/add-analytics-trends` |
+| Change | `openspec/changes/archive/2026-12-20-add-analytics-trends` |
 
 ## Screens
 

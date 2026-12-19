@@ -35,12 +35,12 @@
 
 ## 5. E2E
 
-- [ ] 5.1 «Sums in the reporting currency», and «Кожна окремо» as before
-- [ ] 5.2 «A year by months» on the wide and the phone layout: the bars equal the summary
-- [ ] 5.3 «Only some accounts» and «Filter kept between the tabs»
-- [ ] 5.4 «From the card to the analytics» with equal sums; existing analytics tests adapted to the new default
+- [x] 5.1 «Sums in the reporting currency», and «Кожна окремо» as before
+- [x] 5.2 «A year by months» on the wide and the phone layout: the bars equal the summary
+- [x] 5.3 «Only some accounts» and «Filter kept between the tabs»
+- [x] 5.4 «From the card to the analytics» with equal sums; existing analytics tests adapted to the new default
 
 ## 6. Docs sync
 
-- [ ] 6.1 `domain-model.md`: conversion per day, the two series, the covered accounts
-- [ ] 6.2 `web-coding-rules.md`: charts and the exception for positions; `add-dashboard-chart-cards` points at the endpoints and components
+- [x] 6.1 `domain-model.md`: conversion per day, the two series, the covered accounts
+- [x] 6.2 `web-coding-rules.md`: charts and the exception for positions; `add-dashboard-chart-cards` points at the endpoints and components

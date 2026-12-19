@@ -63,7 +63,7 @@ current wallet in the chosen currency (**Analytics filter and address**), per th
 (`design/analytics/`, `design/analytics-trends/`):
 - the chart of income and expenses over the period (**Income and expenses chart**);
 - a summary per asset: «Доходи», «Витрати» and «Результат» (income minus expenses), each with the
-  compared sum;
+  compared sum; in a chosen currency only that one, as what has no price is in the tables and under the chart;
 - «Витрати» and «Доходи» as trees of folders and categories in the wallet's order, each row with the
   sum of the period, the compared sum and the difference; a folder shows the sums of everything in
   it and can be collapsed; folders and categories without sums are not shown; a retired category is
@@ -116,6 +116,7 @@ meaning the one the server picks.
 
 Switching the tab SHALL keep the period, the currency, and the accounts with their folders, also when
 returning; a filter the tab «Чиста вартість» does not have is not applied there and is kept for the return.
+«Кожна окремо» is not offered there: `in=own` reads as the reporting currency and is kept for the return.
 
 #### Scenario: Shared link
 - **WHEN** a member picks «Минулий місяць», the account «Mono Black» and «Без порівняння», and reloads the page
@@ -258,11 +259,11 @@ day, for today at the time of the request, converted at that instant; `unconvert
 
 The covered accounts are the `Asset` and `Liability` accounts, retired ones included, among the chosen ones and those in the chosen
 folders with their sub-folders, as they are now; with nothing chosen, all of them. An id that is not such an
-account or folder of the wallet adds nothing, and when none is, every total is zero: it SHALL
+account or folder of the wallet adds nothing, and when none is, nothing is covered: it SHALL
 never widen to the whole wallet.
 
 The series SHALL end today at the latest; an open start becomes the first day with a posting on a covered account. A period
-that starts after today, or an open start without postings, gives no points.
+that starts after today gives no points, and so do covered accounts without any posting up to now.
 
 Authorization: any member of the current wallet. Declared errors: `ValidationFailed` (Invalid, 400),
 `SeriesTooLong` (Invalid, 400), `AssetNotFound` (NotFound, 404), `ValuationAssetRequired` (Conflict, 409).
@@ -288,12 +289,16 @@ Authorization: any member of the current wallet. Declared errors: `ValidationFai
 
 #### Scenario: Account of another wallet
 - **WHEN** a member of W reads the net worth with `account=<an account of wallet X>`
-- **THEN** every total is zero and nothing of X is included
+- **THEN** there are no points and nothing of X is included
+
+#### Scenario: Wallet without entries
+- **WHEN** a member reads the net worth of `period=this-year` in a wallet without entries
+- **THEN** there are no points, and `period` and `opening` are null
 
 ### Requirement: Charts
 Charts SHALL be components of the design system, usable by any screen, in two forms: pairs of bars (income and
 expenses) and a line with its area (a value over time). Each SHALL:
-- draw its values on an axis with round amounts, zero included for bars, and dates of the step under it;
+- draw its values on an axis with round amounts that all read differently, zero included for bars, and dates of the step under it;
 - mark a point with `complete` false apart from the others, not by colour alone;
 - show the dates and exact amounts of a point on hover, tap, and the arrow keys, `Home` and `End` when focused,
   and read them out to screen readers;
@@ -340,7 +345,8 @@ the last value and its change since the opening one, as an amount and in whole p
 or negative). What has no price SHALL be listed under the chart as «не враховано» for the marked point, the last one at first.
 
 Without a chosen and a reporting currency the tab SHALL offer to choose one. With accounts or folders chosen of which none exists
-any more it SHALL say so instead of showing zeros; with no points it SHALL say that there is nothing to show yet.
+any more it SHALL say so instead of showing zeros; with no points it SHALL say that there is nothing to show yet, and for
+a period that has not started, that it has not.
 
 #### Scenario: Change over the year
 - **GIVEN** the net worth was 200 000 UAH at the end of 2025 and is 250 000 UAH now

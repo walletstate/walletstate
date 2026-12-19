@@ -81,6 +81,9 @@ Links and bookmarks made earlier open in the reporting currency.
 
 **12. `getCategoryTotals` is described as it behaves**: each asset on its own unless `in` is given.
 
+**13. Nothing covered means no points.** Covered accounts without a posting up to now give an empty series rather than a line of zeros, for a closed
+period too; the tab can then say that there is nothing yet. The valuation drops an unpriced asset whose balances cancel out, as the series does.
+
 ## Contract
 
 | Operation | Parameters | Errors |
