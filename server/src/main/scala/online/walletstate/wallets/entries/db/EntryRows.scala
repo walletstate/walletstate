@@ -5,7 +5,7 @@ import online.walletstate.common.ids.{UserId, WalletId}
 import online.walletstate.common.values.{Tag, TagKey, TagValue, Tags}
 
 import online.walletstate.wallets.entries.domain.*
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.json.{DeriveJsonCodec, JsonCodec}
 
 import java.time.Instant

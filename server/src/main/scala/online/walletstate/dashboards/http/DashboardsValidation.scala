@@ -3,7 +3,19 @@ package online.walletstate.dashboards.http
 import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
 import online.walletstate.dashboards.domain.*
 import online.walletstate.dashboards.http.CardContentBody.*
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
+import online.walletstate.common.values.{TagKey, TagValue}
+import online.walletstate.wallets.api.{
+  AccountId,
+  AssetId,
+  FilterAmount,
+  FolderId,
+  LedgerFilter,
+  LedgerFilterQuery,
+  LedgerFilterValidation,
+  LedgerPeriod,
+  LedgerSearch,
+  EntryKind
+}
 import zio.prelude.Validation
 
 object DashboardsValidation {
@@ -41,12 +53,100 @@ object DashboardsValidation {
       passThrough[BalancesBody, Option[AssetId]](_.currency)
     )(CardContent.Balances(_, _, _))
 
+  private val lists: List[(String, LedgerFilterBody => RequiredList[String])] =
+    List(
+      "kind"     -> (_.kind),
+      "account"  -> (_.account),
+      "category" -> (_.category),
+      "asset"    -> (_.asset),
+      "subject"  -> (_.subject),
+      "folder"   -> (_.folder),
+      "tag"      -> (_.tag)
+    )
+
+  private val listsSent: Validator[LedgerFilterBody, Unit] =
+    Validator(
+      lists.map((name, _) => FieldViolation(name, Rule.Required)),
+      in =>
+        Validation
+          .validateAll(lists.collect { case (name, get) if get(in).values.isEmpty => Validation.fail(FieldViolation(name, Rule.Required)) })
+          .unit
+    )
+
+  private val periodSent: Validator[LedgerFilterBody, Unit] =
+    Validator(
+      List(FieldViolation("period", Rule.Required)),
+      in =>
+        if (in.period.isDefined || in.from.isDefined || in.to.isDefined) Validation.unit
+        else Validation.fail(FieldViolation("period", Rule.Required))
+    )
+
+  private def query(b: LedgerFilterBody): LedgerFilterQuery =
+    LedgerFilterQuery(
+      b.q,
+      b.period,
+      b.from,
+      b.to,
+      b.kind.values.getOrElse(Nil),
+      b.account.values.getOrElse(Nil),
+      b.category.values.getOrElse(Nil),
+      b.asset.values.getOrElse(Nil),
+      b.subject.values.getOrElse(Nil),
+      b.folder.values.getOrElse(Nil),
+      b.tag.values.getOrElse(Nil),
+      b.amountMin,
+      b.amountMax
+    )
+
+  /** The filter as it is stored: every value in its canonical text, once. */
+  private def stored(f: LedgerFilter): LedgerFilterQuery = {
+    val (preset, from, to) = f.period match {
+      case Some(LedgerPeriod.Preset(p))   => (Some(p.code), None, None)
+      case Some(LedgerPeriod.Dates(a, b)) => (None, a, b)
+      case None                           => (None, None, None)
+    }
+    LedgerFilterQuery(
+      f.search.map(LedgerSearch.value),
+      preset,
+      from.map(_.toString),
+      to.map(_.toString),
+      f.kinds.map(EntryKind.name),
+      f.accounts.map(_.toLong.toString),
+      f.categories.map(_.toLong.toString),
+      f.assets.map(_.toLong.toString),
+      f.subjects.map(_.toLong.toString),
+      f.folders.map(_.toLong.toString),
+      f.tags.map(t => TagKey.value(t.key) + t.value.fold("")(v => "=" + TagValue.value(v))),
+      f.amount.flatMap(_.min).map(a => FilterAmount.value(a).bigDecimal.toPlainString),
+      f.amount.flatMap(_.max).map(a => FilterAmount.value(a).bigDecimal.toPlainString)
+    )
+  }
+
+  private val filter: Validator[LedgerFilterBody, LedgerFilterQuery] =
+    Validator(listsSent, periodSent, LedgerFilterValidation.filter.contramap(query))((_, _, f) => stored(f))
+
+  private val incomeExpenses: Validator[IncomeExpensesBody, CardContent] =
+    Validator(
+      Validator.nested("filter", (b: IncomeExpensesBody) => b.filter, filter),
+      passThrough[IncomeExpensesBody, Comparison](_.compare)
+    )(CardContent.IncomeExpenses(_, _))
+
+  private val topCategories: Validator[TopCategoriesBody, CardContent] =
+    Validator(
+      Validator.nested("filter", (b: TopCategoriesBody) => b.filter, filter),
+      passThrough[TopCategoriesBody, CardSide](_.side),
+      passThrough[TopCategoriesBody, CardGrouping](_.groupBy),
+      Validator.field("limit", (b: TopCategoriesBody) => b.limit, Constraint.range(Dashboard.MinTop, Dashboard.MaxTop))
+    )(CardContent.TopCategories(_, _, _, _))
+
   private val content: Validator[CardContentBody, CardContent] =
     Validator(
-      (netWorth.fields ++ balances.fields).distinct,
+      (netWorth.fields ++ balances.fields ++ incomeExpenses.fields ++ topCategories.fields).distinct,
       {
-        case b: NetWorthBody => netWorth.run(b)
-        case b: BalancesBody => balances.run(b)
+        case b: NetWorthBody       => netWorth.run(b)
+        case b: BalancesBody       => balances.run(b)
+        case b: IncomeExpensesBody => incomeExpenses.run(b)
+        case b: TopCategoriesBody  => topCategories.run(b)
       }
     )
 

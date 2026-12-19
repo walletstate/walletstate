@@ -7,7 +7,8 @@ import online.walletstate.common.values.{DecimalCompanion, EnumCompanion}
 import online.walletstate.wallets.api.{AccountId, AssetId, EntryDescription}
 import online.walletstate.wallets.entries.domain.{PositiveAmount, Total}
 import online.walletstate.wallets.instruments.domain.{Percent, TaxAmount, WithheldTax}
-import online.walletstate.wallets.subjects.domain.{SubjectId, SubjectView}
+import online.walletstate.wallets.api.SubjectId
+import online.walletstate.wallets.subjects.domain.{SubjectView}
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.{Instant, LocalDate}

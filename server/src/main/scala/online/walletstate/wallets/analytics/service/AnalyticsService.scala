@@ -1,9 +1,9 @@
 package online.walletstate.wallets.analytics.service
 
+import online.walletstate.wallets.api.{LedgerFilter, LedgerPeriod}
 import online.walletstate.common.context.WalletIO
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.wallets.analytics.domain.*
-import online.walletstate.wallets.entries.domain.{LedgerFilter, LedgerPeriod}
 import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.management.service.WalletZones
 import zio.*

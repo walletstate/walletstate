@@ -6,7 +6,8 @@ import online.walletstate.common.http.ApiOperation.*
 import online.walletstate.common.http.WalletStateEndpoints
 import online.walletstate.wallets.deposits.domain.*
 import online.walletstate.wallets.entries.domain.{EntryAccountRetired, EntryAssetNotEnabled, EntryAssetNotSupported, EntrySubjectRetired}
-import online.walletstate.wallets.subjects.domain.{SubjectId, SubjectNotFound}
+import online.walletstate.wallets.api.SubjectId
+import online.walletstate.wallets.subjects.domain.{SubjectNotFound}
 import zio.http.*
 import zio.http.codec.HttpCodec
 import zio.http.endpoint.Endpoint

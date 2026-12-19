@@ -3,7 +3,7 @@ package online.walletstate.wallets.deposits.db
 import io.getquill.*
 import online.walletstate.common.db.WalletStateQuill
 
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.*
 
 import java.sql.SQLException

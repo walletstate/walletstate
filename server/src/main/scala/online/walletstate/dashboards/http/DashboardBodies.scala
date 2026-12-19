@@ -1,5 +1,6 @@
 package online.walletstate.dashboards.http
 
+import online.walletstate.dashboards.domain.{CardGrouping, CardSide, Comparison}
 import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
 import zio.schema.annotation.{caseName, discriminatorName, optionalField}
 import zio.schema.{DeriveSchema, Schema}
@@ -18,6 +19,27 @@ object RequiredList {
   given [A: Schema]: Schema[RequiredList[A]] = Schema.list[A].transform(of, _.values.getOrElse(Nil))
 }
 
+/** The ledger filter of a card, with the names of its query parameters; the lists must be sent, an empty one meaning a dimension that is not set. */
+final case class LedgerFilterBody(
+    q: Option[String],
+    period: Option[String],
+    from: Option[String],
+    to: Option[String],
+    @optionalField kind: RequiredList[String] = RequiredList.omitted,
+    @optionalField account: RequiredList[String] = RequiredList.omitted,
+    @optionalField category: RequiredList[String] = RequiredList.omitted,
+    @optionalField asset: RequiredList[String] = RequiredList.omitted,
+    @optionalField subject: RequiredList[String] = RequiredList.omitted,
+    @optionalField folder: RequiredList[String] = RequiredList.omitted,
+    @optionalField tag: RequiredList[String] = RequiredList.omitted,
+    amountMin: Option[String],
+    amountMax: Option[String]
+)
+
+object LedgerFilterBody {
+  given Schema[LedgerFilterBody] = DeriveSchema.gen[LedgerFilterBody]
+}
+
 /** What a card shows, as the client sends it. */
 @discriminatorName("type")
 sealed trait CardContentBody
@@ -34,6 +56,11 @@ object CardContentBody {
       @optionalField folders: RequiredList[FolderId] = RequiredList.omitted,
       currency: Option[AssetId]
   ) extends CardContentBody
+
+  @caseName("IncomeExpenses") final case class IncomeExpensesBody(filter: LedgerFilterBody, compare: Comparison) extends CardContentBody
+
+  @caseName("TopCategories") final case class TopCategoriesBody(filter: LedgerFilterBody, side: CardSide, groupBy: CardGrouping, limit: Int)
+      extends CardContentBody
 
   given Schema[CardContentBody] = DeriveSchema.gen[CardContentBody]
 }

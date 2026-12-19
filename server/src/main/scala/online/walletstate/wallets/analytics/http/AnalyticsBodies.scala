@@ -1,6 +1,6 @@
 package online.walletstate.wallets.analytics.http
 
-import online.walletstate.wallets.entries.http.LedgerFilterQuery
+import online.walletstate.wallets.api.LedgerFilterQuery
 import zio.schema.{DeriveSchema, Schema}
 
 /** The comparison parameters of the totals: `compare=previous`, or `compareFrom` and `compareTo` together. */

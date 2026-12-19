@@ -1,7 +1,7 @@
 package online.walletstate.wallets.assets.db
 
 import online.walletstate.wallets.api.{AssetId, Frequency}
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 
 // The columns of other areas' tables that an asset is checked against; the tables are named in `AssetsQueries`.
 final case class BondTermsRef(assetId: AssetId, faceAssetId: AssetId)

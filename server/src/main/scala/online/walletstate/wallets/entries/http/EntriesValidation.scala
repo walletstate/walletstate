@@ -1,5 +1,6 @@
 package online.walletstate.wallets.entries.http
 
+import online.walletstate.wallets.api.LedgerFilterValidation
 import online.walletstate.common.ids.IdCompanion
 import online.walletstate.common.paging.{Cursor, PageRequest}
 import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
@@ -8,7 +9,7 @@ import online.walletstate.common.values.Tags
 import online.walletstate.wallets.api.{AccountId, Amount, AssetId, EntryDescription, EntryKind}
 import online.walletstate.wallets.entries.domain.*
 import online.walletstate.wallets.entries.http.SimpleFormBody.*
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.prelude.Validation
 
 import java.time.Instant

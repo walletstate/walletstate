@@ -6,7 +6,7 @@ import online.walletstate.wallets.deposits.http.*
 import online.walletstate.wallets.entries.domain.{DailyBalance, Total}
 import online.walletstate.wallets.instruments.domain.{TaxName, TaxRate, WithheldTax}
 import online.walletstate.wallets.instruments.http.TaxBody
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.test.*
 
 import java.time.{Instant, LocalDate}

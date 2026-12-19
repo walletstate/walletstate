@@ -4,7 +4,7 @@ import online.walletstate.common.ids.Snowflake
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
-import zio.json.ast.Json
+import zio.json.ast.{Json, JsonCursor}
 import zio.test.*
 
 object DashboardsSpec extends ZIOSpecDefault {
@@ -38,6 +38,25 @@ object DashboardsSpec extends ZIOSpecDefault {
   private def balances(title: String, accounts: String = "[]", folders: String = "[]", currency: Option[String] = None) = {
     val cur = currency.fold("")(c => s""","currency":"$c"""")
     s"""{"title":"$title","width":6,"height":3,"content":{"type":"Balances","accounts":$accounts,"folders":$folders$cur}}"""
+  }
+
+  private val NoLists = "\"kind\":[],\"account\":[],\"category\":[],\"asset\":[],\"subject\":[],\"folder\":[],\"tag\":[]"
+
+  private def filterJson(period: String = "\"period\":\"this-month\"", lists: String = NoLists, extra: String = "") =
+    s"{$period,$lists$extra}"
+
+  private def incomeExpenses(title: String, filter: String = filterJson()) =
+    s"""{"title":"$title","width":4,"height":3,"content":{"type":"IncomeExpenses","filter":$filter,"compare":"Previous"}}"""
+
+  private def topCategories(title: String, filter: String = filterJson(), limit: Int = 5) =
+    s"""{"title":"$title","width":4,"height":4,"content":{"type":"TopCategories","filter":$filter,"side":"Expenses","groupBy":"Categories","limit":$limit}}"""
+
+  private def content(r: TestResponse, card: Int, path: String*): Option[Json] = {
+    val start: Option[Json] = objects(r.json).headOption.flatMap(_.get("cards")).flatMap(objects(_).lift(card)).flatMap(_.get("content"))
+    path.foldLeft(start) {
+      case (Some(o: Json.Obj), key) => o.get(key)
+      case _                        => None
+    }
   }
 
   private def create(c: TestApp.Caller, name: String, cards: String*) =
@@ -148,6 +167,105 @@ object DashboardsSpec extends ZIOSpecDefault {
             r.status == Status.Created,
             read.json.toString.contains(theirs),
             objects(read.json).size == 1
+          )
+        }
+      ),
+      suite("Cards with a filter")(
+        test("both types are saved and listed with the filter normalised") {
+          val dirty = filterJson(
+            period = "\"period\":\" last-month \",\"q\":\"  кафе \"",
+            lists =
+              "\"kind\":[\"Spending\",\"Spending\"],\"account\":[\"007\",\"7\"],\"category\":[],\"asset\":[],\"subject\":[],\"folder\":[],\"tag\":[\"trip=lviv\"]"
+          )
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", incomeExpenses("Витрати й доходи", dirty), topCategories("Топ", limit = 10))
+            read   <- list(c)
+          } yield assertTrue(
+            r.status == Status.Created,
+            cardTitles(r) == List("Витрати й доходи", "Топ"),
+            content(read, 0, "type").contains(Json.Str("IncomeExpenses")),
+            content(read, 0, "filter", "period").contains(Json.Str("last-month")),
+            content(read, 0, "filter", "q").contains(Json.Str("кафе")),
+            content(read, 0, "filter", "kind").contains(Json.Arr(Json.Str("Spending"))),
+            content(read, 0, "filter", "account").contains(Json.Arr(Json.Str("7"))),
+            content(read, 0, "filter", "tag").contains(Json.Arr(Json.Str("trip=lviv"))),
+            content(read, 0, "compare").contains(Json.Str("Previous")),
+            content(read, 1, "type").contains(Json.Str("TopCategories")),
+            content(read, 1, "limit").contains(Json.Num(10)),
+            content(read, 1, "groupBy").contains(Json.Str("Categories"))
+          )
+        },
+        test("Invalid filter") {
+          val bad = filterJson(period = "\"period\":\"this-month\",\"from\":\"2026-11-01\"", extra = ",\"amountMin\":\"-5\"")
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", incomeExpenses("A", bad))
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            r.str("error").contains("ValidationFailed"),
+            violated(r) == List("cards[0].content.filter.from", "cards[0].content.filter.amountMin"),
+            count == 0
+          )
+        },
+        test("Omitted list") {
+          val noAccount = filterJson(lists = "\"kind\":[],\"category\":[],\"asset\":[],\"subject\":[],\"folder\":[],\"tag\":[]")
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", incomeExpenses("A", noAccount))
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.filter.account"))
+        },
+        test("No period") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", topCategories("A", filterJson(period = "\"q\":\"кафе\"")))
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.filter.period"))
+        },
+        test("Limit out of range") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", topCategories("A", limit = 11))
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.limit"), count == 0)
+        },
+        test("Category outside the wallet") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            (x, _) <- member(routes, "bob")
+            theirs <- x.post("/api/accounts", """{"type":"Expense","name":"Чужа","supportedAssets":[],"tags":[]}""").map(id)
+            filter = filterJson(lists =
+              s"\"kind\":[],\"account\":[\"99\"],\"category\":[\"$theirs\"],\"asset\":[],\"subject\":[\"98\"],\"folder\":[\"97\"],\"tag\":[]"
+            )
+            r      <- create(c, "Огляд", topCategories("Топ", filter))
+            read   <- list(c)
+            totals <- c.get(s"/api/analytics/categories?period=this-month&category=$theirs")
+          } yield assertTrue(
+            r.status == Status.Created,
+            content(read, 0, "filter", "category").contains(Json.Arr(Json.Str(theirs))),
+            totals.status == Status.Ok,
+            totals.json.get(JsonCursor.field("rows")).contains(Json.Arr()),
+            objects(read.json).size == 1
+          )
+        },
+        test("a card with a filter is changed like any other") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"))
+            r      <- update(c, id(d), 1, "Огляд", netWorth("A"), incomeExpenses("Б"))
+            bad    <- update(c, id(d), 2, "Огляд", topCategories("В", limit = 2))
+          } yield assertTrue(
+            r.status == Status.Ok,
+            cardTitles(r) == List("A", "Б"),
+            bad.status == Status.BadRequest,
+            violated(bad) == List("cards[0].content.limit")
           )
         }
       ),

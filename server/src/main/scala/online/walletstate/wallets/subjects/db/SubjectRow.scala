@@ -1,5 +1,6 @@
 package online.walletstate.wallets.subjects.db
 
+import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.ids.WalletId
 import online.walletstate.common.values.Tags
 import online.walletstate.icons.api.IconId

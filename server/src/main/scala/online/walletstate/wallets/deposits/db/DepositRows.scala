@@ -5,7 +5,7 @@ import online.walletstate.common.ids.WalletId
 import online.walletstate.wallets.api.{AccountId, AssetId, EntryId}
 import online.walletstate.wallets.deposits.domain.*
 import online.walletstate.wallets.instruments.domain.{TaxName, TaxRate, WithheldTax}
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 
 import java.time.{Instant, LocalDate}
 

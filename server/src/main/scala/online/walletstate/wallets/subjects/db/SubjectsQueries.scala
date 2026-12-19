@@ -1,5 +1,6 @@
 package online.walletstate.wallets.subjects.db
 
+import online.walletstate.wallets.api.SubjectId
 import io.getquill.*
 import online.walletstate.common.db.PgOps.*
 import online.walletstate.common.db.WalletStateQuill

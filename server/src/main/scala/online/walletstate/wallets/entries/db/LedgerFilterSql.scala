@@ -1,5 +1,6 @@
 package online.walletstate.wallets.entries.db
 
+import online.walletstate.wallets.api.LedgerSearch
 import online.walletstate.common.ids.IdCompanion
 import online.walletstate.common.values.{TagFilter, TagKey, TagValue}
 import online.walletstate.wallets.entries.domain.*

@@ -1,9 +1,8 @@
 package online.walletstate.wallets.analytics.http
 
+import online.walletstate.wallets.api.{LedgerFilterValidation, LedgerFilter}
 import online.walletstate.common.validation.{Constraint, Rule, Validator}
 import online.walletstate.wallets.analytics.domain.ComparePeriod
-import online.walletstate.wallets.entries.domain.LedgerFilter
-import online.walletstate.wallets.entries.http.LedgerFilterValidation
 
 object AnalyticsValidation {
 

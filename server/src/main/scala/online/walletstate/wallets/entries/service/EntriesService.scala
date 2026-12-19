@@ -1,5 +1,6 @@
 package online.walletstate.wallets.entries.service
 
+import online.walletstate.wallets.api.{LedgerFilter, TimeRange}
 import online.walletstate.wallets.api.{AccountId, AccountType, Amount, AssetId, DraftProblem, EntryDescription, EntryId, EntryKind}
 import online.walletstate.common.context.{WalletContext, WalletIO}
 import online.walletstate.common.db.WalletStateQuill

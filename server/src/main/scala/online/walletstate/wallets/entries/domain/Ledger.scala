@@ -2,7 +2,7 @@ package online.walletstate.wallets.entries.domain
 
 import online.walletstate.common.values.Tags
 import online.walletstate.wallets.api.{AccountId, AccountRef, Amount, AssetId, DraftProblem, EntryKind, Imbalance}
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 
 /** The fee of a transfer or an exchange, charged on top of the amount in the asset leaving the `from` account. */
 final case class Fee(category: AccountId, amount: PositiveAmount)

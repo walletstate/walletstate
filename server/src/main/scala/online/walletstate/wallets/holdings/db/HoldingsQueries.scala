@@ -5,7 +5,7 @@ import online.walletstate.common.db.WalletStateQuill
 
 import online.walletstate.wallets.api.{AccountId, AssetId, EntryId}
 import online.walletstate.wallets.holdings.domain.PaymentType
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.*
 
 import java.sql.SQLException

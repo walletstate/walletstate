@@ -6,7 +6,8 @@ import online.walletstate.wallets.accounts.domain.Account
 import online.walletstate.wallets.api.{AccountId, AccountType, AssetId, EntryDescription, EntryId, Frequency}
 import online.walletstate.wallets.entries.domain.{PositiveAmount, Total}
 import online.walletstate.wallets.instruments.domain.{TaxAmount, WithheldTax}
-import online.walletstate.wallets.subjects.domain.{SubjectId, SubjectKind, SubjectView}
+import online.walletstate.wallets.api.SubjectId
+import online.walletstate.wallets.subjects.domain.{SubjectKind, SubjectView}
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.{Instant, LocalDate}

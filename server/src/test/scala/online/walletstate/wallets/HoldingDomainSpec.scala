@@ -11,7 +11,7 @@ import online.walletstate.wallets.holdings.domain.*
 import online.walletstate.wallets.holdings.http.*
 import online.walletstate.wallets.instruments.domain.{TaxName, TaxRate, WithheldTax}
 import online.walletstate.wallets.instruments.http.TaxBody
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.*
 import zio.test.*
 
