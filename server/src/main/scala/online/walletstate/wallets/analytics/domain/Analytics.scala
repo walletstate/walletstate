@@ -1,12 +1,15 @@
 package online.walletstate.wallets.analytics.domain
 
 import online.walletstate.wallets.api.{LedgerPeriod, PeriodPreset}
-import online.walletstate.wallets.api.{AccountId, AssetId}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
 import online.walletstate.wallets.entries.domain.{CategoryTotal, Total}
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.temporal.ChronoUnit
 import java.time.{LocalDate, YearMonth}
+
+/** What the net worth covers: a period and, when any are chosen, the accounts and the folders of accounts; none chosen covers every account. */
+final case class NetWorthFilter(period: Option[LedgerPeriod], accounts: List[AccountId], folders: List[FolderId])
 
 /** The compared period: the one before the period, or dates the member chose, both ends inclusive. */
 enum ComparePeriod {

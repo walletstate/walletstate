@@ -156,7 +156,8 @@ export function filterHead(
     period: filter.period ? periodName(filter.period) : periodText(filter),
     dates: filter.period ? spanText(totals.period) : null,
     narrowing: narrowingText(filter, names),
-    analytics: comparison === 'None' ? { ...query, compare: 'none' } : query,
+    analytics:
+      comparison === 'None' ? { ...query, compare: 'none', in: 'own' } : { ...query, in: 'own' },
     entries: query,
   };
 }

@@ -1,11 +1,12 @@
 package online.walletstate.wallets.analytics.http
 
-import online.walletstate.wallets.api.LedgerFilterQuery
+import online.walletstate.wallets.api.{AssetNotFound, LedgerFilterQuery}
 import online.walletstate.common.http.ApiErrors.*
 import online.walletstate.common.http.{ApiLevel, ApiOperation}
 import online.walletstate.common.http.ApiOperation.*
 import online.walletstate.common.http.WalletStateEndpoints
-import online.walletstate.wallets.analytics.domain.CategoryTotals
+import online.walletstate.wallets.analytics.domain.{CategoryTotals, IncomeExpensesSeries, NetWorthSeries, SeriesTooLong}
+import online.walletstate.wallets.prices.domain.ValuationAssetRequired
 import zio.http.*
 import zio.http.codec.HttpCodec
 import zio.http.endpoint.Endpoint
@@ -18,14 +19,46 @@ trait AnalyticsEndpoints extends WalletStateEndpoints {
       .walletStateEndpoint(Tag)
       .summary("Totals by category")
       .description(
-        "Sums the postings on Income and Expense categories over a period, optionally filtered like listEntries, and compares them with a previous period. Amounts are decimal strings in each asset's units, converted to the reporting currency when the wallet has one."
+        "Sums the postings on Income and Expense categories over a period, optionally filtered like listEntries, and compares them with a previous period. Amounts are decimal strings in each asset's units and each asset is listed on its own; with the in parameter each day's sums are converted into that asset at the prices of that day, and what has no price stays in its own asset."
       )
       .query(HttpCodec.query[LedgerFilterQuery])
       .query(HttpCodec.query[CompareQuery])
+      .query(HttpCodec.query[CurrencyQuery])
       .out[CategoryTotals]
+      .errors[AssetNotFound]
       .validates(AnalyticsValidation.categories)
 
-  val endpoints: List[ApiOperation] = List(getCategoryTotals.operation("getCategoryTotals", ApiLevel.Wallet))
+  val getIncomeExpenses =
+    Endpoint(RoutePattern.GET / "api" / "analytics" / "income-expenses")
+      .walletStateEndpoint(Tag)
+      .summary("Income and expenses over time")
+      .description(
+        "Returns income and expenses per day, week, month, quarter or year over a period, filtered like listEntries, in one asset (in, else the reporting currency); both are positive and refunds make them smaller. Each day's sums are converted at the prices of that day; what has no price is listed in unconverted, and a series of more than 400 points is refused."
+      )
+      .query(HttpCodec.query[LedgerFilterQuery])
+      .query(HttpCodec.query[SeriesQuery])
+      .out[IncomeExpensesSeries]
+      .errors[SeriesTooLong | AssetNotFound | ValuationAssetRequired]
+      .validates(AnalyticsValidation.incomeExpenses)
+
+  val getNetWorth =
+    Endpoint(RoutePattern.GET / "api" / "analytics" / "net-worth")
+      .walletStateEndpoint(Tag)
+      .summary("Net worth over time")
+      .description(
+        "Returns the value of the asset and liability accounts at the end of each day, week, month, quarter or year of a period, in one asset (in, else the reporting currency), optionally of chosen accounts and folders; the last point is today's valuation. Amounts that have no price are listed in unconverted, and a series of more than 400 points is refused."
+      )
+      .query(HttpCodec.query[NetWorthQuery])
+      .query(HttpCodec.query[SeriesQuery])
+      .out[NetWorthSeries]
+      .errors[SeriesTooLong | AssetNotFound | ValuationAssetRequired]
+      .validates(AnalyticsValidation.netWorth)
+
+  val endpoints: List[ApiOperation] = List(
+    getCategoryTotals.operation("getCategoryTotals", ApiLevel.Wallet),
+    getIncomeExpenses.operation("getIncomeExpenses", ApiLevel.Wallet),
+    getNetWorth.operation("getNetWorth", ApiLevel.Wallet)
+  )
 }
 
 object AnalyticsEndpoints extends AnalyticsEndpoints

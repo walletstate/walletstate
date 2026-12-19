@@ -201,7 +201,7 @@ object TestApp {
         SubjectsRoutes(subjects),
         EntriesRoutes(entries),
         UnsortedRoutes(unsorted),
-        AnalyticsRoutes(AnalyticsServiceLive(quill, entries, zones)),
+        AnalyticsRoutes(AnalyticsServiceLive(quill, entries, zones, conversion, displayAssets, assets, accounts, folders)),
         PricesRoutes(prices),
         ValuationRoutes(valuation),
         DepositsRoutes(deposits),
@@ -261,6 +261,19 @@ object TestApp {
       entries      = EntriesServiceLive(quill, ids, accounts, walletAssets, subjects, folders, zones)
       unsorted     = UnsortedServiceLive(quill, accounts, entries)
     } yield (entries, unsorted, TransferPairsLive(unsorted))
+
+  /** The conversion service with the given ISO codes as its pivot currencies. */
+  def conversion(pivots: List[String]): URIO[Env, online.walletstate.wallets.api.Prices] =
+    for {
+      quill <- ZIO.service[WalletStateQuill]
+      ids   <- ZIO.service[IdGenerator]
+      found <- Ref.make(Option.empty[List[online.walletstate.wallets.api.AssetId]])
+      folders      = FoldersServiceLive(quill, ids)
+      icons        = IconsServiceLive(quill)
+      walletAssets = WalletAssetsServiceLive(quill, folders, DisplayAssetsLive(quill), icons)
+      assets       = AssetsServiceLive(quill, ids, walletAssets, icons)
+      accounts     = AccountsServiceLive(quill, ids, folders, walletAssets, icons)
+    } yield ConversionServiceLive(quill, assets, accounts, PivotAssets(PricesConfig(pivots), assets, found))
 
   /** The market price API other modules use. */
   def marketPrices: URIO[Env, online.walletstate.wallets.api.MarketPrices] =

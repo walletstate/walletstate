@@ -7,7 +7,8 @@ import { PhoneWidth } from '../../core/page/breakpoints';
 import { Button, IconButton } from '../button/button';
 import { DIALOG_DATA, DialogRef, Dialogs } from '../dialog/dialog';
 import { Icon } from '../icon/icon';
-import { type LedgerDimension, LedgerFilterPanel, type LedgerTrees } from './ledger-filter';
+import type { LedgerDimension } from '../../core/ledger-filter/ledger-filter';
+import { LedgerFilterPanel, type LedgerTrees } from './ledger-filter';
 
 /** The width of a side sheet. */
 export const SideSheetWidth = 360;

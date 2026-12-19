@@ -40,7 +40,8 @@ is missing here or a link is broken.
 | Entry dialog | [entries/dialog-spending](entries/mockup/dialog-spending.html), [entries/dialog-exchange](entries/mockup/dialog-exchange.html) | «Розширена»: [fix-qa-visual-polish/advanced-1024](fix-qa-visual-polish/mockup/advanced-1024.html); subject: [subjects/entry-spending](subjects/mockup/entry-spending.html); version conflict: [entries/dialog-conflict](entries/mockup/dialog-conflict.html) |
 | Entry page | [unsorted/merged-entry-1280](unsorted/mockup/merged-entry-1280.html) | subjects on postings: [subjects/entry-page](subjects/mockup/entry-page.html); delete: [entries/delete-phone](entries/mockup/delete-phone.html) |
 | Нерозібране | [unsorted/unsorted-1280](unsorted/mockup/unsorted-1280.html) | all of [unsorted](unsorted/README.md) |
-| Аналітика | [analytics/analytics-1600](analytics/mockup/analytics-1600.html) | all of [analytics](analytics/README.md) |
+| Аналітика, «Доходи й витрати» | [analytics-trends/income-1600](analytics-trends/mockup/income-1600.html) | all of [analytics-trends](analytics-trends/README.md); own dates of the comparison: [analytics](analytics/README.md) |
+| Аналітика, «Чиста вартість» | [analytics-trends/networth-1600](analytics-trends/mockup/networth-1600.html) | [analytics-trends/networth-phone-dark](analytics-trends/mockup/networth-phone-dark.html), states: [analytics-trends/states-1280](analytics-trends/mockup/states-1280.html) |
 
 ## Subjects and instruments
 

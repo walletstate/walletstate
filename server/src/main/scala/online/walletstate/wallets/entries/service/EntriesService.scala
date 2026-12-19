@@ -53,6 +53,25 @@ trait EntriesService {
    * period replaced by the range. Opens no transaction: it must run inside the caller's wallet transaction.
    */
   def categoryTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[CategoryTotal]]]
+
+  /**
+   * The counted sums of `categoryTotalsInTransaction` split by local day in `zone`, for each of `ranges`. Opens no transaction: it must run inside
+   * the caller's wallet transaction.
+   */
+  def categoryDayTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange], zone: Zone): WalletIO[Nothing, List[List[CategoryDayTotal]]]
+
+  /**
+   * The counted sums over `range` per type of account (`Income` or `Expense`), asset and local day in `zone`. Opens no transaction: it must run
+   * inside the caller's wallet transaction.
+   */
+  def flowDayTotalsInTransaction(filter: LedgerFilter, range: TimeRange, zone: Zone): WalletIO[Nothing, List[FlowDayTotal]]
+
+  /**
+   * The change of the balances of the `Asset` and `Liability` accounts per local day in `zone` and asset, up to `until`; of the given accounts only
+   * when they are given. Opens no transaction: it must run inside the caller's.
+   */
+  def balanceChangesInTransaction(accounts: Option[Set[AccountId]], until: Instant, zone: Zone): UIO[List[AssetDayChange]]
+
   def update(id: EntryId, version: Int, data: EntryData): WalletIO[EntryNotFound | EntryVersionConflict | WriteErrors, Entry]
 
   /** Updates an entry in the caller's wallet transaction; opens none. */
@@ -150,6 +169,31 @@ final case class EntriesServiceLive(
         else categoryTotalRows(LedgerFilterSql.of(resolved.copy(range = range))).orDie
       }
     }
+
+  def categoryDayTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange], zone: Zone): WalletIO[Nothing, List[List[CategoryDayTotal]]] =
+    resolve(filter).flatMap { resolved =>
+      ZIO.foreach(ranges) { range =>
+        if (resolved.matchesNothing) ZIO.succeed(Nil)
+        else categoryDayRows(LedgerFilterSql.of(resolved.copy(range = range)), zone).orDie.map(_.map(r =>
+          CategoryDayTotal(r.accountId, r.assetId, r.day, Total.unchecked(r.amount.value))
+        ))
+      }
+    }
+
+  def flowDayTotalsInTransaction(filter: LedgerFilter, range: TimeRange, zone: Zone): WalletIO[Nothing, List[FlowDayTotal]] =
+    resolve(filter).flatMap { resolved =>
+      if (resolved.matchesNothing) ZIO.succeed(Nil)
+      else flowDayRows(LedgerFilterSql.of(resolved.copy(range = range)), zone).orDie.map(_.map(r =>
+        FlowDayTotal(r.accountType, r.assetId, r.day, Total.unchecked(r.amount.value))
+      ))
+    }
+
+  def balanceChangesInTransaction(accounts: Option[Set[AccountId]], until: Instant, zone: Zone): UIO[List[AssetDayChange]] =
+    if (accounts.exists(_.isEmpty)) ZIO.succeed(Nil)
+    else
+      balanceDayRows(accounts.map(_.toList.map(_.toLong)), until, zone).orDie.map(_.map(r =>
+        AssetDayChange(r.day, r.assetId, Total.unchecked(r.amount.value))
+      ))
 
   def update(id: EntryId, version: Int, data: EntryData): WalletIO[EntryNotFound | EntryVersionConflict | WriteErrors, Entry] =
     quill.inWallet(updateInTransaction(id, version, data))

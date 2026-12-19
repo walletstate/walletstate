@@ -909,6 +909,73 @@ export interface CategoryRow {
   readonly comparedAmount?: string | null;
 }
 
+export interface IncomeExpensesSeries {
+  readonly asset: AssetId;
+  readonly step: SeriesStep;
+  readonly period?: SeriesPeriod | null;
+  readonly points: readonly FlowPoint[];
+}
+
+export type SeriesStep =
+  | 'day'
+  | 'week'
+  | 'month'
+  | 'quarter'
+  | 'year';
+
+export interface SeriesPeriod {
+  readonly from: string;
+  readonly to: string;
+}
+
+export interface FlowPoint {
+  readonly from: string;
+  readonly to: string;
+  readonly complete: boolean;
+  readonly income: string;
+  readonly expenses: string;
+  readonly unconverted: readonly UnconvertedFlow[];
+}
+
+export interface UnconvertedFlow {
+  readonly asset: AssetId;
+  readonly income: string;
+  readonly expenses: string;
+}
+
+export interface SeriesTooLong {
+  readonly points: number;
+  readonly limit: number;
+}
+
+export type ValuationAssetRequired = Record<string, never>;
+
+export interface NetWorthSeries {
+  readonly asset: AssetId;
+  readonly step: SeriesStep;
+  readonly period?: SeriesPeriod | null;
+  readonly opening?: NetWorthValue | null;
+  readonly points: readonly NetWorthPoint[];
+}
+
+export interface NetWorthValue {
+  readonly total: string;
+  readonly unconverted: readonly UnconvertedAmount[];
+}
+
+export interface UnconvertedAmount {
+  readonly asset: AssetId;
+  readonly amount: string;
+}
+
+export interface NetWorthPoint {
+  readonly from: string;
+  readonly to: string;
+  readonly complete: boolean;
+  readonly total: string;
+  readonly unconverted: readonly UnconvertedAmount[];
+}
+
 export interface PricePage {
   readonly items: readonly PriceView[];
   readonly next?: string | null;
@@ -959,18 +1026,11 @@ export interface Valuation {
   readonly accounts: readonly AccountValuation[];
 }
 
-export interface UnconvertedAmount {
-  readonly asset: AssetId;
-  readonly amount: string;
-}
-
 export interface AccountValuation {
   readonly account: AccountId;
   readonly total: string;
   readonly unconverted: readonly UnconvertedAmount[];
 }
-
-export type ValuationAssetRequired = Record<string, never>;
 
 export interface DepositTerms {
   readonly subject: SubjectId;

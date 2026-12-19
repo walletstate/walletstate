@@ -14,12 +14,15 @@ import { LedgerFilterRoute } from '../../core/ledger-filter/ledger-filter-route'
 import { ledgerActiveFilters } from '../../core/ledger-filter/ledger-chips';
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
 import {
+  type FilterScope,
   type LedgerFilter,
   MaxTags,
   type PeriodPreset,
   emptyLedgerFilter,
   isLedgerFilterEmpty,
   ledgerFilterCount,
+  mergeScoped,
+  scopedFilter,
 } from '../../core/ledger-filter/ledger-filter';
 import type { TagKind } from '../../core/tags/tag-filter';
 import { AllDimensions } from './ledger-filter';
@@ -33,6 +36,14 @@ const tagKinds: readonly TagKind[] = ['Entry', 'Posting'];
  */
 export const LedgerDefaultPeriod = new InjectionToken<PeriodPreset | null>('LedgerDefaultPeriod', {
   factory: () => null,
+});
+
+/**
+ * The sections of the filter a screen offers (all by default). A screen that offers fewer, like the net worth, shows
+ * and counts only those; the rest of the address is left as it is for the screen that has it.
+ */
+export const LedgerScope = new InjectionToken<FilterScope>('LedgerScope', {
+  factory: () => AllDimensions,
 });
 
 const hasPeriod = (f: LedgerFilter): boolean =>
@@ -50,6 +61,12 @@ export class LedgerScreen {
   private readonly sheets = inject(FilterSheets);
 
   private readonly defaultPeriod = inject(LedgerDefaultPeriod);
+  /** The sections the screen offers. */
+  readonly dimensions = inject(LedgerScope);
+  private readonly whole = this.dimensions === AllDimensions;
+  private readonly folderKind = (id: string) => this.lookups.names().folder(id)?.kind;
+  private readonly scope = (filter: LedgerFilter): LedgerFilter =>
+    this.whole ? filter : scopedFilter(filter, this.dimensions, this.folderKind);
   /** «Свій період» is chosen and no date typed yet: the address has no period and it does not mean the default. */
   private readonly customOpen = signal(false);
 
@@ -62,8 +79,10 @@ export class LedgerScreen {
       ? { ...filter, period: this.defaultPeriod }
       : filter;
   });
+  /** `shown` with only the sections the screen offers. */
+  readonly scoped = computed(() => this.scope(this.shown()));
   /** What the panel shows: the same, but with «Свій період» open (no period) while it is picked and has no dates. */
-  readonly panel = computed(() => (this.customOpen() ? this.filter() : this.shown()));
+  readonly panel = computed(() => this.scope(this.customOpen() ? this.filter() : this.shown()));
   /** The panel's period is the default one, which the address does not hold: it is not counted. */
   readonly quietPeriod = computed(
     () => this.defaultPeriod !== null && !hasPeriod(this.filter()) && !this.customOpen(),
@@ -71,15 +90,16 @@ export class LedgerScreen {
 
   readonly trees = this.lookups.trees;
   readonly tagKinds = tagKinds;
-  readonly chips = computed(() => ledgerActiveFilters(this.filter(), this.lookups.names()));
-  readonly count = computed(() => ledgerFilterCount(this.filter()));
+  private readonly offered = computed(() => this.scope(this.filter()));
+  readonly chips = computed(() => ledgerActiveFilters(this.offered(), this.lookups.names()));
+  readonly count = computed(() => ledgerFilterCount(this.offered()));
   /** The filter holds as many tags as it may: row tags cannot be added to it. */
   readonly tagsFull = computed(() => this.filter().tags.length >= MaxTags);
   /** What a row tag that cannot be added says, or `null` while it can. */
   readonly tagHint = computed(() =>
     this.tagsFull() ? $localize`:@@ledgerFilter.tags.rowLimit:Up to ${MaxTags}:max: tags` : null,
   );
-  readonly isOn = computed(() => !isLedgerFilterEmpty(this.filter()));
+  readonly isOn = computed(() => !isLedgerFilterEmpty(this.offered()));
 
   constructor() {
     effect(() => {
@@ -102,11 +122,17 @@ export class LedgerScreen {
         filter.to === null &&
         !hasPeriod(this.filter())
       ) {
-        this.route.set({ ...filter, period: null });
+        this.write({ ...filter, period: null });
         return;
       }
     }
-    this.route.set(filter);
+    this.write(filter);
+  }
+
+  private write(filter: LedgerFilter): void {
+    this.route.set(
+      this.whole ? filter : mergeScoped(this.filter(), filter, this.dimensions, this.folderKind),
+    );
   }
 
   /** Removes every filter; a default period applies again. */
@@ -122,7 +148,7 @@ export class LedgerScreen {
     const ref = this.sheets.open({
       filter: this.panel,
       quietPeriod: this.quietPeriod,
-      dimensions: AllDimensions,
+      dimensions: this.dimensions,
       trees: this.trees,
       tagKinds,
       change: (filter) => this.set(filter),

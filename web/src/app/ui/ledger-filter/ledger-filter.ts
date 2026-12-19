@@ -6,6 +6,7 @@ import { kindName } from '../../core/entries/entry-labels';
 import {
   EntryKinds,
   type IdDimension,
+  type LedgerDimension,
   type LedgerFilter,
   MaxIds,
   MaxSearch,
@@ -23,9 +24,6 @@ import { debounced } from './debounce';
 import { FilterSection } from './filter-section';
 import { PeriodChoice, type PeriodValue } from './period-choice';
 import { TagChoice } from './tag-choice';
-
-/** The sections the panel can offer, in the order it shows them. */
-export type LedgerDimension = IdDimension | 'search' | 'period' | 'kind' | 'tags' | 'amount';
 
 export const AllDimensions: readonly LedgerDimension[] = [
   'search',

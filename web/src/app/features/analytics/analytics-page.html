@@ -1,4 +1,5 @@
-<div #page class="page page-list">
+<div #page class="page page-list page-stack">
+  <ws-analytics-tabs />
   <div [class.has-filter-column]="column()">
     @if (column()) {
       <ws-ledger-filter
@@ -16,14 +17,21 @@
             <ws-filters-button [count]="screen.count()" (pressed)="screen.openSheet()" />
           }
           @if (totals()) {
-            <p class="totals-dates">
-              <b>{{ periodText() }}</b>
-              @if (comparedOn()) {
-                &ngsp;<span i18n="@@analytics.comparedWith"
-                  >compared with {{ comparedText() }}</span
-                >
+            <div>
+              <p class="totals-dates">
+                <b>{{ periodText() }}</b>
+                @if (comparedOn()) {
+                  &ngsp;<span i18n="@@analytics.comparedWith"
+                    >compared with {{ comparedText() }}</span
+                  >
+                }
+              </p>
+              @if (currency()) {
+                <p class="form-note" i18n="@@analytics.convertedNote">
+                  Sums are converted at the prices of each day
+                </p>
               }
-            </p>
+            </div>
           }
           <div class="totals-compare">
             <label>
@@ -65,6 +73,12 @@
                 (change)="setDate('to', $any($event.target).value)"
               />
             }
+            <ws-currency-select
+              [options]="currencies()"
+              [choice]="choice()"
+              [reporting]="reporting()"
+              (picked)="pickCurrency($event)"
+            />
           </div>
         </div>
         @if (outOfOrder()) {
@@ -82,6 +96,109 @@
             A period without a start or an end has no previous one. To compare, choose “Custom
             dates”.
           </p>
+        }
+      }
+      @if (showFilters() && !(status() === 'ready' && empty())) {
+        @switch (chartState()) {
+          @case ('currency') {
+            <section class="card chart-card">
+              <div class="chart-message">
+                <h3 i18n="@@analytics.chartNeedsCurrency">A chart needs one currency</h3>
+                @if (reporting()) {
+                  <p i18n="@@analytics.chartChooseCurrency">
+                    Choose a currency, and the sums of all assets will be added together.
+                  </p>
+                  <button type="button" wsButton="soft" (click)="pickCurrency({ kind: 'default' })">
+                    <ng-container i18n="@@analytics.showIn">Show in</ng-container>
+                    {{ reportingTicker() }}
+                  </button>
+                } @else {
+                  <p i18n="@@analytics.chartNoReporting">
+                    The wallet has no reporting currency yet. Choose a currency for this screen, or
+                    set the reporting currency in the settings.
+                  </p>
+                  <ws-currency-select
+                    [options]="currencies()"
+                    [choice]="choice()"
+                    [reporting]="reporting()"
+                    [withOwn]="false"
+                    [labelled]="false"
+                    (picked)="pickCurrency($event)"
+                  />
+                }
+              </div>
+            </section>
+          }
+          @default {
+            <ws-bar-chart
+              i18n-heading="@@analytics.chartTitle"
+              heading="Income and expenses"
+              [points]="flowPoints()"
+              [step]="flowStep()"
+              [asset]="flowAsset()"
+              [blank]="chartState() !== 'ready'"
+              [(table)]="showTable"
+            >
+              <ws-step-select
+                chartControls
+                [offered]="stepsOffered()"
+                [step]="stepChoice()"
+                (picked)="pickStep($event)"
+              />
+              <div chartBlank>
+                @switch (chartState()) {
+                  @case ('loading') {
+                    <div
+                      class="chart-plot"
+                      aria-busy="true"
+                      i18n-aria-label="@@state.loading"
+                      aria-label="Loading"
+                    >
+                      <div class="skeleton"></div>
+                    </div>
+                  }
+                  @case ('failed') {
+                    <div class="chart-message" role="alert">
+                      <h3 i18n="@@analytics.chartFailed">Could not load the chart</h3>
+                      @if (flowFailure(); as text) {
+                        <p>{{ text.message }}</p>
+                        @if (text.requestId) {
+                          <p><span i18n="@@state.requestId">Request:</span> {{ text.requestId }}</p>
+                        }
+                      }
+                      <button
+                        type="button"
+                        wsButton="ghost"
+                        (click)="retryChart()"
+                        i18n="@@state.retry"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  }
+                  @case ('empty') {
+                    <div class="chart-message">
+                      <h3 i18n="@@analytics.chartEmpty">No sums for this filter</h3>
+                      <p i18n="@@analytics.chartEmptyText">
+                        Change the period or reset the filters.
+                      </p>
+                      @if (screen.isOn()) {
+                        <button
+                          type="button"
+                          wsButton="ghost"
+                          (click)="screen.reset()"
+                          i18n="@@ledgerFilter.resetFilters"
+                        >
+                          Reset filters
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+              <ws-chart-unpriced chartFoot [label]="unpricedLabel" [items]="unpricedFlows()" />
+            </ws-bar-chart>
+          }
         }
       }
       @switch (status()) {
@@ -116,82 +233,96 @@
               }
             </ws-empty>
           } @else {
-            <section class="card totals-card" aria-labelledby="analytics-summary">
-              <h2 id="analytics-summary" i18n="@@analytics.summary">Summary</h2>
-              <table
-                class="totals-table totals-summary"
-                [class.is-compared]="comparedOn()"
-                role="table"
-              >
-                <thead role="rowgroup">
-                  <tr role="row">
-                    <th scope="col" role="columnheader" i18n="@@analytics.currency">Currency</th>
-                    <th scope="col" role="columnheader" class="num">
-                      <span i18n="@@analytics.income">Income</span>
-                    </th>
-                    <th scope="col" role="columnheader" class="num">
-                      <span i18n="@@analytics.expenses">Expenses</span>
-                    </th>
-                    <th scope="col" role="columnheader" class="num">
-                      <span i18n="@@analytics.result">Result</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  @for (row of summary(); track row.asset) {
+            @if (summary().length > 0) {
+              <section class="card totals-card" aria-labelledby="analytics-summary">
+                <h2 id="analytics-summary" i18n="@@analytics.summary">Summary</h2>
+                <table
+                  class="totals-table totals-summary"
+                  [class.is-compared]="comparedOn()"
+                  role="table"
+                >
+                  <thead role="rowgroup">
                     <tr role="row">
-                      <th scope="row" role="rowheader" class="mono">{{ row.ticker }}</th>
-                      <td class="num" role="cell">
-                        <span class="totals-label" i18n="@@analytics.income">Income</span>
-                        <div class="totals-figure">
-                          <ws-amount [value]="row.income.amount" [asset]="row.unit" />
-                          @if (row.income.was !== null) {
-                            <span class="totals-was"
-                              ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
-                                [value]="row.income.was"
-                                [asset]="row.unit"
-                            /></span>
-                          }
-                        </div>
-                      </td>
-                      <td class="num" role="cell">
-                        <span class="totals-label" i18n="@@analytics.expenses">Expenses</span>
-                        <div class="totals-figure">
-                          <ws-amount [value]="row.expenses.amount" [asset]="row.unit" />
-                          @if (row.expenses.was !== null) {
-                            <span class="totals-was"
-                              ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
-                                [value]="row.expenses.was"
-                                [asset]="row.unit"
-                            /></span>
-                          }
-                        </div>
-                      </td>
-                      <td class="num is-result" role="cell">
-                        <span class="totals-label" i18n="@@analytics.result">Result</span>
-                        <div class="totals-figure">
-                          <ws-amount
-                            plus
-                            [class.amt-pos]="row.result.positive"
-                            [class.amt-neg]="row.result.negative"
-                            [value]="row.result.amount"
-                            [asset]="row.unit"
-                          />
-                          @if (row.result.was !== null) {
-                            <span class="totals-was"
-                              ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
-                                plus
-                                [value]="row.result.was"
-                                [asset]="row.unit"
-                            /></span>
-                          }
-                        </div>
-                      </td>
+                      <th scope="col" role="columnheader" i18n="@@analytics.currency">Currency</th>
+                      <th scope="col" role="columnheader" class="num">
+                        <span i18n="@@analytics.income">Income</span>
+                      </th>
+                      <th scope="col" role="columnheader" class="num">
+                        <span i18n="@@analytics.expenses">Expenses</span>
+                      </th>
+                      <th scope="col" role="columnheader" class="num">
+                        <span i18n="@@analytics.result">Result</span>
+                      </th>
                     </tr>
-                  }
-                </tbody>
-              </table>
-            </section>
+                  </thead>
+                  <tbody role="rowgroup">
+                    @for (row of summary(); track row.asset) {
+                      <tr role="row">
+                        <th scope="row" role="rowheader" class="mono">{{ row.ticker }}</th>
+                        <td class="num" role="cell">
+                          <span class="totals-label" i18n="@@analytics.income">Income</span>
+                          <div class="totals-figure">
+                            <ws-amount
+                              [value]="row.income.amount"
+                              [asset]="row.unit"
+                              [exact]="currency() === null"
+                            />
+                            @if (row.income.was !== null) {
+                              <span class="totals-was"
+                                ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
+                                  [value]="row.income.was"
+                                  [asset]="row.unit"
+                                  [exact]="currency() === null"
+                              /></span>
+                            }
+                          </div>
+                        </td>
+                        <td class="num" role="cell">
+                          <span class="totals-label" i18n="@@analytics.expenses">Expenses</span>
+                          <div class="totals-figure">
+                            <ws-amount
+                              [value]="row.expenses.amount"
+                              [asset]="row.unit"
+                              [exact]="currency() === null"
+                            />
+                            @if (row.expenses.was !== null) {
+                              <span class="totals-was"
+                                ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
+                                  [value]="row.expenses.was"
+                                  [asset]="row.unit"
+                                  [exact]="currency() === null"
+                              /></span>
+                            }
+                          </div>
+                        </td>
+                        <td class="num is-result" role="cell">
+                          <span class="totals-label" i18n="@@analytics.result">Result</span>
+                          <div class="totals-figure">
+                            <ws-amount
+                              plus
+                              [class.amt-pos]="row.result.positive"
+                              [class.amt-neg]="row.result.negative"
+                              [value]="row.result.amount"
+                              [asset]="row.unit"
+                              [exact]="currency() === null"
+                            />
+                            @if (row.result.was !== null) {
+                              <span class="totals-was"
+                                ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
+                                  plus
+                                  [value]="row.result.was"
+                                  [asset]="row.unit"
+                                  [exact]="currency() === null"
+                              /></span>
+                            }
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </section>
+            }
 
             @for (side of visible(); track side.title; let n = $index) {
               <section class="card totals-card" [attr.aria-labelledby]="'analytics-side-' + n">
@@ -326,6 +457,7 @@
       [class.amt-muted]="was ? cell.wasZero : cell.zero"
       [value]="amount"
       [asset]="cell.unit"
+      [exact]="currency() === null"
     />
   }
 </ng-template>
@@ -333,10 +465,19 @@
 <ng-template #sums let-cells="cells">
   <div class="totals-lines">
     @for (cell of cells; track cell.asset) {
-      <span
-        ><ng-container [ngTemplateOutlet]="money" [ngTemplateOutletContext]="{ cell, was: false }"
-      /></span>
-      @if (comparedOn()) {
+      @if (cell.unpriced) {
+        <span class="totals-unpriced"
+          ><ws-pill i18n="@@analytics.unpricedMark">not counted</ws-pill>
+          <ng-container [ngTemplateOutlet]="money" [ngTemplateOutletContext]="{ cell, was: false }"
+        /></span>
+      } @else {
+        <span
+          ><ng-container
+            [ngTemplateOutlet]="money"
+            [ngTemplateOutletContext]="{ cell, was: false }"
+        /></span>
+      }
+      @if (comparedOn() && !cell.unpriced) {
         <span class="totals-note"
           ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
             [value]="cell.was"
@@ -353,9 +494,13 @@
 <ng-template #wasSums let-cells="cells">
   <div class="totals-lines">
     @for (cell of cells; track cell.asset) {
-      <span
-        ><ng-container [ngTemplateOutlet]="money" [ngTemplateOutletContext]="{ cell, was: true }"
-      /></span>
+      @if (cell.unpriced && cell.wasZero) {
+        <span>—</span>
+      } @else {
+        <span
+          ><ng-container [ngTemplateOutlet]="money" [ngTemplateOutletContext]="{ cell, was: true }"
+        /></span>
+      }
     }
   </div>
 </ng-template>

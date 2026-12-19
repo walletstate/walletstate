@@ -1,0 +1,191 @@
+<div #page class="page page-list page-stack">
+  <ws-analytics-tabs />
+  <div [class.has-filter-column]="column()">
+    @if (column()) {
+      <ws-ledger-filter
+        [filter]="screen.panel()"
+        [quietPeriod]="screen.quietPeriod()"
+        [dimensions]="screen.dimensions"
+        [trees]="screen.trees()"
+        [tagKinds]="screen.tagKinds"
+        (filterChange)="screen.set($event)"
+      />
+    }
+    <div class="list-area">
+      @switch (lookupStatus()) {
+        @case ('failed') {
+          @if (lookupFailure(); as failure) {
+            <ws-error-state
+              i18n-heading="@@analytics.netWorth.loadFailed"
+              heading="Could not load the accounts"
+              [failure]="failure"
+              (retry)="reload()"
+            />
+          }
+        }
+        @case ('ready') {
+          <div class="totals-bar">
+            @if (!column()) {
+              <ws-filters-button [count]="screen.count()" (pressed)="screen.openSheet()" />
+            }
+            <div>
+              @if (periodText()) {
+                <p class="totals-dates">
+                  <b>{{ periodText() }}</b>
+                </p>
+              }
+              @if (currency()) {
+                <p class="form-note" i18n="@@analytics.netWorth.convertedNote">
+                  Each point is converted at the prices of that day
+                </p>
+              }
+            </div>
+            <div class="totals-compare">
+              <ws-currency-select
+                [options]="currencies()"
+                [choice]="choice()"
+                [reporting]="reporting()"
+                [withOwn]="false"
+                (picked)="pickCurrency($event)"
+              />
+            </div>
+          </div>
+          <ws-active-filters
+            [filters]="chips()"
+            (remove)="screen.route.remove($event)"
+            (resetAll)="screen.reset()"
+          />
+          @switch (state()) {
+            @case ('currency') {
+              <section class="card chart-card">
+                <div class="chart-message">
+                  <h3 i18n="@@analytics.chartNeedsCurrency">A chart needs one currency</h3>
+                  <p i18n="@@analytics.chartNoReporting">
+                    The wallet has no reporting currency yet. Choose a currency for this screen, or
+                    set the reporting currency in the settings.
+                  </p>
+                  <ws-currency-select
+                    [options]="currencies()"
+                    [choice]="choice()"
+                    [reporting]="reporting()"
+                    [withOwn]="false"
+                    [labelled]="false"
+                    (picked)="pickCurrency($event)"
+                  />
+                </div>
+              </section>
+            }
+            @case ('gone') {
+              <section class="card chart-card">
+                <div class="chart-message">
+                  <h3 i18n="@@analytics.netWorth.gone">The chosen accounts are gone</h3>
+                  <p i18n="@@analytics.netWorth.goneText">
+                    The accounts or folders from this link have been deleted.
+                  </p>
+                  <button
+                    type="button"
+                    wsButton="ghost"
+                    (click)="showAllAccounts()"
+                    i18n="@@analytics.netWorth.showAll"
+                  >
+                    Show all accounts
+                  </button>
+                </div>
+              </section>
+            }
+            @default {
+              <ws-line-chart
+                i18n-heading="@@analytics.netWorth.title"
+                heading="Net worth"
+                [points]="points()"
+                [opening]="series()?.opening?.total ?? null"
+                [step]="step()"
+                [asset]="asset()"
+                [blank]="state() !== 'ready'"
+                [(table)]="showTable"
+                [(marked)]="marked"
+              >
+                <ws-step-select
+                  chartControls
+                  [offered]="stepsOffered()"
+                  [step]="stepChoice()"
+                  (picked)="pickStep($event)"
+                />
+                @if (summary(); as summary) {
+                  <div class="chart-value" chartValue>
+                    <ws-amount [value]="summary.total" [asset]="asset()" [exact]="false" />
+                    @if (summary.change; as change) {
+                      <p>
+                        <ws-amount plus [value]="change.amount" [asset]="asset()" [exact]="false" />
+                        · {{ change.percent }}
+                        <ng-container i18n="@@analytics.netWorth.since">since</ng-container>
+                        {{ change.since }}
+                      </p>
+                    }
+                  </div>
+                }
+                <div chartBlank>
+                  @switch (state()) {
+                    @case ('loading') {
+                      <div
+                        class="chart-plot"
+                        aria-busy="true"
+                        i18n-aria-label="@@state.loading"
+                        aria-label="Loading"
+                      >
+                        <div class="skeleton"></div>
+                      </div>
+                    }
+                    @case ('failed') {
+                      <div class="chart-message" role="alert">
+                        <h3 i18n="@@analytics.chartFailed">Could not load the chart</h3>
+                        @if (failure(); as text) {
+                          <p>{{ text.message }}</p>
+                          @if (text.requestId) {
+                            <p>
+                              <span i18n="@@state.requestId">Request:</span> {{ text.requestId }}
+                            </p>
+                          }
+                        }
+                        <button
+                          type="button"
+                          wsButton="ghost"
+                          (click)="retry()"
+                          i18n="@@state.retry"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    }
+                    @case ('notStarted') {
+                      <div class="chart-message">
+                        <h3 i18n="@@analytics.netWorth.notStarted">
+                          The period has not started yet
+                        </h3>
+                        <p i18n="@@analytics.netWorth.notStartedText">
+                          Choose a period that has begun.
+                        </p>
+                      </div>
+                    }
+                    @case ('empty') {
+                      <div class="chart-message">
+                        <h3 i18n="@@analytics.netWorth.empty">Nothing to show yet</h3>
+                        <p i18n="@@analytics.netWorth.emptyText">
+                          The chart appears after the first entry on your accounts.
+                        </p>
+                      </div>
+                    }
+                  }
+                </div>
+                <ws-chart-unpriced chartFoot [label]="unpricedLabel()" [items]="unpriced()" />
+              </ws-line-chart>
+            }
+          }
+        }
+        @default {
+          <ws-skeleton-rows [count]="3" />
+        }
+      }
+    </div>
+  </div>
+</div>

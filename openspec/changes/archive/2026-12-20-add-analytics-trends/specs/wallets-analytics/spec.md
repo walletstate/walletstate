@@ -1,0 +1,363 @@
+## MODIFIED Requirements
+
+### Requirement: Totals by category
+`GET /api/analytics/categories` (wallet route) SHALL take the ledger filter parameters
+(`wallets-ledger-filter`), the comparison parameters and an optional `in=<assetId>`, and return
+`{ period, compared, rows }`:
+- `rows` holds `{ category, asset, amount, comparedAmount }` per category (an account of type
+  `Income` or `Expense`) and asset: the sum of the **counted postings** of the period, and of the
+  compared period;
+- `period` is `{ from, to }`, the local dates the filter's period covers in the wallet's zone,
+  both inclusive; an end that is open is null;
+- `compared` is `{ from, to }` of the compared period, or null when nothing is compared;
+  `comparedAmount` is null exactly when `compared` is.
+
+Amounts SHALL be exact decimals in the ledger's sign: spending is positive on an expense category,
+earned income is negative on an income category, and a refund reduces its category. Amounts in
+different assets SHALL never be added. Without `in` nothing is converted; with it the sums follow
+**Sums in one currency**. A row SHALL be left out when its amount and its
+compared amount are both zero; a sum that is zero on one side only is `0`. Rows are ordered by
+category, then asset. Retired categories are included. Amounts on `Unsorted` and other system
+accounts are not categories and are not returned.
+
+Authorization: any member of the current wallet. Declared errors: `ValidationFailed` (Invalid, 400);
+`AssetNotFound` (NotFound, 404) for an `in` the wallet cannot see.
+
+#### Scenario: Spending and income of a month
+- **GIVEN** in November 2026 «Продукти» got +800 UAH and +200 UAH, «Подорожі» +50 EUR and «Зарплата» −40 000 UAH
+- **WHEN** a member reads `GET /api/analytics/categories?from=2026-11-01&to=2026-11-30`
+- **THEN** the rows are Продукти 1 000 UAH, Подорожі 50 EUR and Зарплата −40 000 UAH, `compared` is null and so is every `comparedAmount`
+
+#### Scenario: Fee of a transfer is spending
+- **GIVEN** a transfer between two accounts of 1 000 UAH with a fee of 10 UAH on «Комісії»
+- **WHEN** a member reads the totals of its period
+- **THEN** the only row is Комісії 10 UAH
+
+#### Scenario: Refund reduces its category
+- **GIVEN** «Одяг» has +2 000 UAH and a refund of −500 UAH in the period
+- **WHEN** a member reads the totals
+- **THEN** Одяг is 1 500 UAH
+
+#### Scenario: Deleted and changed entries
+- **GIVEN** an entry of 300 UAH on «Кафе» that was changed to 250 UAH, and another that was deleted
+- **WHEN** a member reads the totals
+- **THEN** Кафе is 250 UAH
+
+#### Scenario: Local date decides the period
+- **GIVEN** the wallet's zone is `Europe/Kyiv` and a spending at 2026-11-30T22:30Z
+- **WHEN** a member reads the totals of `from=2026-12-01&to=2026-12-31`
+- **THEN** the spending is counted, because it is 1 December in Kyiv
+
+#### Scenario: Asset of another wallet as the currency
+- **WHEN** a member of W reads the totals with `in=<a custom asset of wallet X>`
+- **THEN** the response is `404` with `AssetNotFound`
+
+#### Scenario: Other wallets
+- **WHEN** a member of W reads the totals with `category=<a category of wallet X>`
+- **THEN** the response is `200` with no rows, and no amount of X is ever included
+
+### Requirement: Analytics screen
+«Аналітика» SHALL have the tabs «Доходи й витрати» (`/analytics`) and «Чиста вартість»
+(`/analytics/net-worth`, **Net worth tab**). «Доходи й витрати» SHALL show the totals by category of the
+current wallet in the chosen currency (**Analytics filter and address**), per the approved mockups
+(`design/analytics/`, `design/analytics-trends/`):
+- the chart of income and expenses over the period (**Income and expenses chart**);
+- a summary per asset: «Доходи», «Витрати» and «Результат» (income minus expenses), each with the
+  compared sum; in a chosen currency only that one, as what has no price is in the tables and under the chart;
+- «Витрати» and «Доходи» as trees of folders and categories in the wallet's order, each row with the
+  sum of the period, the compared sum and the difference; a folder shows the sums of everything in
+  it and can be collapsed; folders and categories without sums are not shown; a retired category is
+  marked «архів»;
+- one line per asset within a row, the chosen currency first, then in the wallet's asset order. In a
+  chosen currency a line in another asset is a sum without a price and is marked «не враховано».
+
+Income and expenses SHALL both read as positive amounts, a sum of the opposite sign as negative. The
+difference is the change in whole percent of the compared sum; when the compared sum is zero or
+negative there is no percentage and «—» is shown. The meaning of a difference SHALL NOT be carried
+by colour alone. The dates of both periods SHALL be shown above the sums.
+
+Loading, failure with a retry, and emptiness are shown by the shared patterns; with no sums for the
+filter the screen offers to reset it. The screen works on wide, tablet and phone layouts, in light
+and dark themes, and by keyboard.
+
+#### Scenario: Month by category
+- **GIVEN** «Продукти» in the folder «Їжа» has 1 000 UAH this month and 800 UAH in the same days of the last one, and «Кафе» in it has 500 UAH and nothing
+- **WHEN** a member opens «Аналітика»
+- **THEN** «Їжа» shows 1 500 ₴, 800 ₴ and +88 %, «Продукти» 1 000 ₴, 800 ₴ and +25 %, and «Кафе» 500 ₴, 0 ₴ and «—»
+
+#### Scenario: Sums in the reporting currency
+- **GIVEN** the reporting currency is UAH and «Подорожі» has 3 000 UAH and, on days when 1 EUR is 50 UAH, 120 EUR
+- **WHEN** a member opens «Аналітика»
+- **THEN** «Подорожі» shows 9 000 ₴
+
+#### Scenario: Sum without a price
+- **GIVEN** «Подарунки» also has 2 units of a custom asset that has no price
+- **WHEN** a member opens «Аналітика» in UAH
+- **THEN** «Подарунки» shows them on a line of their own marked «не враховано», and no total in ₴ includes them
+
+#### Scenario: Two assets stay apart
+- **GIVEN** «Подорожі» has 3 000 UAH and 120 EUR in the period
+- **WHEN** a member chooses «Кожна окремо»
+- **THEN** its row shows 3 000 ₴ and 120 € on separate lines, and the summary has separate figures for UAH and EUR
+
+### Requirement: Analytics filter and address
+The screen SHALL use the ledger filter panel with all its dimensions, the chips and the address rules
+of `wallets-ledger-filter`. With no period in the address it SHALL show «Цей місяць». The comparison
+is chosen on the screen: «Попередній період» (the default), «Свої дати» or «Без порівняння», kept in
+the address as nothing, `compareFrom` and `compareTo`, or `compare=none`. Without a comparison the
+compared sums and differences are not shown; when there is no previous period the screen says so.
+An invalid comparison in the address is dropped from it.
+
+The currency is chosen on the screen among the wallet's currencies and «Кожна окремо». The default is
+the reporting currency, kept in the address as nothing; another one is `in=<assetId>` and «Кожна
+окремо» is `in=own`. Without a reporting currency the default is «Кожна окремо». An `in` that is not
+among the wallet's currencies is dropped from the address. The step of the chart is `step`, nothing
+meaning the one the server picks.
+
+Switching the tab SHALL keep the period, the currency, and the accounts with their folders, also when
+returning; a filter the tab «Чиста вартість» does not have is not applied there and is kept for the return.
+«Кожна окремо» is not offered there: `in=own` reads as the reporting currency and is kept for the return.
+
+#### Scenario: Shared link
+- **WHEN** a member picks «Минулий місяць», the account «Mono Black» and «Без порівняння», and reloads the page
+- **THEN** the same totals are shown, without a comparison
+
+#### Scenario: Currency in a link
+- **WHEN** a member chooses USD and reloads the page
+- **THEN** the sums are still in dollars
+
+#### Scenario: Wallet without a reporting currency
+- **WHEN** a member of a wallet without a reporting currency opens `/analytics`
+- **THEN** each asset is shown on its own, and in place of the chart they are told to choose a currency
+
+#### Scenario: Default period
+- **WHEN** a member opens `/analytics`
+- **THEN** the sums of the current month are shown next to the same days of the last one, with the dates of both
+
+### Requirement: From a sum to its entries
+A category's sum in an asset SHALL link to «Операції» with the screen's filter, the period of that
+sum, and the category and asset of that sum in place of the filter's categories (with the folders of
+categories) and assets (with the folders of assets). A sum converted into a chosen currency SHALL keep
+the filter's assets instead, because it is made of any of them. The compared sum links with the compared dates.
+On the phone layout, where the compared sum is a note under the sum, only the sum of the period is a
+link. A sum of zero is not a link.
+
+#### Scenario: Entries behind a sum
+- **GIVEN** the screen is filtered by the account «Mono Black» with the default period and «Кожна окремо»
+- **WHEN** a member opens the 1 000 ₴ of «Продукти»
+- **THEN** «Операції» opens with this month, Mono Black, Продукти and UAH in the filter and lists the entries of that sum
+
+#### Scenario: Entries behind a converted sum
+- **GIVEN** «Подорожі» shows 9 000 ₴ made of hryvnias and euros
+- **WHEN** a member opens it
+- **THEN** «Операції» lists the entries of «Подорожі» of the period in both currencies
+
+#### Scenario: Entries behind a compared sum
+- **WHEN** a member opens the compared 800 ₴ of «Продукти»
+- **THEN** «Операції» opens with the dates of the compared period
+
+## ADDED Requirements
+
+### Requirement: Sums in one currency
+When a query names a currency `in`, the counted postings SHALL first be summed per local day (in the
+wallet's zone), category and asset, and each such sum converted by **Conversion** (`wallets-prices`) at
+the end of that day; for today and later days, at the time of the request, so no price from the
+future is used. Converted sums are added at full precision; rounding is display only.
+
+A day's sum that has no price SHALL stay in its own asset. The totals by category return it as a row of
+that asset beside the row in `in`, so a row in another asset than `in` is what is not counted;
+it is never an error and never zero. The compared period is converted by its own days.
+
+#### Scenario: Each day at its own price
+- **GIVEN** «Подорожі» got 100 USD on 5 November, when 1 USD was 41 UAH, and 100 USD on 20 November, when it was 42 UAH
+- **WHEN** a member reads the totals of November with `in=<UAH>`
+- **THEN** the only row is Подорожі 8 300 UAH
+
+#### Scenario: Price set during the day
+- **GIVEN** a spending of 100 USD at 09:00 and a manual price of 43 UAH set at 18:00 of the same day
+- **WHEN** a member reads the totals of that day with `in=<UAH>` the day after
+- **THEN** the row is 4 300 UAH
+
+#### Scenario: Priced only later
+- **GIVEN** spendings of 1 unit of a custom asset on 5 and on 15 November and its first price, 200 UAH, on 10 November
+- **WHEN** a member reads the totals of November with `in=<UAH>`
+- **THEN** the category has a row of 200 UAH and a row of 1 unit of the asset
+
+#### Scenario: The compared period at its own prices
+- **GIVEN** 100 USD were spent on 5 October at 40 UAH and 100 USD on 5 November at 42 UAH
+- **WHEN** a member reads November compared with October with `in=<UAH>`
+- **THEN** the row has `amount` 4 200 and `comparedAmount` 4 000
+
+### Requirement: Steps of a series
+A series SHALL be split into the calendar steps `day`, `week` (from Monday), `month`, `quarter` or
+`year` of the wallet's zone, one point per step without gaps, oldest first. A step is cut to the period, so
+a point's `from` and `to` are the days it covers. `complete` SHALL be false when the step was cut by the
+period or its last day is today or later.
+
+Without `step` the system SHALL pick `day` for a period of at most 31 days, `week` for at most 182,
+`month` for at most 1 096, `quarter` for at most 3 653 and `year` for a longer one, and return the step it used.
+A series of more than 400 points SHALL be refused as `SeriesTooLong` (Invalid, 400) with the number of points and the limit.
+
+#### Scenario: Unfinished month
+- **GIVEN** it is 13 December 2026
+- **WHEN** a member reads a series of `period=this-year` with `step=month`
+- **THEN** there are 12 points, the last is 1–13 December with `complete` false, and November has `complete` true
+
+#### Scenario: Step picked by the system
+- **WHEN** a member reads `period=last-30-days`, and then `from=2025-01-01&to=2026-12-31`, without `step`
+- **THEN** the steps are `day`, then `month`
+
+#### Scenario: Too many points
+- **WHEN** a member reads `from=2020-01-01&to=2026-12-31&step=day`
+- **THEN** the response is `400` with `SeriesTooLong`, naming 2 557 points and the limit 400
+
+### Requirement: Income and expenses over time
+`GET /api/analytics/income-expenses` (wallet route) SHALL take the ledger filter parameters, `step` and
+`in` (the wallet's reporting currency by default), and return `{ asset, step, period, points }`. A
+point is `{ from, to, complete, income, expenses, unconverted }`:
+- `income` and `expenses` are the sums of the counted postings of its days on `Income` and on `Expense`
+  accounts, converted as **Sums in one currency** says; both are positive as a rule, and refunds make them smaller;
+- `unconverted` lists `{ asset, income, expenses }` of what has no price.
+
+An open start of the period SHALL become the first day with a counted posting, and an open end the later of
+today and the last such day; with an open start and no counted postings there are no points. `period` is the
+dates used, or null without points.
+
+Over any period the sums of the points SHALL equal those of `GET /api/analytics/categories` with the same filter and `in`.
+
+Authorization: any member of the current wallet. Declared errors: `ValidationFailed` (Invalid, 400),
+`SeriesTooLong` (Invalid, 400), `AssetNotFound` (NotFound, 404), `ValuationAssetRequired` (Conflict, 409)
+without `in` and a reporting currency.
+
+#### Scenario: Months of a year
+- **GIVEN** October has income 40 000 UAH and expenses 30 000 UAH, and November has no income and expenses 100 USD at 42 UAH
+- **WHEN** a member reads `from=2026-10-01&to=2026-11-30&step=month&in=<UAH>`
+- **THEN** the points are 40 000 and 30 000, then 0 and 4 200
+
+#### Scenario: Equal to the totals
+- **GIVEN** entries in several assets and categories, refunds and sums without a price among them
+- **WHEN** a member reads the series and the totals by category with the same filter and `in`
+- **THEN** the income, the expenses and the unconverted sums of all points add up to those of the totals
+
+#### Scenario: All time
+- **GIVEN** the first spending was on 10 March 2024 and it is 13 December 2026
+- **WHEN** a member reads the series without a period
+- **THEN** `period` is 2024-03-10 – 2026-12-13 and the step is `month`
+
+#### Scenario: Other wallets
+- **WHEN** a member of W reads the series with `category=<a category of wallet X>`
+- **THEN** no amount of X is included
+
+### Requirement: Net worth over time
+`GET /api/analytics/net-worth` (wallet route) SHALL take `period` or `from` and `to` with the rules of the
+ledger filter, `account` and `folder` (repeated, at most 50 each), `step` and `in` (the reporting currency by
+default), and return `{ asset, step, period, opening, points }`. A point is
+`{ from, to, complete, total, unconverted }`: the balances of the covered accounts at the end of its last
+day, for today at the time of the request, converted at that instant; `unconverted` lists `{ asset, amount }`.
+`opening` is the same at the end of the day before the period, or null when the period has an open start or there are no points.
+`period` is the dates used, or null without points.
+
+The covered accounts are the `Asset` and `Liability` accounts, retired ones included, among the chosen ones and those in the chosen
+folders with their sub-folders, as they are now; with nothing chosen, all of them. An id that is not such an
+account or folder of the wallet adds nothing, and when none is, nothing is covered: it SHALL
+never widen to the whole wallet.
+
+The series SHALL end today at the latest; an open start becomes the first day with a posting on a covered account. A period
+that starts after today gives no points, and so do covered accounts without any posting up to now.
+
+Authorization: any member of the current wallet. Declared errors: `ValidationFailed` (Invalid, 400),
+`SeriesTooLong` (Invalid, 400), `AssetNotFound` (NotFound, 404), `ValuationAssetRequired` (Conflict, 409).
+
+#### Scenario: Value changes with the rate
+- **GIVEN** an account with 1 000 USD since 1 September and 1 USD worth 41 UAH at the end of September and 42 UAH at the end of October
+- **WHEN** a member reads `from=2026-09-01&to=2026-10-31&step=month&in=<UAH>`
+- **THEN** `opening` is 0 and the points are 41 000 and 42 000
+
+#### Scenario: The last point is the valuation
+- **WHEN** a member reads the net worth of `period=this-month` and `GET /api/valuation` at the same time
+- **THEN** the last point's `total` and `unconverted` equal those of the valuation
+
+#### Scenario: Transfer between own accounts
+- **GIVEN** 5 000 UAH are moved from Mono Black to «Готівка»
+- **WHEN** a member reads the net worth of both, and then of Mono Black alone
+- **THEN** the first does not change and the second falls by 5 000 UAH
+
+#### Scenario: Not priced yet
+- **GIVEN** «Квартира» was added in March and first priced in June
+- **WHEN** a member reads the year by months
+- **THEN** March to May list 1 «Квартира» in `unconverted` and June counts it
+
+#### Scenario: Account of another wallet
+- **WHEN** a member of W reads the net worth with `account=<an account of wallet X>`
+- **THEN** there are no points and nothing of X is included
+
+#### Scenario: Wallet without entries
+- **WHEN** a member reads the net worth of `period=this-year` in a wallet without entries
+- **THEN** there are no points, and `period` and `opening` are null
+
+### Requirement: Charts
+Charts SHALL be components of the design system, usable by any screen, in two forms: pairs of bars (income and
+expenses) and a line with its area (a value over time). Each SHALL:
+- draw its values on an axis with round amounts that all read differently, zero included for bars, and dates of the step under it;
+- mark a point with `complete` false apart from the others, not by colour alone;
+- show the dates and exact amounts of a point on hover, tap, and the arrow keys, `Home` and `End` when focused,
+  and read them out to screen readers;
+- have a legend when it has more than one series, and tell the series apart not by colour alone;
+- have a text name and a table of the same figures, opened by «Показати таблицею»;
+- fit a phone without sideways scrolling, and work in the light and the dark theme.
+
+Amounts in the readout and the table SHALL be formatted from the exact decimals, never from the drawn position.
+
+#### Scenario: Reading a chart by keyboard
+- **GIVEN** the chart of a year by months in focus
+- **WHEN** a member presses the right arrow
+- **THEN** the next month is marked, and its dates, income, expenses and result are shown and read out
+
+#### Scenario: The same figures as a table
+- **WHEN** a member chooses «Показати таблицею»
+- **THEN** every point is a row with its dates and amounts, and the unfinished one is marked «неповний»
+
+### Requirement: Income and expenses chart
+«Доходи й витрати» SHALL show the income and expenses of the screen's filter and currency as pairs of bars, with
+a choice of the step «Автоматично», «Дні», «Тижні», «Місяці», «Квартали» or «Роки»; a step that would give more than
+400 points is not offered. What has no price SHALL be listed under the chart as «не враховано». With
+«Кожна окремо» the screen SHALL say that the chart needs one currency and offer to choose it.
+
+The chart SHALL load and fail on its own, with a retry, without hiding the totals.
+
+#### Scenario: A year by months
+- **GIVEN** the reporting currency is UAH
+- **WHEN** a member picks «Цей рік»
+- **THEN** the chart has a pair of bars per month up to now, the current month marked as unfinished, and the sums of the bars equal the summary
+
+#### Scenario: Chart without a currency
+- **WHEN** a member chooses «Кожна окремо»
+- **THEN** the tables list each asset, and in place of the chart they are told to choose a currency
+
+#### Scenario: The chart fails
+- **WHEN** reading the series fails and the totals are read
+- **THEN** the tables are shown, and in place of the chart the failure with «Спробувати ще раз»
+
+### Requirement: Net worth tab
+«Чиста вартість» SHALL show the net worth over time as a line, with a choice of the period, the accounts and folders,
+the currency and the step, kept in the address. With no period it SHALL show «Цей рік». Above the chart are
+the last value and its change since the opening one, as an amount and in whole percent of the opening one («—» when that is zero
+or negative). What has no price SHALL be listed under the chart as «не враховано» for the marked point, the last one at first.
+
+Without a chosen and a reporting currency the tab SHALL offer to choose one. With accounts or folders chosen of which none exists
+any more it SHALL say so instead of showing zeros; with no points it SHALL say that there is nothing to show yet, and for
+a period that has not started, that it has not.
+
+#### Scenario: Change over the year
+- **GIVEN** the net worth was 200 000 UAH at the end of 2025 and is 250 000 UAH now
+- **WHEN** a member opens «Чиста вартість»
+- **THEN** it shows 250 000 ₴, +50 000 ₴ and +25 % since 31.12.2025, and the line of this year
+
+#### Scenario: Only some accounts
+- **WHEN** a member chooses the folder «Банки» and reloads the page
+- **THEN** the line is of the accounts in «Банки»
+
+#### Scenario: Filter kept between the tabs
+- **GIVEN** «Доходи й витрати» filtered by «Минулий рік», the account «Mono Black» and the category «Кафе»
+- **WHEN** a member opens «Чиста вартість» and returns
+- **THEN** the net worth is of Mono Black for the last year, and after returning the category «Кафе» is still in the filter

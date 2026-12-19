@@ -4,6 +4,7 @@ import io.getquill.*
 import online.walletstate.common.db.PgOps.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.paging.{Direction, PageRequest}
+import online.walletstate.common.values.Zone
 import online.walletstate.wallets.api.*
 import zio.*
 
@@ -166,6 +167,28 @@ trait PricesQueries {
                   ORDER BY p."at" DESC
                   LIMIT 1
                 ) l""".as[Query[StoredQuote]]
+        )
+      )
+    }
+
+  /** For each directed pair and owner, the latest stored price of every local day (in `zone`) among those after `from` and at or before `until`. */
+  protected def storedInSpan(from: Instant, until: Instant, zone: Zone, pairs: List[(AssetId, AssetId)]): IO[SQLException, List[StoredQuote]] =
+    if (pairs.isEmpty) ZIO.succeed(Nil)
+    else {
+      val bases  = pairs.map(_._1.toLong)
+      val quotes = pairs.map(_._2.toLong)
+      run(
+        quote(
+          sql"""SELECT DISTINCT ON (t.base_id, t.quote_id, t.market, t.day) t.base_id, t.quote_id, t."at" AS at, t.market, t."value" AS value
+                FROM (
+                  SELECT p.base_id, p.quote_id, p."at", p.wallet_id IS NULL AS market, p."value",
+                         (p."at" AT TIME ZONE ${lift(zone.value)}::text)::date AS day
+                  FROM prices p
+                  JOIN unnest(${lift(bases)}::bigint[], ${lift(quotes)}::bigint[]) AS k(base_id, quote_id)
+                    ON k.base_id = p.base_id AND k.quote_id = p.quote_id
+                  WHERE p."at" > ${lift(from)}::timestamptz AND p."at" <= ${lift(until)}::timestamptz
+                ) t
+                ORDER BY t.base_id, t.quote_id, t.market, t.day, t."at" DESC""".as[Query[StoredQuote]]
         )
       )
     }

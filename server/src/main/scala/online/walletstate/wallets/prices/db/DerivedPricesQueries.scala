@@ -3,6 +3,7 @@ package online.walletstate.wallets.prices.db
 import io.getquill.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.paging.{Direction, PageRequest}
+import online.walletstate.common.values.Zone
 
 import online.walletstate.wallets.api.*
 import zio.*
@@ -103,6 +104,42 @@ trait DerivedPricesQueries {
                 JOIN unnest(${lift(bases)}::bigint[], ${lift(quotes)}::bigint[])
                      AS k(base_id, quote_id) ON k.base_id = b.asset_id AND k.quote_id = q.asset_id
                 ORDER BY b.asset_id, q.asset_id, b.datetime DESC, b.entry_id DESC""".as[Query[DerivedRow]]
+        )
+      )
+    }
+
+  /** For each directed pair, the latest derived price of every local day (in `zone`) among those after `from` and at or before `until`. */
+  protected def derivedInSpan(
+      conversion: AccountId,
+      from: Instant,
+      until: Instant,
+      zone: Zone,
+      pairs: List[(AssetId, AssetId)]
+  ): IO[SQLException, List[DerivedRow]] =
+    if (pairs.isEmpty) ZIO.succeed(Nil)
+    else {
+      val bases  = pairs.map(_._1.toLong)
+      val quotes = pairs.map(_._2.toLong)
+      run(
+        quote(
+          sql"""WITH grouped AS (
+                  SELECT p.entry_id, p.datetime, p.asset_id, sum(p.amount) AS amount
+                  FROM postings p
+                  WHERE p.account_id = ${lift(conversion)}::bigint
+                    AND p.datetime > ${lift(from)}::timestamptz AND p.datetime <= ${lift(until)}::timestamptz
+                  GROUP BY p.entry_id, p.datetime, p.asset_id HAVING sum(p.amount) <> 0
+                ), legs AS (
+                  SELECT g.*, count(*) OVER (PARTITION BY g.entry_id) AS leg_count FROM grouped g
+                ), found AS (
+                  SELECT b.entry_id, b.datetime AS at, b.asset_id AS base_id, q.asset_id AS quote_id, b.amount AS base_amount, q.amount AS quote_amount,
+                         (b.datetime AT TIME ZONE ${lift(zone.value)}::text)::date AS day
+                  FROM legs b JOIN legs q ON q.entry_id = b.entry_id AND b.amount > 0 AND q.amount < 0 AND b.leg_count = 2
+                  JOIN unnest(${lift(bases)}::bigint[], ${lift(quotes)}::bigint[])
+                       AS k(base_id, quote_id) ON k.base_id = b.asset_id AND k.quote_id = q.asset_id
+                )
+                SELECT DISTINCT ON (base_id, quote_id, day) entry_id, at, base_id, quote_id, base_amount, quote_amount
+                FROM found
+                ORDER BY base_id, quote_id, day, at DESC, entry_id DESC""".as[Query[DerivedRow]]
         )
       )
     }

@@ -60,7 +60,7 @@ final case class ValuationServiceLive(
       AccountValuation(account, Total.unchecked(sum(items.flatMap(_.value))), unconverted(items))
     }
     val everything = lines.map(_._2)
-    Valuation(target, at, Total.unchecked(sum(everything.flatMap(_.value))), unconverted(everything), perAccount)
+    Valuation(target, at, Total.unchecked(sum(everything.flatMap(_.value))), unconverted(everything).filterNot(_.amount.isZero), perAccount)
   }
 }
 

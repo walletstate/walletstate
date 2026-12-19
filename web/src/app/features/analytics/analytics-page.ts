@@ -12,11 +12,17 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
-import type { AccountId, AssetId, FolderKind } from '../../api/generated';
+import {
+  AnalyticsApi,
+  type AccountId,
+  type AssetId,
+  type FolderKind,
+  type SeriesStep,
+} from '../../api/generated';
 import { SessionStore } from '../../core/auth/session';
 import { EntriesStore } from '../../core/entries/entries-store';
 import { EntryLookups } from '../../core/entries/entry-lookups';
-import { signOf } from '../../core/entries/decimal';
+import { signOf, sumAmounts } from '../../core/entries/decimal';
 import { type AmountAsset, formatAmount } from '../../core/format/amount';
 import { itemIds } from '../../core/ledger-filter/check-nodes';
 import {
@@ -27,8 +33,10 @@ import {
 import { LedgerFilterRoute } from '../../core/ledger-filter/ledger-filter-route';
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
 import { watchWidth } from '../../core/page/breakpoints';
+import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { Amount } from '../../ui/amount/amount';
+import { BarChart, type BarPoint } from '../../ui/chart/bar-chart';
 import { Button } from '../../ui/button/button';
 import { EntityIcon } from '../../ui/entity-icon/entity-icon';
 import { Input, Select } from '../../ui/field/field';
@@ -43,6 +51,19 @@ import { ActiveFilters } from '../../ui/tag-filter/active-filters';
 import { AnalyticsStore, type TotalsQuery } from './analytics-store';
 import { type Compare, compareQuery } from '../../core/analytics/compare';
 import { CompareRoute } from './compare-route';
+import { AnalyticsTabs } from './analytics-tabs';
+import {
+  ChartUnpriced,
+  CurrencySelect,
+  currencyOptions,
+  StepSelect,
+  type UnpricedItem,
+} from './chart-controls';
+import { SeriesLoader } from './series-loader';
+import { ViewRoute } from './view-route';
+import { stepsFor } from '../../core/analytics/series-points';
+import { type CurrencyChoice, currencyOf } from '../../core/analytics/view-address';
+import { errorText } from '../../core/errors/error-text';
 import { spanText, oneYear } from '../../core/analytics/span-text';
 import { sumQuery } from '../../core/analytics/sum-links';
 import {
@@ -55,6 +76,13 @@ import {
 
 type CompareMode = 'previous' | 'dates' | 'none';
 
+type FlowQuery = Parameters<AnalyticsApi['getIncomeExpenses']>[0];
+
+const sideNote = (side: 'income' | 'expenses'): string =>
+  side === 'income'
+    ? $localize`:@@analytics.unpriced.income:(income)`
+    : $localize`:@@analytics.unpriced.expenses:(expenses)`;
+
 /** A sum of a row as the page shows it: the figures and where each leads. */
 export interface ShownCell extends Cell {
   readonly unit: AmountAsset;
@@ -66,6 +94,8 @@ export interface ShownCell extends Cell {
   readonly linkName: string;
   readonly wasLink: LedgerQuery | null;
   readonly wasLinkName: string;
+  /** A sum in an asset other than the chosen currency: it has no price and is not in the sums of that currency. */
+  readonly unpriced: boolean;
 }
 
 export interface ShownRow extends Omit<TreeRow, 'cells'> {
@@ -101,7 +131,11 @@ interface ShownSummary {
   imports: [
     ActiveFilters,
     Amount,
+    AnalyticsTabs,
+    BarChart,
     Button,
+    ChartUnpriced,
+    CurrencySelect,
     Empty,
     EntityIcon,
     ErrorState,
@@ -114,11 +148,13 @@ interface ShownSummary {
     RouterLink,
     Select,
     SkeletonRows,
+    StepSelect,
   ],
   providers: [
     LedgerFilterRoute,
     LedgerScreen,
     CompareRoute,
+    ViewRoute,
     { provide: LedgerDefaultPeriod, useValue: 'this-month' },
   ],
   templateUrl: './analytics-page.html',
@@ -131,6 +167,9 @@ export class AnalyticsPage {
   private readonly entries = inject(EntriesStore);
   private readonly session = inject(SessionStore);
   private readonly compareRoute = inject(CompareRoute);
+  private readonly viewRoute = inject(ViewRoute);
+  private readonly wallets = inject(Wallets);
+  private readonly api = inject(AnalyticsApi);
   protected readonly screen = inject(LedgerScreen);
   /** The filter the page works with: the address with «Цей місяць» where it holds no period. */
   protected readonly filter = this.screen.shown;
@@ -140,6 +179,19 @@ export class AnalyticsPage {
   protected readonly withColumn = watchWidth(() => this.page(), 1176);
 
   protected readonly compare = this.compareRoute.compare;
+
+  protected readonly choice = this.viewRoute.currency;
+  protected readonly stepChoice = this.viewRoute.step;
+  protected readonly reporting = this.wallets.displayAsset;
+  /** The asset the sums are converted into; null shows each asset on its own. */
+  protected readonly currency = computed(() => currencyOf(this.choice(), this.reporting()));
+  protected readonly currencies = computed(() =>
+    currencyOptions(this.walletAssets.active(), this.reporting()),
+  );
+  protected readonly reportingTicker = computed(() => {
+    const id = this.reporting();
+    return id ? this.lookups.assetOf(id).ticker : '';
+  });
   /** «Свої дати» is chosen and the two dates are not both typed yet: no comparison is asked for meanwhile. */
   private readonly datesPicked = linkedSignal<unknown, boolean>({
     source: () => [this.screen.filter(), this.compareRoute.compare()],
@@ -238,14 +290,17 @@ export class AnalyticsPage {
       positive: signOf(f.amount) > 0,
       negative: signOf(f.amount) < 0,
     });
-    return (this.view()?.summary ?? []).map((row) => ({
-      asset: row.asset,
-      ticker: unit(row.asset).ticker,
-      unit: unit(row.asset),
-      income: figure(row.income),
-      expenses: figure(row.expenses),
-      result: figure(row.result),
-    }));
+    const currency = this.currency();
+    return (this.view()?.summary ?? [])
+      .filter((row) => currency === null || row.asset === currency)
+      .map((row) => ({
+        asset: row.asset,
+        ticker: unit(row.asset).ticker,
+        unit: unit(row.asset),
+        income: figure(row.income),
+        expenses: figure(row.expenses),
+        result: figure(row.result),
+      }));
   });
 
   protected readonly sides = computed<readonly ShownSide[]>(() => {
@@ -258,11 +313,14 @@ export class AnalyticsPage {
     const comparedSpan = totals.compared ?? null;
     const comparedText = this.comparedText();
     const filter = this.filter();
+    const currency = this.currency();
     const shownCell = (cell: Cell, category: string | null, name: string): ShownCell => {
       const unit = this.lookups.assetOf(cell.asset);
       const text = (amount: string) => formatAmount(amount, unit).shown;
       const zero = signOf(cell.amount) === 0;
       const wasZero = cell.was === null || signOf(cell.was) === 0;
+      const converted = currency !== null && cell.asset === currency;
+      const unpriced = currency !== null && cell.asset !== currency;
       const linkName = (amount: string, span: string) =>
         $localize`:@@analytics.sumLink:Entries of ${name}:category:: ${text(amount)}:amount:, ${span}:period:`;
       return {
@@ -273,14 +331,22 @@ export class AnalyticsPage {
         change: percentText(cell.percent),
         link:
           category && !zero
-            ? sumQuery(filter, folderKind, category as AccountId, cell.asset)
+            ? sumQuery(filter, folderKind, category as AccountId, cell.asset, null, converted)
             : null,
         linkName: linkName(cell.amount, period),
         wasLink:
           category && !wasZero && comparedSpan
-            ? sumQuery(filter, folderKind, category as AccountId, cell.asset, comparedSpan)
+            ? sumQuery(
+                filter,
+                folderKind,
+                category as AccountId,
+                cell.asset,
+                comparedSpan,
+                converted,
+              )
             : null,
         wasLinkName: cell.was === null ? '' : linkName(cell.was, comparedText),
+        unpriced,
       };
     };
     const side = (
@@ -326,10 +392,76 @@ export class AnalyticsPage {
   /** The unknown set the lookups were last reloaded for: a reload happens once for each, never in a loop. */
   private reloadedFor = '';
 
-  private readonly query = computed<TotalsQuery>(() => ({
-    ...ledgerFilterQuery(this.filter()),
-    ...compareQuery(this.datesPicked() ? { kind: 'none' } : this.compare()),
-  }));
+  private readonly query = computed<TotalsQuery>(() => {
+    const currency = this.currency();
+    return {
+      ...ledgerFilterQuery(this.filter()),
+      ...compareQuery(this.datesPicked() ? { kind: 'none' } : this.compare()),
+      ...(currency ? { in: currency } : {}),
+    };
+  });
+
+  private readonly flows = new SeriesLoader((query: FlowQuery) =>
+    this.api.getIncomeExpenses(query),
+  );
+  protected readonly flowStatus = this.flows.status;
+  protected readonly series = this.flows.data;
+  private readonly flowQuery = computed<FlowQuery | null>(() => {
+    const currency = this.currency();
+    if (!currency) return null;
+    const step = this.stepChoice();
+    return { ...ledgerFilterQuery(this.filter()), ...(step ? { step } : {}), in: currency };
+  });
+  protected readonly flowFailure = computed(() => {
+    const failure = this.flows.failure();
+    return failure ? errorText(failure) : null;
+  });
+
+  protected readonly flowPoints = computed<readonly BarPoint[]>(() => this.series()?.points ?? []);
+  protected readonly flowStep = computed<SeriesStep>(() => this.series()?.step ?? 'month');
+  protected readonly flowAsset = computed(() =>
+    this.lookups.assetOf(this.series()?.asset ?? ('' as AssetId)),
+  );
+  /** The steps that do not give too many points for the period the series or the totals say. */
+  protected readonly stepsOffered = computed(() =>
+    stepsFor(this.series()?.period ?? this.totals()?.period ?? null),
+  );
+  /** What the points have no price for, per asset; income and expenses are told apart where both are there. */
+  protected readonly unpricedFlows = computed<readonly UnpricedItem[]>(() => {
+    const points = this.series()?.points ?? [];
+    const assets = [...new Set(points.flatMap((p) => p.unconverted.map((u) => u.asset)))];
+    const sum = (asset: AssetId, side: 'income' | 'expenses') =>
+      sumAmounts(
+        points.flatMap((p) => p.unconverted.filter((u) => u.asset === asset).map((u) => u[side])),
+      );
+    return assets.flatMap((id) => {
+      const unit = this.lookups.assetOf(id);
+      const sides = (['expenses', 'income'] as const)
+        .map((side) => ({ side, amount: sum(id, side) }))
+        .filter((s) => signOf(s.amount) !== 0);
+      return sides.map(({ side, amount }) => ({
+        id,
+        unit,
+        amount,
+        note: sides.length > 1 ? sideNote(side) : null,
+      }));
+    });
+  });
+  protected readonly showTable = signal(false);
+  protected readonly chartState = computed<'currency' | 'loading' | 'failed' | 'empty' | 'ready'>(
+    () => {
+      if (this.currency() === null) return 'currency';
+      switch (this.flowStatus()) {
+        case 'failed':
+          return 'failed';
+        case 'ready':
+          return this.flowPoints().length === 0 ? 'empty' : 'ready';
+        default:
+          return 'loading';
+      }
+    },
+  );
+  protected readonly unpricedLabel = $localize`:@@analytics.unpriced:Not counted:`;
 
   constructor() {
     effect(() => {
@@ -337,6 +469,21 @@ export class AnalyticsPage {
       const query = this.query();
       this.entries.written();
       untracked(() => this.store.enter(wallet, query));
+    });
+    effect(() => {
+      const wallet = this.session.session()?.walletId ?? null;
+      const query = this.flowQuery();
+      this.entries.written();
+      untracked(() => this.flows.enter(wallet, query));
+    });
+    effect(() => {
+      const choice = this.choice();
+      if (
+        choice.kind === 'asset' &&
+        this.walletAssets.status() === 'ready' &&
+        !this.currencies().some((c) => c.id === choice.asset)
+      )
+        untracked(() => this.viewRoute.dropCurrency());
     });
     effect(() => {
       const wallet = this.session.session()?.walletId ?? null;
@@ -404,6 +551,18 @@ export class AnalyticsPage {
     const { from, to } = draft;
     if (!isIsoDate(from) || !isIsoDate(to)) return;
     if (from <= to) this.compareRoute.set({ kind: 'dates', from, to });
+  }
+
+  protected pickCurrency(choice: CurrencyChoice): void {
+    this.viewRoute.setCurrency(choice);
+  }
+
+  protected pickStep(step: SeriesStep | null): void {
+    this.viewRoute.setStep(step);
+  }
+
+  protected retryChart(): void {
+    void this.flows.retry();
   }
 
   protected reload(): void {

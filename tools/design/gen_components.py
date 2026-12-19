@@ -1,6 +1,8 @@
 import os
 import sys
 
+import charts
+
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(REPO, "design", "components")
 
@@ -908,6 +910,34 @@ def dashboard_parts():
             + group("Вибір типу в редакторі картки", types, "ref-stack"))
 
 
+def chart_parts():
+    amt = lambda v, cls="": f'<span class="amount{cls}">{v}</span>'
+    key = lambda kind, text, v="": f'<span><i class="chart-key {kind}"></i>{text}{" " + amt(v) if v else ""}</span>'
+    partial = '<span class="pill">неповний</span>'
+    months = ["лип", "сер", "вер", "жов", "лис", "гру"]
+    flows = [(61290, 83410), (61180, 66205), (66870, 45390), (61420, 48115), (61102, 54260), (66744.6, 49335.5)]
+    card = lambda title, body: (
+        f'<section class="card chart-card"><div class="chart-head"><h2>{title}</h2><label>Крок<select class="select"><option>Автоматично</option></select></label></div>{body}</section>')
+    legend = f'<p class="chart-readout is-legend">{key("is-income", "Доходи")}{key("is-expenses", "Витрати")}{key("is-partial", "Неповний період")}</p>'
+    readout = (f'<p class="chart-readout" aria-live="polite"><span><span class="chart-when">1–13 грудня 2026</span>{partial}</span>'
+               f'{key("is-income", "Доходи", "66 744,60 ₴")}{key("is-expenses", "Витрати", "49 335,50 ₴")}<span>Результат {amt("+17 409,10 ₴", " amt-pos")}</span></p>')
+    worth = '<p class="chart-readout is-legend"><span><span class="chart-when">30 вересня 2026</span></span><span>' + amt("452 480,00 ₴") + '</span></p>'
+    left = '<p class="chart-left">Не враховано на 30.09.2026: 1 Гараж · <a href="#">вказати ціну</a></p>'
+    table = ('<table class="chart-table"><thead><tr><th scope="col">Місяць</th><th scope="col">Доходи</th><th scope="col">Витрати</th></tr></thead><tbody>'
+             f'<tr><th scope="row">Листопад 2026</th><td>{amt("61 102,00 ₴")}</td><td>{amt("54 260,00 ₴")}</td></tr>'
+             f'<tr><th scope="row">Грудень 2026 {partial}</th><td>{amt("66 744,60 ₴")}</td><td>{amt("49 335,50 ₴")}</td></tr></tbody></table>')
+    message = ('<section class="card chart-card"><div class="chart-message"><h3>Для графіка потрібна одна валюта</h3><p>Виберіть валюту, і суми всіх активів складуться разом.</p>'
+               '<button class="btn btn-soft" type="button">Показати в UAH</button></div></section>')
+    wide = lambda title, body: group(title, f'<div style="max-width: 480px">{body}</div>', "")
+    return (wide("Пари стовпців; нічого не позначено", card("Доходи й витрати", legend + charts.bars(430, 220, months, flows, {5})))
+            + wide("Позначена точка: дати й точні суми над графіком", card("Доходи й витрати", readout + charts.bars(430, 220, months, flows, {5}, 5)))
+            + wide("Лінія з площею; позначена точка, остання неповна", card("Чиста вартість", worth
+                   + charts.line(430, 220, months, 462900, [447300, 441850, 452480, 461200, 470050, 476580], {5}, 2) + left))
+            + wide("Ті самі числа таблицею", card("Доходи й витрати", table))
+            + wide("Графіка немає: причина й дія", message)
+            + wide("Завантаження", card("Доходи й витрати", '<div class="chart-plot" aria-busy="true" aria-label="Завантаження"><div class="skeleton"></div></div>')))
+
+
 PAGES = [
     ("button", "Кнопка", "Основна дія в'ю, діалогу чи рядка — primary; поруч другорядні ghost або soft. Не більше ~3 слів, дієслово.", btns),
     ("icon-button", "Кнопка-іконка", "Дія без підпису в панелях і рядках; завжди з aria-label.", icon_btns),
@@ -941,6 +971,7 @@ PAGES = [
     ("unsorted-parts", "Нерозібране", "Частини сторінки «Нерозібране»: сальдо, запропонована пара, панель вибору двох операцій, рядки черги й об'єднаних переказів, картка об'єднання на сторінці операції та сповіщення з дією.", unsorted_parts),
     ("access-parts", "Доступ для AI", "Рядок токена доступу, поле з копіюванням і фрагмент коду для підключення MCP-клієнта.", access_parts),
     ("price-job-parts", "Ціни з джерел", "Таблиця завдань, запуски з відкритими проблемами, активи завдання й завдання рядками на телефоні.", price_job_parts),
+    ("chart-parts", "Графіки", "Пари стовпців і лінія з площею. Кольори рядів не означають добре чи погано; неповний період — контуром; точні суми — у рядку над графіком і в таблиці.", chart_parts),
     ("dashboard-parts", "Дашборд", "Вкладки дашбордів, картки сітки та їхні стани, режим редагування й вибір типу в редакторі картки. Ширина картки — 3, 4, 6, 8 або 12 колонок з 12, висота — 1–6 рядів; на планшеті картки стають половинами або цілим рядом, на телефоні — однією колонкою.", dashboard_parts),
 ]
 

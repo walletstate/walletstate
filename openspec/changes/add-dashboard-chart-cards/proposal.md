@@ -21,7 +21,9 @@ Trends are read faster as charts: how net worth changes and how spending moves f
 
 ## Impact
 
-- **Module:** `dashboards` (types and validation); data from the time series of `wallets-analytics`
+- **Module:** `dashboards` (types and validation); data from the time series of `wallets-analytics`:
+  `GET /api/analytics/net-worth`, `GET /api/analytics/income-expenses` and `in` of `GET /api/analytics/categories`
+- **Web:** the charts are `ws-line-chart` and `ws-bar-chart` of `web/src/app/ui/chart/`
 - **Depends on:** `add-dashboards`, `add-dashboard-spending-cards`, `add-analytics-trends`
 
 > Status: short proposal — split from `add-dashboards`; to be reviewed, then expanded with specs, design and tasks before implementation.

@@ -41,4 +41,9 @@
   --warn:         light-dark(oklch(0.52 0.12 70),    oklch(0.8 0.13 75));
   --warn-soft:    light-dark(oklch(0.95 0.05 80),    oklch(0.32 0.06 75));
   --crypto:       light-dark(oklch(0.62 0.16 50),    oklch(0.76 0.14 55));
+
+  /* charts: a hue per series, told apart under colour blindness; never used for text or for good and bad */
+  --chart-income:   light-dark(oklch(0.55 0.17 258),  oklch(0.66 0.15 258));
+  --chart-expenses: light-dark(oklch(0.65 0.17 48),   oklch(0.68 0.16 48));
+  --chart-line:     light-dark(oklch(0.55 0.17 264),  oklch(0.7 0.15 264));
 }

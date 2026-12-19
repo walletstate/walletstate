@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аналітика в часі — макет</title>
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../components/_ref.css">
+<style>
+  .frames { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: 0 var(--sp-7) var(--sp-9); align-items: flex-start; }
+  figure { margin: 0; } figcaption { font-size: 12.5px; color: var(--text-2); margin-bottom: var(--sp-2); }
+  iframe { border: 1px solid var(--border-hi); border-radius: var(--r-md); background: var(--bg); }
+</style>
+</head>
+<body class="ref">
+<header class="ref-head"><a href="../README.md">← Аналітика в часі</a><h1>Аналітика в часі — макет</h1>
+<p>Кожен екран у фреймі своєї ширини. Статус і рішення — у README.</p></header>
+<main class="frames">
+    <figure><figcaption>Доходи й витрати, цей місяць</figcaption><iframe src="income-1600.html" width="1600" height="800" title="Доходи й витрати, цей місяць"></iframe></figure>
+    <figure><figcaption>Доходи й витрати, рік по місяцях, темна</figcaption><iframe src="income-1280-dark.html" width="1280" height="800" title="Доходи й витрати, рік по місяцях, темна"></iframe></figure>
+    <figure><figcaption>Кожна валюта окремо</figcaption><iframe src="income-own-1280.html" width="1280" height="800" title="Кожна валюта окремо"></iframe></figure>
+    <figure><figcaption>Доходи й витрати, телефон</figcaption><iframe src="income-phone.html" width="390" height="844" title="Доходи й витрати, телефон"></iframe></figure>
+    <figure><figcaption>Чиста вартість</figcaption><iframe src="networth-1600.html" width="1600" height="800" title="Чиста вартість"></iframe></figure>
+    <figure><figcaption>Чиста вартість, телефон, темна</figcaption><iframe src="networth-phone-dark.html" width="390" height="844" title="Чиста вартість, телефон, темна"></iframe></figure>
+    <figure><figcaption>Стани</figcaption><iframe src="states-1280.html" width="1280" height="800" title="Стани"></iframe></figure>
+    <figure><figcaption>Графік таблицею</figcaption><iframe src="table-1280.html" width="1280" height="800" title="Графік таблицею"></iframe></figure>
+</main>
+</body>
+</html>

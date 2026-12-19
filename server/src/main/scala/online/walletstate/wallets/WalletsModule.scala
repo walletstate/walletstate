@@ -101,10 +101,10 @@ object WalletsModule {
       ] =
     (FoldersServiceLive.layer ++ DisplayAssetsLive.layer ++ WalletZonesLive.layer) >+> WalletAssetsServiceLive.layer >+> AssetsServiceLive.layer >+>
       AccountsServiceLive.layer >+> SubjectsServiceLive.layer >+> EntriesServiceLive.layer >+> UnsortedServiceLive.layer >+>
-      AnalyticsServiceLive.layer >+>
       EntryDraftsLive.layer >+> TransferPairsLive.layer >+> LedgerRefsLive.layer >+>
       WalletEntry.layer >+> WalletsServiceLive.layer >+> InvitesServiceLive.layer >+>
-      PricesConfig.layer >+> PivotAssets.layer >+> ConversionServiceLive.layer >+> PricesServiceLive.layer >+> MarketPricesLive.layer >+>
+      PricesConfig.layer >+> PivotAssets.layer >+> ConversionServiceLive.layer >+> AnalyticsServiceLive.layer >+> PricesServiceLive.layer >+>
+      MarketPricesLive.layer >+>
       ValuationServiceLive.layer >+> DepositsServiceLive.layer >+> BondTermsServiceLive.layer >+> BondPaymentSource.layer >+>
       DistributionsServiceLive.layer >+>
       ZLayer.fromFunction((quill: WalletStateQuill, bonds: BondPaymentSource) =>

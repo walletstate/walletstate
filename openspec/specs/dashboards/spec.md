@@ -494,7 +494,7 @@ two values as the filter chips name them and the number of the others.
 «Операції» names its period without the dates of a preset, and «За весь час» when it has none.
 
 A card SHALL link to «Операції» with its filter, and a card of sums also to «Аналітика» with its
-filter and comparison.
+filter and comparison and with each asset on its own (`in=own`), as the card shows them.
 In «Топ категорій» a category's row links to «Операції» as its sum in «Аналітика» does, and a
 folder's row to the entries of the categories it sums, in that asset. Both screens then show the
 same figures or the entries behind them. A preview has no links.
@@ -506,7 +506,7 @@ same figures or the entries behind them. A preview has no links.
 
 #### Scenario: From the card to the analytics
 - **WHEN** a member follows «Аналітика» on that card
-- **THEN** «Аналітика» opens with the same period, account, category and tag, and the same sums
+- **THEN** «Аналітика» opens with the same period, account, category and tag, each asset on its own, and the same sums
 
 #### Scenario: Folder narrowed by the filter
 - **GIVEN** a card by folders whose filter has only the category «Кафе» of the folder «Їжа»

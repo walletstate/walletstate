@@ -4,6 +4,7 @@ import {
   type HttpInterceptorFn,
   type HttpRequest,
   HttpResponse,
+  type HttpParams,
 } from '@angular/common/http';
 import { type Observable, of, throwError } from 'rxjs';
 
@@ -48,6 +49,8 @@ import type {
   PreviewBody,
   SourceView,
   HoldingScheduleView,
+  IncomeExpensesSeries,
+  NetWorthSeries,
   PaymentPart,
   HoldingSettings,
   SchedulePeriod,
@@ -160,6 +163,17 @@ export interface FakeState {
   dashboardLimit?: number;
   /** The query strings of the analytics requests received, in order. */
   analytics?: string[];
+  /** The query strings (`income-expenses?…`, `net-worth?…`) of the series requests received, in order. */
+  seriesQueries?: string[];
+  /** What the series endpoints answer, by the query; none answers an empty series. A body with `error` is a 400 failure. */
+  series?: {
+    incomeExpenses?: (
+      query: HttpParams,
+    ) => IncomeExpensesSeries | { error: string; details: object };
+    netWorth?: (query: HttpParams) => NetWorthSeries | { error: string; details: object };
+  };
+  /** What one unit of an asset is worth in any currency asked for (`in`) by the totals; an asset without one is not priced. */
+  rates?: Record<string, string>;
   /** How long (ms) the answer to an analytics request takes, by its query string; none answers at once. */
   analyticsDelay?: (query: string) => number;
   /** Requests (`GET /api/wallet-assets`) the server fails with a 500, to see error states. */

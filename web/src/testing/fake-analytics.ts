@@ -6,8 +6,14 @@ import {
 } from '@angular/common/http';
 import { type Observable, delay, of, throwError } from 'rxjs';
 
-import type { AssetId, CategoryRow, DaySpan } from '../app/api/generated';
-import { addAmounts, signOf } from '../app/core/entries/decimal';
+import type {
+  AssetId,
+  CategoryRow,
+  DaySpan,
+  IncomeExpensesSeries,
+  NetWorthSeries,
+} from '../app/api/generated';
+import { addAmounts, multiplyAmounts, signOf } from '../app/core/entries/decimal';
 import { dayKey } from '../app/core/entries/entry-time';
 import { shiftMonths } from '../app/core/format/months';
 import type { FakeState } from './fake-api';
@@ -91,6 +97,8 @@ export function analyticsApi(
   req: HttpRequest<unknown>,
   key: string,
 ): Observable<HttpEvent<unknown>> | undefined {
+  if (key === 'GET /api/analytics/income-expenses' || key === 'GET /api/analytics/net-worth')
+    return seriesApi(state, req, key);
   if (key !== 'GET /api/analytics/categories') return undefined;
   (state.analytics ??= []).push(req.params.toString());
   const compare = req.params.get('compare');
@@ -136,8 +144,24 @@ export function analyticsApi(
     }
     return found;
   };
-  const own = sums(period);
-  const before = compared ? sums(compared) : null;
+  const into = req.params.get('in');
+  /** With a currency, a sum in an asset that has a rate joins the sums of the currency; the others stay as rows. */
+  const converted = (found: Map<string, string>): Map<string, string> => {
+    if (!into) return found;
+    const result = new Map<string, string>();
+    for (const [at, amount] of found) {
+      const [category = '', asset = ''] = at.split('/');
+      const rate = asset === into ? '1' : state.rates?.[asset];
+      const target = rate ? `${category}/${into}` : at;
+      result.set(
+        target,
+        addAmounts(result.get(target) ?? '0', rate ? multiplyAmounts(amount, rate) : amount),
+      );
+    }
+    return result;
+  };
+  const own = converted(sums(period));
+  const before = compared ? converted(sums(compared)) : null;
   const rows: CategoryRow[] = [...new Set([...own.keys(), ...(before?.keys() ?? [])])]
     .map((at) => {
       const [category = '', asset = ''] = at.split('/');
@@ -159,4 +183,122 @@ export function analyticsApi(
   const answer = of(new HttpResponse({ status: 200, body: { period, compared, rows } }));
   const wait = state.analyticsDelay?.(req.params.toString()) ?? 0;
   return wait > 0 ? answer.pipe(delay(wait)) : answer;
+}
+
+/** A series the test provides, or an empty one; a body with `error` answers as that failure with a 400. */
+function seriesApi(
+  state: FakeState,
+  req: HttpRequest<unknown>,
+  key: string,
+): Observable<HttpEvent<unknown>> {
+  (state.seriesQueries ??= []).push(
+    `${key.split(' ')[1]?.split('/').at(-1)}?${req.params.toString()}`,
+  );
+  const net = key.endsWith('net-worth');
+  const today = dayKey(Date.now(), state.zone);
+  const preset = req.params.get('period');
+  const span: DaySpan = preset
+    ? (presetSpan(preset, today) ?? { from: null, to: null })
+    : { from: req.params.get('from'), to: req.params.get('to') };
+  const covered = net ? coveredPostings(state, req, today) : [];
+  const started = !span.from || span.from <= today;
+  const given = (net ? state.series?.netWorth : state.series?.incomeExpenses)?.(req.params);
+  if (given && 'error' in given)
+    return throwError(
+      () => new HttpErrorResponse({ status: 400, error: { ...given, message: given.error } }),
+    );
+  const asset = (req.params.get('in') ?? state.displayAsset ?? '') as AssetId;
+  if (net && started && covered.length > 0 && !given)
+    return of(
+      new HttpResponse({
+        status: 200,
+        body: netWorthOf(state, asset, covered, span, today),
+      }),
+    );
+  const empty: IncomeExpensesSeries | NetWorthSeries = net
+    ? { asset, step: 'month', period: null, opening: null, points: [] }
+    : { asset, step: 'month', period: null, points: [] };
+  return of(
+    new HttpResponse({
+      status: 200,
+      body: net && !(started && covered.length > 0) ? empty : (given ?? empty),
+    }),
+  );
+}
+
+interface Posting {
+  readonly day: string;
+  readonly asset: string;
+  readonly amount: string;
+}
+
+/**
+ * The postings of the covered accounts up to today, as the server covers them: the Asset and Liability accounts among
+ * the chosen ones and those in the chosen folders and their sub-folders, all of them when nothing is chosen, none
+ * when what is chosen is not there.
+ */
+function coveredPostings(state: FakeState, req: HttpRequest<unknown>, today: string): Posting[] {
+  const chosen = req.params.getAll('account') ?? [];
+  const chosenFolders = req.params.getAll('folder') ?? [];
+  const inside = new Set<string>(chosenFolders);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const f of state.folders)
+      if (f.parent && inside.has(f.parent) && !inside.has(f.id)) {
+        inside.add(f.id);
+        grew = true;
+      }
+  }
+  const asked = chosen.length + chosenFolders.length > 0;
+  const accounts = new Set(
+    state.accounts
+      .filter((a) => !a.role && (a.type === 'Asset' || a.type === 'Liability'))
+      .filter((a) => !asked || chosen.includes(a.id) || (a.folder != null && inside.has(a.folder)))
+      .map((a) => a.id as string),
+  );
+  return state.entries.flatMap((e) => {
+    const day = dayKey(e.datetime, state.zone);
+    return day > today
+      ? []
+      : e.postings
+          .filter((p) => accounts.has(p.account))
+          .map((p) => ({ day, asset: p.asset as string, amount: p.amount }));
+  });
+}
+
+/** One point from the first posting to today: the covered postings converted at the flat `rates` of the test. */
+function netWorthOf(
+  state: FakeState,
+  into: AssetId,
+  postings: readonly Posting[],
+  span: DaySpan,
+  today: string,
+): NetWorthSeries {
+  const unconverted = new Map<string, string>();
+  let total = '0';
+  for (const p of postings) {
+    const rate = p.asset === into ? '1' : state.rates?.[p.asset];
+    if (rate) total = addAmounts(total, multiplyAmounts(p.amount, rate));
+    else unconverted.set(p.asset, addAmounts(unconverted.get(p.asset) ?? '0', p.amount));
+  }
+  const first = postings.map((p) => p.day).sort()[0] ?? today;
+  const from = span.from && span.from > first ? span.from : first;
+  return {
+    asset: into,
+    step: 'month',
+    period: { from, to: span.to && span.to < today ? span.to : today },
+    opening: { total: '0', unconverted: [] },
+    points: [
+      {
+        from,
+        to: today,
+        complete: false,
+        total,
+        unconverted: [...unconverted].map(([asset, amount]) => ({
+          asset: asset as AssetId,
+          amount,
+        })),
+      },
+    ],
+  };
 }

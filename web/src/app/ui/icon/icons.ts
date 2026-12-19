@@ -9,6 +9,7 @@ export const Icons = {
   accounts: [{ rect: [3, 6, 18, 12, 2] }, { path: 'M3 10h18' }],
   entries: [{ path: 'M6 3h12v18l-3-2-3 2-3-2-3 2z' }, { path: 'M9 8h6M9 12h6M9 16h3' }],
   analytics: [{ path: 'M5 20V10M12 20V4M19 20v-7' }],
+  table: [{ rect: [4, 5, 16, 14, 2] }, { path: 'M4 10h16M4 14.5h16M10 10v9' }],
   imports: [{ path: 'M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z' }],
   settings: [
     { circle: [12, 12, 3] },

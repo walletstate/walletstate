@@ -10,5 +10,32 @@ object CompareQuery {
   given Schema[CompareQuery] = DeriveSchema.gen[CompareQuery]
 }
 
-/** Both inputs of `GET /api/analytics/categories`, as the validator reads them. */
-final case class CategoriesQuery(filter: LedgerFilterQuery, compare: CompareQuery)
+/** The currency the sums are converted into. */
+final case class CurrencyQuery(in: Option[String])
+
+object CurrencyQuery {
+  given Schema[CurrencyQuery] = DeriveSchema.gen[CurrencyQuery]
+}
+
+/** The step and the currency of a series. */
+final case class SeriesQuery(step: Option[String], in: Option[String])
+
+object SeriesQuery {
+  given Schema[SeriesQuery] = DeriveSchema.gen[SeriesQuery]
+}
+
+/** The period and the accounts of the net worth. */
+final case class NetWorthQuery(period: Option[String], from: Option[String], to: Option[String], account: List[String], folder: List[String])
+
+object NetWorthQuery {
+  given Schema[NetWorthQuery] = DeriveSchema.gen[NetWorthQuery]
+}
+
+/** The inputs of `GET /api/analytics/categories`, as the validator reads them. */
+final case class CategoriesQuery(filter: LedgerFilterQuery, compare: CompareQuery, currency: CurrencyQuery)
+
+/** The inputs of `GET /api/analytics/income-expenses`. */
+final case class IncomeExpensesRequest(filter: LedgerFilterQuery, series: SeriesQuery)
+
+/** The inputs of `GET /api/analytics/net-worth`. */
+final case class NetWorthRequest(query: NetWorthQuery, series: SeriesQuery)

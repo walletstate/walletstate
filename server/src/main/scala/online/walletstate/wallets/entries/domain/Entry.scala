@@ -1,6 +1,6 @@
 package online.walletstate.wallets.entries.domain
 
-import online.walletstate.wallets.api.{AccountId, Amount, AssetId, EntryDescription, EntryId, EntryKind}
+import online.walletstate.wallets.api.{AccountId, AccountType, Amount, AssetId, EntryDescription, EntryId, EntryKind}
 import online.walletstate.common.ids.{UserId, WalletId}
 import online.walletstate.common.paging.{CursorKey, Page}
 import online.walletstate.common.values.{Tag, Tags}
@@ -98,6 +98,15 @@ final case class AccountDailyBalance(account: AccountId, day: java.time.LocalDat
 
 /** The sum of the counted postings on an `Income` or `Expense` account in an asset, in the ledger's sign. */
 final case class CategoryTotal(category: AccountId, asset: AssetId, amount: Total)
+
+/** The sum of the counted postings on a category in an asset on a local day. */
+final case class CategoryDayTotal(category: AccountId, asset: AssetId, day: java.time.LocalDate, amount: Total)
+
+/** The sum of the counted postings on the accounts of one type in an asset on a local day, in the ledger's sign. */
+final case class FlowDayTotal(accountType: AccountType, asset: AssetId, day: java.time.LocalDate, amount: Total)
+
+/** The change of the balances in an asset on a local day. */
+final case class AssetDayChange(day: java.time.LocalDate, asset: AssetId, amount: Total)
 
 /** One posting of an account's register with the account's balance in its asset right after it. */
 final case class RegisterRow(

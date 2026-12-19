@@ -1,0 +1,179 @@
+<div class="chart-head">
+  <h2>{{ heading() }}</h2>
+  <ng-content select="[chartControls]" />
+  @if (!blank()) {
+    <button type="button" wsButton="ghost" size="sm" (click)="toggleTable()">
+      @if (table()) {
+        <ws-icon name="analytics" [size]="16" />
+        <ng-container i18n="@@chart.showChart">Show as chart</ng-container>
+      } @else {
+        <ws-icon name="table" [size]="16" />
+        <ng-container i18n="@@chart.showTable">Show as table</ng-container>
+      }
+    </button>
+  }
+</div>
+@if (blank()) {
+  <ng-content select="[chartBlank]" />
+} @else if (table()) {
+  <table class="chart-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ stepHeading() }}</th>
+        <th scope="col" i18n="@@chart.income">Income</th>
+        <th scope="col" i18n="@@chart.expenses">Expenses</th>
+        <th scope="col" i18n="@@chart.result">Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track $index) {
+        <tr>
+          <th scope="row">
+            {{ row.when }}
+            @if (row.partial) {
+              <span class="pill" i18n="@@chart.partial">incomplete</span>
+            }
+          </th>
+          <td><ws-amount [value]="row.income" [asset]="asset()" [exact]="false" /></td>
+          <td><ws-amount [value]="row.expenses" [asset]="asset()" [exact]="false" /></td>
+          <td>
+            <ws-amount
+              plus
+              [class.amt-pos]="row.gain"
+              [value]="row.result"
+              [asset]="asset()"
+              [exact]="false"
+            />
+          </td>
+        </tr>
+      }
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row" i18n="@@chart.total">Total</th>
+        <td><ws-amount [value]="total().income" [asset]="asset()" [exact]="false" /></td>
+        <td><ws-amount [value]="total().expenses" [asset]="asset()" [exact]="false" /></td>
+        <td>
+          <ws-amount
+            plus
+            [class.amt-pos]="total().gain"
+            [value]="total().result"
+            [asset]="asset()"
+            [exact]="false"
+          />
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+} @else {
+  @let now = current();
+  <p class="chart-readout" [class.is-legend]="!now" aria-live="polite">
+    @if (now) {
+      <span>
+        <span class="chart-when">{{ now.when }}</span>
+        @if (now.partial) {
+          <span class="pill" i18n="@@chart.partial">incomplete</span>
+        }
+      </span>
+      <span>
+        <i class="chart-key is-income"></i><ng-container i18n="@@chart.income">Income</ng-container>
+        <ws-amount [value]="now.income" [asset]="asset()" [exact]="false" />
+      </span>
+      <span>
+        <i class="chart-key is-expenses"></i
+        ><ng-container i18n="@@chart.expenses">Expenses</ng-container>
+        <ws-amount [value]="now.expenses" [asset]="asset()" [exact]="false" />
+      </span>
+      <span>
+        <ng-container i18n="@@chart.result">Result</ng-container>
+        <ws-amount
+          plus
+          [class.amt-pos]="now.gain"
+          [value]="now.result"
+          [asset]="asset()"
+          [exact]="false"
+        />
+      </span>
+    } @else {
+      <span
+        ><i class="chart-key is-income"></i
+        ><ng-container i18n="@@chart.income">Income</ng-container></span
+      >
+      <span
+        ><i class="chart-key is-expenses"></i
+        ><ng-container i18n="@@chart.expenses">Expenses</ng-container></span
+      >
+      @if (hasPartial()) {
+        <span
+          ><i class="chart-key is-partial"></i
+          ><ng-container i18n="@@chart.partialPeriod">Incomplete period</ng-container></span
+        >
+      }
+    }
+  </p>
+  <div
+    #plot
+    class="chart-plot"
+    tabindex="0"
+    role="group"
+    [attr.aria-label]="name()"
+    (keydown)="press($event)"
+    (focus)="focusPlot()"
+    (pointermove)="hover($event)"
+    (pointerleave)="leave()"
+    (click)="tap($event)"
+  >
+    @let l = layout();
+    <svg [attr.viewBox]="'0 0 ' + l.width + ' ' + l.height" aria-hidden="true">
+      @if (l.band; as band) {
+        <rect
+          class="chart-band"
+          [attr.x]="band.x"
+          y="4"
+          [attr.width]="band.width"
+          [attr.height]="l.height - 28"
+          rx="6"
+        />
+      }
+      @for (tick of l.ticks; track tick.value) {
+        <line
+          [class]="tick.zero ? 'chart-zero' : 'chart-grid'"
+          [attr.x1]="l.left"
+          [attr.x2]="l.width"
+          [attr.y1]="tick.y"
+          [attr.y2]="tick.y"
+        />
+        <text class="chart-tick" [attr.x]="l.left - 8" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.text }}
+        </text>
+      }
+      @for (label of l.labels; track label.index) {
+        <text
+          class="chart-tick"
+          [class.is-marked]="label.marked"
+          [attr.x]="label.x"
+          [attr.y]="label.y"
+          [attr.text-anchor]="label.anchor"
+        >
+          {{ label.text }}
+        </text>
+      }
+      @for (bar of l.bars; track bar.index) {
+        @let partial = !points()[bar.index]?.complete;
+        @if (bar.income) {
+          <path class="chart-bar is-income" [class.is-partial]="partial" [attr.d]="bar.income" />
+        }
+        @if (bar.expenses) {
+          <path
+            class="chart-bar is-expenses"
+            [class.is-partial]="partial"
+            [attr.d]="bar.expenses"
+          />
+        }
+      }
+    </svg>
+  </div>
+}
+@if (!blank()) {
+  <ng-content select="[chartFoot]" />
+}

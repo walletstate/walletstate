@@ -1,0 +1,123 @@
+<div class="chart-head">
+  <h2>{{ heading() }}</h2>
+  <ng-content select="[chartControls]" />
+  @if (!blank()) {
+    <button type="button" wsButton="ghost" size="sm" (click)="toggleTable()">
+      @if (table()) {
+        <ws-icon name="analytics" [size]="16" />
+        <ng-container i18n="@@chart.showChart">Show as chart</ng-container>
+      } @else {
+        <ws-icon name="table" [size]="16" />
+        <ng-container i18n="@@chart.showTable">Show as table</ng-container>
+      }
+    </button>
+  }
+</div>
+@if (!blank()) {
+  <ng-content select="[chartValue]" />
+}
+@if (blank()) {
+  <ng-content select="[chartBlank]" />
+} @else if (table()) {
+  <table class="chart-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ stepHeading() }}</th>
+        <th scope="col" i18n="@@chart.valueAtEnd">At the end of the step</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track $index) {
+        <tr>
+          <th scope="row">
+            {{ row.when }}
+            @if (row.partial) {
+              <span class="pill" i18n="@@chart.partial">incomplete</span>
+            }
+          </th>
+          <td><ws-amount [value]="row.total" [asset]="asset()" [exact]="false" /></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  @let now = current();
+  <p class="chart-readout is-legend" aria-live="polite">
+    @if (now) {
+      <span>
+        <span class="chart-when">{{ now.when }}</span>
+        @if (now.partial) {
+          <span class="pill" i18n="@@chart.partial">incomplete</span>
+        }
+      </span>
+      <span><ws-amount [value]="now.total" [asset]="asset()" [exact]="false" /></span>
+    } @else if (hasPartial()) {
+      <span
+        ><i class="chart-key is-partial is-dot"></i
+        ><ng-container i18n="@@chart.partialPeriod">Incomplete period</ng-container></span
+      >
+    }
+  </p>
+  <div
+    #plot
+    class="chart-plot"
+    tabindex="0"
+    role="group"
+    [attr.aria-label]="name()"
+    (keydown)="press($event)"
+    (focus)="focusPlot()"
+    (pointermove)="hover($event)"
+    (pointerleave)="leave()"
+    (click)="tap($event)"
+  >
+    @let l = layout();
+    <svg [attr.viewBox]="'0 0 ' + l.width + ' ' + l.height" aria-hidden="true">
+      @for (tick of l.ticks; track tick.value) {
+        <line
+          [class]="tick.zero ? 'chart-zero' : 'chart-grid'"
+          [attr.x1]="l.left"
+          [attr.x2]="l.width"
+          [attr.y1]="tick.y"
+          [attr.y2]="tick.y"
+        />
+        <text class="chart-tick" [attr.x]="l.left - 8" [attr.y]="tick.y + 4" text-anchor="end">
+          {{ tick.text }}
+        </text>
+      }
+      @for (label of l.labels; track label.index) {
+        <text
+          class="chart-tick"
+          [class.is-marked]="label.marked"
+          [attr.x]="label.x"
+          [attr.y]="label.y"
+          [attr.text-anchor]="label.anchor"
+        >
+          {{ label.text }}
+        </text>
+      }
+      <path class="chart-area" [attr.d]="l.area" />
+      @if (l.cross !== null) {
+        <line
+          class="chart-cross"
+          [attr.x1]="l.cross"
+          [attr.x2]="l.cross"
+          y1="4"
+          [attr.y2]="l.height - 24"
+        />
+      }
+      <path class="chart-line" [attr.d]="l.line" />
+      @for (dot of l.dots; track dot.index) {
+        <circle
+          class="chart-dot"
+          [class.is-partial]="!points()[dot.index]?.complete"
+          [attr.cx]="dot.x"
+          [attr.cy]="dot.y"
+          r="5"
+        />
+      }
+    </svg>
+  </div>
+}
+@if (!blank()) {
+  <ng-content select="[chartFoot]" />
+}
