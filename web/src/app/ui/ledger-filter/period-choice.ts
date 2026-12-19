@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal, output, signal } from '@angular/core';
 
 import { periodName } from '../../core/ledger-filter/ledger-chips';
 import { type PeriodPreset, PeriodPresets } from '../../core/ledger-filter/ledger-filter';
@@ -93,7 +93,12 @@ export class PeriodChoice {
   protected readonly presets = PeriodPresets;
   /** «Свій період» was picked and no range is typed yet. */
   private readonly picked = signal(false);
-  protected readonly outOfOrder = signal(false);
+  protected readonly outOfOrder = linkedSignal<unknown, boolean>({
+    source: () => [this.period(), this.from(), this.to()],
+    computation: () => false,
+  });
+  /** The typed start is after the end; it is not reported then. */
+  readonly invalid = this.outOfOrder.asReadonly();
   protected readonly custom = computed(
     () => this.period() === null && (this.picked() || this.from() !== null || this.to() !== null),
   );

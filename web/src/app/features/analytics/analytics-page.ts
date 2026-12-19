@@ -41,17 +41,17 @@ import { Pill } from '../../ui/pill/pill';
 import { Empty, ErrorState, SkeletonRows } from '../../ui/states/states';
 import { ActiveFilters } from '../../ui/tag-filter/active-filters';
 import { AnalyticsStore, type TotalsQuery } from './analytics-store';
-import { type Compare, compareQuery } from './compare';
+import { type Compare, compareQuery } from '../../core/analytics/compare';
 import { CompareRoute } from './compare-route';
-import { spanText, oneYear } from './span-text';
-import { sumQuery } from './sum-links';
+import { spanText, oneYear } from '../../core/analytics/span-text';
+import { sumQuery } from '../../core/analytics/sum-links';
 import {
   type Cell,
   type SummaryFigure,
   type TreeRow,
   percentText,
   totalsView,
-} from './totals-view';
+} from '../../core/analytics/totals-view';
 
 type CompareMode = 'previous' | 'dates' | 'none';
 

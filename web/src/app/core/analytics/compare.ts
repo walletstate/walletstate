@@ -1,4 +1,4 @@
-import { isIsoDate } from '../../core/ledger-filter/ledger-filter';
+import { isIsoDate } from '../ledger-filter/ledger-filter';
 
 /** What the totals are compared with: the previous period (the default), two dates of the person's choice, or nothing. */
 export type Compare =

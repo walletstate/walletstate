@@ -1,5 +1,5 @@
 import type { AccountId, AssetId, CategoryRow, FolderView } from '../../api/generated';
-import { FolderTree } from '../../core/folders/folder-tree';
+import { FolderTree } from '../folders/folder-tree';
 import { account, folder, folders } from '../../../testing/fake-api';
 import { percentText, totalsView } from './totals-view';
 

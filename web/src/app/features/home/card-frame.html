@@ -133,6 +133,46 @@
         </button>
       }
     </div>
+  } @else if (r.kind === 'filterGone') {
+    <div class="dash-message">
+      <p i18n="@@dash.filterGone">
+        A part of the filter no longer exists, so the card shows no sums.
+      </p>
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
+  } @else if (r.kind === 'noSums') {
+    <ws-dash-filter [head]="r.head" [links]="!previewing()">
+      <div class="dash-message">
+        @if (r.side === 'Expenses') {
+          <p i18n="@@dash.noExpenses">There are no expenses in this period.</p>
+        } @else if (r.side === 'Income') {
+          <p i18n="@@dash.noIncome">There is no income in this period.</p>
+        } @else {
+          <p i18n="@@dash.noSums">There are no income or expenses in this period.</p>
+        }
+      </div>
+    </ws-dash-filter>
+  } @else if (r.kind === 'flow') {
+    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    @if (r.noPrevious) {
+      <p class="dash-note" i18n="@@dash.noPrevious">
+        A period without a start or an end has no previous one.
+      </p>
+    }
+    <ws-dash-flow [groups]="r.groups" />
+  } @else if (r.kind === 'top') {
+    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    <ws-dash-top [groups]="r.groups" [side]="r.side" [links]="!previewing()" />
   } @else if (r.kind === 'noCurrency') {
     <div class="dash-message">
       <p i18n="@@dash.noCurrency">

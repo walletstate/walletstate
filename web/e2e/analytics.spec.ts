@@ -6,6 +6,7 @@ import {
   createFolder,
   createIncome,
   createSpending,
+  monthStarts,
   registerWithWallet,
   seedBooks,
 } from './helpers';
@@ -20,29 +21,6 @@ const card = (page: Page, title: string) =>
   page.locator('main .totals-card').filter({ has: page.getByRole('heading', { name: title }) });
 const row = (page: Page, title: string, name: string) =>
   card(page, title).locator('tbody tr').filter({ hasText: name });
-
-/** The instant of local noon of a date in a zone. */
-function localNoon(year: number, month: number, day: number, zone: string): string {
-  const guess = Date.UTC(year, month - 1, day, 12);
-  const wall = new Date(guess).toLocaleString('sv-SE', { timeZone: zone }).replace(' ', 'T') + 'Z';
-  return new Date(guess - (Date.parse(wall) - guess)).toISOString();
-}
-
-/** The first days of this month and of the month before it in the wallet's zone, which is where the server counts. */
-async function monthStarts(page: Page) {
-  const current = await page.request.get('/api/wallets/current');
-  const { zone } = (await current.json()) as { zone: string };
-  const today = new Date().toLocaleDateString('sv-SE', { timeZone: zone });
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7));
-  const last = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return {
-    thisMonth: localNoon(year, month, 1, zone),
-    lastMonth: localNoon(last.year, last.month, 1, zone),
-    lastFrom: `${last.year}-${pad(last.month)}-01`,
-  };
-}
 
 interface Ledger extends Books {
   readonly food: string;

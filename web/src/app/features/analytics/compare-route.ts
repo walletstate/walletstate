@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { type Compare, compareParams, parseCompare } from './compare';
+import { type Compare, compareParams, parseCompare } from '../../core/analytics/compare';
 
 /**
  * The comparison of the analytics screen, kept in its address next to the ledger filter (`compare=none`, or

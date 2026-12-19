@@ -349,6 +349,7 @@ describe('ws-ledger-filter', () => {
     type(max, '5 000,5');
     vi.advanceTimersByTime(300);
     expect(last()).toMatchObject({ amountMin: '1000', amountMax: '5000.5' });
+    fixture.detectChanges();
     const count = host.emitted.length;
     type(max, '500');
     vi.advanceTimersByTime(300);

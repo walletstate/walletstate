@@ -4,7 +4,7 @@ import {
   type HttpRequest,
   HttpResponse,
 } from '@angular/common/http';
-import { type Observable, of, throwError } from 'rxjs';
+import { type Observable, delay, of, throwError } from 'rxjs';
 
 import type { AssetId, CategoryRow, DaySpan } from '../app/api/generated';
 import { addAmounts, signOf } from '../app/core/entries/decimal';
@@ -156,5 +156,7 @@ export function analyticsApi(
       amount: r.amount,
       comparedAmount: r.comparedAmount,
     }));
-  return of(new HttpResponse({ status: 200, body: { period, compared, rows } }));
+  const answer = of(new HttpResponse({ status: 200, body: { period, compared, rows } }));
+  const wait = state.analyticsDelay?.(req.params.toString()) ?? 0;
+  return wait > 0 ? answer.pipe(delay(wait)) : answer;
 }

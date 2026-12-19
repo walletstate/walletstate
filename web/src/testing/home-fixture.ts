@@ -1,4 +1,11 @@
-import type { AssetId, Card, CardContent, DashboardView, Valuation } from '../app/api/generated';
+import type {
+  AssetId,
+  Card,
+  CardContent,
+  DashboardView,
+  LedgerFilterQuery,
+  Valuation,
+} from '../app/api/generated';
 import { $, all, entry, ledger, must, text } from './entries-fixture';
 import { account } from './fake-api';
 import { dashboard } from './fake-dashboards';
@@ -82,6 +89,46 @@ export const balances = (
   width: 4,
   height: 3,
   content: { type: 'Balances', accounts: [], folders: [], ...more },
+  ...card,
+});
+
+/** The saved filter of a card: the lists are sent, empty unless given. */
+export const savedFilter = (more: Partial<LedgerFilterQuery> = {}): LedgerFilterQuery => ({
+  period: 'this-month',
+  kind: [],
+  account: [],
+  category: [],
+  asset: [],
+  subject: [],
+  folder: [],
+  tag: [],
+  ...more,
+});
+
+export const incomeExpenses = (
+  more: Partial<Extract<CardContent, { type: 'IncomeExpenses' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 8,
+  height: 3,
+  content: { type: 'IncomeExpenses', filter: savedFilter(), compare: 'Previous', ...more },
+  ...card,
+});
+
+export const topCategories = (
+  more: Partial<Extract<CardContent, { type: 'TopCategories' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 4,
+  height: 4,
+  content: {
+    type: 'TopCategories',
+    filter: savedFilter(),
+    side: 'Expenses',
+    groupBy: 'Categories',
+    limit: 5,
+    ...more,
+  },
   ...card,
 });
 

@@ -20,79 +20,152 @@
           </div>
         </div>
 
-        <div class="field">
-          <span class="field-label">{{ accountsLabel }}</span>
-          <ws-check-tree
-            [groups]="groups()"
-            [checkedItems]="model().accounts"
-            [checkedFolders]="model().folders"
-            [label]="accountsLabel"
-            [searchLabel]="searchLabel"
-            [itemsFull]="model().accounts.length >= maxChosen"
-            [foldersFull]="model().folders.length >= maxChosen"
-            (changed)="choose($event)"
-          />
-          <p class="field-hint" i18n="@@dash.chosen">
-            Chosen folders: {{ model().folders.length }}, accounts: {{ model().accounts.length }}.
-            Without a choice the card shows every account.
-          </p>
-        </div>
-
-        @if (isNetWorth()) {
+        @if (!filtered()) {
           <div class="field">
-            <span class="field-label" i18n="@@dash.currencies">Currencies</span>
-            <div class="filter-chosen">
-              @for (id of model().currencies; track id) {
-                <span class="filter-chip"
-                  >{{ tickerOf(id) }}
+            <span class="field-label">{{ accountsLabel }}</span>
+            <ws-check-tree
+              [groups]="groups()"
+              [checkedItems]="model().accounts"
+              [checkedFolders]="model().folders"
+              [label]="accountsLabel"
+              [searchLabel]="searchLabel"
+              [itemsFull]="model().accounts.length >= maxChosen"
+              [foldersFull]="model().folders.length >= maxChosen"
+              (changed)="choose($event)"
+            />
+            <p class="field-hint" i18n="@@dash.chosen">
+              Chosen folders: {{ model().folders.length }}, accounts: {{ model().accounts.length }}.
+              Without a choice the card shows every account.
+            </p>
+          </div>
+
+          @if (isNetWorth()) {
+            <div class="field">
+              <span class="field-label" i18n="@@dash.currencies">Currencies</span>
+              <div class="filter-chosen">
+                @for (id of model().currencies; track id) {
+                  <span class="filter-chip"
+                    >{{ tickerOf(id) }}
+                    <button
+                      type="button"
+                      [attr.aria-label]="removeLabel(id)"
+                      (click)="removeCurrency(id)"
+                    >
+                      <ws-icon name="x" [size]="14" [stroke]="2" />
+                    </button>
+                  </span>
+                }
+                @if (model().currencies.length < maxCurrencies) {
                   <button
                     type="button"
-                    [attr.aria-label]="removeLabel(id)"
-                    (click)="removeCurrency(id)"
+                    wsButton="soft"
+                    size="sm"
+                    [cdkMenuTriggerFor]="currencyMenu"
                   >
-                    <ws-icon name="x" [size]="14" [stroke]="2" />
-                  </button>
-                </span>
-              }
-              @if (model().currencies.length < maxCurrencies) {
-                <button type="button" wsButton="soft" size="sm" [cdkMenuTriggerFor]="currencyMenu">
-                  <ws-icon name="plus" [size]="16" [stroke]="2" />
-                  <span i18n="@@dash.addCurrency">Add a currency</span>
-                </button>
-              }
-            </div>
-            <ng-template #currencyMenu>
-              <div class="menu" cdkMenu>
-                @for (c of leftToAdd(); track c.id) {
-                  <button
-                    type="button"
-                    class="menu-item"
-                    cdkMenuItem
-                    (cdkMenuItemTriggered)="addCurrency(c.id)"
-                  >
-                    <span>{{ c.ticker }} · {{ c.name }}</span>
+                    <ws-icon name="plus" [size]="16" [stroke]="2" />
+                    <span i18n="@@dash.addCurrency">Add a currency</span>
                   </button>
                 }
               </div>
-            </ng-template>
-            <p class="field-hint" i18n="@@dash.currenciesHint">
-              Up to three. The first is the main sum. Without any, the reporting currency.
-            </p>
-          </div>
+              <ng-template #currencyMenu>
+                <div class="menu" cdkMenu>
+                  @for (c of leftToAdd(); track c.id) {
+                    <button
+                      type="button"
+                      class="menu-item"
+                      cdkMenuItem
+                      (cdkMenuItemTriggered)="addCurrency(c.id)"
+                    >
+                      <span>{{ c.ticker }} · {{ c.name }}</span>
+                    </button>
+                  }
+                </div>
+              </ng-template>
+              <p class="field-hint" i18n="@@dash.currenciesHint">
+                Up to three. The first is the main sum. Without any, the reporting currency.
+              </p>
+            </div>
+          } @else {
+            <ws-field
+              i18n-label="@@dash.valueIn"
+              label="Value in currency"
+              for="card-currency"
+              optional
+            >
+              <select wsSelect id="card-currency" [formField]="form.currency">
+                <option value="" i18n="@@dash.noValue">Balances only</option>
+                @for (c of currencies(); track c.id) {
+                  <option [value]="c.id">{{ c.ticker }} · {{ c.name }}</option>
+                }
+              </select>
+            </ws-field>
+          }
         } @else {
-          <ws-field
-            i18n-label="@@dash.valueIn"
-            label="Value in currency"
-            for="card-currency"
-            optional
-          >
-            <select wsSelect id="card-currency" [formField]="form.currency">
-              <option value="" i18n="@@dash.noValue">Balances only</option>
-              @for (c of currencies(); track c.id) {
-                <option [value]="c.id">{{ c.ticker }} · {{ c.name }}</option>
-              }
-            </select>
-          </ws-field>
+          @if (isTop()) {
+            <div class="field">
+              <span class="field-label">{{ sideLabel }}</span>
+              <ws-segmented
+                [options]="sides"
+                [value]="model().side"
+                [label]="sideLabel"
+                (valueChange)="setSide($event)"
+              />
+            </div>
+            <div class="field">
+              <span class="field-label">{{ groupLabel }}</span>
+              <ws-segmented
+                [options]="groupings"
+                [value]="model().groupBy"
+                [label]="groupLabel"
+                (valueChange)="setGrouping($event)"
+              />
+            </div>
+            <ws-field i18n-label="@@dash.limit" label="Number of rows" for="card-limit">
+              <select wsSelect id="card-limit" [formField]="form.limit">
+                @for (n of limits; track n) {
+                  <option [value]="n">{{ n }}</option>
+                }
+              </select>
+            </ws-field>
+          }
+          @if (!isTop()) {
+            <ws-field i18n-label="@@dash.compare" label="Compare with" for="card-compare">
+              <select wsSelect id="card-compare" [formField]="form.compare">
+                <option value="Previous" i18n="@@dash.comparePrevious">Previous period</option>
+                <option value="None" i18n="@@dash.compareNone">No comparison</option>
+              </select>
+            </ws-field>
+          }
+          @if (model().unreadable) {
+            <p class="field-hint" role="status" i18n="@@dash.unreadable">
+              The saved filter could not be read and was replaced by «This month».
+            </p>
+          }
+          @if (ledgerReady()) {
+            @if (missing().length) {
+              <div class="field">
+                <span class="field-label" i18n="@@dash.missing">No longer in the wallet</span>
+                <ws-active-filters
+                  [filters]="missing()"
+                  (remove)="removeMissing($event)"
+                  (resetAll)="removeMissing()"
+                />
+              </div>
+            }
+            <ws-ledger-filter
+              [filter]="model().filter"
+              [trees]="trees()"
+              [quietPeriod]="quietPeriod()"
+              (filterChange)="setFilter($event)"
+            />
+            @if (refused() && rangeInvalid()) {
+              <span class="field-error" role="alert" i18n="@@dash.rangeInvalid"
+                >Correct the dates or the amounts of the filter first.</span
+              >
+            }
+          } @else {
+            <div class="skeleton skeleton-sub"></div>
+          }
         }
 
         <ws-field
@@ -114,14 +187,14 @@
 
         <div class="form-grid">
           <ws-field i18n-label="@@dash.width" label="Width" for="card-width">
-            <select wsSelect id="card-width" [formField]="form.width">
+            <select wsSelect id="card-width" [formField]="form.width" (input)="chooseSize()">
               @for (w of widths; track w) {
                 <option [value]="w">{{ widthText(w) }}</option>
               }
             </select>
           </ws-field>
           <ws-field i18n-label="@@dash.height" label="Height" for="card-height">
-            <select wsSelect id="card-height" [formField]="form.height">
+            <select wsSelect id="card-height" [formField]="form.height" (input)="chooseSize()">
               @for (h of heights; track h) {
                 <option [value]="h">{{ h }}</option>
               }

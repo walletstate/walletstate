@@ -1,7 +1,12 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
+  createAccount,
   createAsset,
+  createFolder,
+  createIncome,
+  createSpending,
+  monthStarts,
   registerWithWallet,
   seedBooks,
   setReportingCurrency,
@@ -325,5 +330,169 @@ test('the same dashboard keeps its order on three widths', async ({ page }, info
   } else {
     expect(rows(boxes)).toBe(4);
     for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.y).toBeGreaterThan(boxes[i - 1]!.y);
+  }
+});
+
+/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
+const money = (text: string): RegExp =>
+  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
+
+const savedFilter = (more: object = {}) => ({
+  period: 'this-month',
+  kind: [],
+  account: [],
+  category: [],
+  asset: [],
+  subject: [],
+  folder: [],
+  tag: [],
+  ...more,
+});
+
+/**
+ * Spendings on «Продукти» (this month 1 000 and 300, last month 800) and on «Кафе» (500, in the folder «Їжа»), and a
+ * salary of 40 000 in both months, all on the first day of the month.
+ */
+async function spendingBooks(page: Page) {
+  const books = await seedBooks(page);
+  const food = await createFolder(page, 'Їжа', undefined, 'Expense');
+  const cafe = await createAccount(page, { name: 'Кафе', type: 'Expense', folder: food });
+  const { thisMonth, lastMonth } = await monthStarts(page);
+  const spend = (
+    account: string,
+    category: string,
+    amount: string,
+    description: string,
+    at: string,
+  ) =>
+    createSpending(page, {
+      account,
+      category,
+      asset: books.uah,
+      amount,
+      description,
+      datetime: at,
+    });
+  await spend(books.monoBlack, books.groceries, '1000', 'Сільпо', thisMonth);
+  await spend(books.bankUah, books.groceries, '300', 'Ринок', thisMonth);
+  await spend(books.monoBlack, cafe, '500', 'Кава', thisMonth);
+  await spend(books.monoBlack, books.groceries, '800', 'Минулого місяця', lastMonth);
+  for (const at of [thisMonth, lastMonth])
+    await createIncome(page, {
+      account: books.bankUah,
+      category: books.salary,
+      asset: books.uah,
+      amount: '40000',
+      datetime: at,
+    });
+  return { ...books, food, cafe };
+}
+
+test('Adding a card with a filter: «Топ категорій» of last month from one account, saved and shown after a reload', async ({
+  page,
+}) => {
+  await spendingBooks(page);
+  await dashboard(page, 'Огляд');
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Додати картку' }).first().click();
+  const editor = page.getByRole('dialog');
+  await editor.getByRole('radio', { name: /Топ категорій/ }).click();
+  await editor.getByRole('button', { name: 'Минулий місяць', exact: true }).click();
+  const accounts = editor.locator('.filter-section-head').filter({ hasText: 'Рахунки' });
+  await accounts.click();
+  await editor.locator('.check-row', { hasText: 'Mono Black' }).click();
+  const preview = editor.locator('.dash-preview');
+  await expect(preview.locator('.dash-filter')).toContainText('Рахунок: Mono Black');
+  await expect(preview.locator('.dash-top')).toContainText('Продукти');
+  await expect(preview.locator('.dash-top')).toContainText(money('800,00 ₴'));
+  await expect(preview.locator('.dash-top')).not.toContainText('Кафе');
+  await expect(preview.locator('.dash-links')).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Готово' }).click();
+  await save(page);
+
+  await page.reload();
+  const added = page.locator('ws-dash-card').first();
+  await expect(added.locator('.dash-period b')).toHaveText('Минулий місяць');
+  await expect(added.locator('.dash-filter')).toContainText('Рахунок: Mono Black');
+  await expect(added.locator('.dash-top')).toContainText(money('800,00 ₴'));
+  await expect(added.locator('.dash-top')).not.toContainText('Кафе');
+});
+
+test('From the card to the analytics: the same sums, and a category row leads to its entries', async ({
+  page,
+}) => {
+  await spendingBooks(page);
+  await dashboard(page, 'Огляд', [
+    {
+      title: 'Топ місяця',
+      width: 6,
+      height: 4,
+      content: {
+        type: 'TopCategories',
+        filter: savedFilter(),
+        side: 'Expenses',
+        groupBy: 'Categories',
+        limit: 5,
+      },
+    },
+  ]);
+  await page.goto('/home');
+  const top = card(page, 'Топ місяця');
+  await expect(top.locator('.dash-top li').first()).toContainText(money('1 300,00 ₴'));
+  await expect(top.locator('.dash-top li').nth(1)).toContainText('Кафе');
+
+  await top.getByRole('link', { name: 'Аналітика' }).click();
+  await expect(page).toHaveURL(/\/analytics\?.*period=this-month.*compare=none/);
+  const analytics = page
+    .locator('main .totals-card')
+    .filter({ has: page.getByRole('heading', { name: 'Витрати' }) });
+  await expect(
+    analytics.locator('tbody tr', { hasText: 'Продукти' }).locator('td').first(),
+  ).toContainText(money('1 300,00 ₴'));
+  await expect(
+    analytics.locator('tbody tr', { hasText: 'Кафе' }).locator('td').first(),
+  ).toContainText(money('500,00 ₴'));
+
+  await page.goto('/home');
+  await card(page, 'Топ місяця').locator('a.dash-top-name', { hasText: 'Продукти' }).click();
+  await expect(page).toHaveURL(/\/entries\?/);
+  await expect(page.locator('main .row-title').filter({ hasText: 'Сільпо' })).toHaveCount(1);
+  await expect(page.locator('main .row-title').filter({ hasText: 'Ринок' })).toHaveCount(1);
+  await expect(page.locator('main .row-title')).toHaveCount(2);
+});
+
+test('Month against the previous one: three columns on a wide card, three rows on a narrow one', async ({
+  page,
+}, info) => {
+  await spendingBooks(page);
+  await dashboard(page, 'Огляд', [
+    {
+      title: 'Місяць',
+      width: 12,
+      height: 3,
+      content: { type: 'IncomeExpenses', filter: savedFilter(), compare: 'Previous' },
+    },
+  ]);
+  await page.goto('/home');
+  const flow = card(page, 'Місяць');
+  const income = flow.locator('.dash-flow > div').nth(0);
+  const expenses = flow.locator('.dash-flow > div').nth(1);
+  const result = flow.locator('.dash-flow > div').nth(2);
+  await expect(income).toContainText(money('40 000,00 ₴'));
+  await expect(income).toContainText('· 0 %');
+  await expect(expenses).toContainText(money('1 800,00 ₴'));
+  await expect(expenses).toContainText(money('800,00 ₴'));
+  await expect(expenses).toContainText('+125 %');
+  await expect(result).toContainText(money('+38 200,00 ₴'));
+  await expect(result).toContainText(money('+39 200,00 ₴'));
+
+  const [a, b, c] = await Promise.all([income, expenses, result].map((l) => l.boundingBox()));
+  if (info.project.name === 'phone') {
+    expect(b!.y).toBeGreaterThan(a!.y + 10);
+    expect(c!.y).toBeGreaterThan(b!.y + 10);
+  } else {
+    expect(Math.round(a!.y)).toBe(Math.round(b!.y));
+    expect(Math.round(b!.y)).toBe(Math.round(c!.y));
+    expect(b!.x).toBeGreaterThan(a!.x + 50);
   }
 });

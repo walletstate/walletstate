@@ -242,7 +242,12 @@ describe('editing a dashboard', () => {
     await edit();
     await click(button('Додати картку'));
     const dialogEl = () => $('.cdk-dialog-container');
-    expect(text(all('.dash-type b'))).toEqual(['Чиста вартість', 'Баланси']);
+    expect(text(all('.dash-type b'))).toEqual([
+      'Чиста вартість',
+      'Баланси',
+      'Витрати й доходи',
+      'Топ категорій',
+    ]);
     expect($('.dash-type[aria-checked="true"]').textContent).toContain('Чиста вартість');
 
     const row = all<HTMLLabelElement>('.cdk-dialog-container .check-row').find(
