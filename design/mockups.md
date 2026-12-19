@@ -16,7 +16,7 @@ is missing here or a link is broken.
 
 | Screen | Start from | Also |
 | --- | --- | --- |
-| Головна, дашборди | [dashboards/home-1600](dashboards/mockup/home-1600.html) | edit mode: [dashboards/edit-1600](dashboards/mockup/edit-1600.html); card editor: [dashboards/editor-networth-1600](dashboards/mockup/editor-networth-1600.html); phone: [dashboards/home-phone-dark](dashboards/mockup/home-phone-dark.html); all of [dashboards](dashboards/README.md) |
+| Головна, дашборди | [dashboards/home-1600](dashboards/mockup/home-1600.html) | edit mode: [dashboards/edit-1600](dashboards/mockup/edit-1600.html); card editor: [dashboards/editor-networth-1600](dashboards/mockup/editor-networth-1600.html); phone: [dashboards/home-phone-dark](dashboards/mockup/home-phone-dark.html); all of [dashboards](dashboards/README.md); cards «Витрати й доходи» and «Топ категорій», their editor and states: [dashboard-spending-cards](dashboard-spending-cards/README.md) |
 
 ## Account and wallet
 
