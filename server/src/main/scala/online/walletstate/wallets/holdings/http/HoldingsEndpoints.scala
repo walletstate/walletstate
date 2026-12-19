@@ -13,7 +13,8 @@ import online.walletstate.wallets.entries.domain.{
   EntryVersionConflict
 }
 import online.walletstate.wallets.holdings.domain.*
-import online.walletstate.wallets.subjects.domain.{SubjectId, SubjectNotFound}
+import online.walletstate.wallets.api.SubjectId
+import online.walletstate.wallets.subjects.domain.{SubjectNotFound}
 import zio.http.*
 import zio.http.codec.HttpCodec
 import zio.http.endpoint.Endpoint

@@ -3,7 +3,7 @@ package online.walletstate.wallets.entries.domain
 import online.walletstate.wallets.api.{AccountId, AssetId, EntryId, Imbalance}
 import online.walletstate.common.errors.*
 
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 sealed trait EntryError extends AppError
 
 final case class EntryNotFound(id: EntryId) extends EntryError, NotFound {

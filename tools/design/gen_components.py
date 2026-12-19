@@ -888,8 +888,20 @@ def dashboard_parts():
     load = '<div class="skeleton" style="height:28px;width:60%"></div><div class="skeleton skeleton-sub"></div>'
     types = (f'<div class="dash-types" role="radiogroup" aria-label="Тип картки"><button class="dash-type" type="button" role="radio" aria-checked="true"><b>{icon("coin", 16)}Чиста вартість</b><span>Сума рахунків в одній чи кількох валютах</span></button>'
              f'<button class="dash-type" type="button" role="radio" aria-checked="false"><b>{icon("wallet", 16)}Баланси</b><span>Рядок на кожну папку чи рахунок</span></button></div>')
+    period = ('<div class="dash-sub"><p class="dash-period"><b>Цей місяць</b> · 1–19 грудня 2026</p>'
+              '<p class="dash-links"><a href="#">Аналітика</a><a href="#">Операції</a></p></div>')
+    narrowed = f'<p class="dash-filter">{icon("filters", 14)}<span>Рахунок: Mono Black · Категорія: Кафе · ще 1</span></p>'
+    sum_ = lambda label, v, was, pct="", cls="": f'<div><dt>{label}</dt><dd>{amt(v, cls)}<span class="dash-was">було {amt(was)}{" · " + pct if pct else ""}</span></dd></div>'
+    flow = ('<dl class="dash-flow">' + sum_("Доходи", "52 000,00 ₴", "50 000,00 ₴", "+4 %") + sum_("Витрати", "26 900,00 ₴", "23 600,00 ₴", "+14 %")
+            + sum_("Результат", "+25 100,00 ₴", "+26 400,00 ₴", cls=" amt-pos") + '</dl>')
+    top = lambda name, v, share, rest=False: (
+        '<li>' + (f'<span class="dash-top-name is-rest">{name}</span>' if rest else f'<a class="dash-top-name" href="#">{name}</a>')
+        + f'{amt(v)}<span class="dash-share">{share} %</span><span class="dash-bar-track{" is-rest" if rest else ""}" aria-hidden="true"><span style="--share:{share}"></span></span></li>')
+    ranked = ('<p class="dash-asset"><span>Витрати</span>' + amt("26 900,00 ₴") + '</p><ol class="dash-top">' + top("Продукти", "9 800,00 ₴", 36) + top("Житло", "8 200,00 ₴", 30)
+              + top("Транспорт", "3 100,00 ₴", 12) + top("Решта: 5 категорій", "5 800,00 ₴", 22, True) + '</ol>')
     return (group("Вкладки дашбордів з меню", tabs_, "ref-stack")
             + group("Картки «Чиста вартість» і «Баланси»", frame(card("Чиста вартість", worth, 12, 2) + card("Усі рахунки", lines, 12, 3)), "ref-stack")
+            + group("Картки з фільтром: період, звуження, суми з порівнянням, топ із частками", frame(card("Витрати й доходи", period + narrowed + flow, 12, 3) + card("Топ категорій", period + ranked, 12, 4)), "ref-stack")
             + group("Стани картки: завантаження, помилка, вибраного більше немає", frame(card("Чиста вартість", load, 12, 2) + card("Чиста вартість", fail, 12, 2) + card("Старі картки", gone, 12, 2)), "ref-stack")
             + group("Режим редагування: картка, місце для перетягнутої, додавання", frame(card("Чиста вартість", worth, 12, 2, True) + '<div class="dash-slot" style="grid-column: 1 / -1"></div>'
                     + f'<button class="dash-add" type="button" style="grid-column: 1 / -1">{icon("plus", 16)}Додати картку</button>', " is-editing"), "ref-stack")

@@ -1,5 +1,6 @@
 package online.walletstate.wallets.subjects.domain
 
+import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.errors.*
 import online.walletstate.wallets.api.FolderId
 

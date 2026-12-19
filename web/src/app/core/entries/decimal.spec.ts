@@ -4,11 +4,13 @@ import {
   checkAmount,
   negateAmount,
   percentChange,
+  percentOf,
   reciprocalAmount,
   roundAmount,
   sameAmount,
   signOf,
   sumAmounts,
+  underOnePercent,
 } from './decimal';
 
 describe('decimal amounts', () => {
@@ -72,5 +74,21 @@ describe('decimal amounts', () => {
     expect(percentChange('500', '0')).toBeNull();
     expect(percentChange('500', '0.00')).toBeNull();
     expect(percentChange('500', '-10')).toBeNull();
+  });
+
+  it('takes a share of a whole in percent, rounded half up, without floats', () => {
+    expect(percentOf('5000', '10000')).toBe(50);
+    expect(percentOf('1', '3')).toBe(33);
+    expect(percentOf('2', '3')).toBe(67);
+    expect(percentOf('0.5', '100')).toBe(1);
+    expect(percentOf('36.5', '100')).toBe(37);
+    expect(percentOf('1', '3', 1)).toBe(33.3);
+    expect(percentOf('1', '0')).toBeNull();
+  });
+
+  it('tells a share below one percent exactly', () => {
+    expect(underOnePercent('0.99', '100')).toBe(true);
+    expect(underOnePercent('1', '100')).toBe(false);
+    expect(underOnePercent('150', '16450')).toBe(true);
   });
 });

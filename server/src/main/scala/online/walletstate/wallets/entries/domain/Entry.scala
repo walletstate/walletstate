@@ -5,7 +5,7 @@ import online.walletstate.common.ids.{UserId, WalletId}
 import online.walletstate.common.paging.{CursorKey, Page}
 import online.walletstate.common.values.{Tag, Tags}
 
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.Instant

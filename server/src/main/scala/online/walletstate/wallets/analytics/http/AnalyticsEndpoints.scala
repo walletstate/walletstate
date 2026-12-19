@@ -1,11 +1,11 @@
 package online.walletstate.wallets.analytics.http
 
+import online.walletstate.wallets.api.LedgerFilterQuery
 import online.walletstate.common.http.ApiErrors.*
 import online.walletstate.common.http.{ApiLevel, ApiOperation}
 import online.walletstate.common.http.ApiOperation.*
 import online.walletstate.common.http.WalletStateEndpoints
 import online.walletstate.wallets.analytics.domain.CategoryTotals
-import online.walletstate.wallets.entries.http.LedgerFilterQuery
 import zio.http.*
 import zio.http.codec.HttpCodec
 import zio.http.endpoint.Endpoint

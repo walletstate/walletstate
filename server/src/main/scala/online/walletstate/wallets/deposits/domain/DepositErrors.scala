@@ -2,7 +2,7 @@ package online.walletstate.wallets.deposits.domain
 
 import online.walletstate.common.errors.*
 import online.walletstate.wallets.api.EntryId
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 
 import java.time.LocalDate
 

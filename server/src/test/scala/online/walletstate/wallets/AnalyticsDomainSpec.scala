@@ -1,8 +1,9 @@
 package online.walletstate.wallets
 
+import online.walletstate.wallets.api.{LedgerPeriod, PeriodPreset}
 import online.walletstate.wallets.analytics.domain.{CategoryRow, ComparePeriod}
 import online.walletstate.wallets.api.{AccountId, AssetId}
-import online.walletstate.wallets.entries.domain.{CategoryTotal, LedgerPeriod, PeriodPreset, Total}
+import online.walletstate.wallets.entries.domain.{CategoryTotal, Total}
 import zio.test.*
 
 import java.time.LocalDate

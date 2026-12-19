@@ -8,7 +8,7 @@ import online.walletstate.wallets.entries.domain.{AccountDailyBalance, Entry, Le
 import online.walletstate.wallets.holdings.domain.*
 import online.walletstate.wallets.holdings.http.*
 import online.walletstate.wallets.instruments.domain.{TaxName, TaxRate, WithheldTax}
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.ids.WalletId
 import online.walletstate.common.values.Tags
 import zio.*

@@ -1,12 +1,9 @@
-package online.walletstate.wallets.entries.http
+package online.walletstate.wallets.api
 
 import online.walletstate.common.ids.IdCompanion
 import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
 import online.walletstate.common.values.{TagFilter, TagKey, TagValue}
 
-import online.walletstate.wallets.api.{AccountId, AssetId, EntryKind, FolderId}
-import online.walletstate.wallets.entries.domain.*
-import online.walletstate.wallets.subjects.domain.SubjectId
 import zio.prelude.Validation
 import zio.schema.{DeriveSchema, Schema}
 
@@ -146,7 +143,7 @@ object LedgerFilterValidation {
       LedgerFilter(q, p, kinds, accounts, categories, assets, subjects, folders, tagFilters, range)
     }
 
-  private[http] def idOf[T](companion: IdCompanion[T]): Constraint[String, T] = new Constraint[String, T] {
+  private[wallets] def idOf[T](companion: IdCompanion[T]): Constraint[String, T] = new Constraint[String, T] {
     val rules: List[Rule] = List(Rule.Pattern("id"))
 
     def validate(raw: String): Validation[Rule, T] =

@@ -196,3 +196,14 @@ export function withoutValue(filter: LedgerFilter, chipId: string): LedgerFilter
       return filter;
   }
 }
+
+/** The chips of the values of the filter that the wallet no longer has: ids without a name, and folders that are gone. */
+export function missingValues(filter: LedgerFilter, names: LedgerNames): readonly ActiveFilter[] {
+  const gone = new Set<string>();
+  for (const dimension of dimensions)
+    for (const id of filter[dimension])
+      if (nameOf(names, dimension, id) === undefined)
+        gone.add(`${dimensionPrefix[dimension]}:${id}`);
+  for (const id of filter.folders) if (!names.folder(id)) gone.add(`folder:${id}`);
+  return ledgerActiveFilters(filter, names).filter((chip) => gone.has(chip.id));
+}

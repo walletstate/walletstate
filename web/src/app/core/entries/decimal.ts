@@ -94,6 +94,28 @@ export function percentChange(current: string, base: string): number | null {
   return Number(diff < 0n ? -magnitude : magnitude);
 }
 
+/**
+ * The part of the whole in percent, rounded half up to `digits` decimal places; null when the whole is not positive.
+ * Exact: integers only.
+ */
+export function percentOf(part: string, whole: string, digits = 0): number | null {
+  const w = of(whole);
+  if (w.units <= 0n) return null;
+  const p = of(part);
+  const scale = Math.max(p.scale, w.scale);
+  const den = raise(w, scale);
+  const num = raise(p, scale) * 100n * 10n ** BigInt(digits);
+  return Number((num * 2n + den) / (2n * den)) / 10 ** digits;
+}
+
+/** Whether a positive part is less than one percent of a positive whole (a share that rounds to 0 or 1 is still smaller). */
+export function underOnePercent(part: string, whole: string): boolean {
+  const p = of(part);
+  const w = of(whole);
+  const scale = Math.max(p.scale, w.scale);
+  return raise(p, scale) * 100n < raise(w, scale);
+}
+
 /** One divided by a positive decimal string, rounded to `digits` decimal places, without trailing zeros. */
 export function reciprocalAmount(a: string, digits = 8): string {
   const x = of(a);

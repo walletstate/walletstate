@@ -1,5 +1,5 @@
 import type { AccountId, AssetId, FolderKind } from '../../api/generated';
-import { type LedgerFilter, emptyLedgerFilter } from '../../core/ledger-filter/ledger-filter';
+import { type LedgerFilter, emptyLedgerFilter } from '../ledger-filter/ledger-filter';
 import { sumQuery } from './sum-links';
 
 const category = '31' as AccountId;

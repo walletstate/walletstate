@@ -6,7 +6,7 @@ import online.walletstate.common.validation.Rule
 import online.walletstate.common.values.Tags
 
 import online.walletstate.wallets.entries.domain.*
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.test.*
 
 import java.time.Instant

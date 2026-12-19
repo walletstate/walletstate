@@ -1,14 +1,8 @@
 import type { AccountId, AccountView, AssetId, CategoryRow } from '../../api/generated';
-import {
-  addAmounts,
-  negateAmount,
-  percentChange,
-  signOf,
-  sumAmounts,
-} from '../../core/entries/decimal';
-import { shownAmount } from '../../core/entries/shown-sign';
-import { type CheckLeaf, type CheckNode, checkNodes } from '../../core/ledger-filter/check-nodes';
-import type { FolderTree } from '../../core/folders/folder-tree';
+import { addAmounts, negateAmount, percentChange, signOf, sumAmounts } from '../entries/decimal';
+import { shownAmount } from '../entries/shown-sign';
+import { type CheckLeaf, type CheckNode, checkNodes } from '../ledger-filter/check-nodes';
+import type { FolderTree } from '../folders/folder-tree';
 
 /** One sum of a row in one asset, in the shown sign (income and expenses both read positive). */
 export interface Cell {

@@ -1,9 +1,8 @@
 package online.walletstate.wallets
 
+import online.walletstate.wallets.api.{LedgerFilterQuery, LedgerFilterValidation, LedgerFilter, LedgerPeriod, LedgerSearch, PeriodPreset, TimeRange}
 import online.walletstate.common.validation.{FieldViolation, Rule}
 import online.walletstate.common.values.{TagKey, TagValue, Zone}
-import online.walletstate.wallets.entries.domain.*
-import online.walletstate.wallets.entries.http.{LedgerFilterQuery, LedgerFilterValidation}
 import zio.test.*
 
 import java.time.{Instant, LocalDate, ZoneId}

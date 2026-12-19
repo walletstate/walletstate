@@ -1,8 +1,8 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormField, form, submit, validate } from '@angular/forms/signals';
 
-import type { Card } from '../../api/generated';
+import type { Card, CardGrouping, CardSide } from '../../api/generated';
 import { accountName } from '../../core/entries/entry-lookups';
 import { ruleText } from '../../core/errors/rule-text';
 import { type CheckGroup, type CheckLeaf, checkNodes } from '../../core/ledger-filter/check-nodes';
@@ -10,13 +10,25 @@ import { Button } from '../../ui/button/button';
 import { DIALOG_DATA, DialogLayout, DialogRef } from '../../ui/dialog/dialog';
 import { Field, Input, Select } from '../../ui/field/field';
 import { Icon } from '../../ui/icon/icon';
+import { missingValues, withoutValue } from '../../core/ledger-filter/ledger-chips';
+import type { LedgerFilter } from '../../core/ledger-filter/ledger-filter';
 import { type CheckSelection, CheckTree } from '../../ui/ledger-filter/check-tree';
+import { LedgerFilterPanel } from '../../ui/ledger-filter/ledger-filter';
+import { Segmented } from '../../ui/segmented/segmented';
+import { ActiveFilters } from '../../ui/tag-filter/active-filters';
 import { CardData } from './card-data';
-import { type EditorModel, cardOf, editorModel } from './card-editor-model';
+import {
+  type EditorModel,
+  cardOf,
+  editorModel,
+  hasFilter,
+  panelFilter,
+  switchType,
+} from './card-editor-model';
 import { CardFrame } from './card-frame';
 import { cardKinds, cardTypes } from './cards/card-kinds';
 import { type CardType, MaxCurrencies, MaxHeight, Widths } from './cards/card-model';
-import { MaxChosen } from './cards/card-model';
+import { MaxChosen, MaxLimit, MinLimit } from './cards/card-model';
 
 export const MaxTitleLength = 64;
 
@@ -30,6 +42,7 @@ export interface CardEditorData {
 @Component({
   selector: 'ws-card-editor',
   imports: [
+    ActiveFilters,
     Button,
     CardFrame,
     CdkMenu,
@@ -41,6 +54,8 @@ export interface CardEditorData {
     FormField,
     Icon,
     Input,
+    LedgerFilterPanel,
+    Segmented,
     Select,
   ],
   templateUrl: './card-editor.html',
@@ -56,6 +71,10 @@ export class CardEditor {
   protected readonly heights = Array.from({ length: MaxHeight }, (_, i) => i + 1);
   protected readonly maxChosen = MaxChosen;
   protected readonly maxCurrencies = MaxCurrencies;
+  protected readonly limits = Array.from(
+    { length: MaxLimit - MinLimit + 1 },
+    (_, i) => MinLimit + i,
+  );
   protected readonly heading = this.input.card
     ? $localize`:@@dash.editHeading:Set up the card`
     : $localize`:@@dash.addHeading:New card`;
@@ -107,11 +126,82 @@ export class CardEditor {
   protected readonly searchLabel = $localize`:@@dash.searchAccount:Search for an account`;
   protected readonly typeLabel = $localize`:@@dash.cardType:Card type`;
 
+  protected readonly sideLabel = $localize`:@@dash.side:What to count`;
+  protected readonly sides: readonly { value: CardSide; label: string }[] = [
+    { value: 'Expenses', label: $localize`:@@dash.sideExpenses:Expenses` },
+    { value: 'Income', label: $localize`:@@dash.sideIncome:Income` },
+  ];
+  protected readonly groupLabel = $localize`:@@dash.groupBy:Group`;
+  protected readonly groupings: readonly { value: CardGrouping; label: string }[] = [
+    { value: 'Categories', label: $localize`:@@dash.groupCategories:By categories` },
+    { value: 'Folders', label: $localize`:@@dash.groupFolders:By folders` },
+  ];
+
+  protected readonly filtered = computed(() => hasFilter(this.model().type));
+  protected readonly isTop = computed(() => this.model().type === 'TopCategories');
+  /** The panel names things with the lookups of the ledger filter, so it waits for them. */
+  protected readonly ledgerReady = computed(() => this.data.ledger.status() === 'ready');
+  protected readonly trees = this.data.ledger.trees;
+  /** This month is the card's default, not a filter it was given. */
+  protected readonly quietPeriod = computed(() => {
+    const f = this.model().filter;
+    return f.period === 'this-month' && !f.from && !f.to;
+  });
+
+  protected readonly missing = computed(() =>
+    this.ledgerReady() ? missingValues(this.model().filter, this.data.ledger.names()) : [],
+  );
+  private readonly panel = viewChild(LedgerFilterPanel);
+  /** A date or an amount range of the filter is not valid: the card is not saved meanwhile. */
+  protected readonly rangeInvalid = computed(() => this.filtered() && !!this.panel()?.invalid());
+  protected readonly refused = signal(false);
+  private readonly sizeChosen = signal(false);
+
   protected readonly kindName = computed(() => cardKinds[this.model().type].name);
   protected readonly isNetWorth = computed(() => this.model().type === 'NetWorth');
 
+  constructor() {
+    effect(() => {
+      if (this.filtered()) untracked(() => this.data.ensureLedger());
+    });
+  }
+
   protected setType(type: CardType): void {
-    this.model.update((m) => ({ ...m, type }));
+    const names = this.data.ledger.names();
+    this.model.update((m) => {
+      const next = switchType(m, type, (id) => {
+        const folder = names.folder(id);
+        return !folder || folder.kind === 'Accounts';
+      });
+      const after = cardKinds[type];
+      // A new card follows the size of its type until a width or a height is chosen.
+      return !this.original && !this.sizeChosen()
+        ? { ...next, width: String(after.width), height: String(after.height) }
+        : next;
+    });
+  }
+
+  protected chooseSize(): void {
+    this.sizeChosen.set(true);
+  }
+
+  protected removeMissing(chipId?: string): void {
+    this.model.update((m) => {
+      const ids = chipId ? [chipId] : this.missing().map((c) => c.id);
+      return { ...m, filter: ids.reduce(withoutValue, m.filter) };
+    });
+  }
+
+  protected setFilter(filter: LedgerFilter): void {
+    this.model.update((m) => ({ ...m, filter: panelFilter(filter) }));
+  }
+
+  protected setSide(side: CardSide): void {
+    this.model.update((m) => ({ ...m, side }));
+  }
+
+  protected setGrouping(groupBy: CardGrouping): void {
+    this.model.update((m) => ({ ...m, groupBy }));
   }
 
   protected choose(selection: CheckSelection): void {
@@ -145,6 +235,8 @@ export class CardEditor {
 
   protected async done(event: Event): Promise<void> {
     event.preventDefault();
+    this.refused.set(this.rangeInvalid());
+    if (this.refused()) return;
     await submit(this.form, () => {
       this.ref.close(cardOf(this.model(), this.original));
       return Promise.resolve(undefined);

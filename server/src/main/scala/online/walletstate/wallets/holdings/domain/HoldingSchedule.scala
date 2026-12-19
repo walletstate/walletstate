@@ -5,7 +5,7 @@ import online.walletstate.common.values.Tags
 import online.walletstate.wallets.api.{AccountId, Amount, AssetId, EntryId, EntryKind}
 import online.walletstate.wallets.entries.domain.{AccountDailyBalance, Entry, Posting, Total}
 import online.walletstate.wallets.instruments.domain.WithheldTax
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 
 import java.math.{BigDecimal as JBigDecimal, RoundingMode}
 import java.time.LocalDate

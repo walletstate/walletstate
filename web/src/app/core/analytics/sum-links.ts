@@ -3,7 +3,7 @@ import {
   type LedgerFilter,
   type LedgerQuery,
   ledgerFilterQuery,
-} from '../../core/ledger-filter/ledger-filter';
+} from '../ledger-filter/ledger-filter';
 
 /** The kinds of folder a sum's own category and asset replace: a folder of any of them is dropped from the filter. */
 const replaced: readonly FolderKind[] = ['Income', 'Expense', 'Assets'];
@@ -23,13 +23,24 @@ export function sumQuery(
   asset: AssetId,
   compared: DaySpan | null = null,
 ): LedgerQuery {
+  return sumsQuery(filter, folderKind, [category], asset, compared);
+}
+
+/** `sumQuery` for the entries behind the sum of several categories (a folder's) in an asset. */
+export function sumsQuery(
+  filter: LedgerFilter,
+  folderKind: (id: string) => FolderKind | undefined,
+  categories: readonly AccountId[],
+  asset: AssetId,
+  compared: DaySpan | null = null,
+): LedgerQuery {
   const period = compared
     ? { period: null, from: compared.from ?? null, to: compared.to ?? null }
     : {};
   return ledgerFilterQuery({
     ...filter,
     ...period,
-    categories: [category],
+    categories,
     assets: [asset],
     folders: filter.folders.filter((id) => {
       const kind = folderKind(id);

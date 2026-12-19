@@ -1,4 +1,4 @@
-import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, input, linkedSignal, output, viewChild } from '@angular/core';
 
 import type { EntryKind } from '../../api/generated';
 import { type CheckGroup, folderIds, itemIds } from '../../core/ledger-filter/check-nodes';
@@ -184,6 +184,13 @@ export class LedgerFilterPanel {
   /** The period shown is the screen's default, not one of its filters: it is not counted and does not offer «Скинути». */
   readonly quietPeriod = input(false);
   readonly filterChange = output<LedgerFilter>();
+
+  private readonly periodChoice = viewChild(PeriodChoice);
+  private readonly amountRange = viewChild(AmountRange);
+  /** A date range or an amount range typed into the panel is not valid; the filter holds the last valid one meanwhile. */
+  readonly invalid = computed(
+    () => !!this.periodChoice()?.invalid() || !!this.amountRange()?.invalid(),
+  );
 
   protected readonly maxSearch = MaxSearch;
   protected readonly maxIds = MaxIds;

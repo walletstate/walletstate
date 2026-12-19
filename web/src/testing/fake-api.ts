@@ -160,6 +160,8 @@ export interface FakeState {
   dashboardLimit?: number;
   /** The query strings of the analytics requests received, in order. */
   analytics?: string[];
+  /** How long (ms) the answer to an analytics request takes, by its query string; none answers at once. */
+  analyticsDelay?: (query: string) => number;
   /** Requests (`GET /api/wallet-assets`) the server fails with a 500, to see error states. */
   failing?: string[];
   /** Requests (`METHOD /path`) that never reach the server: the network fails and no answer comes. */

@@ -3,8 +3,8 @@ package online.walletstate.dashboards.domain
 import online.walletstate.common.errors.Example
 import online.walletstate.common.ids.{IdCompanion, WalletId}
 import online.walletstate.common.validation.{Constraint, Rule}
-import online.walletstate.common.values.ValueCompanion
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
+import online.walletstate.common.values.{EnumCompanion, ValueCompanion}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery}
 import zio.prelude.Validation
 import zio.schema.annotation.discriminatorName
 import zio.schema.{DeriveSchema, Schema}
@@ -44,6 +44,31 @@ object CardHeight extends ValueCompanion[Int, CardHeight](Constraint.range(1, 6)
   given Example[CardHeight] = Example.of(from(2).get)
 }
 
+/** What a card compares its period with. */
+enum Comparison {
+  case Previous, None
+}
+
+object Comparison extends EnumCompanion[Comparison] {
+  given Schema[Comparison] = DeriveSchema.gen[Comparison]
+}
+
+enum CardSide {
+  case Expenses, Income
+}
+
+object CardSide extends EnumCompanion[CardSide] {
+  given Schema[CardSide] = DeriveSchema.gen[CardSide]
+}
+
+enum CardGrouping {
+  case Categories, Folders
+}
+
+object CardGrouping extends EnumCompanion[CardGrouping] {
+  given Schema[CardGrouping] = DeriveSchema.gen[CardGrouping]
+}
+
 /** What a card shows, told apart by `type`; a new type is a new case, with no change to stored cards. */
 @discriminatorName("type")
 sealed trait CardContent
@@ -55,6 +80,12 @@ object CardContent {
 
   /** A line per chosen account or folder, optionally valued in one currency. */
   final case class Balances(accounts: List[AccountId], folders: List[FolderId], currency: Option[AssetId]) extends CardContent
+
+  /** Income, expenses and result of the filter's period per asset; `filter` is stored normalised and always has a period. */
+  final case class IncomeExpenses(filter: LedgerFilterQuery, compare: Comparison) extends CardContent
+
+  /** The largest expense or income categories (or top-level folders) of the filter's period, `limit` rows per asset. */
+  final case class TopCategories(filter: LedgerFilterQuery, side: CardSide, groupBy: CardGrouping, limit: Int) extends CardContent
 
   given Schema[CardContent] = DeriveSchema.gen[CardContent]
 }
@@ -73,6 +104,8 @@ object Dashboard {
   val MaxCards: Int      = 40
   val MaxIds: Int        = 50
   val MaxCurrencies: Int = 3
+  val MinTop: Int        = 3
+  val MaxTop: Int        = 10
   val FirstVersion: Int  = 1
 
   /** The dashboards with `id` moved to `index` (past the end means last) and every `idx` renumbered from 0; None when it is not among them. */

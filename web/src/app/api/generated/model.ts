@@ -2027,7 +2027,9 @@ export interface Card {
 
 export type CardContent =
   | ({ readonly type: 'NetWorth' } & NetWorth)
-  | ({ readonly type: 'Balances' } & Balances);
+  | ({ readonly type: 'Balances' } & Balances)
+  | ({ readonly type: 'IncomeExpenses' } & IncomeExpenses)
+  | ({ readonly type: 'TopCategories' } & TopCategories);
 
 export interface NetWorth {
   readonly accounts: readonly AccountId[];
@@ -2040,6 +2042,46 @@ export interface Balances {
   readonly folders: readonly FolderId[];
   readonly currency?: AssetId | null;
 }
+
+export interface IncomeExpenses {
+  readonly filter: LedgerFilterQuery;
+  readonly compare: Comparison;
+}
+
+export interface LedgerFilterQuery {
+  readonly q?: string | null;
+  readonly period?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly kind: readonly string[];
+  readonly account: readonly string[];
+  readonly category: readonly string[];
+  readonly asset: readonly string[];
+  readonly subject: readonly string[];
+  readonly folder: readonly string[];
+  readonly tag: readonly string[];
+  readonly amountMin?: string | null;
+  readonly amountMax?: string | null;
+}
+
+export type Comparison =
+  | 'Previous'
+  | 'None';
+
+export interface TopCategories {
+  readonly filter: LedgerFilterQuery;
+  readonly side: CardSide;
+  readonly groupBy: CardGrouping;
+  readonly limit: number;
+}
+
+export type CardSide =
+  | 'Expenses'
+  | 'Income';
+
+export type CardGrouping =
+  | 'Categories'
+  | 'Folders';
 
 export interface CreateDashboardBody {
   readonly name: string;
@@ -2055,7 +2097,9 @@ export interface CardBody {
 
 export type CardContentBody =
   | ({ readonly type: 'NetWorth' } & NetWorthBody)
-  | ({ readonly type: 'Balances' } & BalancesBody);
+  | ({ readonly type: 'Balances' } & BalancesBody)
+  | ({ readonly type: 'IncomeExpenses' } & IncomeExpensesBody)
+  | ({ readonly type: 'TopCategories' } & TopCategoriesBody);
 
 export interface NetWorthBody {
   readonly accounts: readonly AccountId[];
@@ -2067,6 +2111,34 @@ export interface BalancesBody {
   readonly accounts: readonly AccountId[];
   readonly folders: readonly FolderId[];
   readonly currency?: AssetId | null;
+}
+
+export interface IncomeExpensesBody {
+  readonly filter: LedgerFilterBody;
+  readonly compare: Comparison;
+}
+
+export interface LedgerFilterBody {
+  readonly q?: string | null;
+  readonly period?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly kind: readonly string[];
+  readonly account: readonly string[];
+  readonly category: readonly string[];
+  readonly asset: readonly string[];
+  readonly subject: readonly string[];
+  readonly folder: readonly string[];
+  readonly tag: readonly string[];
+  readonly amountMin?: string | null;
+  readonly amountMax?: string | null;
+}
+
+export interface TopCategoriesBody {
+  readonly filter: LedgerFilterBody;
+  readonly side: CardSide;
+  readonly groupBy: CardGrouping;
+  readonly limit: number;
 }
 
 export interface DashboardLimitReached {

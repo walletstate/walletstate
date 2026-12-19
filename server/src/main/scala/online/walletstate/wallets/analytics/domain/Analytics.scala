@@ -1,7 +1,8 @@
 package online.walletstate.wallets.analytics.domain
 
+import online.walletstate.wallets.api.{LedgerPeriod, PeriodPreset}
 import online.walletstate.wallets.api.{AccountId, AssetId}
-import online.walletstate.wallets.entries.domain.{CategoryTotal, LedgerPeriod, PeriodPreset, Total}
+import online.walletstate.wallets.entries.domain.{CategoryTotal, Total}
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.temporal.ChronoUnit

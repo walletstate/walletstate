@@ -1,4 +1,4 @@
-import { Component, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, input, linkedSignal, output } from '@angular/core';
 
 import { addAmounts, negateAmount, signOf, toInput } from '../../core/entries/decimal';
 import { readAmountBound } from '../../core/ledger-filter/ledger-filter';
@@ -32,8 +32,8 @@ export interface AmountBounds {
           autocomplete="off"
           i18n-aria-label="@@ledgerFilter.amount.minLabel"
           aria-label="Amount from"
-          [wsInvalid]="invalid()"
-          [attr.aria-invalid]="invalid()"
+          [wsInvalid]="wrong()"
+          [attr.aria-invalid]="wrong()"
           [value]="minText()"
           (input)="typeMin($any($event.target).value)"
           (change)="commit.flush()"
@@ -49,15 +49,15 @@ export interface AmountBounds {
           autocomplete="off"
           i18n-aria-label="@@ledgerFilter.amount.maxLabel"
           aria-label="Amount to"
-          [wsInvalid]="invalid()"
-          [attr.aria-invalid]="invalid()"
+          [wsInvalid]="wrong()"
+          [attr.aria-invalid]="wrong()"
           [value]="maxText()"
           (input)="typeMax($any($event.target).value)"
           (change)="commit.flush()"
         />
       </div>
     </div>
-    @if (invalid()) {
+    @if (wrong()) {
       <span class="field-error" role="alert" i18n="@@ledgerFilter.amount.invalid"
         >Enter an amount; «from» must not be above «to»</span
       >
@@ -75,7 +75,12 @@ export class AmountRange {
   protected readonly maxId = `amount-max-${this.uid}`;
   protected readonly minText = this.typed(() => this.min());
   protected readonly maxText = this.typed(() => this.max());
-  protected readonly invalid = signal(false);
+  protected readonly wrong = linkedSignal<unknown, boolean>({
+    source: () => [this.min(), this.max()],
+    computation: () => false,
+  });
+  /** What is typed is no amount, or «from» is above «to»; it is not reported then. */
+  readonly invalid = this.wrong.asReadonly();
   protected readonly commit = debounced(() => this.apply());
 
   protected typeMin(text: string): void {
@@ -95,7 +100,7 @@ export class AmountRange {
       min === undefined ||
       max === undefined ||
       (min !== null && max !== null && signOf(addAmounts(min, negateAmount(max))) > 0);
-    this.invalid.set(wrong);
+    this.wrong.set(wrong);
     if (!wrong) this.changed.emit({ min, max });
   }
 

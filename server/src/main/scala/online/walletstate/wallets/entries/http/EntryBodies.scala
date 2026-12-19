@@ -1,10 +1,11 @@
 package online.walletstate.wallets.entries.http
 
+import online.walletstate.wallets.api.{LedgerFilterQuery, LedgerFilter}
 import online.walletstate.common.values.TagInput
 
 import online.walletstate.wallets.api.{AccountId, AssetId}
 import online.walletstate.wallets.entries.domain.*
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 import zio.schema.annotation.{caseName, discriminatorName}
 import zio.schema.{DeriveSchema, Schema}
 

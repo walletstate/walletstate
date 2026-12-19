@@ -3,7 +3,7 @@ package online.walletstate.wallets.holdings.domain
 import online.walletstate.common.errors.*
 
 import online.walletstate.wallets.api.{AccountId, EntryId}
-import online.walletstate.wallets.subjects.domain.SubjectId
+import online.walletstate.wallets.api.SubjectId
 
 import java.time.LocalDate
 sealed trait HoldingError extends AppError

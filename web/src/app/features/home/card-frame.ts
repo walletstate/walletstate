@@ -24,6 +24,9 @@ import { Icon } from '../../ui/icon/icon';
 import { CardData } from './card-data';
 import { type CardSize, measure, sizeAfterDrag } from './card-resize';
 import { cardName, kindOf } from './cards/card-kinds';
+import { DashFilter } from './cards/filter-head';
+import { DashFlow } from './cards/income-expenses/flow-view';
+import { DashTop } from './cards/top-categories/top-view';
 import { MaxHeight, Widths } from './cards/card-model';
 import type { CardResult } from './cards/card-result';
 
@@ -44,6 +47,9 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
+    DashFilter,
+    DashFlow,
+    DashTop,
     Icon,
     IconButton,
     RouterLink,
@@ -122,11 +128,12 @@ export class CardFrame {
   } | null = null;
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const kind = this.kind();
       if (!kind) return;
-      const keys = kind.needs(this.card().content);
-      untracked(() => keys.forEach((k) => this.data.ensure(k)));
+      const needs = kind.needs(this.card().content);
+      const releases = untracked(() => needs.map((n) => this.data.ensure(n)));
+      onCleanup(() => releases.forEach((release) => release()));
     });
     afterRenderEffect(() => {
       this.result();

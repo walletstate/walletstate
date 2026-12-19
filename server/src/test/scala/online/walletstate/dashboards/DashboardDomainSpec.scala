@@ -4,7 +4,7 @@ import online.walletstate.common.ids.WalletId
 import online.walletstate.dashboards.domain.*
 import online.walletstate.dashboards.http.*
 import online.walletstate.dashboards.http.CardContentBody.*
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery}
 import zio.json.*
 import zio.schema.Schema
 import zio.schema.codec.JsonCodec
@@ -24,6 +24,49 @@ object DashboardDomainSpec extends ZIOSpecDefault {
 
   private def violations(body: CreateDashboardBody): List[String] =
     DashboardsValidation.create.run(body).toEither.left.toOption.toList.flatMap(_.toList).map(_.field)
+
+  private def filterBody(
+      period: Option[String] = Some("this-month"),
+      from: Option[String] = None,
+      to: Option[String] = None,
+      q: Option[String] = None,
+      kind: RequiredList[String] = RequiredList.of(Nil),
+      account: RequiredList[String] = RequiredList.of(Nil),
+      category: RequiredList[String] = RequiredList.of(Nil),
+      tag: RequiredList[String] = RequiredList.of(Nil),
+      amountMin: Option[String] = None,
+      amountMax: Option[String] = None
+  ): LedgerFilterBody =
+    LedgerFilterBody(
+      q,
+      period,
+      from,
+      to,
+      kind,
+      account,
+      category,
+      RequiredList.of(Nil),
+      RequiredList.of(Nil),
+      RequiredList.of(Nil),
+      tag,
+      amountMin,
+      amountMax
+    )
+
+  private def incomeExpenses(filter: LedgerFilterBody): CardContentBody = IncomeExpensesBody(filter, Comparison.Previous)
+
+  private def top(filter: LedgerFilterBody = filterBody(), limit: Int = 5): CardContentBody =
+    TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit)
+
+  private def stored(filter: LedgerFilterBody): Either[Any, LedgerFilterQuery] =
+    DashboardsValidation.create
+      .run(CreateDashboardBody("Огляд", List(card(content = incomeExpenses(filter)))))
+      .toEither
+      .map(_.cards.head.content)
+      .flatMap {
+        case CardContent.IncomeExpenses(f, _) => Right(f)
+        case other                            => Left(other)
+      }
 
   private def dashboard(n: Long, idx: Int): Dashboard =
     Dashboard(DashboardId.fromLong(n), WalletId.fromLong(1L), DashboardName.from(s"D$n").get, idx, 1, Nil)
@@ -77,6 +120,79 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         )
       }
     ),
+    suite("filter of a card")(
+      test("Invalid filter") {
+        val filter = filterBody(from = Some("2026-11-01"), amountMin = Some("-5"))
+        val body   = CreateDashboardBody("Огляд", List(card(content = incomeExpenses(filter))))
+        assertTrue(violations(body) == List("cards[0].content.filter.from", "cards[0].content.filter.amountMin"))
+      },
+      test("Omitted list") {
+        val body = CreateDashboardBody("Огляд", List(card(content = incomeExpenses(filterBody(account = RequiredList.omitted)))))
+        val all  = CreateDashboardBody(
+          "Огляд",
+          List(card(content = top(filterBody(kind = RequiredList.omitted, category = RequiredList.omitted, tag = RequiredList.omitted))))
+        )
+        assertTrue(
+          violations(body) == List("cards[0].content.filter.account"),
+          violations(all) == List("cards[0].content.filter.kind", "cards[0].content.filter.category", "cards[0].content.filter.tag")
+        )
+      },
+      test("No period") {
+        val body = CreateDashboardBody("Огляд", List(card(content = incomeExpenses(filterBody(period = None)))))
+        val open = CreateDashboardBody("Огляд", List(card(content = incomeExpenses(filterBody(period = None, from = Some("2026-01-01"))))))
+        assertTrue(violations(body) == List("cards[0].content.filter.period"), violations(open).isEmpty)
+      },
+      test("Limit out of range") {
+        def limits(n: Int) = violations(CreateDashboardBody("Огляд", List(card(content = top(limit = n)))))
+        assertTrue(
+          limits(11) == List("cards[0].content.limit"),
+          limits(2) == List("cards[0].content.limit"),
+          limits(3).isEmpty,
+          limits(10).isEmpty
+        )
+      },
+      test("the filter and the limit are reported together under their paths") {
+        val body = CreateDashboardBody("Огляд", List(card(content = top(filterBody(period = None, kind = RequiredList.omitted), limit = 1))))
+        assertTrue(
+          violations(body) == List("cards[0].content.filter.kind", "cards[0].content.filter.period", "cards[0].content.limit")
+        )
+      },
+      test("the filter is stored normalised: trimmed, without repeats, ids and period in their canonical text") {
+        val filter = filterBody(
+          q = Some("  кафе "),
+          period = None,
+          from = Some(" 2026-11-01"),
+          to = Some("2026-11-30 "),
+          kind = RequiredList.of(List("Spending", " Spending", "Income")),
+          account = RequiredList.of(List("007", "7", " 8 ")),
+          category = RequiredList.of(List("9", "9")),
+          tag = RequiredList.of(List("trip=lviv", " trip = lviv", "work")),
+          amountMin = Some(" 5.50 ")
+        )
+        assertTrue(
+          stored(filter) == Right(
+            LedgerFilterQuery(
+              Some("кафе"),
+              None,
+              Some("2026-11-01"),
+              Some("2026-11-30"),
+              List("Spending", "Income"),
+              List("7", "8"),
+              List("9"),
+              Nil,
+              Nil,
+              Nil,
+              List("trip=lviv", "work"),
+              Some("5.50"),
+              None
+            )
+          )
+        )
+      },
+      test("a relative period is stored as written") {
+        assertTrue(stored(filterBody(period = Some("last-month"))).map(f => (f.period, f.from, f.to)) == Right((Some("last-month"), None, None)))
+      }
+    ),
     suite("JSON")(
       test("every card type survives a round trip") {
         val cards = List(
@@ -108,6 +224,24 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val roundTrips = stored.map(json => codec.decodeJson(json).map(cards => codec.encodeJson(cards, None).toString))
         assertTrue(roundTrips == stored.map(Right(_)))
       },
+      test("the cards with a filter are pinned: literal stored JSON decodes and encodes to itself, beside the earlier types") {
+        val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
+        val filter =
+          """"filter":{"q":null,"period":"this-month","from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":["trip=lviv"],"amountMin":null,"amountMax":null}"""
+        val dated =
+          """"filter":{"q":"кафе","period":null,"from":"2026-01-01","to":null,"kind":["Spending"],"account":[],"category":["9"],"asset":["3"],"subject":["4"],"folder":["5"],"tag":[],"amountMin":"5.50","amountMax":"100"}"""
+        val cards = List(
+          s"""{"title":"Витрати й доходи","width":4,"height":3,"content":{"type":"IncomeExpenses",$filter,"compare":"Previous"}}""",
+          s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$dated,"side":"Income","groupBy":"Folders","limit":10}}""",
+          """{"title":null,"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]}}"""
+        )
+        val stored = s"[${cards.mkString(",")}]"
+        assertTrue(
+          codec.decodeJson(stored).map(c => codec.encodeJson(c, None).toString) == Right(stored),
+          codec.decodeJson(stored).map(_.map(_.content.getClass.getSimpleName)) ==
+            Right(List("IncomeExpenses", "TopCategories", "NetWorth"))
+        )
+      },
       test("a stored card without a list reads it as empty, and without a currency as none") {
         val codec = JsonCodec.jsonCodec(Schema[List[Card]])
         val cards = codec.decodeJson(
@@ -126,6 +260,16 @@ object DashboardDomainSpec extends ZIOSpecDefault {
             Right(NetWorthBody(RequiredList.of(Nil), RequiredList.of(Nil), RequiredList.of(List(asset(5))))),
           codec.decodeJson("""{"type":"Balances","accounts":["1"],"folders":[]}""") ==
             Right(BalancesBody(RequiredList.of(List(account(1))), RequiredList.of(Nil), None))
+        )
+      },
+      test("the body of a card with a filter keeps an omitted list apart") {
+        val codec = JsonCodec.jsonCodec(Schema[CardContentBody])
+        val json  = """{"type":"TopCategories","filter":{"period":"this-month","kind":[]},"side":"Expenses","groupBy":"Categories","limit":5}"""
+        assertTrue(
+          codec.decodeJson(json).map {
+            case TopCategoriesBody(f, _, _, _) => (f.kind.values, f.account.values)
+            case _                             => (None, None)
+          } == Right((Some(Nil), None))
         )
       },
       test("Unknown type") {

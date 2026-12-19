@@ -1,5 +1,6 @@
 package online.walletstate.wallets.entries.http
 
+import online.walletstate.wallets.api.LedgerFilterQuery
 import online.walletstate.wallets.api.{AccountId, EntryId}
 import online.walletstate.common.http.ApiErrors.*
 import online.walletstate.common.http.{ApiLevel, ApiOperation}

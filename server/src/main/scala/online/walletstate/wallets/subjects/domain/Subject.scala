@@ -1,7 +1,8 @@
 package online.walletstate.wallets.subjects.domain
 
+import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.errors.Example
-import online.walletstate.common.ids.{IdCompanion, WalletId}
+import online.walletstate.common.ids.WalletId
 import online.walletstate.common.validation.Constraint
 import online.walletstate.common.values.{EnumCompanion, Tag, Tags, ValueCompanion}
 import online.walletstate.icons.api.IconId
@@ -9,8 +10,6 @@ import online.walletstate.icons.api.IconId
 import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
 import zio.schema.annotation.{caseName, discriminatorName}
 import zio.schema.{DeriveSchema, Schema}
-opaque type SubjectId = Long
-object SubjectId extends IdCompanion[SubjectId]
 
 /**
  * `Deposit` while the subject has deposit terms, `Bond`, `Fund` or `Stock` while it has holding settings on an asset of that type; derived, never

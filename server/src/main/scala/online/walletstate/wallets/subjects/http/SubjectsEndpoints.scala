@@ -1,5 +1,6 @@
 package online.walletstate.wallets.subjects.http
 
+import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.http.ApiErrors.*
 import online.walletstate.common.http.{ApiLevel, ApiOperation}
 import online.walletstate.common.http.ApiOperation.*

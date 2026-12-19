@@ -1,5 +1,6 @@
 package online.walletstate.wallets.holdings.service
 
+import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.context.{WalletContext, WalletIO}
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.time.WalletStateClock
