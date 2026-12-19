@@ -14,7 +14,8 @@ import online.walletstate.wallets.api.{
   LedgerFilterValidation,
   LedgerPeriod,
   LedgerSearch,
-  EntryKind
+  EntryKind,
+  SubjectId
 }
 import zio.prelude.Validation
 
@@ -123,30 +124,50 @@ object DashboardsValidation {
   }
 
   private val filter: Validator[LedgerFilterBody, LedgerFilterQuery] =
+    Validator(listsSent, LedgerFilterValidation.filter.contramap(query))((_, f) => stored(f))
+
+  private val filterWithPeriod: Validator[LedgerFilterBody, LedgerFilterQuery] =
     Validator(listsSent, periodSent, LedgerFilterValidation.filter.contramap(query))((_, _, f) => stored(f))
 
   private val incomeExpenses: Validator[IncomeExpensesBody, CardContent] =
     Validator(
-      Validator.nested("filter", (b: IncomeExpensesBody) => b.filter, filter),
+      Validator.nested("filter", (b: IncomeExpensesBody) => b.filter, filterWithPeriod),
       passThrough[IncomeExpensesBody, Comparison](_.compare)
     )(CardContent.IncomeExpenses(_, _))
 
   private val topCategories: Validator[TopCategoriesBody, CardContent] =
     Validator(
-      Validator.nested("filter", (b: TopCategoriesBody) => b.filter, filter),
+      Validator.nested("filter", (b: TopCategoriesBody) => b.filter, filterWithPeriod),
       passThrough[TopCategoriesBody, CardSide](_.side),
       passThrough[TopCategoriesBody, CardGrouping](_.groupBy),
       Validator.field("limit", (b: TopCategoriesBody) => b.limit, Constraint.range(Dashboard.MinTop, Dashboard.MaxTop))
     )(CardContent.TopCategories(_, _, _, _))
 
+  private val entries: Validator[EntriesBody, CardContent] =
+    Validator(
+      Validator.nested("filter", (b: EntriesBody) => b.filter, filter),
+      Validator.field("limit", (b: EntriesBody) => b.limit, Constraint.range(Dashboard.MinRows, Dashboard.MaxRows))
+    )(CardContent.Entries(_, _))
+
+  private val upcomingPayments: Validator[UpcomingPaymentsBody, CardContent] =
+    Validator(
+      distinct[UpcomingPaymentsBody, SubjectId]("subjects", _.subjects, Dashboard.MaxIds),
+      distinct[UpcomingPaymentsBody, FolderId]("folders", _.folders, Dashboard.MaxIds),
+      Validator.field("days", (b: UpcomingPaymentsBody) => b.days, Dashboard.PaymentDays),
+      Validator.field("limit", (b: UpcomingPaymentsBody) => b.limit, Constraint.range(Dashboard.MinRows, Dashboard.MaxRows))
+    )(CardContent.UpcomingPayments(_, _, _, _))
+
   private val content: Validator[CardContentBody, CardContent] =
     Validator(
-      (netWorth.fields ++ balances.fields ++ incomeExpenses.fields ++ topCategories.fields).distinct,
+      List(netWorth, balances, incomeExpenses, topCategories, entries, upcomingPayments).flatMap(_.fields).distinct,
       {
-        case b: NetWorthBody       => netWorth.run(b)
-        case b: BalancesBody       => balances.run(b)
-        case b: IncomeExpensesBody => incomeExpenses.run(b)
-        case b: TopCategoriesBody  => topCategories.run(b)
+        case b: NetWorthBody         => netWorth.run(b)
+        case b: BalancesBody         => balances.run(b)
+        case b: IncomeExpensesBody   => incomeExpenses.run(b)
+        case b: TopCategoriesBody    => topCategories.run(b)
+        case b: EntriesBody          => entries.run(b)
+        case UnsortedBody()          => Validation.succeed(CardContent.Unsorted())
+        case b: UpcomingPaymentsBody => upcomingPayments.run(b)
       }
     )
 
