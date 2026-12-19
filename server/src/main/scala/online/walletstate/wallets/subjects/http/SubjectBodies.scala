@@ -1,7 +1,7 @@
 package online.walletstate.wallets.subjects.http
 
 import online.walletstate.common.values.TagInput
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.FolderId
 import online.walletstate.wallets.subjects.domain.SubjectLink
 import zio.schema.{DeriveSchema, Schema}
 

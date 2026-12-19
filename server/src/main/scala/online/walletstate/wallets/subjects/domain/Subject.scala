@@ -6,8 +6,7 @@ import online.walletstate.common.validation.Constraint
 import online.walletstate.common.values.{EnumCompanion, Tag, Tags, ValueCompanion}
 import online.walletstate.icons.api.IconId
 
-import online.walletstate.wallets.api.{AccountId, AssetId}
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
 import zio.schema.annotation.{caseName, discriminatorName}
 import zio.schema.{DeriveSchema, Schema}
 opaque type SubjectId = Long

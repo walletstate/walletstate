@@ -2,7 +2,7 @@ package online.walletstate.wallets.subjects.http
 
 import online.walletstate.common.validation.{Constraint, Rule, Validator}
 import online.walletstate.icons.api.IconId
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.FolderId
 import online.walletstate.wallets.subjects.db.{ReportFilter, ReportPeriod}
 import online.walletstate.wallets.subjects.domain.*
 import zio.prelude.Validation

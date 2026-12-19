@@ -1,0 +1,80 @@
+package online.walletstate.dashboards.http
+
+import online.walletstate.common.http.ApiErrors.*
+import online.walletstate.common.http.ApiOperation.*
+import online.walletstate.common.http.{ApiLevel, ApiOperation, WalletStateEndpoints}
+import online.walletstate.dashboards.domain.*
+import zio.http.*
+import zio.http.endpoint.Endpoint
+
+trait DashboardsEndpoints extends WalletStateEndpoints {
+  private val Tag = "Dashboards"
+
+  private val CardsNote =
+    "A card has an optional title, a width of 3, 4, 6, 8 or 12 columns of a 12-column grid, a height of 1 to 6 rows, and a content told apart by its type: NetWorth (net worth of the chosen accounts in up to three currencies, none meaning the wallet's reporting currency) or Balances (a line per chosen account or folder, optionally valued in one currency). Empty accounts and folders mean all Asset and Liability accounts; a folder stands for every account in it and its sub-folders. Cards flow in their order. Account ids come from listAccounts, folder ids from listFolders with kind Accounts (not asset folders), asset ids of currencies from listWalletAssets; at most 50 distinct accounts and 50 distinct folders per card. Ids are not checked against the wallet. The accounts and folders of every card, the currencies of a NetWorth card and the cards of a change must be sent, an empty list included; an omitted one is refused."
+
+  val listDashboards =
+    Endpoint(RoutePattern.GET / "api" / "dashboards")
+      .walletStateEndpoint(Tag)
+      .summary("List dashboards")
+      .description(
+        s"Returns every dashboard of the wallet, shared by its members, in their order (the first is the main one), each with its version and its cards. A dashboard holds configuration only: the cards' figures come from the other endpoints, for example the valuation and the balances. $CardsNote"
+      )
+      .out[List[DashboardView]]
+
+  val createDashboard =
+    Endpoint(RoutePattern.POST / "api" / "dashboards")
+      .walletStateEndpoint(Tag)
+      .summary("Create a dashboard")
+      .description(
+        s"Creates a dashboard with a name and cards after the existing ones, at version 1; a wallet has at most 20 dashboards and a dashboard at most 40 cards. $CardsNote"
+      )
+      .in[CreateDashboardBody]
+      .out[DashboardView](Status.Created)
+      .errors[DashboardLimitReached]
+      .validates(DashboardsValidation.create)
+
+  val updateDashboard =
+    Endpoint(RoutePattern.PUT / "api" / "dashboards" / DashboardId.path("dashboardId"))
+      .walletStateEndpoint(Tag)
+      .summary("Change a dashboard")
+      .description(
+        s"Replaces the name and all cards of a dashboard with the ones sent, so send every card to keep. It needs the dashboard's current version, as listed; if another change was saved meanwhile it fails with DashboardVersionConflict and nothing changes. Returns the dashboard with its next version. $CardsNote"
+      )
+      .in[UpdateDashboardBody]
+      .out[DashboardView]
+      .errors[DashboardNotFound | DashboardVersionConflict]
+      .validates(DashboardsValidation.update)
+
+  val moveDashboard =
+    Endpoint(RoutePattern.POST / "api" / "dashboards" / DashboardId.path("dashboardId") / "move")
+      .walletStateEndpoint(Tag)
+      .summary("Move a dashboard")
+      .description(
+        "Moves a dashboard to a position (from 0) among the wallet's dashboards; a position past the end places it last. The dashboard at position 0 is the main one. Returns all dashboards in their new order; versions do not change."
+      )
+      .in[MoveDashboardBody]
+      .out[List[DashboardView]]
+      .errors[DashboardNotFound]
+      .validates(DashboardsValidation.move)
+
+  val deleteDashboard =
+    Endpoint(RoutePattern.DELETE / "api" / "dashboards" / DashboardId.path("dashboardId"))
+      .walletStateEndpoint(Tag)
+      .summary("Delete a dashboard")
+      .description(
+        "Deletes a dashboard with its cards for good, without a version check, and renumbers the others; the last one may be deleted too."
+      )
+      .out[Unit](Status.NoContent)
+      .errors[DashboardNotFound]
+
+  val endpoints: List[ApiOperation] = List(
+    listDashboards.operation("listDashboards", ApiLevel.Wallet),
+    createDashboard.operation("createDashboard", ApiLevel.Wallet),
+    updateDashboard.operation("updateDashboard", ApiLevel.Wallet),
+    moveDashboard.operation("moveDashboard", ApiLevel.Wallet),
+    deleteDashboard.operation("deleteDashboard", ApiLevel.Wallet)
+  )
+}
+
+object DashboardsEndpoints extends DashboardsEndpoints

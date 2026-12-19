@@ -12,7 +12,7 @@ import scala.jdk.CollectionConverters.*
 
 object ArchitectureSpec extends ZIOSpecDefault {
 
-  val BoundedContexts: List[String] = List("users", "wallets", "imports", "analytics", "marketdata", "icons", "admin")
+  val BoundedContexts: List[String] = List("users", "wallets", "imports", "dashboards", "marketdata", "icons", "admin")
 
   val Areas: Map[String, List[String]] =
     Map("wallets" ->

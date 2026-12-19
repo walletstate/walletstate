@@ -5,8 +5,8 @@ import online.walletstate.common.ids.WalletId
 import online.walletstate.common.validation.Constraint
 import online.walletstate.common.values.ValueCompanion
 import online.walletstate.icons.api.IconId
-import online.walletstate.wallets.api.{Asset, AssetId, AssetScope, AssetView}
-import online.walletstate.wallets.folders.domain.{FolderId, Positioned}
+import online.walletstate.wallets.api.{Asset, AssetId, AssetScope, AssetView, FolderId}
+import online.walletstate.wallets.folders.domain.Positioned
 import zio.schema.{DeriveSchema, Schema}
 
 opaque type AssetDisplayName = String

@@ -4,8 +4,8 @@ import online.walletstate.common.ids.WalletId
 import online.walletstate.common.values.Tags
 import online.walletstate.icons.api.IconId
 
-import online.walletstate.wallets.api.{AccountId, AssetId, AssetType}
-import online.walletstate.wallets.folders.domain.{FolderId, Positioned}
+import online.walletstate.wallets.api.{AccountId, AssetId, AssetType, FolderId}
+import online.walletstate.wallets.folders.domain.Positioned
 import online.walletstate.wallets.subjects.domain.*
 
 /** The subject column of `deposit_terms`, which tells that a subject is a deposit. */

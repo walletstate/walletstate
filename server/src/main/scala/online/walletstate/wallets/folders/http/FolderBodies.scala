@@ -1,6 +1,6 @@
 package online.walletstate.wallets.folders.http
 
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.FolderId
 import zio.schema.{DeriveSchema, Schema}
 
 /** The query of `GET /api/folders`; the kind is required, checked by the validator. */

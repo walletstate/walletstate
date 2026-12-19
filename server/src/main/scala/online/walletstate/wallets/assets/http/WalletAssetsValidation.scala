@@ -3,7 +3,7 @@ package online.walletstate.wallets.assets.http
 import online.walletstate.common.validation.{Constraint, Validator}
 import online.walletstate.icons.api.IconId
 import online.walletstate.wallets.assets.domain.*
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.FolderId
 import zio.prelude.Validation
 
 object WalletAssetsValidation {

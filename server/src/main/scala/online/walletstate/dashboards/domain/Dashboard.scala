@@ -1,0 +1,107 @@
+package online.walletstate.dashboards.domain
+
+import online.walletstate.common.errors.Example
+import online.walletstate.common.ids.{IdCompanion, WalletId}
+import online.walletstate.common.validation.{Constraint, Rule}
+import online.walletstate.common.values.ValueCompanion
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
+import zio.prelude.Validation
+import zio.schema.annotation.discriminatorName
+import zio.schema.{DeriveSchema, Schema}
+
+opaque type DashboardId = Long
+object DashboardId extends IdCompanion[DashboardId]
+
+opaque type DashboardName = String
+
+object DashboardName extends ValueCompanion[String, DashboardName](Constraint.text(maxLength = 64)) {
+  given Example[DashboardName] = Example.of("Огляд")
+}
+
+opaque type CardTitle = String
+
+object CardTitle extends ValueCompanion[String, CardTitle](Constraint.text(maxLength = 64)) {
+  given Example[CardTitle] = Example.of("Чиста вартість")
+}
+
+/** Columns of 12 a card takes on a wide layout. */
+opaque type CardWidth = Int
+
+object CardWidth
+    extends ValueCompanion[Int, CardWidth](new Constraint[Int, Int] {
+      val Allowed: List[Int]                        = List(3, 4, 6, 8, 12)
+      val rules: List[Rule]                         = List(Rule.OneOf(Allowed.map(_.toString)))
+      def validate(raw: Int): Validation[Rule, Int] =
+        if (Allowed.contains(raw)) Validation.succeed(raw) else Validation.fail(rules.head)
+    }) {
+  given Example[CardWidth] = Example.of(from(4).get)
+}
+
+/** Rows a card takes on a wide layout. */
+opaque type CardHeight = Int
+
+object CardHeight extends ValueCompanion[Int, CardHeight](Constraint.range(1, 6)) {
+  given Example[CardHeight] = Example.of(from(2).get)
+}
+
+/** What a card shows, told apart by `type`; a new type is a new case, with no change to stored cards. */
+@discriminatorName("type")
+sealed trait CardContent
+
+object CardContent {
+
+  /** The net worth of the chosen accounts in up to three currencies; no currency means the wallet's reporting currency. */
+  final case class NetWorth(accounts: List[AccountId], folders: List[FolderId], currencies: List[AssetId]) extends CardContent
+
+  /** A line per chosen account or folder, optionally valued in one currency. */
+  final case class Balances(accounts: List[AccountId], folders: List[FolderId], currency: Option[AssetId]) extends CardContent
+
+  given Schema[CardContent] = DeriveSchema.gen[CardContent]
+}
+
+final case class Card(title: Option[CardTitle], width: CardWidth, height: CardHeight, content: CardContent)
+
+object Card {
+  given Schema[Card] = DeriveSchema.gen[Card]
+}
+
+/** A dashboard as stored: field names are the column names, so Quill maps it to `dashboards` without a schema. */
+final case class Dashboard(id: DashboardId, walletId: WalletId, name: DashboardName, idx: Int, version: Int, cards: List[Card])
+
+object Dashboard {
+  val MaxDashboards: Int = 20
+  val MaxCards: Int      = 40
+  val MaxIds: Int        = 50
+  val MaxCurrencies: Int = 3
+  val FirstVersion: Int  = 1
+
+  /** The dashboards with `id` moved to `index` (past the end means last) and every `idx` renumbered from 0; None when it is not among them. */
+  def moved(all: List[Dashboard], id: DashboardId, index: Int): Option[List[Dashboard]] = {
+    val ordered = all.sortBy(_.idx)
+    ordered.find(_.id == id).map { moving =>
+      val rest = ordered.filter(_.id != id)
+      val at   = math.min(index, rest.size)
+      numbered(rest.take(at) ++ List(moving) ++ rest.drop(at))
+    }
+  }
+
+  /** The dashboards left after deleting `id`, renumbered from 0. */
+  def removed(all: List[Dashboard], id: DashboardId): List[Dashboard] = numbered(all.sortBy(_.idx).filter(_.id != id))
+
+  private def numbered(ordered: List[Dashboard]): List[Dashboard] = ordered.zipWithIndex.map((d, i) => d.copy(idx = i))
+}
+
+/** A dashboard as the API shows it: a member never sees the wallet. */
+final case class DashboardView(id: DashboardId, name: DashboardName, idx: Int, version: Int, cards: List[Card])
+
+object DashboardView {
+  def of(d: Dashboard): DashboardView = DashboardView(d.id, d.name, d.idx, d.version, d.cards)
+
+  given Schema[DashboardView] = DeriveSchema.gen[DashboardView]
+}
+
+/** A create body that passed validation. */
+final case class NewDashboard(name: DashboardName, cards: List[Card])
+
+/** An update body that passed validation; it applies only to the dashboard at `version`. */
+final case class DashboardEdit(version: Int, name: DashboardName, cards: List[Card])

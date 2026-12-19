@@ -12,6 +12,9 @@ import online.walletstate.marketdata.MarketDataModule
 import online.walletstate.marketdata.service.MarketDataConfig
 import online.walletstate.mcp.McpModule
 import online.walletstate.icons.http.IconsRoutes
+import online.walletstate.dashboards.DashboardsModule
+import online.walletstate.dashboards.http.DashboardsRoutes
+import online.walletstate.dashboards.service.DashboardsServiceLive
 import online.walletstate.imports.ImportsModule
 import online.walletstate.imports.http.ImportsRoutes
 import online.walletstate.imports.service.{IngestServiceLive, LookupsServiceLive, MappersServiceLive, SourcesServiceLive}
@@ -216,6 +219,7 @@ object TestApp {
           IngestServiceLive(quill, ids, ledgerRefs, entryDrafts, transferPairs)
         )
       ),
+      DashboardsModule(DashboardsRoutes(DashboardsServiceLive(quill, ids))),
       marketDataModule,
       AdminModule(
         GlobalAssetsRoutes(globalAssets),

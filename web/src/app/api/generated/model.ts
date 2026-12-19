@@ -6,6 +6,8 @@ export type AccountId = string & { readonly __brand: 'AccountId' };
 
 export type AssetId = string & { readonly __brand: 'AssetId' };
 
+export type DashboardId = string & { readonly __brand: 'DashboardId' };
+
 export type DeliveryId = string & { readonly __brand: 'DeliveryId' };
 
 export type EntryId = string & { readonly __brand: 'EntryId' };
@@ -2006,6 +2008,88 @@ export interface PayloadView {
 
 export interface DeliveryNotFound {
   readonly delivery: DeliveryId;
+}
+
+export interface DashboardView {
+  readonly id: DashboardId;
+  readonly name: string;
+  readonly idx: number;
+  readonly version: number;
+  readonly cards: readonly Card[];
+}
+
+export interface Card {
+  readonly title?: string | null;
+  readonly width: number;
+  readonly height: number;
+  readonly content: CardContent;
+}
+
+export type CardContent =
+  | ({ readonly type: 'NetWorth' } & NetWorth)
+  | ({ readonly type: 'Balances' } & Balances);
+
+export interface NetWorth {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly currencies: readonly AssetId[];
+}
+
+export interface Balances {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly currency?: AssetId | null;
+}
+
+export interface CreateDashboardBody {
+  readonly name: string;
+  readonly cards: readonly CardBody[];
+}
+
+export interface CardBody {
+  readonly title?: string | null;
+  readonly width: number;
+  readonly height: number;
+  readonly content: CardContentBody;
+}
+
+export type CardContentBody =
+  | ({ readonly type: 'NetWorth' } & NetWorthBody)
+  | ({ readonly type: 'Balances' } & BalancesBody);
+
+export interface NetWorthBody {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly currencies: readonly AssetId[];
+}
+
+export interface BalancesBody {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly currency?: AssetId | null;
+}
+
+export interface DashboardLimitReached {
+  readonly limit: number;
+}
+
+export interface UpdateDashboardBody {
+  readonly version: number;
+  readonly name: string;
+  readonly cards: readonly CardBody[];
+}
+
+export interface DashboardNotFound {
+  readonly id: DashboardId;
+}
+
+export interface DashboardVersionConflict {
+  readonly id: DashboardId;
+  readonly current: number;
+}
+
+export interface MoveDashboardBody {
+  readonly index: number;
 }
 
 export interface AssetIdentifierTaken {

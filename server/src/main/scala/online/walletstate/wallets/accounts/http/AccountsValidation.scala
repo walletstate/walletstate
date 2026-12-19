@@ -4,8 +4,7 @@ import online.walletstate.common.validation.{Constraint, Validator}
 import online.walletstate.common.values.{TagInput, Tags}
 import online.walletstate.icons.api.IconId
 import online.walletstate.wallets.accounts.domain.*
-import online.walletstate.wallets.api.{AccountName, AccountType, AssetId}
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.{AccountName, AccountType, AssetId, FolderId}
 import zio.prelude.Validation
 object AccountsValidation {
 

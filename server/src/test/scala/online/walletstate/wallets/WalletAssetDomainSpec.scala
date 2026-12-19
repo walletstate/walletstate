@@ -1,9 +1,9 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.WalletId
-import online.walletstate.wallets.api.{AssetId, AssetScope}
+import online.walletstate.wallets.api.{AssetId, AssetScope, FolderId}
 import online.walletstate.wallets.assets.domain.*
-import online.walletstate.wallets.folders.domain.{FolderId, Positions}
+import online.walletstate.wallets.folders.domain.Positions
 import zio.test.*
 
 object WalletAssetDomainSpec extends ZIOSpecDefault {

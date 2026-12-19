@@ -2,6 +2,7 @@ package online.walletstate.testkit
 
 import online.walletstate.common.db.*
 import online.walletstate.icons.IconsModule
+import online.walletstate.dashboards.DashboardsModule
 import online.walletstate.imports.ImportsModule
 import online.walletstate.marketdata.MarketDataModule
 import online.walletstate.users.UsersModule
@@ -21,6 +22,7 @@ object TestPostgres {
       IconsModule.Migrations,
       WalletsModule.Migrations,
       ImportsModule.Migrations,
+      DashboardsModule.Migrations,
       MarketDataModule.Migrations,
       "rlsprobe",
       "notesprobe"

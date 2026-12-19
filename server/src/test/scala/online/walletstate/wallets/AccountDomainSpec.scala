@@ -1,12 +1,12 @@
 package online.walletstate.wallets
 
+import online.walletstate.wallets.api.{AccountId, AccountName, AccountRole, AccountType, FolderId}
 import online.walletstate.common.ids.WalletId
 import online.walletstate.common.validation.{FieldViolation, Rule}
 import online.walletstate.common.values.{TagInput, TagKey, TagValue, Tags}
 import online.walletstate.icons.api.IconId
 import online.walletstate.wallets.accounts.domain.*
 import online.walletstate.wallets.accounts.domain.AccountOrder.folderKind
-import online.walletstate.wallets.api.{AccountId, AccountName, AccountRole, AccountType}
 import online.walletstate.wallets.folders.domain.{FolderKind, Positions}
 import zio.test.*
 
@@ -18,7 +18,7 @@ object AccountDomainSpec extends ZIOSpecDefault {
       WalletId.fromLong(1L),
       AccountType.Asset,
       None,
-      folder.map(f => online.walletstate.wallets.folders.domain.FolderId.fromLong(f.toLong)),
+      folder.map(f => FolderId.fromLong(f.toLong)),
       AccountName.from(s"a$n").get,
       Nil,
       None,

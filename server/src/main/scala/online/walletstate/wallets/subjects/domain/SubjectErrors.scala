@@ -1,7 +1,7 @@
 package online.walletstate.wallets.subjects.domain
 
 import online.walletstate.common.errors.*
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.FolderId
 
 sealed trait SubjectError extends AppError
 

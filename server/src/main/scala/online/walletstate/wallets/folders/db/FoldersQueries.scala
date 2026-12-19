@@ -1,5 +1,6 @@
 package online.walletstate.wallets.folders.db
 
+import online.walletstate.wallets.api.FolderId
 import io.getquill.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.wallets.folders.domain.*
