@@ -22,9 +22,11 @@ import type { FilterHead } from './card-result';
       </p>
       @if (links()) {
         <p class="dash-links">
-          <a routerLink="/analytics" [queryParams]="h.analytics" i18n="@@dash.toAnalytics"
-            >Analytics</a
-          >
+          @if (h.analytics; as analytics) {
+            <a routerLink="/analytics" [queryParams]="analytics" i18n="@@dash.toAnalytics"
+              >Analytics</a
+            >
+          }
           <a routerLink="/entries" [queryParams]="h.entries" i18n="@@dash.toEntries">Entries</a>
         </p>
       }

@@ -25,6 +25,7 @@ export class DepositsStore {
 
   readonly list = signal<readonly DepositOverview[]>([]);
   readonly status = signal<DepositsStatus>('loading');
+  /** Why the last request failed; a list that was loaded before stays, with the status `ready`. */
   readonly failure = signal<ApiFailure<ApiError> | null>(null);
   readonly index = computed(() => new Map(this.list().map((d) => [d.subject.id, d] as const)));
 
@@ -81,10 +82,11 @@ export class DepositsStore {
     if (wallet !== this.wallet || turn !== this.asked) return;
     if (r.ok) {
       this.list.set(r.value);
+      this.failure.set(null);
       this.status.set('ready');
-    } else if (this.status() !== 'ready') {
+    } else {
       this.failure.set(r.failure);
-      this.status.set('failed');
+      if (this.status() !== 'ready') this.status.set('failed');
     }
   }
 

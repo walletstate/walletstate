@@ -47,6 +47,18 @@ export function checkNodes(tree: FolderTree, leaves: readonly CheckLeaf[]): read
   return below(null);
 }
 
+/** The nodes without the folders that hold nothing, except those `keep` names. */
+export function withoutEmptyFolders(
+  nodes: readonly CheckNode[],
+  keep: ReadonlySet<string>,
+): readonly CheckNode[] {
+  return nodes.flatMap((n): CheckNode[] => {
+    if (!n.folder) return [n];
+    const children = withoutEmptyFolders(n.children ?? [], keep);
+    return children.length > 0 || keep.has(n.id) ? [{ ...n, children }] : [];
+  });
+}
+
 /** The ids of every folder in the nodes, at any depth. */
 export function folderIds(nodes: readonly CheckNode[]): readonly string[] {
   return nodes.flatMap((n) => (n.folder ? [n.id, ...folderIds(n.children ?? [])] : []));

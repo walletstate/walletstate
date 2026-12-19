@@ -130,6 +130,20 @@ export function filterGone(filter: LedgerFilter, names: Names): boolean {
   });
 }
 
+/** What narrows a card besides its period: the first values as the chips name them and the number of the others. */
+export function narrowingText(filter: LedgerFilter, names: Names): string | null {
+  const chips = ledgerActiveFilters(filter, names)
+    .filter((c) => c.id !== 'period')
+    .map((c) => `${c.name}: ${c.text}`);
+  const more = chips.length - NamedValues;
+  const named = chips.slice(0, NamedValues);
+  return chips.length === 0
+    ? null
+    : more > 0
+      ? [...named, $localize`:@@dash.moreFilters:${more}:count: more`].join(' · ')
+      : named.join(' · ');
+}
+
 /** The period and narrowing line of a card, with the links to the screens that show the same figures. */
 export function filterHead(
   filter: LedgerFilter,
@@ -137,22 +151,11 @@ export function filterHead(
   totals: CategoryTotals,
   comparison: 'Previous' | 'None',
 ): FilterHead {
-  const chips = ledgerActiveFilters(filter, names)
-    .filter((c) => c.id !== 'period')
-    .map((c) => `${c.name}: ${c.text}`);
-  const more = chips.length - NamedValues;
-  const named = chips.slice(0, NamedValues);
-  const narrowing =
-    chips.length === 0
-      ? null
-      : more > 0
-        ? [...named, $localize`:@@dash.moreFilters:${more}:count: more`].join(' · ')
-        : named.join(' · ');
   const query = ledgerFilterQuery(filter);
   return {
     period: filter.period ? periodName(filter.period) : periodText(filter),
     dates: filter.period ? spanText(totals.period) : null,
-    narrowing,
+    narrowing: narrowingText(filter, names),
     analytics: comparison === 'None' ? { ...query, compare: 'none' } : query,
     entries: query,
   };

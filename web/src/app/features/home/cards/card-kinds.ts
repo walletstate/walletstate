@@ -4,10 +4,15 @@ import type { CardData, Need } from '../card-data';
 import { balancesKeys, presentBalances } from './balances/balances';
 import type { CardResult } from './card-result';
 import type { CardType } from './card-model';
+import { DefaultDays, DefaultRows } from './card-model';
+import { entriesNeeds, presentEntries } from './entries/entries';
+import { emptyLedgerFilter } from '../../../core/ledger-filter/ledger-filter';
 import { savedFilter, newFilter } from './filter';
 import { incomeExpensesNeeds, presentIncomeExpenses } from './income-expenses/income-expenses';
 import { netWorthKeys, presentNetWorth } from './net-worth/net-worth';
 import { presentTopCategories, topCategoriesNeeds } from './top-categories/top-categories';
+import { presentUnsorted, unsortedNeeds } from './unsorted/unsorted';
+import { paymentsNeeds, presentUpcomingPayments } from './upcoming-payments/upcoming-payments';
 
 /** What the page knows about a type of card: how it is named, drawn and started. */
 export interface CardKind {
@@ -94,6 +99,45 @@ export const cardKinds: Record<CardType, CardKind> = {
     }),
     needs: topCategoriesNeeds,
     present: presentTopCategories,
+  }),
+  Entries: kind({
+    type: 'Entries',
+    name: $localize`:@@dash.type.entries:Entries`,
+    summary: $localize`:@@dash.type.entriesText:The latest entries of a filter`,
+    icon: 'entries',
+    width: 4,
+    height: 5,
+    start: () => ({ type: 'Entries', filter: savedFilter(emptyLedgerFilter), limit: DefaultRows }),
+    needs: entriesNeeds,
+    present: presentEntries,
+  }),
+  Unsorted: kind({
+    type: 'Unsorted',
+    name: $localize`:@@dash.type.unsorted:Unsorted`,
+    summary: $localize`:@@dash.type.unsortedText:How many entries wait in the queue`,
+    icon: 'inbox',
+    width: 3,
+    height: 2,
+    start: () => ({ type: 'Unsorted' }),
+    needs: unsortedNeeds,
+    present: presentUnsorted,
+  }),
+  UpcomingPayments: kind({
+    type: 'UpcomingPayments',
+    name: $localize`:@@dash.type.payments:Upcoming payments`,
+    summary: $localize`:@@dash.type.paymentsText:Deposits, bonds, funds and stocks`,
+    icon: 'calendar',
+    width: 4,
+    height: 5,
+    start: () => ({
+      type: 'UpcomingPayments',
+      subjects: [],
+      folders: [],
+      days: DefaultDays,
+      limit: DefaultRows,
+    }),
+    needs: paymentsNeeds,
+    present: presentUpcomingPayments,
   }),
 };
 

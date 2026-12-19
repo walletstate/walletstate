@@ -25,6 +25,12 @@ import { EntryLookups } from '../../../core/entries/entry-lookups';
 import { dayKey } from '../../../core/entries/entry-time';
 import { formatAmount } from '../../../core/format/amount';
 import { paymentKindText, unitsText } from '../../../core/holdings/holding-text';
+import {
+  type DueItem,
+  type MaturityItem,
+  dueItems,
+  maturityItems,
+} from '../../../core/holdings/instrument-items';
 import { HoldingsStore } from '../../../core/holdings/holdings-store';
 import { watchPhone } from '../../../core/page/breakpoints';
 import { WalletAssetsStore } from '../../../core/wallet-assets/wallet-assets-store';
@@ -34,15 +40,7 @@ import { Dialogs } from '../../../ui/dialog/dialog';
 import { Empty, ErrorState, SkeletonRows } from '../../../ui/states/states';
 import { RecordDialog, type RecordDialogData } from './deposit/record-dialog';
 import { PaymentRows } from './holding/payment-rows';
-import {
-  type DueItem,
-  MaturityDays,
-  type MaturityItem,
-  byMaturity,
-  fundsAndStocks,
-  dueItems,
-  maturityItems,
-} from './instruments-blocks';
+import { MaturityDays, byMaturity, fundsAndStocks } from './instruments-blocks';
 
 export { MaturityDays };
 
@@ -93,6 +91,7 @@ export class InstrumentsTab {
       this.deposits.active(),
       this.holdings.active(),
       dayKey(Date.now(), this.wallets.zone()),
+      MaturityDays,
     ),
   );
 

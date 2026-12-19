@@ -14,10 +14,10 @@ import type { AssetId, EntryView, Tag as TagValue } from '../../api/generated';
 import { SessionStore } from '../../core/auth/session';
 import { BalancesStore } from '../../core/entries/balances-store';
 import { EntriesStore } from '../../core/entries/entries-store';
-import { entryRoute, kindText } from '../../core/entries/entry-text';
-import { kindIcon, kindName } from '../../core/entries/entry-labels';
+import { entryLine } from '../../core/entries/entry-line';
+import { kindText } from '../../core/entries/entry-text';
 import { EntryLookups } from '../../core/entries/entry-lookups';
-import { type ShownAmount, entryAmounts, groupByDay } from '../../core/entries/entry-shape';
+import { type ShownAmount, groupByDay } from '../../core/entries/entry-shape';
 import { dayBefore, dayKey, dayText, timeOf } from '../../core/entries/entry-time';
 import { NewEntry } from '../../core/entries/new-entry';
 import { LedgerFilterRoute } from '../../core/ledger-filter/ledger-filter-route';
@@ -30,6 +30,7 @@ import { Amount } from '../../ui/amount/amount';
 import { Button } from '../../ui/button/button';
 import { Chip } from '../../ui/chip/chip';
 import { Icon } from '../../ui/icon/icon';
+import type { IconName } from '../../ui/icon/icons';
 import { FiltersButton } from '../../ui/ledger-filter/filters-button';
 import { LedgerFilterPanel } from '../../ui/ledger-filter/ledger-filter';
 import { LedgerScreen } from '../../ui/ledger-filter/ledger-screen';
@@ -43,7 +44,7 @@ interface Row {
   readonly id: string;
   readonly title: string;
   readonly sub: string;
-  readonly icon: ReturnType<typeof kindIcon>;
+  readonly icon: IconName;
   readonly tone: 'pos' | 'neutral';
   readonly amounts: readonly ShownAmount[];
   /** The entry's tags, then the posting tag that matched the filter. */
@@ -183,17 +184,17 @@ export class EntriesPage {
   }
 
   private row(e: EntryView, index: ReturnType<EntryLookups['index']>): Row {
-    const route = entryRoute(e, index, (id) => this.lookups.nameOf(id));
+    const line = entryLine(e, index, (id) => this.lookups.nameOf(id));
     const via = this.via(e);
     return {
-      id: e.id,
-      title: e.description || kindName(e.kind),
-      sub: [kindText(e), route, timeOf(e.datetime, this.wallets.zone())]
+      id: line.id,
+      title: line.title,
+      sub: [kindText(e), line.route, timeOf(e.datetime, this.wallets.zone())]
         .filter(Boolean)
         .join(' · '),
-      icon: kindIcon(e.kind),
-      tone: e.kind === 'Income' ? 'pos' : 'neutral',
-      amounts: entryAmounts(e, index),
+      icon: line.icon,
+      tone: line.tone,
+      amounts: line.amounts,
       shownTags: via ? [...e.tags, via.tag] : e.tags,
       via,
     };

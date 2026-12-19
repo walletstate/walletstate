@@ -5,18 +5,26 @@ import {
   type ApiError,
   type AssetId,
   type CategoryTotals,
+  EntriesApi,
+  type EntryView,
   PricesApi,
+  UnsortedApi,
+  type UnsortedSummary,
   type Valuation,
   type WalletId,
 } from '../../api/generated';
 import { BalancesStore } from '../../core/entries/balances-store';
+import { DepositsStore } from '../../core/deposits/deposits-store';
 import { EntriesStore } from '../../core/entries/entries-store';
 import { EntryLookups } from '../../core/entries/entry-lookups';
 import type { AmountAsset } from '../../core/format/amount';
+import { HoldingsStore } from '../../core/holdings/holdings-store';
 import type { ApiFailure } from '../../core/http/api-failure';
 import { request } from '../../core/http/api-result';
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
+import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
+import { type Answer, Answers } from './card-answers';
 
 /** A valuation asked for in an asset, or in the wallet's reporting currency. */
 export type ValuationKey = AssetId | 'reporting';
@@ -36,15 +44,33 @@ export type TotalsEntry =
   | { readonly status: 'ready'; readonly totals: CategoryTotals }
   | { readonly status: 'failed'; readonly failure: ApiFailure<ApiError> };
 
-/** What a card asks the shared data for: a valuation, or the totals of a ledger filter. */
+/** The query of the entries endpoint: a ledger filter as the card saved it. */
+export type EntriesQuery = NonNullable<Parameters<EntriesApi['listEntries']>[0]>;
+
+/** The entries a card asks for: those of a filter, as many as it shows and one more to know whether there are others. */
+export interface EntriesAsk {
+  readonly query: EntriesQuery;
+  readonly limit: number;
+}
+
+export interface EntriesAnswer {
+  readonly items: readonly EntryView[];
+  readonly more: boolean;
+}
+
+/** What a card asks the shared data for: a valuation, the totals or the newest entries of a ledger filter, the queue's summary or the deposits and holdings. */
 export type Need =
   | { readonly kind: 'valuation'; readonly key: ValuationKey }
-  | { readonly kind: 'totals'; readonly query: TotalsQuery };
+  | { readonly kind: 'totals'; readonly query: TotalsQuery }
+  | ({ readonly kind: 'entries' } & EntriesAsk)
+  | { readonly kind: 'unsorted' }
+  | { readonly kind: 'payments' };
 
 const totalsKey = (query: TotalsQuery): string => JSON.stringify(query);
+const entriesKey = (ask: EntriesAsk): string => JSON.stringify(ask);
 
 /** What a card reads: the data its dashboard shares. */
-export type DataPart = 'assets' | 'accounts' | 'balances' | 'ledger';
+export type DataPart = 'assets' | 'accounts' | 'balances' | 'ledger' | 'deposits' | 'holdings';
 export type DataStatus = 'loading' | 'failed' | 'ready';
 
 /**
@@ -59,12 +85,18 @@ export class CardData {
   readonly balances = inject(BalancesStore);
   readonly walletAssets = inject(WalletAssetsStore);
   readonly ledger = inject(LedgerLookups);
+  readonly deposits = inject(DepositsStore);
+  readonly holdings = inject(HoldingsStore);
   private readonly analytics = inject(AnalyticsApi);
+  private readonly entriesApi = inject(EntriesApi);
+  private readonly unsortedApi = inject(UnsortedApi);
   private readonly written = inject(EntriesStore).written;
+  private readonly wallets = inject(Wallets);
 
   private generation = 0;
   private wallet: WalletId | null | undefined;
   private ledgerFor: WalletId | null | undefined;
+  private paymentsFor: WalletId | null | undefined;
   /** The newest request per key, so an older answer never replaces a newer one. */
   private readonly latest = new Map<string, number>();
   private requests = 0;
@@ -73,8 +105,26 @@ export class CardData {
   private readonly queries = new Map<string, TotalsQuery>();
   /** How many cards on screen (the editor's preview among them) show each answer. */
   private readonly watchers = new Map<string, number>();
+  private readonly newest = new Answers<EntriesAsk, EntriesAnswer>(async (ask) => {
+    const r = await request(this.entriesApi.listEntries({ ...ask.query, limit: ask.limit + 1 }));
+    return r.ok
+      ? {
+          ok: true,
+          value: {
+            items: r.value.items.slice(0, ask.limit),
+            more: r.value.items.length > ask.limit,
+          },
+        }
+      : r;
+  });
+  private readonly queue = new Answers<null, UnsortedSummary>(() =>
+    request(this.unsortedApi.getUnsortedSummary()),
+  );
   /** The unknown categories and assets the lookups were last reloaded for: once for each set, never in a loop. */
   private reloadedFor = '';
+
+  /** The zone the wallet's dates are shown in. */
+  readonly zone = this.wallets.zone;
 
   /** The accounts tree of the wallet. */
   readonly tree = computed(() => this.lookups.trees().Accounts);
@@ -92,6 +142,8 @@ export class CardData {
           if (this.watched(key)) void this.fetchTotals(key);
           else this.drop([key]);
         }
+        this.newest.refresh();
+        this.queue.refresh();
       });
     });
     effect(() => {
@@ -120,6 +172,15 @@ export class CardData {
         if (!this.walletAssets.of(row.asset)) missing.add(`a${row.asset}`);
       }
     }
+    for (const answer of this.newest.values())
+      for (const e of answer.items)
+        for (const p of e.postings) {
+          if (!accounts.has(p.account)) missing.add(`c${p.account}`);
+          if (!this.walletAssets.of(p.asset)) missing.add(`a${p.asset}`);
+        }
+    for (const summary of this.queue.values())
+      for (const b of summary.balances)
+        if (!this.walletAssets.of(b.asset)) missing.add(`a${b.asset}`);
     return [...missing].sort().join(',');
   });
 
@@ -142,9 +203,12 @@ export class CardData {
     this.entries.set(new Map());
     this.answers.set(new Map());
     this.queries.clear();
+    this.newest.clear();
+    this.queue.clear();
     this.reloadedFor = '';
     this.wallet = wallet;
     this.ledgerFor = undefined;
+    this.paymentsFor = undefined;
     this.lookups.enter(wallet);
     this.balances.enter(wallet);
     this.walletAssets.enter(wallet);
@@ -158,6 +222,15 @@ export class CardData {
     return this.answers().get(totalsKey(query));
   }
 
+  newestEntries(ask: EntriesAsk): Answer<EntriesAnswer> | undefined {
+    return this.newest.get(entriesKey(ask));
+  }
+
+  /** The summary of the unsorted queue. */
+  unsorted(): Answer<UnsortedSummary> | undefined {
+    return this.queue.get('summary');
+  }
+
   /**
    * Asks for what a card needs unless it is asked for already, and returns the call that says the card no longer shows
    * it. Answers nobody shows are not asked for again after a write; they are dropped, so showing them again asks anew.
@@ -165,6 +238,17 @@ export class CardData {
   ensure(need: Need): () => void {
     if (need.kind === 'valuation') {
       if (!this.entries().has(need.key)) void this.fetch(need.key);
+      return () => undefined;
+    }
+    if (need.kind === 'entries') {
+      this.ensureLedger();
+      const ask: EntriesAsk = { query: need.query, limit: need.limit };
+      return this.newest.watch(entriesKey(ask), ask);
+    }
+    if (need.kind === 'unsorted') return this.queue.watch('summary', null);
+    if (need.kind === 'payments') {
+      this.ensureLedger();
+      this.ensurePayments();
       return () => undefined;
     }
     this.ensureLedger();
@@ -184,6 +268,14 @@ export class CardData {
     this.ledger.enter(this.wallet ?? null);
   }
 
+  /** Enters the deposits and the holdings, once for the wallet; they load again after every write. */
+  private ensurePayments(): void {
+    if (this.paymentsFor === this.wallet) return;
+    this.paymentsFor = this.wallet;
+    this.deposits.enter(this.wallet ?? null);
+    this.holdings.enter(this.wallet ?? null);
+  }
+
   status(parts: readonly DataPart[]): DataStatus {
     const all = parts.map((p) =>
       p === 'assets'
@@ -192,7 +284,11 @@ export class CardData {
           ? this.lookups.status()
           : p === 'ledger'
             ? this.ledger.status()
-            : this.balances.status(),
+            : p === 'deposits'
+              ? this.deposits.status()
+              : p === 'holdings'
+                ? this.holdings.status()
+                : this.balances.status(),
     );
     return all.includes('failed') ? 'failed' : all.includes('loading') ? 'loading' : 'ready';
   }
@@ -202,7 +298,13 @@ export class CardData {
     if (this.walletAssets.status() === 'failed') void this.walletAssets.load();
     if (this.lookups.status() === 'failed') void this.lookups.load();
     if (this.balances.status() === 'failed') void this.balances.load();
-    if (this.ledger.status() === 'failed') void this.ledger.reload();
+    if (this.ledger.status() === 'failed') void this.ledger.retry();
+    if (this.paymentsFor !== undefined) {
+      if (this.deposits.failure()) void this.deposits.load();
+      if (this.holdings.failure()) void this.holdings.load();
+    }
+    this.newest.retry();
+    this.queue.retry();
     for (const [key, entry] of this.entries()) if (entry.status === 'failed') void this.fetch(key);
     for (const [key, entry] of this.answers())
       if (entry.status === 'failed' && this.watched(key)) void this.fetchTotals(key);

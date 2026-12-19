@@ -118,6 +118,22 @@ export function dayText(key: string, currentYear: number): string {
   }).format(Date.UTC(y ?? 0, (mo ?? 1) - 1, d ?? 1));
 }
 
+/** `26 листопада` like `dayText`, and the year as `2025` (without «р.») when it is not the current one. */
+export function dayLabel(key: string, currentYear: number): string {
+  const [y, mo, d] = key.split('-').map(Number);
+  const parts = new Intl.DateTimeFormat('uk-UA', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'long',
+    ...(y === currentYear ? {} : { year: 'numeric' as const }),
+  }).formatToParts(Date.UTC(y ?? 0, (mo ?? 1) - 1, d ?? 1));
+  return parts
+    .filter((p, i) => !(p.type === 'literal' && i === parts.length - 1 && /р/.test(p.value)))
+    .map((p) => p.value)
+    .join('')
+    .trim();
+}
+
 /** The date before a date `2026-11-26`. */
 export function dayBefore(key: string): string {
   const [y, mo, d] = key.split('-').map(Number);

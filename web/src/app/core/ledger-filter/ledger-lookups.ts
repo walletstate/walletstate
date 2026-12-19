@@ -37,6 +37,12 @@ export class LedgerLookups {
   private readonly loaded = signal<'loading' | 'ready' | 'failed'>('loading');
   readonly failure = signal<ApiFailure<ApiError> | null>(null);
 
+  /** The subjects of the wallet, the archived ones included. */
+  readonly subjectList = computed(() => this.subjects.list());
+
+  /** The folders of the subjects. */
+  readonly subjectTree = computed(() => this.subjectFolders());
+
   /** The subjects and the folders of this one; call it with the stores of the screen entered. */
   readonly status = computed(() => {
     const parts = [this.loaded(), this.subjects.status()];
@@ -133,6 +139,13 @@ export class LedgerLookups {
     this.loaded.set('loading');
     this.failure.set(null);
     void this.reload();
+  }
+
+  /** Loads again what failed. */
+  async retry(): Promise<void> {
+    const subjects = this.subjects.status() === 'failed' ? this.subjects.load() : null;
+    if (this.loaded() === 'failed') await this.reload();
+    await subjects;
   }
 
   async reload(): Promise<void> {

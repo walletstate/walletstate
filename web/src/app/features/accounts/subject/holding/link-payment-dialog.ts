@@ -42,7 +42,7 @@ import { Icon } from '../../../../ui/icon/icon';
 import { debounced } from '../../../../ui/ledger-filter/debounce';
 import { ErrorState, SkeletonRows } from '../../../../ui/states/states';
 import { Toasts } from '../../../../ui/toast/toast';
-import { addDays } from '../instruments-blocks';
+import { addDays } from '../../../../core/holdings/instrument-items';
 
 export interface LinkPaymentData {
   readonly subject: SubjectView;

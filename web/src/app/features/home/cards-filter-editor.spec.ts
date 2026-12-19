@@ -431,3 +431,126 @@ describe('the editor of cards with a filter', () => {
     });
   });
 });
+
+describe('the editor of the activity cards', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T10:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanUp();
+  });
+
+  it('offers the three new types', async () => {
+    await openWith(books(), []);
+    await edit();
+    await click(button('Додати картку'));
+    const types = all('.dash-type b').map((e) => e.textContent?.trim());
+    expect(types).toEqual(expect.arrayContaining(['Операції', 'Нерозібране', 'Найближчі виплати']));
+  });
+
+  it('Through a type without settings: the filter of «Операції» is kept for «Витрати й доходи» with this month', async () => {
+    const b = books();
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    await pickType('Операції');
+    await click(section('Рахунки'));
+    await click(row('Mono Black').querySelector('input')!);
+    await pickType('Нерозібране');
+    expect(all('.dash-preview .dash-figure, .dash-preview .dash-message').length).toBeGreaterThan(
+      0,
+    );
+    await pickType('Витрати й доходи');
+    expect(pressed()).toEqual(['Цей місяць']);
+    expect(row('Mono Black').querySelector('input')!.checked).toBe(true);
+    expect(text(all('.dash-preview .dash-filter'))).toEqual(['Рахунок: Mono Black']);
+  });
+
+  it('«Операції» starts with an empty filter, no period and five rows, and «Скинути» empties the filter', async () => {
+    const b = books();
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    await pickType('Операції');
+    expect($<HTMLSelectElement>('#card-rows').value).toBe('5');
+    expect(pressed()).toEqual([]);
+    await click(section('Рахунки'));
+    await click(row('Mono Black').querySelector('input')!);
+    await period('Минулий рік');
+    expect(pressed()).toEqual(['Минулий рік']);
+    await click(button('Скинути'));
+    expect(pressed()).toEqual([]);
+    expect(row('Mono Black').querySelector('input')?.checked ?? false).toBe(false);
+    await click(button('Готово'));
+    await click(button('Зберегти'));
+    const card = b.state.dashboards![0]!.cards[0]!;
+    expect(card).toMatchObject({ width: 4, height: 5, content: { type: 'Entries', limit: 5 } });
+    expect('period' in (card.content as { filter: object }).filter).toBe(false);
+  });
+
+  it('the period a card of sums adds is dropped by «Операції», a chosen one stays', async () => {
+    await openWith(books(), []);
+    await edit();
+    await click(button('Додати картку'));
+    await pickType('Операції');
+    await pickType('Витрати й доходи');
+    expect(pressed()).toEqual(['Цей місяць']);
+    await pickType('Операції');
+    expect(pressed()).toEqual([]);
+    await pickType('Витрати й доходи');
+    await period('Минулий рік');
+    await pickType('Операції');
+    expect(pressed()).toEqual(['Минулий рік']);
+  });
+
+  it('the chosen accounts go through a type without them, both ways', async () => {
+    const b = books();
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    await click(row('Mono Black').querySelector('input')!);
+    await pickType('Нерозібране');
+    await pickType('Операції');
+    expect(text(all('.dash-preview .dash-filter'))).toEqual(['Рахунок: Mono Black']);
+    await pickType('Найближчі виплати');
+    await pickType('Баланси');
+    expect(row('Mono Black').querySelector('input')!.checked).toBe(true);
+  });
+
+  it('«Нерозібране» is stored without settings and is 3 by 2', async () => {
+    const b = books();
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    await pickType('Нерозібране');
+    expect($<HTMLSelectElement>('#card-width').value).toBe('3');
+    expect($<HTMLSelectElement>('#card-height').value).toBe('2');
+    await click(button('Готово'));
+    await click(button('Зберегти'));
+    expect(b.state.dashboards![0]!.cards[0]).toMatchObject({
+      width: 3,
+      height: 2,
+      content: { type: 'Unsorted' },
+    });
+  });
+
+  it('«Найближчі виплати» starts with 90 days and five rows and is saved with its choice', async () => {
+    const b = books();
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    await pickType('Найближчі виплати');
+    expect($<HTMLSelectElement>('#card-rows').value).toBe('5');
+    expect(all('.segmented button.on').map((e) => e.textContent?.trim())).toContain('90');
+    await click(
+      all<HTMLButtonElement>('.segmented button').find((x) => x.textContent?.trim() === '180')!,
+    );
+    await click(button('Готово'));
+    await click(button('Зберегти'));
+    expect(b.state.dashboards![0]!.cards[0]).toMatchObject({
+      content: { type: 'UpcomingPayments', subjects: [], folders: [], days: 180, limit: 5 },
+    });
+  });
+});

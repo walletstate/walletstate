@@ -246,7 +246,7 @@ export function holdingsApi(
         (best, p) => (!best || p.payDate > best.payDate ? p : best),
         undefined,
       );
-      const next = view.payments.find((p) => p.status !== 'Closed');
+      const next = view.payments.find((p) => p.status === 'Upcoming');
       return [
         {
           subject,

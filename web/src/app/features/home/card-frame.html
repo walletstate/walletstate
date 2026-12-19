@@ -173,6 +173,111 @@
   } @else if (r.kind === 'top') {
     <ws-dash-filter [head]="r.head" [links]="!previewing()" />
     <ws-dash-top [groups]="r.groups" [side]="r.side" [links]="!previewing()" />
+  } @else if (r.kind === 'noEntries') {
+    @if (r.head; as head) {
+      <ws-dash-filter [head]="head" [links]="!previewing()">
+        <div class="dash-message">
+          <p i18n="@@dash.noEntriesFilter">There are no entries for this filter.</p>
+        </div>
+      </ws-dash-filter>
+    } @else {
+      <div class="dash-message">
+        <p i18n="@@dash.noEntries">There are no entries yet.</p>
+      </div>
+    }
+  } @else if (r.kind === 'entries') {
+    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    <ws-dash-entries
+      [rows]="r.rows"
+      [more]="r.more"
+      [query]="r.head.entries"
+      [links]="!previewing()"
+    />
+  } @else if (r.kind === 'queue') {
+    <div class="dash-figure">
+      <span i18n="@@dash.queueCount">{r.count, plural,
+        one {{{ r.count }} entry}
+        other {{{ r.count }} entries}
+      }</span>
+    </div>
+    @if (r.balances.length > 0) {
+      <div class="dash-figures">
+        @for (b of r.balances; track $index) {
+          <ws-amount plus [value]="b.amount" [asset]="b.asset" />
+        }
+      </div>
+    }
+    @if (!previewing()) {
+      <p class="dash-more">
+        <a routerLink="/entries/unsorted" i18n="@@dash.sort">Sort them out</a>
+      </p>
+    }
+  } @else if (r.kind === 'sorted') {
+    <div class="dash-message">
+      <p i18n="@@dash.sorted">Everything is sorted: there are no entries in the queue.</p>
+    </div>
+    @if (!previewing()) {
+      <p class="dash-more">
+        <a routerLink="/entries/unsorted" i18n="@@dash.toUnsorted">Unsorted</a>
+      </p>
+    }
+  } @else if (r.kind === 'subjectsGone') {
+    <div class="dash-message">
+      <p i18n="@@dash.subjectsGone">The chosen subjects and folders no longer exist.</p>
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
+  } @else if (r.kind === 'noInstruments') {
+    <div class="dash-message">
+      @if (r.chosen) {
+        <p i18n="@@dash.noInstrumentsChosen">
+          There are no deposits, bonds, funds or stocks among the chosen.
+        </p>
+      } @else {
+        <p i18n="@@dash.noInstruments">There are no deposits, bonds, funds or stocks yet.</p>
+      }
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
+  } @else if (r.kind === 'nothingSoon') {
+    <ws-dash-payments [head]="r.head" [links]="!previewing()">
+      <div class="dash-message">
+        @if (r.next; as next) {
+          <p i18n="@@dash.nothingSoonNext">
+            There are no payments in the next {{ r.head.days }} days. The next one is on {{ next }}.
+          </p>
+        } @else {
+          <p i18n="@@dash.nothingSoon">There are no payments in the next {{ r.head.days }} days.</p>
+        }
+      </div>
+    </ws-dash-payments>
+  } @else if (r.kind === 'payments') {
+    <ws-dash-payments
+      [head]="r.head"
+      [dueCount]="r.dueCount"
+      [due]="r.due"
+      [ahead]="r.ahead"
+      [rest]="r.rest"
+      [links]="!previewing()"
+    />
   } @else if (r.kind === 'noCurrency') {
     <div class="dash-message">
       <p i18n="@@dash.noCurrency">

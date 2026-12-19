@@ -247,6 +247,9 @@ describe('editing a dashboard', () => {
       'Баланси',
       'Витрати й доходи',
       'Топ категорій',
+      'Операції',
+      'Нерозібране',
+      'Найближчі виплати',
     ]);
     expect($('.dash-type[aria-checked="true"]').textContent).toContain('Чиста вартість');
 

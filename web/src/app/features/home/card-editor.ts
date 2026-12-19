@@ -2,10 +2,15 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormField, form, submit, validate } from '@angular/forms/signals';
 
-import type { Card, CardGrouping, CardSide } from '../../api/generated';
+import type { Card, CardGrouping, CardSide, SubjectView } from '../../api/generated';
 import { accountName } from '../../core/entries/entry-lookups';
 import { ruleText } from '../../core/errors/rule-text';
-import { type CheckGroup, type CheckLeaf, checkNodes } from '../../core/ledger-filter/check-nodes';
+import {
+  type CheckGroup,
+  type CheckLeaf,
+  checkNodes,
+  withoutEmptyFolders,
+} from '../../core/ledger-filter/check-nodes';
 import { Button } from '../../ui/button/button';
 import { DIALOG_DATA, DialogLayout, DialogRef } from '../../ui/dialog/dialog';
 import { Field, Input, Select } from '../../ui/field/field';
@@ -22,13 +27,23 @@ import {
   cardOf,
   editorModel,
   hasFilter,
-  panelFilter,
+  requiresPeriod,
   switchType,
+  withFilter,
 } from './card-editor-model';
 import { CardFrame } from './card-frame';
 import { cardKinds, cardTypes } from './cards/card-kinds';
-import { type CardType, MaxCurrencies, MaxHeight, Widths } from './cards/card-model';
-import { MaxChosen, MaxLimit, MinLimit } from './cards/card-model';
+import {
+  type CardType,
+  MaxChosen,
+  MaxCurrencies,
+  MaxHeight,
+  MaxLimit,
+  MaxRows,
+  MinLimit,
+  PaymentDays,
+  Widths,
+} from './cards/card-model';
 
 export const MaxTitleLength = 64;
 
@@ -73,6 +88,10 @@ export class CardEditor {
   protected readonly maxCurrencies = MaxCurrencies;
   protected readonly limits = Array.from(
     { length: MaxLimit - MinLimit + 1 },
+    (_, i) => MinLimit + i,
+  );
+  protected readonly rowChoices = Array.from(
+    { length: MaxRows - MinLimit + 1 },
     (_, i) => MinLimit + i,
   );
   protected readonly heading = this.input.card
@@ -131,6 +150,13 @@ export class CardEditor {
     { value: 'Expenses', label: $localize`:@@dash.sideExpenses:Expenses` },
     { value: 'Income', label: $localize`:@@dash.sideIncome:Income` },
   ];
+  protected readonly daysLabel = $localize`:@@dash.days:How many days ahead`;
+  protected readonly days: readonly { value: string; label: string }[] = PaymentDays.map((d) => ({
+    value: String(d),
+    label: String(d),
+  }));
+  protected readonly subjectsLabel = $localize`:@@dash.subjects:Deposits and securities`;
+  protected readonly searchSubjectLabel = $localize`:@@dash.searchSubject:Search for a subject`;
   protected readonly groupLabel = $localize`:@@dash.groupBy:Group`;
   protected readonly groupings: readonly { value: CardGrouping; label: string }[] = [
     { value: 'Categories', label: $localize`:@@dash.groupCategories:By categories` },
@@ -139,13 +165,38 @@ export class CardEditor {
 
   protected readonly filtered = computed(() => hasFilter(this.model().type));
   protected readonly isTop = computed(() => this.model().type === 'TopCategories');
+  protected readonly isFlow = computed(() => this.model().type === 'IncomeExpenses');
+  protected readonly isEntries = computed(() => this.model().type === 'Entries');
+  protected readonly isPayments = computed(() => this.model().type === 'UpcomingPayments');
+  protected readonly usesAccounts = computed(
+    () => this.model().type === 'NetWorth' || this.model().type === 'Balances',
+  );
+
+  /** The deposits and holdings with their folders, and what was chosen before that is neither any more. */
+  protected readonly subjectGroups = computed<readonly CheckGroup[]>(() => {
+    const m = this.model();
+    const chosen = new Set(m.subjects);
+    const found = new Map<string, SubjectView>();
+    for (const d of this.data.deposits.active()) found.set(d.subject.id, d.subject);
+    for (const h of this.data.holdings.active()) found.set(h.subject.id, h.subject);
+    for (const s of this.data.ledger.subjectList()) if (chosen.has(s.id)) found.set(s.id, s);
+    const leaves: CheckLeaf[] = [...found.values()].map((s) => ({
+      id: s.id,
+      label: s.name,
+      folder: s.folder,
+      idx: s.idx,
+      retired: !s.isActive,
+    }));
+    const nodes = checkNodes(this.data.ledger.subjectTree(), leaves);
+    return [{ label: null, nodes: withoutEmptyFolders(nodes, new Set(m.subjectFolders)) }];
+  });
   /** The panel names things with the lookups of the ledger filter, so it waits for them. */
   protected readonly ledgerReady = computed(() => this.data.ledger.status() === 'ready');
   protected readonly trees = this.data.ledger.trees;
   /** This month is the card's default, not a filter it was given. */
   protected readonly quietPeriod = computed(() => {
     const f = this.model().filter;
-    return f.period === 'this-month' && !f.from && !f.to;
+    return requiresPeriod(this.model().type) && f.period === 'this-month' && !f.from && !f.to;
   });
 
   protected readonly missing = computed(() =>
@@ -162,7 +213,7 @@ export class CardEditor {
 
   constructor() {
     effect(() => {
-      if (this.filtered()) untracked(() => this.data.ensureLedger());
+      if (this.filtered() || this.isPayments()) untracked(() => this.data.ensureLedger());
     });
   }
 
@@ -193,7 +244,19 @@ export class CardEditor {
   }
 
   protected setFilter(filter: LedgerFilter): void {
-    this.model.update((m) => ({ ...m, filter: panelFilter(filter) }));
+    this.model.update((m) => withFilter(m, filter));
+  }
+
+  protected setDays(days: string): void {
+    this.model.update((m) => ({ ...m, days }));
+  }
+
+  protected chooseSubjects(selection: CheckSelection): void {
+    this.model.update((m) => ({
+      ...m,
+      subjects: selection.items,
+      subjectFolders: selection.folders,
+    }));
   }
 
   protected setSide(side: CardSide): void {
