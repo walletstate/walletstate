@@ -12,6 +12,8 @@ ws-root {
    :where() keeps specificity at zero, so a design class that sets its own display still wins. */
 :where(
   ws-card,
+  ws-bar-chart,
+  ws-line-chart,
   ws-payment-rows,
   ws-row,
   ws-field,

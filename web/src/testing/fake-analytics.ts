@@ -6,8 +6,14 @@ import {
 } from '@angular/common/http';
 import { type Observable, delay, of, throwError } from 'rxjs';
 
-import type { AssetId, CategoryRow, DaySpan } from '../app/api/generated';
-import { addAmounts, signOf } from '../app/core/entries/decimal';
+import type {
+  AssetId,
+  CategoryRow,
+  DaySpan,
+  IncomeExpensesSeries,
+  NetWorthSeries,
+} from '../app/api/generated';
+import { addAmounts, multiplyAmounts, signOf } from '../app/core/entries/decimal';
 import { dayKey } from '../app/core/entries/entry-time';
 import { shiftMonths } from '../app/core/format/months';
 import type { FakeState } from './fake-api';
@@ -91,6 +97,8 @@ export function analyticsApi(
   req: HttpRequest<unknown>,
   key: string,
 ): Observable<HttpEvent<unknown>> | undefined {
+  if (key === 'GET /api/analytics/income-expenses' || key === 'GET /api/analytics/net-worth')
+    return seriesApi(state, req, key);
   if (key !== 'GET /api/analytics/categories') return undefined;
   (state.analytics ??= []).push(req.params.toString());
   const compare = req.params.get('compare');
@@ -136,8 +144,24 @@ export function analyticsApi(
     }
     return found;
   };
-  const own = sums(period);
-  const before = compared ? sums(compared) : null;
+  const into = req.params.get('in');
+  /** With a currency, a sum in an asset that has a rate joins the sums of the currency; the others stay as rows. */
+  const converted = (found: Map<string, string>): Map<string, string> => {
+    if (!into) return found;
+    const result = new Map<string, string>();
+    for (const [at, amount] of found) {
+      const [category = '', asset = ''] = at.split('/');
+      const rate = asset === into ? '1' : state.rates?.[asset];
+      const target = rate ? `${category}/${into}` : at;
+      result.set(
+        target,
+        addAmounts(result.get(target) ?? '0', rate ? multiplyAmounts(amount, rate) : amount),
+      );
+    }
+    return result;
+  };
+  const own = converted(sums(period));
+  const before = compared ? converted(sums(compared)) : null;
   const rows: CategoryRow[] = [...new Set([...own.keys(), ...(before?.keys() ?? [])])]
     .map((at) => {
       const [category = '', asset = ''] = at.split('/');
@@ -159,4 +183,26 @@ export function analyticsApi(
   const answer = of(new HttpResponse({ status: 200, body: { period, compared, rows } }));
   const wait = state.analyticsDelay?.(req.params.toString()) ?? 0;
   return wait > 0 ? answer.pipe(delay(wait)) : answer;
+}
+
+/** A series the test provides, or an empty one; a body with `error` answers as that failure with a 400. */
+function seriesApi(
+  state: FakeState,
+  req: HttpRequest<unknown>,
+  key: string,
+): Observable<HttpEvent<unknown>> {
+  (state.seriesQueries ??= []).push(
+    `${key.split(' ')[1]?.split('/').at(-1)}?${req.params.toString()}`,
+  );
+  const net = key.endsWith('net-worth');
+  const given = (net ? state.series?.netWorth : state.series?.incomeExpenses)?.(req.params);
+  if (given && 'error' in given)
+    return throwError(
+      () => new HttpErrorResponse({ status: 400, error: { ...given, message: given.error } }),
+    );
+  const asset = (req.params.get('in') ?? state.displayAsset ?? '') as AssetId;
+  const empty: IncomeExpensesSeries | NetWorthSeries = net
+    ? { asset, step: 'month', period: null, opening: null, points: [] }
+    : { asset, step: 'month', period: null, points: [] };
+  return of(new HttpResponse({ status: 200, body: given ?? empty }));
 }

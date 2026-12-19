@@ -77,4 +77,22 @@ describe('sum links', () => {
     });
     expect(Object.keys(query).some((k) => k.startsWith('compare'))).toBe(false);
   });
+
+  it('Entries behind a converted sum: keeps the filter’s assets and their folders', () => {
+    const query = sumQuery(
+      filter({ assets: ['9'], folders: ['11', '12', '14'] }),
+      kindOf,
+      category,
+      uah,
+      null,
+      true,
+    );
+    expect(query).toEqual({
+      period: 'this-month',
+      category: ['31'],
+      asset: ['9'],
+      folder: ['11', '14'],
+    });
+    expect(sumQuery(filter(), kindOf, category, uah, null, true).asset).toBeUndefined();
+  });
 });

@@ -26,12 +26,12 @@
 
 ## 4. Web
 
-- [ ] 4.1 `ui/chart/`: scale module with unit tests, `ws-bar-chart`, `ws-line-chart`; tests «Reading a chart by keyboard», «The same figures as a table»
-- [ ] 4.2 Currency choice and `in` in the address; tests «Currency in a link», «Wallet without a reporting currency», «Sum without a price», «Two assets stay apart»
-- [ ] 4.3 Income and expenses chart with the step; tests «Chart without a currency», «The chart fails»
-- [ ] 4.4 Tabs and «Чиста вартість»; tests «Change over the year», «Only some accounts», «Filter kept between the tabs»
-- [ ] 4.5 Links: «Entries behind a converted sum»; `in=own` from dashboard cards, test «From the card to the analytics»
-- [ ] 4.6 Error texts for `SeriesTooLong`; Ukrainian translations of every new text
+- [x] 4.1 `ui/chart/`: scale module with unit tests, `ws-bar-chart`, `ws-line-chart`; tests «Reading a chart by keyboard», «The same figures as a table»
+- [x] 4.2 Currency choice and `in` in the address; tests «Currency in a link», «Wallet without a reporting currency», «Sum without a price», «Two assets stay apart»
+- [x] 4.3 Income and expenses chart with the step; tests «Chart without a currency», «The chart fails»
+- [x] 4.4 Tabs and «Чиста вартість»; tests «Change over the year», «Only some accounts», «Filter kept between the tabs»
+- [x] 4.5 Links: «Entries behind a converted sum»; `in=own` from dashboard cards, test «From the card to the analytics»
+- [x] 4.6 Error texts for `SeriesTooLong`; Ukrainian translations of every new text
 
 ## 5. E2E
 

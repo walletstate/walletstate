@@ -127,6 +127,7 @@ export const errorMessages: Record<ErrorCode, string> = {
   PriceJobAssetInvalid: $localize`:@@error.PriceJobAssetInvalid:This asset cannot be added to the job: it must be an active global asset of the right type.`,
   PriceJobAssetTaken: $localize`:@@error.PriceJobAssetTaken:This asset or key is already in the job.`,
   PriceJobAssetNotFound: $localize`:@@error.PriceJobAssetNotFound:This asset is no longer in the job. We refreshed the list.`,
+  SeriesTooLong: $localize`:@@error.SeriesTooLong:This step gives too many points to draw. Choose a longer step or a shorter period.`,
   ValuationAssetRequired: $localize`:@@error.ValuationAssetRequired:Choose a reporting currency on the Settings page to see the value.`,
   LookupNotFound: staleImports,
   LookupNameTaken: $localize`:@@error.LookupNameTaken:A lookup with this name already exists.`,

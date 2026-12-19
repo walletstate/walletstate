@@ -442,7 +442,7 @@ test('From the card to the analytics: the same sums, and a category row leads to
   await expect(top.locator('.dash-top li').nth(1)).toContainText('Кафе');
 
   await top.getByRole('link', { name: 'Аналітика' }).click();
-  await expect(page).toHaveURL(/\/analytics\?.*period=this-month.*compare=none/);
+  await expect(page).toHaveURL(/\/analytics\?.*period=this-month.*compare=none.*in=own/);
   const analytics = page
     .locator('main .totals-card')
     .filter({ has: page.getByRole('heading', { name: 'Витрати' }) });

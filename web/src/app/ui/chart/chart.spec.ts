@@ -1,0 +1,219 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import type { SeriesStep } from '../../api/generated';
+import { BarChart, type BarPoint } from './bar-chart';
+import { LineChart, type LinePoint } from './line-chart';
+
+const uah = { type: 'fiat', ticker: 'UAH', symbol: '₴' };
+
+const months: readonly BarPoint[] = [
+  { from: '2026-10-01', to: '2026-10-31', complete: true, income: '40000', expenses: '30000' },
+  { from: '2026-11-01', to: '2026-11-30', complete: true, income: '61102.3', expenses: '54260' },
+  { from: '2026-12-01', to: '2026-12-13', complete: false, income: '66744.6', expenses: '49335.5' },
+];
+
+const worth: readonly LinePoint[] = [
+  { from: '2026-10-01', to: '2026-10-31', complete: true, total: '452480' },
+  { from: '2026-11-01', to: '2026-11-30', complete: true, total: '460000' },
+  { from: '2026-12-01', to: '2026-12-13', complete: false, total: '476580' },
+];
+
+@Component({
+  imports: [BarChart, LineChart],
+  template: `
+    <ws-bar-chart
+      heading="Доходи й витрати"
+      [points]="bars()"
+      [step]="step()"
+      [asset]="asset"
+      [(marked)]="marked"
+    >
+      <span chartControls id="controls">керування</span>
+      <span chartFoot id="foot">примітка</span>
+    </ws-bar-chart>
+    <ws-line-chart
+      heading="Чиста вартість"
+      [points]="line()"
+      opening="440000"
+      [step]="step()"
+      [asset]="asset"
+    />
+  `,
+})
+class Host {
+  protected readonly asset = uah;
+  readonly bars = signal<readonly BarPoint[]>(months);
+  readonly line = signal<readonly LinePoint[]>(worth);
+  readonly step = signal<SeriesStep>('month');
+  readonly marked = signal<number | null>(null);
+}
+
+function mount() {
+  const fixture = TestBed.createComponent(Host);
+  document.body.appendChild(fixture.nativeElement);
+  fixture.detectChanges();
+  return fixture;
+}
+
+const plots = () => Array.from(document.querySelectorAll<HTMLElement>('.chart-plot'));
+const press = (el: HTMLElement, key: string) =>
+  el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+/** The words of an element as a reader meets them: the texts of its nodes, one space between. */
+const words = (el: Element | null | undefined): string => {
+  const out: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent?.replace(/\s+/g, ' ').trim();
+      if (text) out.push(text);
+    } else node.childNodes.forEach(walk);
+  };
+  if (el) walk(el);
+  return out.join(' ');
+};
+const parts = words;
+const readout = (n: number) => parts(document.querySelectorAll('.chart-readout')[n]);
+
+describe('charts', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('draws a pair of bars per step with an outline for the unfinished one, and names itself', () => {
+    mount();
+    const [bars] = plots();
+    expect(bars?.getAttribute('aria-label')).toBe(
+      'Доходи й витрати по місяцях, 1 жовтня – 13 грудня 2026',
+    );
+    expect(bars?.getAttribute('tabindex')).toBe('0');
+    expect(bars?.querySelectorAll('.chart-bar.is-income')).toHaveLength(3);
+    expect(bars?.querySelectorAll('.chart-bar.is-partial')).toHaveLength(2);
+    expect(
+      Array.from(bars?.querySelectorAll('.chart-tick') ?? []).map((t) => t.textContent?.trim()),
+    ).toContain('гру');
+    expect(document.querySelector('#controls')).not.toBeNull();
+    expect(document.querySelector('#foot')).not.toBeNull();
+  });
+
+  it('Reading a chart by keyboard: the arrows move the marked step and its dates and amounts are read out', () => {
+    const fixture = mount();
+    const [bars] = plots();
+    expect(readout(0)).toBe('Доходи Витрати Неповний період');
+    expect(document.querySelector('.chart-readout')?.getAttribute('aria-live')).toBe('polite');
+
+    bars!.dispatchEvent(new FocusEvent('focus'));
+    fixture.detectChanges();
+    expect(readout(0)).toBe(
+      '1–13 грудня 2026 неповний Доходи 66 744,60 ₴ Витрати 49 335,50 ₴ Результат +17 409,10 ₴',
+    );
+    expect(fixture.componentInstance.marked()).toBe(2);
+
+    press(bars!, 'ArrowLeft');
+    fixture.detectChanges();
+    expect(readout(0)).toBe(
+      '1–30 листопада 2026 Доходи 61 102,30 ₴ Витрати 54 260,00 ₴ Результат +6 842,30 ₴',
+    );
+    expect(bars?.querySelector('.chart-band')).not.toBeNull();
+
+    press(bars!, 'Home');
+    fixture.detectChanges();
+    expect(readout(0)).toContain('1–31 жовтня 2026');
+    press(bars!, 'ArrowRight');
+    fixture.detectChanges();
+    expect(readout(0)).toContain('1–30 листопада 2026');
+    press(bars!, 'End');
+    press(bars!, 'ArrowRight');
+    fixture.detectChanges();
+    expect(readout(0)).toContain('1–13 грудня 2026');
+
+    press(bars!, 'Escape');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.marked()).toBeNull();
+    expect(readout(0)).toBe('Доходи Витрати Неповний період');
+  });
+
+  it('Reading a chart by keyboard: the line reads the value at the end of the step', () => {
+    const fixture = mount();
+    const line = plots()[1]!;
+    press(line, 'Home');
+    fixture.detectChanges();
+    expect(readout(1)).toBe('31 жовтня 2026 452 480,00 ₴');
+    press(line, 'End');
+    fixture.detectChanges();
+    expect(readout(1)).toBe('13 грудня 2026 неповний 476 580,00 ₴');
+    expect(line.querySelectorAll('.chart-dot.is-partial')).toHaveLength(1);
+    expect(line.querySelector('.chart-cross')).not.toBeNull();
+  });
+
+  it('marks a step on a tap and keeps it when the pointer leaves', () => {
+    const fixture = mount();
+    const [bars] = plots();
+    bars!.getBoundingClientRect = () => ({ left: 0, width: 640, top: 0, height: 260 }) as DOMRect;
+    bars!.dispatchEvent(new MouseEvent('click', { clientX: 70, bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.marked()).toBe(0);
+    bars!.dispatchEvent(new PointerEvent('pointermove', { clientX: 600, bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.marked()).toBe(2);
+    bars!.dispatchEvent(new PointerEvent('pointerleave'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.marked()).toBe(0);
+  });
+
+  it('The same figures as a table: every step is a row with its dates, the unfinished one marked, and a total', () => {
+    const fixture = mount();
+    const toggle = document.querySelector<HTMLButtonElement>('ws-bar-chart .chart-head button')!;
+    expect(toggle.textContent?.trim()).toBe('Показати таблицею');
+    toggle.click();
+    fixture.detectChanges();
+    expect(document.querySelector('ws-bar-chart .chart-plot')).toBeNull();
+    const rows = Array.from(document.querySelectorAll('ws-bar-chart .chart-table tbody tr')).map(
+      (tr) => parts(tr),
+    );
+    expect(rows).toEqual([
+      'Жовтень 2026 40 000,00 ₴ 30 000,00 ₴ +10 000,00 ₴',
+      'Листопад 2026 61 102,30 ₴ 54 260,00 ₴ +6 842,30 ₴',
+      'Грудень 2026 неповний 66 744,60 ₴ 49 335,50 ₴ +17 409,10 ₴',
+    ]);
+    expect(words(document.querySelector('ws-bar-chart .chart-table tfoot'))).toBe(
+      'Разом 167 846,90 ₴ 133 595,50 ₴ +34 251,40 ₴',
+    );
+    expect(
+      Array.from(document.querySelectorAll('ws-bar-chart .chart-table thead th')).map((t) =>
+        t.textContent?.trim(),
+      ),
+    ).toEqual(['Місяць', 'Доходи', 'Витрати', 'Результат']);
+    expect(toggle.textContent?.trim()).toBe('Показати графіком');
+    toggle.click();
+    fixture.detectChanges();
+    expect(document.querySelector('ws-bar-chart .chart-plot')).not.toBeNull();
+  });
+
+  it('The same figures as a table: the line has the value at the end of each step', () => {
+    const fixture = mount();
+    document.querySelector<HTMLButtonElement>('ws-line-chart .chart-head button')!.click();
+    fixture.detectChanges();
+    const rows = Array.from(document.querySelectorAll('ws-line-chart .chart-table tbody tr')).map(
+      (tr) => parts(tr),
+    );
+    expect(rows).toEqual([
+      'Жовтень 2026 452 480,00 ₴',
+      'Листопад 2026 460 000,00 ₴',
+      'Грудень 2026 неповний 476 580,00 ₴',
+    ]);
+  });
+
+  it('clears a mark that no step is left for, and draws without steps', () => {
+    const fixture = mount();
+    press(plots()[0]!, 'End');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.marked()).toBe(2);
+    fixture.componentInstance.bars.set(months.slice(0, 1));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.marked()).toBeNull();
+    fixture.componentInstance.bars.set([]);
+    fixture.componentInstance.line.set([]);
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.chart-bar')).toHaveLength(0);
+  });
+});

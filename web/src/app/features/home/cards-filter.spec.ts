@@ -170,7 +170,7 @@ describe('cards with a ledger filter', () => {
       expect(words).toContain('Рахунок: Mono Black · Категорія: Кафе · ще 1');
     });
 
-    it('From the card to the analytics: both links carry the filter, and the analytics the comparison', async () => {
+    it('From the card to the analytics: both links carry the filter, and the analytics the comparison and each asset on its own', async () => {
       const b = books();
       const { cafe } = withCategories(b);
       const filter = savedFilter({
@@ -187,8 +187,8 @@ describe('cards with a ledger filter', () => {
           decodeURIComponent(a.getAttribute('href') ?? ''),
         );
       const query = `period=this-month&account=${b.monoBlack.id}&category=${cafe.id}&tag=trip=lviv`;
-      expect(links('А')).toEqual([`/analytics?${query}`, `/entries?${query}`]);
-      expect(links('Б')).toEqual([`/analytics?${query}&compare=none`, `/entries?${query}`]);
+      expect(links('А')).toEqual([`/analytics?${query}&in=own`, `/entries?${query}`]);
+      expect(links('Б')).toEqual([`/analytics?${query}&compare=none&in=own`, `/entries?${query}`]);
     });
 
     it('Folder of a filter was deleted: says a part of the filter is gone and shows no sums', async () => {

@@ -1,6 +1,7 @@
 import type { EntryKind } from '../../api/generated';
 import { MaxFractionDigits, addAmounts, negateAmount, signOf } from '../entries/decimal';
 import { type TagFilterValue, parseTagFilter, tagFilterText } from '../tags/tag-filter';
+import type { LedgerDimension } from '../../ui/ledger-filter/ledger-filter';
 
 export const PeriodPresets = [
   'today',
@@ -310,4 +311,76 @@ export function withTag(filter: LedgerFilter, tag: TagFilterValue): LedgerFilter
   return filter.tags.length >= MaxTags || filter.tags.some((t) => tagFilterText(t) === text)
     ? filter
     : { ...filter, tags: [...filter.tags, tag] };
+}
+
+/** Which dimensions of the filter a screen offers; the others are not applied there and are kept as the address holds them. */
+export type FilterScope = readonly LedgerDimension[];
+
+const folderKinds: Readonly<Record<IdDimension, readonly string[]>> = {
+  accounts: ['Accounts'],
+  categories: ['Income', 'Expense'],
+  assets: ['Assets'],
+  subjects: ['Subjects'],
+};
+
+/** Whether a folder id belongs to the sections of the scope; a folder the lookups do not know is taken as theirs. */
+function folderIn(scope: FilterScope, kind: string | undefined): boolean {
+  if (kind === undefined) return true;
+  return (Object.keys(folderKinds) as IdDimension[]).some(
+    (d) => scope.includes(d) && folderKinds[d].includes(kind),
+  );
+}
+
+/** What the sections of `scope` hold of a filter; everything else is empty. `folderKind` tells a folder's kind. */
+export function scopedFilter(
+  filter: LedgerFilter,
+  scope: FilterScope,
+  folderKind: (id: string) => string | undefined,
+): LedgerFilter {
+  const own = <T>(dimension: LedgerDimension, value: T, none: T): T =>
+    scope.includes(dimension) ? value : none;
+  return {
+    q: own('search', filter.q, null),
+    period: own('period', filter.period, null),
+    from: own('period', filter.from, null),
+    to: own('period', filter.to, null),
+    kinds: own('kind', filter.kinds, []),
+    accounts: own('accounts', filter.accounts, []),
+    categories: own('categories', filter.categories, []),
+    assets: own('assets', filter.assets, []),
+    subjects: own('subjects', filter.subjects, []),
+    folders: filter.folders.filter((id) => folderIn(scope, folderKind(id))),
+    tags: own('tags', filter.tags, []),
+    amountMin: own('amount', filter.amountMin, null),
+    amountMax: own('amount', filter.amountMax, null),
+  };
+}
+
+/** The address with the sections of `scope` taken from `changed`; what the screen does not offer stays as it is. */
+export function mergeScoped(
+  address: LedgerFilter,
+  changed: LedgerFilter,
+  scope: FilterScope,
+  folderKind: (id: string) => string | undefined,
+): LedgerFilter {
+  const mine = scopedFilter(changed, scope, folderKind);
+  const theirs = scopedFilter(address, scope, folderKind);
+  const kept = address.folders.filter((id) => !theirs.folders.includes(id));
+  const pick = <T>(dimension: LedgerDimension, value: T, was: T): T =>
+    scope.includes(dimension) ? value : was;
+  return {
+    q: pick('search', mine.q, address.q),
+    period: pick('period', mine.period, address.period),
+    from: pick('period', mine.from, address.from),
+    to: pick('period', mine.to, address.to),
+    kinds: pick('kind', mine.kinds, address.kinds),
+    accounts: pick('accounts', mine.accounts, address.accounts),
+    categories: pick('categories', mine.categories, address.categories),
+    assets: pick('assets', mine.assets, address.assets),
+    subjects: pick('subjects', mine.subjects, address.subjects),
+    folders: [...kept, ...mine.folders],
+    tags: pick('tags', mine.tags, address.tags),
+    amountMin: pick('amount', mine.amountMin, address.amountMin),
+    amountMax: pick('amount', mine.amountMax, address.amountMax),
+  };
 }

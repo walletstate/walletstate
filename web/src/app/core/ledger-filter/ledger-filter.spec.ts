@@ -9,9 +9,11 @@ import {
   ledgerFilterCount,
   ledgerFilterParams,
   ledgerFilterQuery,
+  mergeScoped,
   parseLedgerFilter,
   readAmountBound,
   sameLedgerFilter,
+  scopedFilter,
   withTag,
 } from './ledger-filter';
 
@@ -199,5 +201,54 @@ describe('ledger filter values', () => {
     const once = withTag(emptyLedgerFilter, tag);
     expect(once.tags).toEqual([tag]);
     expect(withTag(once, tag)).toBe(once);
+  });
+});
+
+describe('a filter scoped to the sections a screen offers', () => {
+  const kinds: Record<string, string> = { '11': 'Accounts', '12': 'Expense' };
+  const kindOf = (id: string) => kinds[id];
+  const scope = ['period', 'accounts'] as const;
+  const wide: LedgerFilter = {
+    ...emptyLedgerFilter,
+    period: 'last-year',
+    accounts: ['5'],
+    categories: ['7'],
+    folders: ['11', '12', '99'],
+  };
+
+  it('holds only the offered sections, and the folders of their kinds or of no known kind', () => {
+    expect(scopedFilter(wide, scope, kindOf)).toEqual({
+      ...emptyLedgerFilter,
+      period: 'last-year',
+      accounts: ['5'],
+      folders: ['11', '99'],
+    });
+  });
+
+  it('Filter kept between the tabs: a change keeps what the screen does not offer', () => {
+    const changed = { ...emptyLedgerFilter, period: 'this-year' as const, folders: ['11'] };
+    expect(mergeScoped(wide, changed, scope, kindOf)).toEqual({
+      ...emptyLedgerFilter,
+      period: 'this-year',
+      accounts: [],
+      categories: ['7'],
+      folders: ['12', '11'],
+    });
+  });
+
+  it('merges as the whole filter when every section is offered', () => {
+    const all = [
+      'search',
+      'period',
+      'kind',
+      'accounts',
+      'categories',
+      'assets',
+      'subjects',
+      'tags',
+      'amount',
+    ] as const;
+    const changed = { ...wide, categories: [], folders: ['12'] };
+    expect(mergeScoped(wide, changed, all, kindOf)).toEqual(changed);
   });
 });
