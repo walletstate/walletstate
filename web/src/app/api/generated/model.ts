@@ -2029,7 +2029,10 @@ export type CardContent =
   | ({ readonly type: 'NetWorth' } & NetWorth)
   | ({ readonly type: 'Balances' } & Balances)
   | ({ readonly type: 'IncomeExpenses' } & IncomeExpenses)
-  | ({ readonly type: 'TopCategories' } & TopCategories);
+  | ({ readonly type: 'TopCategories' } & TopCategories)
+  | ({ readonly type: 'Entries' } & Entries)
+  | { readonly type: 'Unsorted' }
+  | ({ readonly type: 'UpcomingPayments' } & UpcomingPayments);
 
 export interface NetWorth {
   readonly accounts: readonly AccountId[];
@@ -2083,6 +2086,18 @@ export type CardGrouping =
   | 'Categories'
   | 'Folders';
 
+export interface Entries {
+  readonly filter: LedgerFilterQuery;
+  readonly limit: number;
+}
+
+export interface UpcomingPayments {
+  readonly subjects: readonly SubjectId[];
+  readonly folders: readonly FolderId[];
+  readonly days: number;
+  readonly limit: number;
+}
+
 export interface CreateDashboardBody {
   readonly name: string;
   readonly cards: readonly CardBody[];
@@ -2099,7 +2114,10 @@ export type CardContentBody =
   | ({ readonly type: 'NetWorth' } & NetWorthBody)
   | ({ readonly type: 'Balances' } & BalancesBody)
   | ({ readonly type: 'IncomeExpenses' } & IncomeExpensesBody)
-  | ({ readonly type: 'TopCategories' } & TopCategoriesBody);
+  | ({ readonly type: 'TopCategories' } & TopCategoriesBody)
+  | ({ readonly type: 'Entries' } & EntriesBody)
+  | { readonly type: 'Unsorted' }
+  | ({ readonly type: 'UpcomingPayments' } & UpcomingPaymentsBody);
 
 export interface NetWorthBody {
   readonly accounts: readonly AccountId[];
@@ -2138,6 +2156,18 @@ export interface TopCategoriesBody {
   readonly filter: LedgerFilterBody;
   readonly side: CardSide;
   readonly groupBy: CardGrouping;
+  readonly limit: number;
+}
+
+export interface EntriesBody {
+  readonly filter: LedgerFilterBody;
+  readonly limit: number;
+}
+
+export interface UpcomingPaymentsBody {
+  readonly subjects: readonly SubjectId[];
+  readonly folders: readonly FolderId[];
+  readonly days: number;
   readonly limit: number;
 }
 

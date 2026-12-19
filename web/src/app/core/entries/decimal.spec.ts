@@ -2,6 +2,7 @@ import {
   addAmounts,
   atLeastOne,
   checkAmount,
+  multiplyAmounts,
   negateAmount,
   percentChange,
   percentOf,
@@ -14,6 +15,13 @@ import {
 } from './decimal';
 
 describe('decimal amounts', () => {
+  it('multiplies exactly', () => {
+    expect(multiplyAmounts('30', '1000')).toBe('30000');
+    expect(multiplyAmounts('0.1', '0.2')).toBe('0.02');
+    expect(multiplyAmounts('-2.5', '4')).toBe('-10');
+    expect(multiplyAmounts('1000000000000.01', '3')).toBe('3000000000000.03');
+  });
+
   it('adds and negates without floating-point error', () => {
     expect(addAmounts('0.1', '0.2')).toBe('0.3');
     expect(addAmounts('-810.74', '810.74')).toBe('0');

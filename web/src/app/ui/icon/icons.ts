@@ -81,6 +81,7 @@ export const Icons = {
     { rect: [13, 13, 7, 7, 1.5] },
   ],
   inbox: [{ path: 'M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z' }],
+  calendar: [{ rect: [4, 5, 16, 15, 2] }, { path: 'M4 10h16M8 3v4M16 3v4' }],
   copy: [{ rect: [9, 9, 11, 11, 2] }, { path: 'M5 15V5a1 1 0 0 1 1-1h10' }],
   link: [
     { path: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1' },

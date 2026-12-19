@@ -20,7 +20,7 @@
           </div>
         </div>
 
-        @if (!filtered()) {
+        @if (usesAccounts()) {
           <div class="field">
             <span class="field-label">{{ accountsLabel }}</span>
             <ws-check-tree
@@ -100,7 +100,49 @@
               </select>
             </ws-field>
           }
-        } @else {
+        } @else if (isPayments()) {
+          <div class="field">
+            <span class="field-label">{{ daysLabel }}</span>
+            <ws-segmented
+              [options]="days"
+              [value]="model().days"
+              [label]="daysLabel"
+              (valueChange)="setDays($event)"
+            />
+          </div>
+          <ws-field i18n-label="@@dash.limit" label="Number of rows" for="card-rows">
+            <select wsSelect id="card-rows" [formField]="form.rows">
+              @for (n of rowChoices; track n) {
+                <option [value]="n">{{ n }}</option>
+              }
+            </select>
+          </ws-field>
+          <div class="field">
+            <span class="field-label">{{ subjectsLabel }}</span>
+            <ws-check-tree
+              [groups]="subjectGroups()"
+              [checkedItems]="model().subjects"
+              [checkedFolders]="model().subjectFolders"
+              [label]="subjectsLabel"
+              [searchLabel]="searchSubjectLabel"
+              [itemsFull]="model().subjects.length >= maxChosen"
+              [foldersFull]="model().subjectFolders.length >= maxChosen"
+              (changed)="chooseSubjects($event)"
+            />
+            <p class="field-hint" i18n="@@dash.subjectsHint">
+              Nothing chosen: every deposit and security of the wallet.
+            </p>
+          </div>
+        } @else if (filtered()) {
+          @if (isEntries()) {
+            <ws-field i18n-label="@@dash.limit" label="Number of rows" for="card-rows">
+              <select wsSelect id="card-rows" [formField]="form.rows">
+                @for (n of rowChoices; track n) {
+                  <option [value]="n">{{ n }}</option>
+                }
+              </select>
+            </ws-field>
+          }
           @if (isTop()) {
             <div class="field">
               <span class="field-label">{{ sideLabel }}</span>
@@ -128,7 +170,7 @@
               </select>
             </ws-field>
           }
-          @if (!isTop()) {
+          @if (isFlow()) {
             <ws-field i18n-label="@@dash.compare" label="Compare with" for="card-compare">
               <select wsSelect id="card-compare" [formField]="form.compare">
                 <option value="Previous" i18n="@@dash.comparePrevious">Previous period</option>

@@ -4,7 +4,7 @@ import online.walletstate.common.errors.Example
 import online.walletstate.common.ids.{IdCompanion, WalletId}
 import online.walletstate.common.validation.{Constraint, Rule}
 import online.walletstate.common.values.{EnumCompanion, ValueCompanion}
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, SubjectId}
 import zio.prelude.Validation
 import zio.schema.annotation.discriminatorName
 import zio.schema.{DeriveSchema, Schema}
@@ -24,16 +24,16 @@ object CardTitle extends ValueCompanion[String, CardTitle](Constraint.text(maxLe
   given Example[CardTitle] = Example.of("Чиста вартість")
 }
 
+private[dashboards] final class OneOfNumbers(allowed: Int*) extends Constraint[Int, Int] {
+  private val rule: Rule                        = Rule.OneOf(allowed.map(_.toString).toList)
+  val rules: List[Rule]                         = List(rule)
+  def validate(raw: Int): Validation[Rule, Int] = if (allowed.contains(raw)) Validation.succeed(raw) else Validation.fail(rule)
+}
+
 /** Columns of 12 a card takes on a wide layout. */
 opaque type CardWidth = Int
 
-object CardWidth
-    extends ValueCompanion[Int, CardWidth](new Constraint[Int, Int] {
-      val Allowed: List[Int]                        = List(3, 4, 6, 8, 12)
-      val rules: List[Rule]                         = List(Rule.OneOf(Allowed.map(_.toString)))
-      def validate(raw: Int): Validation[Rule, Int] =
-        if (Allowed.contains(raw)) Validation.succeed(raw) else Validation.fail(rules.head)
-    }) {
+object CardWidth extends ValueCompanion[Int, CardWidth](OneOfNumbers(3, 4, 6, 8, 12)) {
   given Example[CardWidth] = Example.of(from(4).get)
 }
 
@@ -81,11 +81,20 @@ object CardContent {
   /** A line per chosen account or folder, optionally valued in one currency. */
   final case class Balances(accounts: List[AccountId], folders: List[FolderId], currency: Option[AssetId]) extends CardContent
 
-  /** Income, expenses and result of the filter's period per asset; `filter` is stored normalised and always has a period. */
+  /** Income, expenses and result of the filter's period per asset; `filter` is stored normalised and here always has a period. */
   final case class IncomeExpenses(filter: LedgerFilterQuery, compare: Comparison) extends CardContent
 
   /** The largest expense or income categories (or top-level folders) of the filter's period, `limit` rows per asset. */
   final case class TopCategories(filter: LedgerFilterQuery, side: CardSide, groupBy: CardGrouping, limit: Int) extends CardContent
+
+  /** The `limit` newest entries that match the filter; without a period, of all dates. */
+  final case class Entries(filter: LedgerFilterQuery, limit: Int) extends CardContent
+
+  /** The queue of unsorted entries: their number and balance. */
+  final case class Unsorted() extends CardContent
+
+  /** Due payments and those of the next `days` days of the chosen deposits and holdings, `limit` rows in all; nothing chosen means all of them. */
+  final case class UpcomingPayments(subjects: List[SubjectId], folders: List[FolderId], days: Int, limit: Int) extends CardContent
 
   given Schema[CardContent] = DeriveSchema.gen[CardContent]
 }
@@ -106,7 +115,11 @@ object Dashboard {
   val MaxCurrencies: Int = 3
   val MinTop: Int        = 3
   val MaxTop: Int        = 10
+  val MinRows: Int       = 3
+  val MaxRows: Int       = 20
   val FirstVersion: Int  = 1
+
+  val PaymentDays: Constraint[Int, Int] = OneOfNumbers(30, 90, 180, 365)
 
   /** The dashboards with `id` moved to `index` (past the end means last) and every `idx` renumbered from 0; None when it is not among them. */
   def moved(all: List[Dashboard], id: DashboardId, index: Int): Option[List[Dashboard]] = {

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="uk" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дашборд, телефон, темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+html, body { height: 100%; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-accounts" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-entries" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-analytics" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="i-imports" viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-categories" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-objects" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-assets" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.5 6.5a5 5 0 1 1-4 9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="sidenav" aria-label="Основна навігація">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path opacity=".55" d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q5 9 5.8 8.12L8.2 5.48Q9 4.6 9.8 5.48L12.2 8.12Q13 9 13.8 7.48L16.2 2.92Q17 1.4 17 2.4L17 7.6Q17 8.6 16.2 10.12L13.8 14.68Q13 16.2 12.2 15.32L9.8 12.68Q9 11.8 8.2 12.68L5.8 15.32Q5 16.2 4.2 15.32L1.8 12.68Q1 11.8 1 10.8Z"/><path d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q4.6 8.56 5 8.56L5 15.76Q4.6 15.76 4.2 15.32L1.8 12.68Q1 11.8 1 10.8ZM9 5.04Q9.4 5.04 9.8 5.48L12.2 8.12Q12.6 8.56 13 8.4L13 15.6Q12.6 15.76 12.2 15.32L9.8 12.68Q9.4 12.24 9 12.24Z"/></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <div class="popover-anchor">
+      <button class="wallet-switch" aria-haspopup="menu" aria-label="Гаманець: Домашній. Змінити гаманець">
+        <span class="chip chip-sm" style="background:var(--accent-soft);color:var(--accent-2)">ДМ</span>
+        <span class="wallet-switch-label"><small>Гаманець</small><span>Домашній</span></span>
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-caret"/></svg>
+      </button>
+    </div>
+    <a class="navlink active" aria-current="page" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-home"/></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-entries"/></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-accounts"/></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-categories"/></svg><span>Категорії</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-objects"/></svg><span>Об'єкти</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-assets"/></svg><span>Активи</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-analytics"/></svg><span>Аналітика</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-imports"/></svg><span>Імпорт</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-settings"/></svg><span>Налаштування</span></a>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet popover-anchor">
+        <button class="wallet-switch" aria-haspopup="menu" aria-label="Гаманець: Домашній. Змінити гаманець">
+          <span class="chip chip-sm" style="background:var(--accent-soft);color:var(--accent-2)">ДМ</span>
+          <span class="wallet-switch-label"><small>Гаманець</small><span>Домашній</span></span>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-caret"/></svg>
+        </button>
+      </div>
+      <div class="topbar-title"><h1>Головна</h1></div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary new-entry"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>Нова операція</button>
+        <div class="popover-anchor">
+          <button class="avatar" aria-haspopup="menu" aria-label="Меню користувача">JD</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="scroll-area">
+      <div class="page page-list"><!--b--><div class="dash-bar"><nav class="tabs tabs-scroll" aria-label="Дашборди"><a class="tab active" href="#" aria-current="page">Огляд</a><a class="tab" href="#">Інвестиції</a><a class="tab" href="#">Щоденні гроші</a></nav><button class="icon-btn" type="button" aria-haspopup="menu" aria-label="Дії з дашбордом «Огляд»"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div><div class="dash-grid"><section class="card dash-card dash-w-4" style="--dash-h:2" aria-label="Чиста вартість"><div class="dash-card-head"><h3>Чиста вартість</h3></div><div class="dash-card-body"><div class="dash-figure"><span class="amount">476 580,00 ₴</span></div><div class="dash-figures"><span class="amount">11 483,86 $</span><span class="amount">9 899,88 €</span></div></div></section><section class="card dash-card dash-w-8" style="--dash-h:2" aria-label="Витрати й доходи"><div class="dash-card-head"><h3>Витрати й доходи</h3></div><div class="dash-card-body"><div class="dash-sub"><p class="dash-period"><b>Цей місяць</b> · 1–19 грудня 2026</p><p class="dash-links"><a href="#">Аналітика</a><a href="#">Операції</a></p></div><dl class="dash-flow"><div><dt>Доходи</dt><dd><span class="amount">52 000,00 ₴</span><span class="dash-was">було <span class="amount">50 000,00 ₴</span> · +4 %</span></dd></div><div><dt>Витрати</dt><dd><span class="amount">26 900,00 ₴</span><span class="dash-was">було <span class="amount">23 600,00 ₴</span> · +14 %</span></dd></div><div><dt>Результат</dt><dd><span class="amount amt-pos">+25 100,00 ₴</span><span class="dash-was">було <span class="amount">+26 400,00 ₴</span></span></dd></div></dl></div></section><section class="card dash-card dash-w-4" style="--dash-h:5" aria-label="Операції"><div class="dash-card-head"><h3>Операції</h3></div><div class="dash-card-body"><div class="dash-sub"><p class="dash-period"><b>За весь час</b></p><p class="dash-links"><a href="#">Операції</a></p></div><ul class="dash-lines"><li class="dash-line"><span class="dash-line-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h2l2 10h10l2-7H7"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg></span><span class="dash-line-text"><a class="dash-line-name" href="#">Сільпо</a><span class="dash-line-sub">Mono Black → Продукти · 19 грудня</span></span><span class="dash-line-sums"><span class="amount">−842,50 ₴</span></span></li><li class="dash-line"><span class="dash-line-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span class="dash-line-text"><a class="dash-line-name" href="#">Переказ на спільну картку</a><span class="dash-line-sub">Mono Black → Privat Універсальна · 18 грудня</span></span><span class="dash-line-sums"><span class="amount amt-muted">3 000,00 ₴</span></span></li><li class="dash-line"><span class="dash-line-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg></span><span class="dash-line-text"><a class="dash-line-name" href="#">Зарплата</a><span class="dash-line-sub">Зарплата → Mono Black · 17 грудня</span></span><span class="dash-line-sums"><span class="amount amt-pos">+26 000,00 ₴</span></span></li><li class="dash-line"><span class="dash-line-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v14M7 18l-3-3M7 18l3-3M17 20V6M17 6l-3 3M17 6l3 3"/></svg></span><span class="dash-line-text"><a class="dash-line-name" href="#">Купівля євро</a><span class="dash-line-sub">Mono Black → Mono EUR · 16 грудня</span></span><span class="dash-line-sums"><span class="amount">−9 740,00 ₴</span><span class="amount amt-pos">+200,00 €</span></span></li><li class="dash-line"><span class="dash-line-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h2l2 10h10l2-7H7"/><circle cx="9" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg></span><span class="dash-line-text"><a class="dash-line-name" href="#">Кав’ярня на розі</a><span class="dash-line-sub">Готівка → Кафе · 15 грудня</span></span><span class="dash-line-sums"><span class="amount">−165,00 ₴</span></span></li></ul><p class="dash-more">Є ще операції · <a href="#">показати всі</a></p></div></section><section class="card dash-card dash-w-4" style="--dash-h:5" aria-label="Найближчі виплати"><div class="dash-card-head"><h3>Найближчі виплати</h3></div><div class="dash-card-body"><div class="dash-sub"><p class="dash-period"><b>Найближчі 90 днів</b></p><p class="dash-links"><a href="#">Інструменти</a></p></div><p class="dash-group">До запису<span class="pill pill-accent">1</span></p><ul class="dash-lines"><li class="dash-line"><span class="dash-line-text"><a class="dash-line-name" href="#">Депозит Mono</a><span class="dash-line-sub">нарахування · 6 грудня, 13 днів тому</span></span><span class="dash-line-sums"><span class="amount">109,87 ₴</span></span></li></ul><p class="dash-group">Попереду</p><ul class="dash-lines"><li class="dash-line"><span class="dash-line-text"><a class="dash-line-name" href="#">ОВДП 238968</a><span class="dash-line-sub">купон · 10 січня 2027</span></span><span class="dash-line-sums"><span class="amount">2 485,50 ₴</span></span></li><li class="dash-line"><span class="dash-line-text"><a class="dash-line-name" href="#">Inzhur REIT</a><span class="dash-line-sub">виплата · 20 січня 2027</span></span><span class="dash-line-sums"><span class="amount">946,00 ₴</span><span class="dash-line-value">прогноз</span></span></li><li class="dash-line"><span class="dash-line-text"><a class="dash-line-name" href="#">Депозит Privat</a><span class="dash-line-sub">завершення строку, пролонгується · 2 лютого 2027</span></span><span class="dash-line-sums"></span></li><li class="dash-line"><span class="dash-line-text"><a class="dash-line-name" href="#">ОВДП 231010</a><span class="dash-line-sub">погашення · 10 лютого 2027</span></span><span class="dash-line-sums"><span class="amount">15 000,00 ₴</span></span></li></ul></div></section><section class="card dash-card dash-w-4" style="--dash-h:2" aria-label="Нерозібране"><div class="dash-card-head"><h3>Нерозібране</h3></div><div class="dash-card-body"><div class="dash-figure">7 операцій</div><div class="dash-figures"><span class="amount">+1 200,00 ₴</span><span class="amount">−50,00 $</span></div><p class="dash-more"><a href="#">Розібрати</a></p></div></section><section class="card dash-card dash-w-4" style="--dash-h:3" aria-label="Баланси"><div class="dash-card-head"><h3>Баланси</h3></div><div class="dash-card-body"><ul class="dash-lines"><li class="dash-line"><span class="dash-line-name">Банки</span><span class="dash-line-sums"><span class="amount">84 300,00 ₴</span></span></li><li class="dash-line"><span class="dash-line-name">Готівка</span><span class="dash-line-sums"><span class="amount">3 200,00 ₴</span></span></li></ul></div></section></div><!--/b--></div>
+    </div>
+  </div>
+
+  <nav class="bottombar" aria-label="Основна навігація">
+    <a class="navlink active" aria-current="page" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-home"/></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-accounts"/></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-entries"/></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-analytics"/></svg><span>Аналітика</span></a>
+  </nav>
+  <button class="fab"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>Нова операція</button>
+</div>
+
+</body>
+</html>

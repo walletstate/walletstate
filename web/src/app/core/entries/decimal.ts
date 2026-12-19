@@ -46,6 +46,13 @@ export function addAmounts(a: string, b: string): string {
   return plain({ units: raise(x, scale) + raise(y, scale), scale });
 }
 
+/** The exact product of two decimal strings. */
+export function multiplyAmounts(a: string, b: string): string {
+  const x = of(a);
+  const y = of(b);
+  return plain({ units: x.units * y.units, scale: x.scale + y.scale });
+}
+
 export function negateAmount(a: string): string {
   const x = of(a);
   return plain({ units: -x.units, scale: x.scale });

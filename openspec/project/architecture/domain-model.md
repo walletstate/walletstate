@@ -639,13 +639,19 @@ rows) and its `content`, told apart by `type`:
 - `Balances` — `accounts`, `folders`, `currency` (optional, to value the lines in);
 - `IncomeExpenses` — `filter`, `compare` (`Previous` or `None`): income, expenses and result per asset;
 - `TopCategories` — `filter`, `side` (`Expenses` or `Income`), `groupBy` (`Categories` or top-level
-  `Folders`), `limit` (3–10): the largest rows per asset with their shares.
+  `Folders`), `limit` (3–10): the largest rows per asset with their shares;
+- `Entries` — `filter`, `limit` (3–20): the newest entries that match;
+- `Unsorted` — no settings: the number and the balance of the unsorted entries;
+- `UpcomingPayments` — `subjects`, `folders`, `days` (30, 90, 180 or 365), `limit` (3–20): what is due
+  and what comes next on deposits and holdings.
 
 `filter` is the **saved ledger filter**: the parameters of the ledger filter under their names, checked
-by the same validator and stored normalised. A period is required, and a relative one stays relative.
+by the same validator and stored normalised. A period is required in the cards of sums and optional in
+`Entries`, where none means all dates; a relative one stays relative.
 
 `accounts` and `folders` are the accounts dimension of the ledger filter; both empty mean every
-`Asset` and `Liability` account. Ids are not checked against the wallet: one that is not there
+`Asset` and `Liability` account. `subjects` and `folders` of `UpcomingPayments` are the subjects
+dimension in the same way; both empty mean every deposit and holding. Ids are not checked against the wallet: one that is not there
 matches nothing, and a choice that matches nothing never widens to the whole wallet.
 
 Stored cards outlive releases. A new type, or a new optional setting of a type, needs no

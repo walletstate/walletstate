@@ -51,6 +51,14 @@ object DashboardsSpec extends ZIOSpecDefault {
   private def topCategories(title: String, filter: String = filterJson(), limit: Int = 5) =
     s"""{"title":"$title","width":4,"height":4,"content":{"type":"TopCategories","filter":$filter,"side":"Expenses","groupBy":"Categories","limit":$limit}}"""
 
+  private def entries(title: String, filter: String) =
+    s"""{"title":"$title","width":4,"height":5,"content":{"type":"Entries","filter":$filter,"limit":5}}"""
+
+  private val unsorted = """{"width":3,"height":2,"content":{"type":"Unsorted"}}"""
+
+  private def payments(title: String, settings: String) =
+    s"""{"title":"$title","width":4,"height":5,"content":{"type":"UpcomingPayments",$settings}}"""
+
   private def content(r: TestResponse, card: Int, path: String*): Option[Json] = {
     val start: Option[Json] = objects(r.json).headOption.flatMap(_.get("cards")).flatMap(objects(_).lift(card)).flatMap(_.get("content"))
     path.foldLeft(start) {
@@ -267,6 +275,50 @@ object DashboardsSpec extends ZIOSpecDefault {
             bad.status == Status.BadRequest,
             violated(bad) == List("cards[0].content.limit")
           )
+        }
+      ),
+      suite("Cards of entries and payments")(
+        test("the three types are saved and listed, with ids of another wallet too") {
+          for {
+            routes  <- TestApp.routes()
+            (c, _)  <- member(routes, "alice")
+            (o, _)  <- member(routes, "bob")
+            foreign <- o.post("/api/subjects", """{"name":"Депозит Mono"}""").map(id)
+            created <- create(
+              c,
+              "Огляд",
+              entries("Останні", filterJson(period = "\"q\":\"кафе\"")),
+              unsorted,
+              payments("Виплати", s""""subjects":["$foreign"],"folders":["8"],"days":365,"limit":20""")
+            )
+            read <- list(c)
+          } yield assertTrue(
+            created.status == Status.Created,
+            content(read, 0, "type").contains(Json.Str("Entries")),
+            content(read, 0, "filter", "q").contains(Json.Str("кафе")),
+            content(read, 0, "limit").contains(Json.Num(5)),
+            content(read, 1).contains(Json.Obj("type" -> Json.Str("Unsorted"))),
+            content(read, 2, "type").contains(Json.Str("UpcomingPayments")),
+            content(read, 2, "subjects").contains(Json.Arr(Json.Str(foreign))),
+            content(read, 2, "folders").contains(Json.Arr(Json.Str("8"))),
+            content(read, 2, "days").contains(Json.Num(365)),
+            content(read, 2, "limit").contains(Json.Num(20)),
+            !read.body.contains("Депозит Mono")
+          )
+        },
+        test("Days that are not offered") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", payments("A", "\"subjects\":[],\"folders\":[],\"days\":45,\"limit\":2"))
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.days", "cards[0].content.limit"))
+        },
+        test("Omitted subjects") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", payments("A", "\"folders\":[],\"days\":90,\"limit\":5"))
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.subjects"))
         }
       ),
       suite("Change a dashboard")(

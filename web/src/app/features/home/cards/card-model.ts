@@ -10,6 +10,12 @@ export const MaxCurrencies = 3;
 /** The rows a «Топ категорій» card may show per asset. */
 export const MinLimit = 3;
 export const MaxLimit = 10;
+/** The rows an «Операції» or «Найближчі виплати» card may show. */
+export const MaxRows = 20;
+export const DefaultRows = 5;
+/** How many days ahead «Найближчі виплати» may look. */
+export const PaymentDays = [30, 90, 180, 365] as const;
+export const DefaultDays = 90;
 /** At most this many accounts and this many folders in one card. */
 export const MaxChosen = 50;
 

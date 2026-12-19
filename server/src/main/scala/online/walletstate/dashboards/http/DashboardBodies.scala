@@ -1,7 +1,7 @@
 package online.walletstate.dashboards.http
 
 import online.walletstate.dashboards.domain.{CardGrouping, CardSide, Comparison}
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, SubjectId}
 import zio.schema.annotation.{caseName, discriminatorName, optionalField}
 import zio.schema.{DeriveSchema, Schema}
 
@@ -61,6 +61,17 @@ object CardContentBody {
 
   @caseName("TopCategories") final case class TopCategoriesBody(filter: LedgerFilterBody, side: CardSide, groupBy: CardGrouping, limit: Int)
       extends CardContentBody
+
+  @caseName("Entries") final case class EntriesBody(filter: LedgerFilterBody, limit: Int) extends CardContentBody
+
+  @caseName("Unsorted") final case class UnsortedBody() extends CardContentBody
+
+  @caseName("UpcomingPayments") final case class UpcomingPaymentsBody(
+      @optionalField subjects: RequiredList[SubjectId] = RequiredList.omitted,
+      @optionalField folders: RequiredList[FolderId] = RequiredList.omitted,
+      days: Int,
+      limit: Int
+  ) extends CardContentBody
 
   given Schema[CardContentBody] = DeriveSchema.gen[CardContentBody]
 }

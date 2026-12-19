@@ -132,6 +132,39 @@ export const topCategories = (
   ...card,
 });
 
+/** The saved filter of a card that has no period: the lists are sent, empty unless given. */
+export const entriesFilter = (more: Partial<LedgerFilterQuery> = {}): LedgerFilterQuery => {
+  const { period: _period, ...rest } = savedFilter();
+  return { ...rest, ...more };
+};
+
+export const entriesCard = (
+  more: Partial<Extract<CardContent, { type: 'Entries' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 4,
+  height: 5,
+  content: { type: 'Entries', filter: entriesFilter(), limit: 5, ...more },
+  ...card,
+});
+
+export const unsortedCard = (card: Partial<Card> = {}): Card => ({
+  width: 3,
+  height: 2,
+  content: { type: 'Unsorted' },
+  ...card,
+});
+
+export const paymentsCard = (
+  more: Partial<Extract<CardContent, { type: 'UpcomingPayments' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 4,
+  height: 5,
+  content: { type: 'UpcomingPayments', subjects: [], folders: [], days: 90, limit: 5, ...more },
+  ...card,
+});
+
 /** Opens «Головна» of a wallet with one dashboard of these cards. */
 export async function openWith(b: Books, cards: readonly Card[], url = '/home') {
   const d: DashboardView = dashboard('Огляд', cards);
@@ -152,12 +185,9 @@ export const cardOf = (title: string): HTMLElement =>
 export const amountsOf = (title: string): (string | undefined)[] =>
   text(Array.from(cardOf(title).querySelectorAll<HTMLElement>('.amount')));
 
-/** The text of a card's body, its pieces apart by a space. */
-export function wordsOf(title: string): string {
-  const walker = document.createTreeWalker(
-    must(cardOf(title).querySelector('.dash-card-body')),
-    NodeFilter.SHOW_TEXT,
-  );
+/** The text of an element, its pieces apart by a space. */
+export function wordsIn(root: Node): string {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const words: string[] = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const t = n.textContent?.replace(/\s+/g, ' ').trim();
@@ -165,3 +195,7 @@ export function wordsOf(title: string): string {
   }
   return words.join(' ');
 }
+
+/** The text of a card's body, its pieces apart by a space. */
+export const wordsOf = (title: string): string =>
+  wordsIn(must(cardOf(title).querySelector('.dash-card-body'), `body of ${title}`));

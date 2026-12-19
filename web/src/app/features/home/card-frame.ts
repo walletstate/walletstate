@@ -24,9 +24,11 @@ import { Icon } from '../../ui/icon/icon';
 import { CardData } from './card-data';
 import { type CardSize, measure, sizeAfterDrag } from './card-resize';
 import { cardName, kindOf } from './cards/card-kinds';
+import { DashEntries } from './cards/entries/entries-view';
 import { DashFilter } from './cards/filter-head';
 import { DashFlow } from './cards/income-expenses/flow-view';
 import { DashTop } from './cards/top-categories/top-view';
+import { DashPayments } from './cards/upcoming-payments/payments-view';
 import { MaxHeight, Widths } from './cards/card-model';
 import type { CardResult } from './cards/card-result';
 
@@ -47,8 +49,10 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     CdkMenu,
     CdkMenuItem,
     CdkMenuTrigger,
+    DashEntries,
     DashFilter,
     DashFlow,
+    DashPayments,
     DashTop,
     Icon,
     IconButton,

@@ -4,7 +4,7 @@ import online.walletstate.common.ids.WalletId
 import online.walletstate.dashboards.domain.*
 import online.walletstate.dashboards.http.*
 import online.walletstate.dashboards.http.CardContentBody.*
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, SubjectId}
 import zio.json.*
 import zio.schema.Schema
 import zio.schema.codec.JsonCodec
@@ -142,6 +142,11 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val open = CreateDashboardBody("Огляд", List(card(content = incomeExpenses(filterBody(period = None, from = Some("2026-01-01"))))))
         assertTrue(violations(body) == List("cards[0].content.filter.period"), violations(open).isEmpty)
       },
+      test("Entries of all dates") {
+        val none = CreateDashboardBody("Огляд", List(card(content = EntriesBody(filterBody(period = None), 5))))
+        val bad  = CreateDashboardBody("Огляд", List(card(content = EntriesBody(filterBody(period = None, tag = RequiredList.omitted), 21))))
+        assertTrue(violations(none).isEmpty, violations(bad) == List("cards[0].content.filter.tag", "cards[0].content.limit"))
+      },
       test("Limit out of range") {
         def limits(n: Int) = violations(CreateDashboardBody("Огляд", List(card(content = top(limit = n)))))
         assertTrue(
@@ -193,6 +198,31 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         assertTrue(stored(filterBody(period = Some("last-month"))).map(f => (f.period, f.from, f.to)) == Right((Some("last-month"), None, None)))
       }
     ),
+    suite("upcoming payments")(
+      test("Days that are not offered") {
+        def found(days: Int, limit: Int) =
+          violations(
+            CreateDashboardBody("Огляд", List(card(content = UpcomingPaymentsBody(RequiredList.of(Nil), RequiredList.of(Nil), days, limit))))
+          )
+        assertTrue(
+          found(45, 2) == List("cards[0].content.days", "cards[0].content.limit"),
+          found(90, 21) == List("cards[0].content.limit"),
+          List(30, 90, 180, 365).forall(found(_, 3).isEmpty)
+        )
+      },
+      test("Omitted subjects") {
+        val twice = RequiredList.of(List(SubjectId.fromLong(1), SubjectId.fromLong(1)))
+        assertTrue(
+          violations(CreateDashboardBody(
+            "Огляд",
+            List(card(content = UpcomingPaymentsBody(folders = RequiredList.of(Nil), days = 90, limit = 5)))
+          )) ==
+            List("cards[0].content.subjects"),
+          violations(CreateDashboardBody("Огляд", List(card(content = UpcomingPaymentsBody(twice, RequiredList.omitted, 90, 5))))) ==
+            List("cards[0].content.subjects[1]", "cards[0].content.folders")
+        )
+      }
+    ),
     suite("JSON")(
       test("every card type survives a round trip") {
         val cards = List(
@@ -240,6 +270,20 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           codec.decodeJson(stored).map(c => codec.encodeJson(c, None).toString) == Right(stored),
           codec.decodeJson(stored).map(_.map(_.content.getClass.getSimpleName)) ==
             Right(List("IncomeExpenses", "TopCategories", "NetWorth"))
+        )
+      },
+      test("entries, unsorted and payments are pinned: literal stored JSON decodes and encodes to itself") {
+        val codec = JsonCodec.jsonCodec(Schema[List[Card]])
+        val cards = List(
+          """{"title":null,"width":4,"height":5,"content":{"type":"Entries","filter":{"q":null,"period":null,"from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null},"limit":5}}""",
+          """{"title":null,"width":3,"height":2,"content":{"type":"Unsorted"}}""",
+          """{"title":"Виплати","width":4,"height":5,"content":{"type":"UpcomingPayments","subjects":["1"],"folders":["2"],"days":90,"limit":20}}"""
+        )
+        val stored = s"[${cards.mkString(",")}]"
+        assertTrue(
+          codec.decodeJson(stored).map(c => codec.encodeJson(c, None).toString) == Right(stored),
+          codec.decodeJson(stored).map(_(1).content) == Right(CardContent.Unsorted()),
+          JsonCodec.jsonCodec(Schema[CardContentBody]).decodeJson("""{"type":"Unsorted"}""") == Right(UnsortedBody())
         )
       },
       test("a stored card without a list reads it as empty, and without a currency as none") {

@@ -1,8 +1,10 @@
 import type { Params } from '@angular/router';
 
-import type { ApiError, AssetId } from '../../../api/generated';
+import type { ApiError, AssetId, SubjectId } from '../../../api/generated';
+import type { AmountTone } from '../../../core/entries/entry-shape';
 import type { AmountAsset } from '../../../core/format/amount';
 import type { ApiFailure } from '../../../core/http/api-failure';
+import type { IconName } from '../../../ui/icon/icons';
 
 export interface Money {
   readonly amount: string;
@@ -36,9 +38,47 @@ export interface FilterHead {
   readonly dates: string | null;
   /** The first values that narrow the card and how many more there are; null when nothing does. */
   readonly narrowing: string | null;
-  /** «Аналітика» and «Операції» with the card's filter. */
-  readonly analytics: Params;
+  /** «Аналітика» with the card's filter; null for a card that has no figures there to match. */
+  readonly analytics: Params | null;
+  /** «Операції» with the card's filter. */
   readonly entries: Params;
+}
+
+/** An entry as a row of «Операції»: its name, where it went and when, and what it did to the money. */
+export interface EntryRow {
+  readonly id: string;
+  readonly title: string;
+  readonly sub: string;
+  readonly icon: IconName;
+  /** The kind as a word, for a reader that does not see the icon; empty when the title is the kind. */
+  readonly kind: string;
+  readonly amounts: readonly {
+    readonly amount: string;
+    readonly asset: AmountAsset;
+    readonly tone: AmountTone;
+  }[];
+}
+
+/** A payment to record or to expect: what it is and when, and its amount, or why there is none. */
+export interface PaymentRow {
+  readonly key: string;
+  readonly subject: SubjectId;
+  readonly name: string;
+  /** What it is: «купон», «нарахування», «завершення строку». */
+  readonly what: string;
+  /** Its date as it reads. */
+  readonly date: string;
+  /** For a payment to record: the days since its date, 0 for today; null for one ahead. */
+  readonly ago: number | null;
+  readonly amount: Money | null;
+  /** What stands under the amount: a forecast, an amount that is not known. */
+  readonly note: 'forecast' | 'unknown' | null;
+}
+
+/** The days a card of payments looks ahead, and what narrows it to some of the wallet's deposits and holdings. */
+export interface PaymentsHead {
+  readonly days: number;
+  readonly narrowing: string | null;
 }
 
 export interface FlowFigure {
@@ -106,6 +146,34 @@ export type CardResult =
   | { readonly kind: 'noCurrency' }
   | { readonly kind: 'empty' }
   | { readonly kind: 'unknown' }
+  /** The wallet has no entries for the card's filter; without a head when it has none at all. */
+  | { readonly kind: 'noEntries'; readonly head: FilterHead | null }
+  | {
+      readonly kind: 'entries';
+      readonly head: FilterHead;
+      readonly rows: readonly EntryRow[];
+      readonly more: boolean;
+    }
+  | { readonly kind: 'sorted' }
+  | { readonly kind: 'queue'; readonly count: number; readonly balances: readonly Money[] }
+  /** None of the chosen subjects and folders of a card of payments exists any more. */
+  | { readonly kind: 'subjectsGone' }
+  | { readonly kind: 'noInstruments'; readonly chosen: boolean }
+  | {
+      readonly kind: 'nothingSoon';
+      readonly head: PaymentsHead;
+      /** The date of the next payment beyond the days, as it reads. */
+      readonly next: string | null;
+    }
+  | {
+      readonly kind: 'payments';
+      readonly head: PaymentsHead;
+      readonly dueCount: number;
+      readonly due: readonly PaymentRow[];
+      readonly ahead: readonly PaymentRow[];
+      /** The payments the limit left out. */
+      readonly rest: number;
+    }
   | {
       readonly kind: 'figures';
       readonly figures: readonly Money[];
