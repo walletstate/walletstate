@@ -253,7 +253,8 @@ ledger filter, `account` and `folder` (repeated, at most 50 each), `step` and `i
 default), and return `{ asset, step, period, opening, points }`. A point is
 `{ from, to, complete, total, unconverted }`: the balances of the covered accounts at the end of its last
 day, for today at the time of the request, converted at that instant; `unconverted` lists `{ asset, amount }`.
-`opening` is the same at the end of the day before the period, or null when the period has an open start.
+`opening` is the same at the end of the day before the period, or null when the period has an open start or there are no points.
+`period` is the dates used, or null without points.
 
 The covered accounts are the `Asset` and `Liability` accounts, retired ones included, among the chosen ones and those in the chosen
 folders with their sub-folders, as they are now; with nothing chosen, all of them. An id that is not such an

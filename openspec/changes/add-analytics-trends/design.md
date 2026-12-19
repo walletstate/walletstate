@@ -32,8 +32,8 @@ last net worth point equals the valuation. Alternative: each posting at its own 
 evening would not apply to the morning's purchase, and nothing could be summed in SQL first.
 
 **2. SQL sums per day, the rule stays pure.** Flows: the existing counted-postings query grouped also by
-`(datetime AT TIME ZONE zone)::date` (raw SQL is allowed for that grouping; the filter's predicates must stay one definition, so the
-typed query is kept if Quill can group by a wrapped expression). Net worth: deltas per day and asset over the covered accounts,
+`(datetime AT TIME ZONE zone)::date`. That grouping is raw SQL around the typed query of the counted postings, so the filter's predicates
+keep one definition (Quill binds the zone twice, and Postgres then does not see the grouped and the selected expression as one). Net worth: deltas per day and asset over the covered accounts,
 added up in memory. `AnalyticsService` then converts and puts days into steps. Pure parts: `SeriesStep` (boundaries, `complete`, the
 picked step) and the folding of days into points.
 
@@ -47,6 +47,9 @@ Alternative: precomputed daily rates; rejected, because manual and derived price
 prices, read by `prices_pair` and `postings_balance`. Net worth reads every posting of the covered accounts, as balances do today. Target:
 under 500 ms per query on such data on a development machine, measured in task 3.8; if it is missed, the finding comes back to this
 design before anything is cached.
+Measured on 2026-12-19: 50 000 postings over ten years, 20 assets, 69 350 daily prices, over the routes against Postgres in a container,
+the first run and the median of five more. Totals in UAH over ten years 334 and 158 ms, income and expenses 210 and 161 ms, net worth 144 and
+129 ms; a year by days about 43 ms. Not measured: several pivots with many assets without a price. Nothing is cached.
 
 **5. Unpriced sums of the totals are rows, not a new field.** With `in` a row in another asset is what was not counted. The answer keeps its
 shape, generated clients and saved cards are untouched, and the web's lines per asset already show it. The two series, being new, have an
@@ -87,6 +90,8 @@ Links and bookmarks made earlier open in the reporting currency.
 | `GET /api/analytics/net-worth` (`getNetWorth`) | `period`, `from`, `to`, `account`, `folder`, `step`, `in` | the same |
 
 All are read operations of any member, and MCP tools. Each query runs in one wallet transaction with one «now».
+
+The answers are the types `IncomeExpensesSeries` and `NetWorthSeries`: `IncomeExpenses` and `NetWorth` are taken by the dashboard cards.
 
 ## UI design
 
