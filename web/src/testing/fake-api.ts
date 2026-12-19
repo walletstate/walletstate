@@ -14,6 +14,7 @@ import { FolderTree } from '../app/core/folders/folder-tree';
 import { analyticsApi } from './fake-analytics';
 import { type FakeVersion, entriesApi } from './fake-entries';
 import { type FakeMerge, unsortedApi } from './fake-unsorted';
+import { dashboardsApi } from './fake-dashboards';
 import { depositsApi } from './fake-deposits';
 import { bondsApi, distributionsApi, holdingsApi } from './fake-holdings';
 import { pricesApi } from './fake-prices';
@@ -32,6 +33,7 @@ import type {
   AccountType,
   AccountView,
   AssetId,
+  DashboardView,
   FolderView,
   FolderId,
   FolderKind,
@@ -150,6 +152,12 @@ export interface FakeState {
   prices: PriceView[];
   /** What `GET /api/valuation` answers (with a reporting currency); a test changes it to see a refresh. */
   valuation: Valuation | null;
+  /** What `GET /api/valuation?in=` answers, by the asset asked for; one not listed here answers `valuation`. */
+  valuations?: Record<string, Valuation>;
+  /** The dashboards of the current wallet in order; the endpoints keep them numbered like the server. */
+  dashboards?: DashboardView[];
+  /** The most dashboards a wallet can have; the server's is 20. */
+  dashboardLimit?: number;
   /** The query strings of the analytics requests received, in order. */
   analytics?: string[];
   /** Requests (`GET /api/wallet-assets`) the server fails with a 500, to see error states. */
@@ -253,6 +261,7 @@ export function fakeState(overrides: Partial<FakeState> = {}): FakeState {
     createdZones: [],
     prices: (overrides.prices ?? []).map((p) => ({ ...p })),
     valuation: overrides.valuation ?? null,
+    dashboards: (overrides.dashboards ?? []).map((d) => ({ ...d })),
   };
 }
 
@@ -463,6 +472,8 @@ export function fakeApi(state: FakeState): HttpInterceptorFn {
     if (analyticsReply) return analyticsReply;
     const jobsReply = priceJobsApi(state, req, key, body);
     if (jobsReply) return jobsReply;
+    const dashboardsReply = dashboardsApi(state, key, req.body);
+    if (dashboardsReply) return dashboardsReply;
     const pricesReply = pricesApi(state, req, key, body);
     if (pricesReply) return pricesReply;
     return fail(404, 'RouteNotFound');

@@ -1,0 +1,223 @@
+@switch (store.status()) {
+  @case ('failed') {
+    @if (store.failure(); as failure) {
+      <ws-error-state
+        i18n-heading="@@dash.listFailed"
+        heading="Could not load the dashboards"
+        [failure]="failure"
+        (retry)="reload()"
+      />
+    }
+  }
+  @case ('loading') {
+    <div class="card card-pad" aria-busy="true">
+      <div class="skeleton skeleton-title"></div>
+      <div class="skeleton skeleton-sub"></div>
+    </div>
+  }
+  @default {
+    @if (store.list().length === 0 && !draft()) {
+      <ws-empty
+        icon="home"
+        i18n-heading="@@dash.noneHeading"
+        heading="No dashboards yet"
+        i18n-text="@@dash.noneText"
+        text="A dashboard is a page of cards: net worth, account balances and whatever else you want to see at once. Every member of the wallet sees it."
+      >
+        <button type="button" wsButton="primary" (click)="newDashboard()">
+          <ws-icon name="plus" [size]="16" [stroke]="2" />
+          <span i18n="@@dash.createFirst">Create a dashboard</span>
+        </button>
+      </ws-empty>
+    } @else if (current() || draft()) {
+      @if (draft(); as d) {
+        <form class="dash-edit" (submit)="$event.preventDefault(); save()" novalidate>
+          @switch (conflict()) {
+            @case ('changed') {
+              <div class="callout callout-warn dash-edit-note" role="alert">
+                <p>
+                  <b i18n="@@dash.changedTitle">Another member has just changed this dashboard.</b>
+                  <span i18n="@@dash.changedText">
+                    Your changes are still on the screen but not saved. The new version will replace
+                    them.</span
+                  >
+                </p>
+                <button
+                  type="button"
+                  wsButton="soft"
+                  size="sm"
+                  (click)="loadNew()"
+                  i18n="@@dash.loadNew"
+                >
+                  Load the new version
+                </button>
+              </div>
+            }
+            @case ('deleted') {
+              <div class="callout callout-warn dash-edit-note" role="alert">
+                <p>
+                  <b i18n="@@dash.deletedTitle"
+                    >This dashboard was deleted while you were editing it.</b
+                  >
+                  <span i18n="@@dash.deletedText">
+                    Your changes are still on the screen. You can save it as a new dashboard.</span
+                  >
+                </p>
+                <button
+                  type="button"
+                  wsButton="soft"
+                  size="sm"
+                  (click)="saveAsNew()"
+                  i18n="@@dash.saveAsNew"
+                >
+                  Save as new
+                </button>
+              </div>
+            }
+          }
+          <input
+            wsInput
+            autocomplete="off"
+            i18n-aria-label="@@dash.nameAria"
+            aria-label="Dashboard name"
+            [formField]="nameForm.name"
+            [wsInvalid]="nameForm.name().touched() && nameForm.name().invalid()"
+          />
+          <button type="button" wsButton="soft" [disabled]="d.full()" (click)="addCard()">
+            <ws-icon name="plus" [size]="16" [stroke]="2" />
+            <span i18n="@@dash.addCard">Add a card</span>
+          </button>
+          <div class="dash-edit-actions">
+            <button type="button" wsButton="ghost" (click)="cancel()" i18n="@@dash.cancel">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              wsButton="primary"
+              [disabled]="saving() || conflict() === 'deleted'"
+              i18n="@@dash.save"
+            >
+              Save
+            </button>
+          </div>
+          @if (nameError(); as message) {
+            @if (nameForm.name().touched() || nameForm().submitting()) {
+              <p class="form-error dash-edit-note" role="alert">
+                <ws-icon name="alert" [size]="16" />{{ message }}
+              </p>
+            }
+          }
+        </form>
+      } @else {
+        <div class="dash-bar">
+          @if (store.list().length > 1) {
+            <nav
+              class="tabs tabs-scroll"
+              [attr.aria-label]="tabsLabel"
+              cdkDropList
+              cdkDropListOrientation="horizontal"
+              (cdkDropListDropped)="dropTab($event)"
+            >
+              @for (d of store.list(); track d.id) {
+                <a
+                  class="tab"
+                  [class.active]="d.id === current()?.id"
+                  [attr.aria-current]="d.id === current()?.id ? 'page' : null"
+                  [href]="'/home/' + d.id"
+                  cdkDrag
+                  cdkDragLockAxis="x"
+                  [cdkDragStartDelay]="tabDragDelay"
+                  (cdkDragStarted)="dragStarted()"
+                  (cdkDragEnded)="dragEnded()"
+                  (click)="open($event, d.id)"
+                  >{{ d.name }}</a
+                >
+              }
+            </nav>
+          } @else {
+            <h2>{{ current()?.name }}</h2>
+          }
+          <button
+            type="button"
+            wsIconButton
+            [label]="menuLabel()"
+            [cdkMenuTriggerFor]="dashboardMenu"
+          >
+            <ws-icon name="more" [size]="18" />
+          </button>
+          <ng-template #dashboardMenu>
+            <div class="menu" cdkMenu [attr.aria-label]="menuLabel()">
+              <button type="button" class="menu-item" cdkMenuItem (cdkMenuItemTriggered)="edit()">
+                <ws-icon name="edit" [size]="16" />
+                <span i18n="@@dash.edit">Edit</span>
+              </button>
+              <button
+                type="button"
+                class="menu-item"
+                cdkMenuItem
+                (cdkMenuItemTriggered)="newDashboard()"
+              >
+                <ws-icon name="plus" [size]="16" />
+                <span i18n="@@dash.new">New dashboard</span>
+              </button>
+              <div class="menu-sep"></div>
+              <button
+                type="button"
+                class="menu-item"
+                cdkMenuItem
+                [cdkMenuItemDisabled]="!canMoveLeft()"
+                (cdkMenuItemTriggered)="moveBy(-1)"
+              >
+                <span i18n="@@dash.moveLeft">Move left</span>
+              </button>
+              <button
+                type="button"
+                class="menu-item"
+                cdkMenuItem
+                [cdkMenuItemDisabled]="!canMoveRight()"
+                (cdkMenuItemTriggered)="moveBy(1)"
+              >
+                <span i18n="@@dash.moveRight">Move right</span>
+              </button>
+              <div class="menu-sep"></div>
+              <button
+                type="button"
+                class="menu-item danger"
+                cdkMenuItem
+                (cdkMenuItemTriggered)="confirmDelete()"
+              >
+                <ws-icon name="trash" [size]="16" />
+                <span i18n="@@dash.deleteAction">Delete…</span>
+              </button>
+            </div>
+          </ng-template>
+        </div>
+      }
+
+      @if (slots().length === 0 && !draft()) {
+        <ws-empty
+          icon="inbox"
+          i18n-heading="@@dash.noCardsHeading"
+          heading="No cards here yet"
+          i18n-text="@@dash.noCardsText"
+          text="Add the first one: choose what to show and for which accounts."
+        >
+          <button type="button" wsButton="primary" (click)="addCard()">
+            <ws-icon name="plus" [size]="16" [stroke]="2" />
+            <span i18n="@@dash.addCard">Add a card</span>
+          </button>
+        </ws-empty>
+      } @else {
+        <ws-card-grid
+          [slots]="slots()"
+          [editing]="!!draft()"
+          (configure)="setUp($event)"
+          (remove)="removeCard($event)"
+          (add)="addCard()"
+          (moved)="moved($event)"
+          (resized)="resized($event)"
+        />
+      }
+    }
+  }
+}

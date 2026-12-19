@@ -12,6 +12,12 @@ ones show screens that later changes redrew.
 A change that redraws a screen updates its row; `node tools/check-mockups.mjs` fails when an approved folder
 is missing here or a link is broken.
 
+## Home
+
+| Screen | Start from | Also |
+| --- | --- | --- |
+| Головна, дашборди | [dashboards/home-1600](dashboards/mockup/home-1600.html) | edit mode: [dashboards/edit-1600](dashboards/mockup/edit-1600.html); card editor: [dashboards/editor-networth-1600](dashboards/mockup/editor-networth-1600.html); phone: [dashboards/home-phone-dark](dashboards/mockup/home-phone-dark.html); all of [dashboards](dashboards/README.md) |
+
 ## Account and wallet
 
 | Screen | Start from | Also |

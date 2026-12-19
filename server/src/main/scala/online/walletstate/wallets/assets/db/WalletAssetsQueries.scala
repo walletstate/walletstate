@@ -2,7 +2,6 @@ package online.walletstate.wallets.assets.db
 
 import io.getquill.*
 import online.walletstate.common.db.PgOps.*
-import online.walletstate.wallets.folders.domain.FolderId
 import online.walletstate.wallets.api.*
 import online.walletstate.icons.api.IconId
 import online.walletstate.wallets.assets.domain.{AssetDisplayName, WalletAsset}

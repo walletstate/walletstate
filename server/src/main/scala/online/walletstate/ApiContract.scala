@@ -5,6 +5,7 @@ import online.walletstate.admin.http.{
   GlobalAssetsEndpoints
 }
 import online.walletstate.common.http.ApiOperation
+import online.walletstate.dashboards.http.DashboardsEndpoints
 import online.walletstate.icons.http.IconsEndpoints
 import online.walletstate.imports.http.ImportsEndpoints
 import online.walletstate.users.http.UsersEndpoints
@@ -36,6 +37,7 @@ object ApiContract {
     SubjectsEndpoints.endpoints ++ EntriesEndpoints.endpoints ++ UnsortedEndpoints.endpoints ++ AnalyticsEndpoints.endpoints ++
     PricesEndpoints.endpoints ++ ValuationEndpoints.endpoints ++ DepositsEndpoints.endpoints ++ BondTermsEndpoints.endpoints ++
     DistributionsEndpoints.endpoints ++ HoldingsEndpoints.endpoints ++ TagsEndpoints.endpoints ++ ImportsEndpoints.endpoints ++
+    DashboardsEndpoints.endpoints ++
     GlobalAssetsEndpoints.endpoints ++ AdminPricesEndpoints.endpoints ++ AdminIconsEndpoints.endpoints ++ AdminBondsEndpoints.endpoints ++
     AdminDistributionsEndpoints.endpoints ++ AdminUsersEndpoints.endpoints ++ AdminPriceJobsEndpoints.endpoints
 }

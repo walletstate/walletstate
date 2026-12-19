@@ -4,8 +4,8 @@ import online.walletstate.common.ids.WalletId
 import online.walletstate.common.values.Tags
 import online.walletstate.icons.api.IconId
 import online.walletstate.wallets.accounts.domain.*
-import online.walletstate.wallets.api.{AccountId, AccountName, AccountRole, AccountType, AssetId}
-import online.walletstate.wallets.folders.domain.{FolderId, Positioned}
+import online.walletstate.wallets.api.{AccountId, AccountName, AccountRole, AccountType, AssetId, FolderId}
+import online.walletstate.wallets.folders.domain.Positioned
 
 /** The `accounts` row: the aggregate without its supported assets, which live in `account_assets`. */
 final case class AccountRow(

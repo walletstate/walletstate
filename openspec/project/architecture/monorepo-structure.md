@@ -26,7 +26,7 @@ walletstate/
 │       │   │   ├── analytics/    # totals over the ledger; no db layer, its queries are in entries
 │       │   │   └── …             # folders, accounts, entries, prices, …
 │       │   ├── imports/
-│       │   ├── dashboards/   # later: dashboard configuration
+│       │   ├── dashboards/   # dashboards and their cards (configuration only)
 │       │   ├── marketdata/   # daily price jobs: domain/ db/ sources/ (outbound HTTP) service/ api/
 │       │   ├── icons/        # icon files
 │       │   └── admin/        # administration endpoints over other modules' api
@@ -67,7 +67,7 @@ Modules are created when their first capability is implemented, not up front.
 | `users` | bounded context | Users, credentials, system role, registration, login, bootstrap admin. |
 | `wallets` | bounded context | The wallet core, one area sub-package each: `management` (wallets, membership, invites, settings), `access` (personal access tokens for MCP clients), `assets` (global catalogue and custom assets), later folders, accounts (incl. system accounts), wallet assets, subjects, deposits (deposit terms on subjects, accrual schedule), tags, entries and postings with versions, the queue of `Unsorted` with transfer pairs and merges (`unsorted`), balance assertions, prices (market, derived, manual) and conversion, and the analytics queries over these tables. |
 | `imports` | bounded context | Lookups and mappers with the mapping engine and preview (`imports-mappers`); sources, deliveries and items of webhooks; after a commit it has an unambiguous transfer pair merged. Reads accounts, assets and the zone through `wallets.api.LedgerRefs`, checks and writes entries through `wallets.api.EntryDrafts`, merges pairs through `wallets.api.TransferPairs`. |
-| `dashboards` | bounded context | Later: saved dashboards (views, widgets, variables); runs their queries via `wallets.api`. The queries themselves are `wallets` area `analytics`. |
+| `dashboards` | bounded context | Saved dashboards of a wallet: names, order, cards with their settings and sizes, versions. Configuration only: the web runs the cards' queries on the wallet endpoints, so the module reads no wallet data and uses only ids from `wallets.api`. |
 | `marketdata` | bounded context | The daily price jobs (`NbuRates`, `CoinGecko`, `Inzhur`, `BondAccrual`), their asset mappings and runs, the scheduler and the source clients (`sources/`); publishes `PriceJobs` for `admin`. Reads global assets and bond terms and writes market prices only through `wallets.api` (`GlobalAssets`, `GlobalBondTerms`, `MarketPrices`); on start it moves `coingecko` identifiers of global assets into its mapping. Runs after `wallets` and `imports` in the server's module order. |
 | `icons` | bounded context | Icon pictures (PNG, JPEG, WebP, AVIF, SVG): content-addressed storage, upload, editing purposes and keywords, serving; global and wallet sets; publishes `IconId`, `Icons` (reference check) and `GlobalIcons` (admin). |
 | `admin` | bounded context | Administration endpoints under `/api/admin/...` for users with the `Admin` role, one `<Feature>Endpoints` / `<Feature>Routes` pair per feature (`GlobalAssetsEndpoints` / `GlobalAssetsRoutes`, `AdminPriceJobsEndpoints` / `AdminPriceJobsRoutes`, …); no tables of its own yet; changes other modules' data only through their `api`. |
@@ -97,7 +97,7 @@ common ◄── auth ◄── every bounded context
 
 wallets    ──► users.api, icons.api   (members are users; icon ids)
 imports    ──► wallets.api            (ledger references, entry drafts, transfer pairs)
-dashboards ──► wallets.api            (runs the queries of saved dashboards)
+dashboards ──► wallets.api            (ids of accounts, folders and assets in cards)
 marketdata ──► wallets.api            (reads global assets and bond terms, writes market prices)
 icons      ──► (none)
 admin      ──► wallets.api, icons.api, users.api, marketdata.api (global assets and prices, global icons, users, price jobs)

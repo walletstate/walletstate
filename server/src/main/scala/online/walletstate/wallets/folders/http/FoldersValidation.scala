@@ -1,5 +1,6 @@
 package online.walletstate.wallets.folders.http
 
+import online.walletstate.wallets.api.FolderId
 import online.walletstate.common.validation.{Constraint, Validator}
 import online.walletstate.wallets.folders.domain.*
 import zio.prelude.Validation

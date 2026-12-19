@@ -7,7 +7,7 @@ import online.walletstate.icons.api.{IconNotFound, Icons}
 import online.walletstate.wallets.api.*
 import online.walletstate.wallets.assets.db.WalletAssetsQueries
 import online.walletstate.wallets.assets.domain.*
-import online.walletstate.wallets.folders.domain.{FolderId, FolderKind, Positions}
+import online.walletstate.wallets.folders.domain.{FolderKind, Positions}
 import online.walletstate.wallets.folders.service.FoldersService
 import online.walletstate.wallets.management.service.DisplayAssets
 import zio.*

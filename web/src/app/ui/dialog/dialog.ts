@@ -113,6 +113,7 @@ export { DIALOG_DATA, DialogRef };
     class: 'modal',
     '[class.modal-wide]': 'wide()',
     '[class.modal-xwide]': 'xwide()',
+    '[class.modal-editor]': 'editor()',
     '[class.modal-actions-stack]': 'stackActions()',
   },
 })
@@ -124,6 +125,8 @@ export class DialogLayout {
   readonly wide = input(false, { transform: booleanAttribute });
   /** A dialog of two columns (760 px). */
   readonly xwide = input(false, { transform: booleanAttribute });
+  /** The card editor: settings beside a live preview (940 px). */
+  readonly editor = input(false, { transform: booleanAttribute });
   /** Actions stacked at full width on a phone, the last one (the primary) on top. */
   readonly stackActions = input(false, { transform: booleanAttribute });
 

@@ -8,9 +8,9 @@ import online.walletstate.icons.api.{IconNotFound, Icons}
 import online.walletstate.wallets.accounts.db.{AccountRow, AccountsQueries}
 import online.walletstate.wallets.accounts.domain.*
 import online.walletstate.wallets.accounts.domain.AccountOrder.folderKind
-import online.walletstate.wallets.api.{AccountId, AccountName, AccountRole, AccountType, AssetId}
+import online.walletstate.wallets.api.{AccountId, AccountName, AccountRole, AccountType, AssetId, FolderId}
 import online.walletstate.wallets.assets.service.WalletAssetsService
-import online.walletstate.wallets.folders.domain.{FolderId, FolderKind, Positions}
+import online.walletstate.wallets.folders.domain.{FolderKind, Positions}
 import online.walletstate.wallets.folders.service.FoldersService
 import zio.*
 

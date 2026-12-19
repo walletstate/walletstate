@@ -30,6 +30,7 @@ P = {
     "link": '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     "copy": '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>',
     "people": '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4a6 6 0 0 1 3 5.6"/>',
+    "grip": '<path d="M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01"/>',
     "inbox": '<path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z"/>',
 }
 
@@ -864,6 +865,37 @@ def zone_picker():
             + group("Відкрита · пошук «euro», обраний пояс виділено, зсув UTC справа", opened, "ref-stack"))
 
 
+def dashboard_parts():
+    amt = lambda v, cls="": f'<span class="amount{cls}">{v}</span>'
+    head = lambda title, edit=False: (
+        '<div class="dash-card-head">' + (f'<span class="dash-grip" aria-hidden="true">{icon("grip", 16)}</span>' if edit else "") + f'<h3>{title}</h3>'
+        + (f'<button class="icon-btn dash-menu-btn" type="button" aria-label="Дії з карткою «{title}»">{icon("more")}</button>' if edit else "") + '</div>')
+    worth = f'<div class="dash-figure">{amt("476 580,00 ₴")}</div><div class="dash-figures">{amt("11 483,86 $")}{amt("9 899,88 €")}</div><p class="dash-note">Не враховано: 1 Гараж · <a href="#">вказати ціну</a></p>'
+    line = lambda ic, name, sums, value, link=False, pill="": (
+        f'<li class="dash-line"><span class="dash-line-icon">{icon(ic, 18)}</span>'
+        + (f'<a class="dash-line-name" href="#">{name}{pill}</a>' if link else f'<span class="dash-line-name">{name}{pill}</span>')
+        + f'<span class="dash-line-sums">{"".join(amt(s) for s in sums)}' + (f'<span class="dash-line-value">{amt("≈ " + value)}</span>' if value else "") + '</span></li>')
+    lines = ('<ul class="dash-lines">' + line("folder", "Банки", ["84 300,00 ₴", "1 200,00 $"], "134 100,00 ₴")
+             + line("cash", "Готівка вдома", ["6 500,00 ₴"], None, True) + line("card", "Стара картка", ["0,00 ₴"], None, True, '<span class="pill">архів</span>') + '</ul>')
+    card = lambda title, body, w, h, edit=False, cls="": (
+        f'<section class="card dash-card dash-w-{w}{cls}" style="--dash-h:{h}" aria-label="{title}">{head(title, edit)}<div class="dash-card-body">{body}</div>'
+        + ('<span class="dash-resize" aria-hidden="true"></span>' if edit else "") + '</section>')
+    frame = lambda body, cls="": f'<div style="container: page / inline-size; width: 100%"><div class="dash-grid{cls}">{body}</div></div>'
+    tabs_ = (f'<div class="dash-bar" style="margin:0"><nav class="tabs tabs-scroll" aria-label="Дашборди"><a class="tab active" href="#" aria-current="page">Огляд</a><a class="tab" href="#">Інвестиції</a>'
+             f'<a class="tab" href="#">Щоденні гроші</a></nav><button class="icon-btn" type="button" aria-label="Дії з дашбордом «Огляд»">{icon("more")}</button></div>')
+    fail = '<div class="dash-message" role="alert"><p>Не вдалося завантажити.</p><button class="btn btn-ghost btn-sm" type="button">Спробувати ще раз</button></div>'
+    gone = '<div class="dash-message"><p>Вибраних рахунків і папок більше немає.</p><button class="btn btn-ghost btn-sm" type="button">Налаштувати</button></div>'
+    load = '<div class="skeleton" style="height:28px;width:60%"></div><div class="skeleton skeleton-sub"></div>'
+    types = (f'<div class="dash-types" role="radiogroup" aria-label="Тип картки"><button class="dash-type" type="button" role="radio" aria-checked="true"><b>{icon("coin", 16)}Чиста вартість</b><span>Сума рахунків в одній чи кількох валютах</span></button>'
+             f'<button class="dash-type" type="button" role="radio" aria-checked="false"><b>{icon("wallet", 16)}Баланси</b><span>Рядок на кожну папку чи рахунок</span></button></div>')
+    return (group("Вкладки дашбордів з меню", tabs_, "ref-stack")
+            + group("Картки «Чиста вартість» і «Баланси»", frame(card("Чиста вартість", worth, 12, 2) + card("Усі рахунки", lines, 12, 3)), "ref-stack")
+            + group("Стани картки: завантаження, помилка, вибраного більше немає", frame(card("Чиста вартість", load, 12, 2) + card("Чиста вартість", fail, 12, 2) + card("Старі картки", gone, 12, 2)), "ref-stack")
+            + group("Режим редагування: картка, місце для перетягнутої, додавання", frame(card("Чиста вартість", worth, 12, 2, True) + '<div class="dash-slot" style="grid-column: 1 / -1"></div>'
+                    + f'<button class="dash-add" type="button" style="grid-column: 1 / -1">{icon("plus", 16)}Додати картку</button>', " is-editing"), "ref-stack")
+            + group("Вибір типу в редакторі картки", types, "ref-stack"))
+
+
 PAGES = [
     ("button", "Кнопка", "Основна дія в'ю, діалогу чи рядка — primary; поруч другорядні ghost або soft. Не більше ~3 слів, дієслово.", btns),
     ("icon-button", "Кнопка-іконка", "Дія без підпису в панелях і рядках; завжди з aria-label.", icon_btns),
@@ -897,6 +929,7 @@ PAGES = [
     ("unsorted-parts", "Нерозібране", "Частини сторінки «Нерозібране»: сальдо, запропонована пара, панель вибору двох операцій, рядки черги й об'єднаних переказів, картка об'єднання на сторінці операції та сповіщення з дією.", unsorted_parts),
     ("access-parts", "Доступ для AI", "Рядок токена доступу, поле з копіюванням і фрагмент коду для підключення MCP-клієнта.", access_parts),
     ("price-job-parts", "Ціни з джерел", "Таблиця завдань, запуски з відкритими проблемами, активи завдання й завдання рядками на телефоні.", price_job_parts),
+    ("dashboard-parts", "Дашборд", "Вкладки дашбордів, картки сітки та їхні стани, режим редагування й вибір типу в редакторі картки. Ширина картки — 3, 4, 6, 8 або 12 колонок з 12, висота — 1–6 рядів; на планшеті картки стають половинами або цілим рядом, на телефоні — однією колонкою.", dashboard_parts),
 ]
 
 HEAD = """<!doctype html>

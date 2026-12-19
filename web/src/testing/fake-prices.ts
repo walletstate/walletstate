@@ -55,8 +55,10 @@ export function pricesApi(
   const one = /^(PUT|DELETE) \/api\/(admin\/)?prices\/([^/]+)$/.exec(key);
   const list = /^(GET|POST) \/api\/(admin\/)?prices$/.exec(key);
   if (key === 'GET /api/valuation') {
-    return state.valuation && state.displayAsset
-      ? ok(state.valuation)
+    const asked = req.params.get('in');
+    const answer = (asked ? state.valuations?.[asked] : undefined) ?? state.valuation;
+    return answer && (asked || state.displayAsset)
+      ? ok(answer)
       : fail(409, 'ValuationAssetRequired');
   }
   const m = list ?? one;

@@ -32,9 +32,8 @@ input, select, textarea { font-family: inherit; }
 .grid { display: grid; gap: var(--sp-5); }
 .grid-2 { grid-template-columns: 1fr 1fr; }
 .grid-3 { grid-template-columns: repeat(3, 1fr); }
-.dash-grid { grid-template-columns: 1.5fr 1fr; align-items: start; }
 @media (max-width: 1040px) {
-  .dash-grid, .grid-2 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
   .grid-3 { grid-template-columns: 1fr 1fr; }
 }
 
@@ -53,7 +52,7 @@ input, select, textarea { font-family: inherit; }
 .input:focus-visible, .select:focus-visible, textarea.input:focus-visible { outline: none; }
 
 @media (max-width: 767px) {
-  .grid-2, .grid-3, .dash-grid { grid-template-columns: 1fr; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
 }
 
 /* Hidden visually, still read by screen readers and focusable (native inputs behind custom controls). */

@@ -1,8 +1,7 @@
 package online.walletstate.wallets.accounts.http
 
 import online.walletstate.common.values.TagInput
-import online.walletstate.wallets.api.AssetId
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.{AssetId, FolderId}
 import zio.schema.{DeriveSchema, Schema}
 
 final case class CreateAccountBody(

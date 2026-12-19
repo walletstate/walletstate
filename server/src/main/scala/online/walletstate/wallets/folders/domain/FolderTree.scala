@@ -1,5 +1,7 @@
 package online.walletstate.wallets.folders.domain
 
+import online.walletstate.wallets.api.FolderId
+
 /** The folders of one wallet and kind with the tree rules; every change returns a new tree, siblings numbered `0..n-1`. */
 final class FolderTree private (private val byId: Map[FolderId, Folder]) {
   import FolderTree.*

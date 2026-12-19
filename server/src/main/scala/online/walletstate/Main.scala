@@ -6,6 +6,7 @@ import online.walletstate.common.config.ConfigSource
 import online.walletstate.common.db.*
 import online.walletstate.common.http.HttpConfig
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.dashboards.DashboardsModule
 import online.walletstate.icons.IconsModule
 import online.walletstate.imports.ImportsModule
 import online.walletstate.marketdata.MarketDataModule
@@ -40,6 +41,7 @@ object Main extends ZIOAppDefault {
         IconsModule.layer,
         WalletsModule.layer,
         ImportsModule.layer,
+        DashboardsModule.layer,
         Client.default,
         MarketDataModule.layer,
         AdminModule.layer,

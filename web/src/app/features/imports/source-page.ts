@@ -22,7 +22,7 @@ import { ErrorState, SkeletonRows } from '../../ui/states/states';
 import { Switch } from '../../ui/switch/switch';
 import { type TabOption, Tabs } from '../../ui/tabs/tabs';
 import { Toasts } from '../../ui/toast/toast';
-import { ConfirmDialog, type ConfirmData } from './confirm-dialog';
+import { ConfirmDialog, type ConfirmData } from '../../ui/dialog/confirm-dialog';
 import { FieldSelect } from './field-select';
 import { ImportsStore } from './imports-store';
 import {

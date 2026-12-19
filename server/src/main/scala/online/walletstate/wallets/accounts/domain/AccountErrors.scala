@@ -1,8 +1,7 @@
 package online.walletstate.wallets.accounts.domain
 
 import online.walletstate.common.errors.*
-import online.walletstate.wallets.api.{AccountId, AccountName, AssetId}
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.{AccountId, AccountName, AssetId, FolderId}
 sealed trait AccountError extends AppError
 
 final case class AccountNotFound(id: AccountId) extends AccountError, NotFound {

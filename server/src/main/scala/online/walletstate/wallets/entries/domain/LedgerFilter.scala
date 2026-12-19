@@ -3,8 +3,7 @@ package online.walletstate.wallets.entries.domain
 import online.walletstate.common.validation.{Constraint, Rule}
 import online.walletstate.common.values.{DecimalCompanion, TagFilter, ValueCompanion, Zone}
 
-import online.walletstate.wallets.api.{AccountId, AssetId, EntryKind}
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.{AccountId, AssetId, EntryKind, FolderId}
 import online.walletstate.wallets.subjects.domain.SubjectId
 
 import java.time.temporal.TemporalAdjusters

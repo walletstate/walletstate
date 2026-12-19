@@ -7,6 +7,7 @@ import online.walletstate.common.context.{UserContext, WalletContext}
 import online.walletstate.common.errors.RouteNotFound
 import online.walletstate.common.http.{ApiErrors, ApiOperation, HttpConfig, RequestId, RequestLogging}
 import online.walletstate.common.WalletStateModule
+import online.walletstate.dashboards.DashboardsModule
 import online.walletstate.icons.IconsModule
 import online.walletstate.imports.ImportsModule
 import online.walletstate.imports.http.ImportsEndpoints
@@ -37,13 +38,14 @@ final case class WalletStateServer(
     icons: IconsModule,
     wallets: WalletsModule,
     imports: ImportsModule,
+    dashboards: DashboardsModule,
     marketData: MarketDataModule,
     admin: AdminModule,
     mcp: McpModule
 ) {
 
   /** Bounded contexts in dependency order: migrations run in this order. */
-  val modules: List[WalletStateModule] = List(system, users, icons, wallets, imports, marketData, admin)
+  val modules: List[WalletStateModule] = List(system, users, icons, wallets, imports, dashboards, marketData, admin)
 
   val endpoints: List[ApiOperation] = WalletStateServer.endpoints(modules)
   val app: Routes[Any, Nothing]     = WalletStateServer.withMcp(modules, auth, mcp)

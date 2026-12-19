@@ -6,9 +6,9 @@ import online.walletstate.common.ids.IdGenerator
 import online.walletstate.icons.api.{IconNotFound, Icons}
 import online.walletstate.wallets.accounts.domain.AccountOrder.folderKind
 import online.walletstate.wallets.accounts.service.AccountsService
-import online.walletstate.wallets.api.AssetType
+import online.walletstate.wallets.api.{AssetType, FolderId}
 import online.walletstate.wallets.assets.service.WalletAssetsService
-import online.walletstate.wallets.folders.domain.{FolderId, FolderKind, Positions}
+import online.walletstate.wallets.folders.domain.{FolderKind, Positions}
 import online.walletstate.wallets.folders.service.FoldersService
 import online.walletstate.wallets.management.service.WalletZones
 import online.walletstate.wallets.subjects.db.{ReportFilter, SubjectReport, SubjectRow, SubjectsQueries}

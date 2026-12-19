@@ -1,6 +1,6 @@
 // Generated from the server's endpoint declarations by WebClientGen. Do not edit.
 
-import type { AccessTokenLimitReached, AccessTokenNotFound, AccessTokenWalletNotFound, AccountFolderNotFound, AccountLimitReached, AccountNameTaken, AccountNotFound, AlreadyWalletMember, AssetIdentifierTaken, AssetNotFound, AssetTypeLocked, BondAssetInvalid, BondFaceAssetInvalid, BondTermsAmountsInvalid, BondTermsNotFound, DeliveryNotFound, DepositAccountInvalid, DepositAccrualAmountsInvalid, DepositAccrualNotDue, DepositAccrualRecorded, DepositPeriodNotFound, DepositRateMissing, DepositRecordedPeriodsMoved, DepositReferenceInvalid, DepositTermsNotFound, DisplayAssetCannotBeDisabled, DisplayAssetNotEnabled, DistributionPaymentAssetInvalid, DistributionsAmountsInvalid, DistributionsAssetInvalid, DistributionsNotFound, EntryAccountNotFound, EntryAccountRetired, EntryAssetNotEnabled, EntryAssetNotSupported, EntryFormAccountMismatch, EntryNotFound, EntrySubjectNotFound, EntrySubjectRetired, EntryUnbalanced, EntryVersionConflict, FolderCycle, FolderLimitReached, FolderNameTaken, FolderNotEmpty, FolderNotFound, FolderTooDeep, GlobalAssetReadOnly, HoldingEntryLinked, HoldingLinkEntryInvalid, HoldingNotHeld, HoldingPartClosed, HoldingPartNotReopenable, HoldingPaymentAmountsInvalid, HoldingPaymentNotDue, HoldingPaymentNotFound, HoldingPayoutMissing, HoldingReferenceInvalid, HoldingReinvestInvalid, HoldingSettingsNotFound, HoldingSubjectInvalid, IconLimitReached, IconNotFound, InvalidCredentials, InviteExpired, InviteNotFound, ItemsNotFound, ItemsNotPending, LastAdmin, LookupAccountNotFound, LookupAssetNotEnabled, LookupInUse, LookupLimitReached, LookupNameTaken, LookupNotFound, MapperAccountNotFound, MapperAccountWrongType, MapperAssetNotEnabled, MapperFieldInUse, MapperInUse, MapperLimitReached, MapperLookupNotFound, MapperLookupWrongTarget, MapperNameTaken, MapperNotFound, MapperSampleUnreadable, NotWalletOwner, OwnPasswordReset, ParentFolderNotFound, PriceAssetNotEnabled, PriceAssetNotGlobal, PriceJobAssetInvalid, PriceJobAssetNotFound, PriceJobAssetTaken, PriceJobHasNoMapping, PriceJobNotFound, PriceJobRangeUnsupported, PriceJobRunning, PriceNotFound, PriceRunNotFound, PriceTaken, RegistrationClosed, SourceDedupFieldInvalid, SourceHasEntries, SourceLimitReached, SourceMapperNotFound, SourceNameTaken, SourceNotFound, SubjectFolderNotFound, SubjectLimitReached, SubjectLinkLocked, SubjectLinkNotFound, SubjectNameTaken, SubjectNotFound, SupportedAssetNotFound, SystemAccountReadOnly, UnsortedMergeNotFound, UnsortedPairInvalid, UserNotFound, UsernameTaken, ValidationFailed, ValuationAssetRequired, WalletAssetFolderNotFound, WalletAssetLimitReached, WalletAssetNotFound, WalletNotFound } from './model';
+import type { AccessTokenLimitReached, AccessTokenNotFound, AccessTokenWalletNotFound, AccountFolderNotFound, AccountLimitReached, AccountNameTaken, AccountNotFound, AlreadyWalletMember, AssetIdentifierTaken, AssetNotFound, AssetTypeLocked, BondAssetInvalid, BondFaceAssetInvalid, BondTermsAmountsInvalid, BondTermsNotFound, DashboardLimitReached, DashboardNotFound, DashboardVersionConflict, DeliveryNotFound, DepositAccountInvalid, DepositAccrualAmountsInvalid, DepositAccrualNotDue, DepositAccrualRecorded, DepositPeriodNotFound, DepositRateMissing, DepositRecordedPeriodsMoved, DepositReferenceInvalid, DepositTermsNotFound, DisplayAssetCannotBeDisabled, DisplayAssetNotEnabled, DistributionPaymentAssetInvalid, DistributionsAmountsInvalid, DistributionsAssetInvalid, DistributionsNotFound, EntryAccountNotFound, EntryAccountRetired, EntryAssetNotEnabled, EntryAssetNotSupported, EntryFormAccountMismatch, EntryNotFound, EntrySubjectNotFound, EntrySubjectRetired, EntryUnbalanced, EntryVersionConflict, FolderCycle, FolderLimitReached, FolderNameTaken, FolderNotEmpty, FolderNotFound, FolderTooDeep, GlobalAssetReadOnly, HoldingEntryLinked, HoldingLinkEntryInvalid, HoldingNotHeld, HoldingPartClosed, HoldingPartNotReopenable, HoldingPaymentAmountsInvalid, HoldingPaymentNotDue, HoldingPaymentNotFound, HoldingPayoutMissing, HoldingReferenceInvalid, HoldingReinvestInvalid, HoldingSettingsNotFound, HoldingSubjectInvalid, IconLimitReached, IconNotFound, InvalidCredentials, InviteExpired, InviteNotFound, ItemsNotFound, ItemsNotPending, LastAdmin, LookupAccountNotFound, LookupAssetNotEnabled, LookupInUse, LookupLimitReached, LookupNameTaken, LookupNotFound, MapperAccountNotFound, MapperAccountWrongType, MapperAssetNotEnabled, MapperFieldInUse, MapperInUse, MapperLimitReached, MapperLookupNotFound, MapperLookupWrongTarget, MapperNameTaken, MapperNotFound, MapperSampleUnreadable, NotWalletOwner, OwnPasswordReset, ParentFolderNotFound, PriceAssetNotEnabled, PriceAssetNotGlobal, PriceJobAssetInvalid, PriceJobAssetNotFound, PriceJobAssetTaken, PriceJobHasNoMapping, PriceJobNotFound, PriceJobRangeUnsupported, PriceJobRunning, PriceNotFound, PriceRunNotFound, PriceTaken, RegistrationClosed, SourceDedupFieldInvalid, SourceHasEntries, SourceLimitReached, SourceMapperNotFound, SourceNameTaken, SourceNotFound, SubjectFolderNotFound, SubjectLimitReached, SubjectLinkLocked, SubjectLinkNotFound, SubjectNameTaken, SubjectNotFound, SupportedAssetNotFound, SystemAccountReadOnly, UnsortedMergeNotFound, UnsortedPairInvalid, UserNotFound, UsernameTaken, ValidationFailed, ValuationAssetRequired, WalletAssetFolderNotFound, WalletAssetLimitReached, WalletAssetNotFound, WalletNotFound } from './model';
 
 /** 400: the request could not be decoded; `reason` names the decoding failure. */
 export interface InvalidRequestError {
@@ -135,6 +135,27 @@ export interface BondTermsNotFoundError {
   readonly error: 'BondTermsNotFound';
   readonly message: string;
   readonly details: BondTermsNotFound;
+}
+
+/** 409 */
+export interface DashboardLimitReachedError {
+  readonly error: 'DashboardLimitReached';
+  readonly message: string;
+  readonly details: DashboardLimitReached;
+}
+
+/** 404 */
+export interface DashboardNotFoundError {
+  readonly error: 'DashboardNotFound';
+  readonly message: string;
+  readonly details: DashboardNotFound;
+}
+
+/** 409 */
+export interface DashboardVersionConflictError {
+  readonly error: 'DashboardVersionConflict';
+  readonly message: string;
+  readonly details: DashboardVersionConflict;
 }
 
 /** 404 */
@@ -915,7 +936,7 @@ export interface WalletNotFoundError {
 }
 
 /** Every error any endpoint may return. */
-export type ApiError = AccessTokenLimitReachedError | AccessTokenNotFoundError | AccessTokenWalletNotFoundError | AccountFolderNotFoundError | AccountLimitReachedError | AccountNameTakenError | AccountNotFoundError | AlreadyWalletMemberError | AssetIdentifierTakenError | AssetNotFoundError | AssetTypeLockedError | BondAssetInvalidError | BondFaceAssetInvalidError | BondTermsAmountsInvalidError | BondTermsNotFoundError | DeliveryNotFoundError | DepositAccountInvalidError | DepositAccrualAmountsInvalidError | DepositAccrualNotDueError | DepositAccrualRecordedError | DepositPeriodNotFoundError | DepositRateMissingError | DepositRecordedPeriodsMovedError | DepositReferenceInvalidError | DepositTermsNotFoundError | DisplayAssetCannotBeDisabledError | DisplayAssetNotEnabledError | DistributionPaymentAssetInvalidError | DistributionsAmountsInvalidError | DistributionsAssetInvalidError | DistributionsNotFoundError | EntryAccountNotFoundError | EntryAccountRetiredError | EntryAssetNotEnabledError | EntryAssetNotSupportedError | EntryFormAccountMismatchError | EntryNotFoundError | EntrySubjectNotFoundError | EntrySubjectRetiredError | EntryUnbalancedError | EntryVersionConflictError | FolderCycleError | FolderLimitReachedError | FolderNameTakenError | FolderNotEmptyError | FolderNotFoundError | FolderTooDeepError | GlobalAssetReadOnlyError | HoldingEntryLinkedError | HoldingLinkEntryInvalidError | HoldingNotHeldError | HoldingPartClosedError | HoldingPartNotReopenableError | HoldingPaymentAmountsInvalidError | HoldingPaymentNotDueError | HoldingPaymentNotFoundError | HoldingPayoutMissingError | HoldingReferenceInvalidError | HoldingReinvestInvalidError | HoldingSettingsNotFoundError | HoldingSubjectInvalidError | IconLimitReachedError | IconNotFoundError | InvalidCredentialsError | InviteExpiredError | InviteNotFoundError | ItemsNotFoundError | ItemsNotPendingError | LastAdminError | LookupAccountNotFoundError | LookupAssetNotEnabledError | LookupInUseError | LookupLimitReachedError | LookupNameTakenError | LookupNotFoundError | MapperAccountNotFoundError | MapperAccountWrongTypeError | MapperAssetNotEnabledError | MapperFieldInUseError | MapperInUseError | MapperLimitReachedError | MapperLookupNotFoundError | MapperLookupWrongTargetError | MapperNameTakenError | MapperNotFoundError | MapperSampleUnreadableError | NotWalletOwnerError | OwnPasswordResetError | ParentFolderNotFoundError | PriceAssetNotEnabledError | PriceAssetNotGlobalError | PriceJobAssetInvalidError | PriceJobAssetNotFoundError | PriceJobAssetTakenError | PriceJobHasNoMappingError | PriceJobNotFoundError | PriceJobRangeUnsupportedError | PriceJobRunningError | PriceNotFoundError | PriceRunNotFoundError | PriceTakenError | RegistrationClosedError | SourceDedupFieldInvalidError | SourceHasEntriesError | SourceLimitReachedError | SourceMapperNotFoundError | SourceNameTakenError | SourceNotFoundError | SubjectFolderNotFoundError | SubjectLimitReachedError | SubjectLinkLockedError | SubjectLinkNotFoundError | SubjectNameTakenError | SubjectNotFoundError | SupportedAssetNotFoundError | SystemAccountReadOnlyError | UnsortedMergeNotFoundError | UnsortedPairInvalidError | UserNotFoundError | UsernameTakenError | ValidationFailedError | ValuationAssetRequiredError | WalletAssetFolderNotFoundError | WalletAssetLimitReachedError | WalletAssetNotFoundError | WalletNotFoundError | CommonError;
+export type ApiError = AccessTokenLimitReachedError | AccessTokenNotFoundError | AccessTokenWalletNotFoundError | AccountFolderNotFoundError | AccountLimitReachedError | AccountNameTakenError | AccountNotFoundError | AlreadyWalletMemberError | AssetIdentifierTakenError | AssetNotFoundError | AssetTypeLockedError | BondAssetInvalidError | BondFaceAssetInvalidError | BondTermsAmountsInvalidError | BondTermsNotFoundError | DashboardLimitReachedError | DashboardNotFoundError | DashboardVersionConflictError | DeliveryNotFoundError | DepositAccountInvalidError | DepositAccrualAmountsInvalidError | DepositAccrualNotDueError | DepositAccrualRecordedError | DepositPeriodNotFoundError | DepositRateMissingError | DepositRecordedPeriodsMovedError | DepositReferenceInvalidError | DepositTermsNotFoundError | DisplayAssetCannotBeDisabledError | DisplayAssetNotEnabledError | DistributionPaymentAssetInvalidError | DistributionsAmountsInvalidError | DistributionsAssetInvalidError | DistributionsNotFoundError | EntryAccountNotFoundError | EntryAccountRetiredError | EntryAssetNotEnabledError | EntryAssetNotSupportedError | EntryFormAccountMismatchError | EntryNotFoundError | EntrySubjectNotFoundError | EntrySubjectRetiredError | EntryUnbalancedError | EntryVersionConflictError | FolderCycleError | FolderLimitReachedError | FolderNameTakenError | FolderNotEmptyError | FolderNotFoundError | FolderTooDeepError | GlobalAssetReadOnlyError | HoldingEntryLinkedError | HoldingLinkEntryInvalidError | HoldingNotHeldError | HoldingPartClosedError | HoldingPartNotReopenableError | HoldingPaymentAmountsInvalidError | HoldingPaymentNotDueError | HoldingPaymentNotFoundError | HoldingPayoutMissingError | HoldingReferenceInvalidError | HoldingReinvestInvalidError | HoldingSettingsNotFoundError | HoldingSubjectInvalidError | IconLimitReachedError | IconNotFoundError | InvalidCredentialsError | InviteExpiredError | InviteNotFoundError | ItemsNotFoundError | ItemsNotPendingError | LastAdminError | LookupAccountNotFoundError | LookupAssetNotEnabledError | LookupInUseError | LookupLimitReachedError | LookupNameTakenError | LookupNotFoundError | MapperAccountNotFoundError | MapperAccountWrongTypeError | MapperAssetNotEnabledError | MapperFieldInUseError | MapperInUseError | MapperLimitReachedError | MapperLookupNotFoundError | MapperLookupWrongTargetError | MapperNameTakenError | MapperNotFoundError | MapperSampleUnreadableError | NotWalletOwnerError | OwnPasswordResetError | ParentFolderNotFoundError | PriceAssetNotEnabledError | PriceAssetNotGlobalError | PriceJobAssetInvalidError | PriceJobAssetNotFoundError | PriceJobAssetTakenError | PriceJobHasNoMappingError | PriceJobNotFoundError | PriceJobRangeUnsupportedError | PriceJobRunningError | PriceNotFoundError | PriceRunNotFoundError | PriceTakenError | RegistrationClosedError | SourceDedupFieldInvalidError | SourceHasEntriesError | SourceLimitReachedError | SourceMapperNotFoundError | SourceNameTakenError | SourceNotFoundError | SubjectFolderNotFoundError | SubjectLimitReachedError | SubjectLinkLockedError | SubjectLinkNotFoundError | SubjectNameTakenError | SubjectNotFoundError | SupportedAssetNotFoundError | SystemAccountReadOnlyError | UnsortedMergeNotFoundError | UnsortedPairInvalidError | UserNotFoundError | UsernameTakenError | ValidationFailedError | ValuationAssetRequiredError | WalletAssetFolderNotFoundError | WalletAssetLimitReachedError | WalletAssetNotFoundError | WalletNotFoundError | CommonError;
 
 export type AddPriceJobAssetError = ValidationFailedError | PriceJobAssetInvalidError | PriceJobAssetTakenError | PriceJobHasNoMappingError | PriceJobNotFoundError | CommonError;
 export type ChangePasswordError = ValidationFailedError | InvalidCredentialsError | CommonError;
@@ -925,6 +946,7 @@ export type CommitItemsError = ValidationFailedError | ItemsNotFoundError | Item
 export type CreateAccessTokenError = ValidationFailedError | AccessTokenLimitReachedError | AccessTokenWalletNotFoundError | CommonError;
 export type CreateAccountError = ValidationFailedError | IconNotFoundError | AccountFolderNotFoundError | AccountLimitReachedError | AccountNameTakenError | SupportedAssetNotFoundError | CommonError;
 export type CreateAssetError = ValidationFailedError | IconNotFoundError | WalletAssetLimitReachedError | CommonError;
+export type CreateDashboardError = ValidationFailedError | DashboardLimitReachedError | CommonError;
 export type CreateEntryError = ValidationFailedError | EntryAccountNotFoundError | EntryAccountRetiredError | EntryAssetNotEnabledError | EntryAssetNotSupportedError | EntrySubjectNotFoundError | EntrySubjectRetiredError | EntryUnbalancedError | CommonError;
 export type CreateFolderError = ValidationFailedError | FolderLimitReachedError | FolderNameTakenError | FolderTooDeepError | ParentFolderNotFoundError | CommonError;
 export type CreateGlobalAssetError = ValidationFailedError | IconNotFoundError | AssetIdentifierTakenError | CommonError;
@@ -938,6 +960,7 @@ export type CreateSourceError = ValidationFailedError | SourceDedupFieldInvalidE
 export type CreateSubjectError = ValidationFailedError | IconNotFoundError | SubjectFolderNotFoundError | SubjectLimitReachedError | SubjectLinkNotFoundError | SubjectNameTakenError | CommonError;
 export type CreateUnsortedMergeError = ValidationFailedError | EntryNotFoundError | EntryVersionConflictError | UnsortedPairInvalidError | CommonError;
 export type CreateWalletError = ValidationFailedError | CommonError;
+export type DeleteDashboardError = DashboardNotFoundError | CommonError;
 export type DeleteEntryError = EntryNotFoundError | EntryVersionConflictError | CommonError;
 export type DeleteFolderError = FolderNotEmptyError | FolderNotFoundError | CommonError;
 export type DeleteLookupError = LookupInUseError | LookupNotFoundError | CommonError;
@@ -984,6 +1007,7 @@ export type ListAccountPostingsError = ValidationFailedError | AccountNotFoundEr
 export type ListAccountsError = CommonError;
 export type ListAssetsError = ValidationFailedError | CommonError;
 export type ListBalancesError = ValidationFailedError | AccountNotFoundError | CommonError;
+export type ListDashboardsError = CommonError;
 export type ListDepositsError = CommonError;
 export type ListEntriesError = ValidationFailedError | CommonError;
 export type ListEntryVersionsError = EntryNotFoundError | CommonError;
@@ -1012,6 +1036,7 @@ export type ListWalletAssetsError = CommonError;
 export type ListWalletsError = CommonError;
 export type ListZonesError = CommonError;
 export type MoveAccountError = ValidationFailedError | AccountFolderNotFoundError | AccountNotFoundError | SystemAccountReadOnlyError | CommonError;
+export type MoveDashboardError = ValidationFailedError | DashboardNotFoundError | CommonError;
 export type MoveFolderError = ValidationFailedError | FolderCycleError | FolderNameTakenError | FolderNotFoundError | FolderTooDeepError | ParentFolderNotFoundError | CommonError;
 export type MoveSubjectError = ValidationFailedError | SubjectFolderNotFoundError | SubjectNotFoundError | CommonError;
 export type MoveWalletAssetError = ValidationFailedError | WalletAssetFolderNotFoundError | WalletAssetNotFoundError | CommonError;
@@ -1051,6 +1076,7 @@ export type StartPriceRunError = ValidationFailedError | PriceJobNotFoundError |
 export type UndoUnsortedMergeError = ValidationFailedError | EntryVersionConflictError | UnsortedMergeNotFoundError | CommonError;
 export type UpdateAccountError = ValidationFailedError | IconNotFoundError | AccountFolderNotFoundError | AccountNameTakenError | AccountNotFoundError | SupportedAssetNotFoundError | SystemAccountReadOnlyError | CommonError;
 export type UpdateAssetError = ValidationFailedError | IconNotFoundError | AssetNotFoundError | AssetTypeLockedError | GlobalAssetReadOnlyError | CommonError;
+export type UpdateDashboardError = ValidationFailedError | DashboardNotFoundError | DashboardVersionConflictError | CommonError;
 export type UpdateEntryError = ValidationFailedError | EntryAccountNotFoundError | EntryAccountRetiredError | EntryAssetNotEnabledError | EntryAssetNotSupportedError | EntryNotFoundError | EntrySubjectNotFoundError | EntrySubjectRetiredError | EntryUnbalancedError | EntryVersionConflictError | CommonError;
 export type UpdateGlobalAssetError = ValidationFailedError | IconNotFoundError | AssetIdentifierTakenError | AssetNotFoundError | AssetTypeLockedError | CommonError;
 export type UpdateLookupError = ValidationFailedError | LookupAccountNotFoundError | LookupAssetNotEnabledError | LookupNameTakenError | LookupNotFoundError | CommonError;
@@ -1084,6 +1110,9 @@ export type ErrorCode =
   | 'BondFaceAssetInvalid'
   | 'BondTermsAmountsInvalid'
   | 'BondTermsNotFound'
+  | 'DashboardLimitReached'
+  | 'DashboardNotFound'
+  | 'DashboardVersionConflict'
   | 'DeliveryNotFound'
   | 'DepositAccountInvalid'
   | 'DepositAccrualAmountsInvalid'

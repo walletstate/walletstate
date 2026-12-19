@@ -1,0 +1,477 @@
+package online.walletstate.dashboards
+
+import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
+import zio.*
+import zio.http.*
+import zio.json.ast.Json
+import zio.test.*
+
+object DashboardsSpec extends ZIOSpecDefault {
+
+  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
+
+  private def objects(j: Json): List[Json.Obj] = j match {
+    case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
+    case _            => Nil
+  }
+
+  private def text(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
+
+  private def number(o: Json.Obj, name: String): Option[Int] = o.get(name).collect { case Json.Num(n) => n.intValue }
+
+  private def names(r: TestResponse): List[String] = objects(r.json).flatMap(text(_, "name"))
+
+  private def idxs(r: TestResponse): List[Int] = objects(r.json).flatMap(number(_, "idx"))
+
+  private def versions(r: TestResponse): List[Int] = objects(r.json).flatMap(number(_, "version"))
+
+  private def violated(r: TestResponse): List[String] =
+    objects(r.at("details", "fields").getOrElse(Json.Null)).flatMap(text(_, "field"))
+
+  private def cardTitles(r: TestResponse): List[String] =
+    r.at("cards").toList.flatMap(objects).flatMap(text(_, "title"))
+
+  private def netWorth(title: String, width: Int = 4, accounts: String = "[]", folders: String = "[]", currencies: String = "[]") =
+    s"""{"title":"$title","width":$width,"height":2,"content":{"type":"NetWorth","accounts":$accounts,"folders":$folders,"currencies":$currencies}}"""
+
+  private def balances(title: String, accounts: String = "[]", folders: String = "[]", currency: Option[String] = None) = {
+    val cur = currency.fold("")(c => s""","currency":"$c"""")
+    s"""{"title":"$title","width":6,"height":3,"content":{"type":"Balances","accounts":$accounts,"folders":$folders$cur}}"""
+  }
+
+  private def create(c: TestApp.Caller, name: String, cards: String*) =
+    c.post("/api/dashboards", s"""{"name":"$name","cards":[${cards.mkString(",")}]}""")
+
+  private def update(c: TestApp.Caller, dashboard: String, version: Int, name: String, cards: String*) =
+    c.put(s"/api/dashboards/$dashboard", s"""{"version":$version,"name":"$name","cards":[${cards.mkString(",")}]}""")
+
+  private def move(c: TestApp.Caller, dashboard: String, index: Int) = c.post(s"/api/dashboards/$dashboard/move", s"""{"index":$index}""")
+
+  private def list(c: TestApp.Caller) = c.get("/api/dashboards")
+
+  private def member(routes: Routes[Any, Response], username: String) =
+    for {
+      c <- TestApp.caller(routes)
+      _ <- c.register(username)
+      w <- c.createWallet(s"Гаманець $username")
+    } yield (c, id(w))
+
+  private def second(routes: Routes[Any, Response], owner: TestApp.Caller, username: String) =
+    for {
+      c    <- TestApp.caller(routes)
+      _    <- c.register(username)
+      code <- owner.post("/api/wallets/current/invites").map(_.str("code").get)
+      _    <- c.post("/api/wallets/join", s"""{"code":"$code"}""")
+    } yield c
+
+  def spec =
+    (suite("Dashboards")(
+      suite("Create a dashboard")(
+        test("First dashboard") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд")
+          } yield assertTrue(
+            r.status == Status.Created,
+            r.str("name").contains("Огляд"),
+            r.at("idx").contains(Json.Num(0)),
+            r.at("version").contains(Json.Num(1)),
+            r.at("cards").contains(Json.Arr())
+          )
+        },
+        test("later dashboards come after the existing ones") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- create(c, "Огляд")
+            two    <- create(c, "Інвестиції")
+            same   <- create(c, "Огляд")
+            all    <- list(c)
+          } yield assertTrue(
+            two.at("idx").contains(Json.Num(1)),
+            same.status == Status.Created,
+            names(all) == List("Огляд", "Інвестиції", "Огляд"),
+            idxs(all) == List(0, 1, 2)
+          )
+        },
+        test("Invalid fields are reported together") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, " ", netWorth("A"), netWorth("B"), netWorth("C", width = 5))
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            r.str("error").contains("ValidationFailed"),
+            violated(r) == List("name", "cards[2].width"),
+            count == 0
+          )
+        },
+        test("Too many currencies") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", netWorth("A", currencies = """["1","2","3","4"]"""))
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.currencies"))
+        },
+        test("Unknown type") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- c.post(
+              "/api/dashboards",
+              """{"name":"Огляд","cards":[{"width":4,"height":2,"content":{"type":"Chart","accounts":[],"folders":[]}}]}"""
+            )
+            count <- TestSql.count("dashboards")
+          } yield assertTrue(r.status == Status.BadRequest, r.str("error").contains("InvalidRequest"), count == 0)
+        },
+        test("Limit of dashboards") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- ZIO.foreachDiscard(1 to 20)(i => create(c, s"D$i"))
+            r      <- create(c, "Ще один")
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(r.status == Status.Conflict, r.str("error").contains("DashboardLimitReached"), count == 20)
+        },
+        test("Id outside the wallet") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            (x, _) <- member(routes, "bob")
+            theirs <- x.post("/api/accounts", """{"type":"Asset","name":"Чужий","supportedAssets":[],"tags":[]}""").map(id)
+            r      <- create(c, "Огляд", balances("Баланси", accounts = s"""["$theirs","99"]""", folders = """["12345"]"""))
+            read   <- list(c)
+          } yield assertTrue(
+            r.status == Status.Created,
+            read.json.toString.contains(theirs),
+            objects(read.json).size == 1
+          )
+        }
+      ),
+      suite("Change a dashboard")(
+        test("Cards are replaced in the given order") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"), netWorth("B"))
+            r      <- update(c, id(d), 1, "Огляд", netWorth("B"), balances("C"))
+            read   <- list(c)
+          } yield assertTrue(
+            r.status == Status.Ok,
+            r.at("version").contains(Json.Num(2)),
+            cardTitles(r) == List("B", "C"),
+            r.str("id").contains(id(d)),
+            r.at("idx").contains(Json.Num(0)),
+            objects(read.json).size == 1
+          )
+        },
+        test("the name is replaced too, and an empty list removes every card") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"))
+            r      <- update(c, id(d), 1, "Головний")
+          } yield assertTrue(r.str("name").contains("Головний"), cardTitles(r).isEmpty, r.at("version").contains(Json.Num(2)))
+        },
+        test("Two members change the same dashboard") {
+          for {
+            routes <- TestApp.routes()
+            (a, _) <- member(routes, "alice")
+            b      <- second(routes, a, "bob")
+            d      <- create(a, "Огляд", netWorth("A"))
+            first  <- update(a, id(d), 1, "Огляд", netWorth("Перший"))
+            late   <- update(b, id(d), 1, "Огляд", netWorth("Другий"))
+            read   <- list(a)
+          } yield assertTrue(
+            first.status == Status.Ok,
+            late.status == Status.Conflict,
+            late.str("error").contains("DashboardVersionConflict"),
+            late.at("details", "current").contains(Json.Num(2)),
+            read.json.toString.contains("Перший"),
+            !read.json.toString.contains("Другий")
+          )
+        },
+        test("an invalid change leaves the dashboard as it was") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"))
+            bad    <- update(c, id(d), 1, "", netWorth("A", width = 5))
+            read   <- list(c)
+          } yield assertTrue(
+            bad.status == Status.BadRequest,
+            violated(bad) == List("name", "cards[0].width"),
+            versions(read) == List(1),
+            names(read) == List("Огляд")
+          )
+        },
+        test("an unknown dashboard is not found") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- update(c, "12345", 1, "Огляд")
+          } yield assertTrue(r.status == Status.NotFound, r.str("error").contains("DashboardNotFound"))
+        }
+      ),
+      suite("Omitted fields are refused, never read as empty")(
+        test("a change without cards keeps the cards and is refused") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"), netWorth("B"))
+            r      <- c.put(s"/api/dashboards/${id(d)}", """{"version":1,"name":"Огляд"}""")
+            read   <- list(c)
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            r.str("error").contains("ValidationFailed"),
+            violated(r) == List("cards"),
+            r.at("details", "fields").toList.flatMap(objects).flatMap(_.get("rule")).toString.contains("required"),
+            versions(read) == List(1),
+            objects(read.json).flatMap(o => o.get("cards").toList.flatMap(objects)).size == 2
+          )
+        },
+        test("a card without accounts, folders or currencies is refused, an explicit empty list is valid") {
+          def body(version: Int, content: String) =
+            s"""{"version":$version,"name":"Огляд","cards":[{"width":4,"height":2,"content":$content}]}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"))
+            put = (version: Int, content: String) => c.put(s"/api/dashboards/${id(d)}", body(version, content))
+            noAccounts   <- put(1, """{"type":"NetWorth","folders":[],"currencies":[]}""")
+            noFolders    <- put(1, """{"type":"NetWorth","accounts":[],"currencies":[]}""")
+            noCurrencies <- put(1, """{"type":"NetWorth","accounts":[],"folders":[]}""")
+            misspelled   <- put(1, """{"type":"Balances","acounts":[],"folders":[]}""")
+            balancesNone <- put(1, """{"type":"Balances","accounts":[],"folders":[]}""")
+            empty        <- put(2, """{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]}""")
+            read         <- list(c)
+          } yield assertTrue(
+            noAccounts.status == Status.BadRequest,
+            violated(noAccounts) == List("cards[0].content.accounts"),
+            violated(noFolders) == List("cards[0].content.folders"),
+            violated(noCurrencies) == List("cards[0].content.currencies"),
+            violated(misspelled) == List("cards[0].content.accounts"),
+            noAccounts.str("error").contains("ValidationFailed"),
+            balancesNone.status == Status.Ok,
+            empty.status == Status.Ok,
+            versions(read) == List(3),
+            noAccounts.at("details", "fields").toList.flatMap(objects).flatMap(_.get("rule")).toString.contains("required")
+          )
+        },
+        test("a dashboard may be created without cards, a card still needs its lists") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            bare   <- c.post("/api/dashboards", """{"name":"Огляд"}""")
+            bad    <- c.post("/api/dashboards", """{"name":"Огляд","cards":[{"width":4,"height":2,"content":{"type":"NetWorth"}}]}""")
+          } yield assertTrue(
+            bare.status == Status.Created,
+            bare.at("cards").contains(Json.Arr()),
+            bad.status == Status.BadRequest,
+            violated(bad) == List("cards[0].content.accounts", "cards[0].content.folders", "cards[0].content.currencies")
+          )
+        }
+      ),
+      suite("Concurrent writes")(
+        test("two changes on one version: one wins, the other conflicts") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"))
+            both   <- update(c, id(d), 1, "Перший", netWorth("B")).zipPar(update(c, id(d), 1, "Другий", netWorth("C")))
+            read   <- list(c)
+            codes  = List(both._1, both._2).map(_.status).sortBy(_.code)
+            winner = List(both._1, both._2).find(_.status == Status.Ok)
+          } yield assertTrue(
+            codes == List(Status.Ok, Status.Conflict),
+            List(both._1, both._2).filter(_.status == Status.Conflict).forall(_.str("error").contains("DashboardVersionConflict")),
+            versions(read) == List(2),
+            winner.flatMap(_.str("name")) == names(read).headOption
+          )
+        },
+        test("a change in parallel with a delete: the delete succeeds, the change wins or finds nothing") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"))
+            raced  <- update(c, id(d), 1, "Нове", netWorth("B")).zipPar(c.delete(s"/api/dashboards/${id(d)}"))
+            read   <- list(c)
+            (put, del) = raced
+          } yield assertTrue(
+            del.status == Status.NoContent,
+            put.status == Status.Ok || (put.status == Status.NotFound && put.str("error").contains("DashboardNotFound")),
+            objects(read.json).isEmpty
+          )
+        },
+        test("parallel creates at the limit: exactly the room left is filled") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- ZIO.foreachDiscard(1 to 17)(i => create(c, s"D$i"))
+            made   <- ZIO.foreachPar(1 to 6)(i => create(c, s"P$i")).map(_.toList)
+            read   <- list(c)
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(
+            made.count(_.status == Status.Created) == 3,
+            made.filter(_.status != Status.Created).forall(r => r.status == Status.Conflict && r.str("error").contains("DashboardLimitReached")),
+            count == 20,
+            idxs(read) == (0 until 20).toList
+          )
+        }
+      ),
+      suite("Move a dashboard")(
+        test("Another main dashboard") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            a      <- create(c, "Огляд")
+            _      <- create(c, "Інвестиції")
+            cash   <- create(c, "Готівка")
+            _      <- update(c, id(a), 1, "Огляд")
+            r      <- move(c, id(cash), 0)
+            read   <- list(c)
+          } yield assertTrue(
+            r.status == Status.Ok,
+            names(r) == List("Готівка", "Огляд", "Інвестиції"),
+            idxs(r) == List(0, 1, 2),
+            versions(r) == List(1, 2, 1),
+            read.json == r.json
+          )
+        },
+        test("an index past the end places it last, a negative index is invalid") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            a      <- create(c, "A")
+            _      <- create(c, "B")
+            last   <- move(c, id(a), 50)
+            bad    <- move(c, id(a), -1)
+            gone   <- move(c, "12345", 0)
+          } yield assertTrue(
+            names(last) == List("B", "A"),
+            bad.status == Status.BadRequest,
+            violated(bad) == List("index"),
+            gone.status == Status.NotFound,
+            gone.str("error").contains("DashboardNotFound")
+          )
+        }
+      ),
+      suite("Delete a dashboard")(
+        test("Deleting the main dashboard") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            a      <- create(c, "Огляд")
+            _      <- create(c, "Інвестиції")
+            r      <- c.delete(s"/api/dashboards/${id(a)}")
+            read   <- list(c)
+            again  <- c.delete(s"/api/dashboards/${id(a)}")
+          } yield assertTrue(
+            r.status == Status.NoContent,
+            names(read) == List("Інвестиції"),
+            idxs(read) == List(0),
+            again.status == Status.NotFound
+          )
+        },
+        test("the last dashboard may be deleted too") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            a      <- create(c, "Огляд")
+            r      <- c.delete(s"/api/dashboards/${id(a)}")
+            read   <- list(c)
+          } yield assertTrue(r.status == Status.NoContent, objects(read.json).isEmpty)
+        },
+        test("concurrent creates and deletes keep the positions without gaps") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            made   <- ZIO.foreachPar(1 to 8)(i => create(c, s"D$i")).map(_.toList)
+            _      <- ZIO.foreachParDiscard(made.take(4))(d => c.delete(s"/api/dashboards/${id(d)}"))
+            _      <- ZIO.foreachParDiscard(made.drop(4).take(2))(d => move(c, id(d), 0))
+            read   <- list(c)
+          } yield assertTrue(idxs(read) == List(0, 1, 2, 3))
+        }
+      ),
+      suite("Isolation")(
+        test("Shared by the members") {
+          for {
+            routes <- TestApp.routes()
+            (a, _) <- member(routes, "alice")
+            (x, _) <- member(routes, "xena")
+            b      <- second(routes, a, "bob")
+            _      <- create(a, "Огляд", netWorth("A"))
+            _      <- create(x, "Бюджет")
+            read   <- list(b)
+          } yield assertTrue(
+            names(read) == List("Огляд"),
+            objects(read.json).flatMap(o => o.get("cards").toList.flatMap(objects)).flatMap(text(_, "title")) == List("A")
+          )
+        },
+        test("Another wallet's dashboard") {
+          for {
+            routes <- TestApp.routes()
+            (a, _) <- member(routes, "alice")
+            (x, _) <- member(routes, "xena")
+            theirs <- create(x, "Бюджет", netWorth("X"))
+            put    <- update(a, id(theirs), 1, "Моє")
+            mv     <- move(a, id(theirs), 0)
+            del    <- a.delete(s"/api/dashboards/${id(theirs)}")
+            mine   <- list(x)
+          } yield assertTrue(
+            put.status == Status.NotFound,
+            put.str("error").contains("DashboardNotFound"),
+            mv.status == Status.NotFound,
+            del.status == Status.NotFound,
+            names(mine) == List("Бюджет"),
+            versions(mine) == List(1)
+          )
+        },
+        test("Isolation without the service") {
+          for {
+            routes  <- TestApp.routes()
+            (a, wa) <- member(routes, "alice")
+            (x, wx) <- member(routes, "xena")
+            _       <- create(a, "Огляд")
+            _       <- create(x, "Бюджет")
+            seen    <- TestSql.asApp(Map("app.wallet_id" -> wa))("SELECT name FROM dashboards")
+            none    <- TestSql.asApp(Map.empty)("SELECT name FROM dashboards")
+            other = s"INSERT INTO dashboards (wallet_id, id, name, idx, version, cards) VALUES ($wx, 1, 'Чужий', 5, 1, '[]')"
+            own   = s"INSERT INTO dashboards (wallet_id, id, name, idx, version, cards) VALUES ($wa, 1, 'Мій', 5, 1, '[]')"
+            refused <- TestSql.refusal(Map("app.wallet_id" -> wa))(other)
+            allowed <- TestSql.refusal(Map("app.wallet_id" -> wa))(own)
+          } yield assertTrue(
+            seen == List("Огляд"),
+            none.isEmpty,
+            refused.map(_.state).contains(TestSql.PolicyViolation),
+            allowed.isEmpty
+          )
+        }
+      ),
+      suite("Auth")(
+        test("every route needs a signed-in member of a wallet") {
+          for {
+            routes <- TestApp.routes()
+            anon   <- TestApp.caller(routes)
+            l      <- list(anon)
+            p      <- create(anon, "Огляд")
+            u      <- update(anon, "1", 1, "Огляд")
+            m      <- move(anon, "1", 0)
+            d      <- anon.delete("/api/dashboards/1")
+          } yield assertTrue(List(l, p, u, m, d).forall(_.status == Status.Unauthorized))
+        },
+        test("a signed-in user without a wallet is refused") {
+          for {
+            routes <- TestApp.routes()
+            c      <- TestApp.caller(routes)
+            _      <- c.register("alice")
+            l      <- list(c)
+          } yield assertTrue(l.status == Status.Unauthorized, l.str("error").contains("WalletContextRequired"))
+        }
+      )
+    ) @@ TestAspect.before(TestClock.setTime(TestApp.Now)) @@ TestPostgres.isolated @@ TestAspect.sequential)
+      .provideShared(TestPostgres.layer.orDie, ZLayer(Snowflake.make(0L)).orDie)
+}

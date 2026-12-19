@@ -58,7 +58,7 @@ object ToolCatalogSpec extends ZIOSpecDefault {
       )
     },
     test("The number of tools") {
-      assertTrue(catalog.visible(AccessScope.ReadWrite).size == 102, catalog.visible(AccessScope.Read).size == 41)
+      assertTrue(catalog.visible(AccessScope.ReadWrite).size == 107, catalog.visible(AccessScope.Read).size == 42)
     },
     test("Annotations say what a tool does") {
       def hint(name: String, key: String) = tool(name).annotations.get(key)

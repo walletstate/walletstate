@@ -1,0 +1,229 @@
+<div class="dash-card-head">
+  @if (editing() && kind()) {
+    <span class="dash-grip" cdkDragHandle aria-hidden="true"
+      ><ws-icon name="grip" [size]="16"
+    /></span>
+  }
+  <h3>{{ name() }}</h3>
+  @if (editing()) {
+    <button
+      #menuButton
+      type="button"
+      wsIconButton
+      class="dash-menu-btn"
+      [label]="menuLabel()"
+      [cdkMenuTriggerFor]="menu"
+    >
+      <ws-icon name="more" [size]="18" />
+    </button>
+    <ng-template #menu>
+      <div class="menu" cdkMenu [attr.aria-label]="menuLabel()">
+        @if (kind()) {
+          <button
+            type="button"
+            class="menu-item"
+            cdkMenuItem
+            (cdkMenuItemTriggered)="configure.emit()"
+          >
+            <ws-icon name="edit" [size]="16" />
+            <span i18n="@@dash.cardSetUp">Set up</span>
+          </button>
+          <div class="menu-sep"></div>
+        }
+        <button
+          type="button"
+          class="menu-item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="first()"
+          (cdkMenuItemTriggered)="earlier.emit()"
+        >
+          <span i18n="@@dash.cardEarlier">Move earlier</span>
+        </button>
+        <button
+          type="button"
+          class="menu-item"
+          cdkMenuItem
+          [cdkMenuItemDisabled]="last()"
+          (cdkMenuItemTriggered)="later.emit()"
+        >
+          <span i18n="@@dash.cardLater">Move later</span>
+        </button>
+        @if (kind()) {
+          <div class="menu-sep"></div>
+          <button
+            type="button"
+            class="menu-item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="!canWider()"
+            (cdkMenuItemTriggered)="step.emit('wider')"
+          >
+            <span i18n="@@dash.cardWider">Wider</span>
+          </button>
+          <button
+            type="button"
+            class="menu-item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="!canNarrower()"
+            (cdkMenuItemTriggered)="step.emit('narrower')"
+          >
+            <span i18n="@@dash.cardNarrower">Narrower</span>
+          </button>
+          <button
+            type="button"
+            class="menu-item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="!canTaller()"
+            (cdkMenuItemTriggered)="step.emit('taller')"
+          >
+            <span i18n="@@dash.cardTaller">Taller</span>
+          </button>
+          <button
+            type="button"
+            class="menu-item"
+            cdkMenuItem
+            [cdkMenuItemDisabled]="!canShorter()"
+            (cdkMenuItemTriggered)="step.emit('shorter')"
+          >
+            <span i18n="@@dash.cardShorter">Shorter</span>
+          </button>
+        }
+        <div class="menu-sep"></div>
+        <button
+          type="button"
+          class="menu-item danger"
+          cdkMenuItem
+          (cdkMenuItemTriggered)="remove.emit()"
+        >
+          <ws-icon name="trash" [size]="16" />
+          <span i18n="@@dash.cardRemove">Remove</span>
+        </button>
+      </div>
+    </ng-template>
+  }
+</div>
+<div
+  #body
+  class="dash-card-body"
+  [attr.tabindex]="overflows() ? 0 : null"
+  [attr.aria-busy]="result().kind === 'loading' ? true : null"
+>
+  @let r = result();
+  @if (r.kind === 'loading') {
+    <div class="skeleton skeleton-title"></div>
+    <div class="skeleton skeleton-sub"></div>
+  } @else if (r.kind === 'failed') {
+    <div class="dash-message" role="alert">
+      <p i18n="@@dash.loadFailed">Could not load.</p>
+      <button type="button" wsButton="ghost" size="sm" (click)="retry()" i18n="@@dash.retry">
+        Try again
+      </button>
+    </div>
+  } @else if (r.kind === 'gone') {
+    <div class="dash-message">
+      <p i18n="@@dash.gone">The chosen accounts and folders no longer exist.</p>
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
+  } @else if (r.kind === 'noCurrency') {
+    <div class="dash-message">
+      <p i18n="@@dash.noCurrency">
+        To see the sum, choose a currency for the card or
+        <a routerLink="/settings">the reporting currency in Settings</a>.
+      </p>
+    </div>
+  } @else if (r.kind === 'empty') {
+    <div class="dash-message">
+      <p i18n="@@dash.empty">There are no balances on these accounts.</p>
+    </div>
+  } @else if (r.kind === 'unknown') {
+    <div class="dash-message">
+      <p i18n="@@dash.unknown">
+        This card appeared in a newer version of the app. Reload the page to see it.
+      </p>
+      <button type="button" wsButton="ghost" size="sm" (click)="reload()" i18n="@@dash.reload">
+        Reload
+      </button>
+    </div>
+  } @else if (r.kind === 'figures') {
+    @if (r.figures[0]; as main) {
+      <div class="dash-figure">
+        <ws-amount [value]="main.amount" [asset]="main.asset" [exact]="false" />
+      </div>
+    }
+    @if (r.figures.length > 1) {
+      <div class="dash-figures">
+        @for (f of r.figures.slice(1); track $index) {
+          <ws-amount [value]="f.amount" [asset]="f.asset" [exact]="false" />
+        }
+      </div>
+    }
+    @if (r.unpriced.length > 0) {
+      <p class="dash-note">
+        <span i18n="@@dash.unpriced">Not counted:</span>{{ ' ' }}
+        @for (u of r.unpriced; track u.id; let i = $index) {
+          @if (i > 0) {
+            <span>, </span>
+          }
+          <ws-amount [value]="u.amount" [asset]="u.asset" />
+          @if (u.missingIn; as missing) {
+            <span i18n="@@dash.unpricedIn"> (in the sum in {{ units(missing) }})</span>
+          }
+          {{ dot }}<a [routerLink]="['/assets', u.id]" i18n="@@dash.addPrice">add a price</a>
+        }
+      </p>
+    }
+  } @else {
+    <ul class="dash-lines">
+      @for (line of r.lines; track line.id) {
+        <li class="dash-line">
+          <span class="dash-line-icon"
+            ><ws-icon [name]="line.folder ? 'folder' : 'card'" [size]="18"
+          /></span>
+          @if (line.link) {
+            <a class="dash-line-name" [routerLink]="line.link"
+              >{{ line.name }}
+              @if (line.retired) {
+                <span class="pill" i18n="@@dash.archived">archived</span>
+              }
+            </a>
+          } @else {
+            <span class="dash-line-name">{{ line.name }}</span>
+          }
+          <span class="dash-line-sums">
+            @for (b of line.balances; track $index) {
+              <ws-amount [value]="b.amount" [asset]="b.asset" />
+            }
+            @if (line.value; as value) {
+              <span class="dash-line-value"
+                >{{ approx
+                }}<ws-amount [value]="value.amount" [asset]="value.asset" [exact]="false"
+              /></span>
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  }
+</div>
+@if (editing() && resizable() && kind()) {
+  <span
+    class="dash-resize"
+    aria-hidden="true"
+    (pointerdown)="startResize($event)"
+    (pointermove)="dragResize($event)"
+    (pointerup)="endResize($event, true)"
+    (pointercancel)="endResize($event, false)"
+  ></span>
+  @if (live()) {
+    <span class="pill pill-accent dash-size" aria-hidden="true">{{ sizeText() }}</span>
+  }
+}

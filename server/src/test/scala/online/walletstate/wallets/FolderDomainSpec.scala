@@ -1,5 +1,6 @@
 package online.walletstate.wallets
 
+import online.walletstate.wallets.api.FolderId
 import online.walletstate.common.ids.WalletId
 import online.walletstate.wallets.folders.domain.*
 import zio.test.*

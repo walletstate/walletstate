@@ -1,7 +1,6 @@
 package online.walletstate.wallets.assets.http
 
-import online.walletstate.wallets.api.AssetId
-import online.walletstate.wallets.folders.domain.FolderId
+import online.walletstate.wallets.api.{AssetId, FolderId}
 import zio.schema.{DeriveSchema, Schema}
 
 final case class EnableAssetBody(asset: AssetId)

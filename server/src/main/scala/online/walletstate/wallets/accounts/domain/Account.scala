@@ -3,8 +3,8 @@ package online.walletstate.wallets.accounts.domain
 import online.walletstate.common.ids.WalletId
 import online.walletstate.common.values.{Tag, Tags}
 import online.walletstate.icons.api.IconId
-import online.walletstate.wallets.api.{AccountId, AccountName, AccountRef, AccountRole, AccountType, AssetId}
-import online.walletstate.wallets.folders.domain.{FolderId, Positioned}
+import online.walletstate.wallets.api.{AccountId, AccountName, AccountRef, AccountRole, AccountType, AssetId, FolderId}
+import online.walletstate.wallets.folders.domain.Positioned
 import zio.schema.{DeriveSchema, Schema}
 
 /** `walletId` is internal and never leaves the server; `idx` is the position among the accounts of the same folder, kept by the server. */

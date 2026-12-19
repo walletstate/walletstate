@@ -9,6 +9,7 @@ export * from './analytics-api';
 export * from './assets-api';
 export * from './auth-api';
 export * from './bonds-api';
+export * from './dashboards-api';
 export * from './deposits-api';
 export * from './distributions-api';
 export * from './entries-api';

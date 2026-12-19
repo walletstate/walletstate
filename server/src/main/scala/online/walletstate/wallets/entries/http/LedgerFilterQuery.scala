@@ -4,9 +4,8 @@ import online.walletstate.common.ids.IdCompanion
 import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
 import online.walletstate.common.values.{TagFilter, TagKey, TagValue}
 
-import online.walletstate.wallets.api.{AccountId, AssetId, EntryKind}
+import online.walletstate.wallets.api.{AccountId, AssetId, EntryKind, FolderId}
 import online.walletstate.wallets.entries.domain.*
-import online.walletstate.wallets.folders.domain.FolderId
 import online.walletstate.wallets.subjects.domain.SubjectId
 import zio.prelude.Validation
 import zio.schema.{DeriveSchema, Schema}

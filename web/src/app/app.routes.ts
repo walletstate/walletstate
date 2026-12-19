@@ -14,6 +14,7 @@ const placeholder = () => import('./shell/placeholder-page').then((m) => m.Place
 
 /** Destinations with their own feature routes; the others show the placeholder. */
 const built = [
+  'home',
   'accounts',
   'categories',
   'subjects',
@@ -127,6 +128,11 @@ export const routes: Routes = [
     runGuardsAndResolvers: 'always',
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'home' },
+      {
+        path: 'home',
+        title: $localize`:@@nav.home:Home`,
+        loadChildren: () => import('./features/home/home.routes').then((m) => m.homeRoutes),
+      },
       {
         path: 'accounts',
         title: $localize`:@@nav.accounts:Accounts`,

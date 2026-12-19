@@ -4,8 +4,7 @@ import io.getquill.*
 import online.walletstate.common.db.PgOps.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.values.Zone
-import online.walletstate.wallets.folders.domain.FolderId
-import online.walletstate.wallets.api.{Asset, AssetType}
+import online.walletstate.wallets.api.{Asset, AssetType, FolderId}
 import online.walletstate.wallets.subjects.domain.*
 import zio.*
 

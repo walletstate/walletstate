@@ -80,7 +80,7 @@ erDiagram
 | `icons` | `Icon` (global and wallet); `IconId`, `Icons.requireVisible` and `GlobalIcons` in `icons.api` |
 | `admin` | no entities yet; administration endpoints over other modules' `api` |
 | `marketdata` | `PriceJob` (fixed in code), `JobAsset`, `PriceRun`; reads global assets and bond terms and writes `Price` through `wallets.api` |
-| `dashboards` | dashboards / saved queries (config only); queries through `wallets.api` |
+| `dashboards` | `Dashboard` with its cards (configuration only); ids of accounts, folders and assets from `wallets.api` |
 | `imports` | `Lookup`, `Mapper`, `Source`, `Delivery`, `Item`: its own journal; reads, checks and writes entries only through `wallets.api` (`LedgerRefs`, `EntryDrafts`, `TransferPairs`), each call in a ledger transaction of its own |
 
 References across modules are logical typed ids, never foreign keys (constitution
@@ -601,8 +601,8 @@ and the account register: search, period (relative preset or dates, resolved in 
 zone), kind, accounts, categories, assets, subjects, folders of any of them (expanded at query
 time), tags, absolute amount. It selects **entries**: each set dimension is met by the entry or
 by some posting of it (different dimensions may be met by different postings); OR within a
-dimension, AND across. The same parameter list is the web address and, later, a dashboard card's
-saved query.
+dimension, AND across. The same parameter list is the web address; a dashboard card saves
+the dimensions it uses.
 
 **Totals by category** (`wallets-analytics`) sum the **counted postings** of the matching entries
 per category and asset: postings on `Income` and `Expense` accounts that themselves meet the
@@ -614,8 +614,38 @@ days of the month or year before, whole months by whole months, otherwise as man
 before) or chosen dates; both are read in one transaction with one «now».
 
 Conversion to the reporting currency, other groupings and time series are agreed but not specified
-yet (`add-analytics-trends`). The `dashboards` module will own only saved dashboard configuration
-and query through `wallets.api`.
+yet (`add-analytics-trends`). Dashboard cards read these queries from the browser, like any screen.
+
+## Dashboards (`dashboards`)
+
+### Dashboard
+
+A tab of «Головна», shared by the members of the wallet; the first one (`idx` 0) is the main
+dashboard. It holds configuration only: the cards' data is read by the web from the endpoints of
+the modules that own it.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | `DashboardId` | |
+| `walletId` | `WalletId` | |
+| `name` | text | 1–64 characters; not unique |
+| `idx` | int | position among the wallet's dashboards, without gaps; at most 20 dashboards |
+| `version` | int | from 1; a change names the version it replaces, else `DashboardVersionConflict`; moving does not change it |
+| `cards` | ordered list | at most 40, stored as one `jsonb` value |
+
+A **card** has an optional `title`, a `width` (3, 4, 6, 8 or 12 of 12 columns), a `height` (1–6
+rows) and its `content`, told apart by `type`:
+- `NetWorth` — `accounts`, `folders`, `currencies` (up to 3; none means the reporting currency);
+- `Balances` — `accounts`, `folders`, `currency` (optional, to value the lines in).
+
+`accounts` and `folders` are the accounts dimension of the ledger filter; both empty mean every
+`Asset` and `Liability` account. Ids are not checked against the wallet: one that is not there
+matches nothing, and a choice that matches nothing never widens to the whole wallet.
+
+Stored cards outlive releases. A new type, or a new optional setting of a type, needs no
+migration; renaming or removing a type or a setting, adding a required one, or
+narrowing the allowed titles, widths or heights, needs a data migration of `cards`: a stored card
+that no longer decodes makes the wallet's whole list unreadable.
 
 ## Invariants
 
@@ -690,6 +720,7 @@ accounts and the wallet registry have no RLS.
 | imports | `import_sources` | PK `(wallet_id, id)`, `kind`, `name` unique `(wallet_id, lower(name))`, `mapper_id` FK → `import_mappers` restrict, `dedup` jsonb, `commit_mode`, `is_active`, `secret` unique (set exactly for `Webhook`), `updated_by`*, `updated_at`; RLS `wallet_isolation` + `hook_secret` (SELECT of the row whose secret is `app.hook_secret`) |
 | imports | `import_deliveries` | PK `(wallet_id, id)`, `source_id` FK → `import_sources` on delete cascade, `received_at`, `payload`, `problem` jsonb; unique `(wallet_id, source_id, received_at DESC, id DESC)` (target of the items' key) |
 | imports | `import_items` | PK `(wallet_id, id)`, `delivery_id`, `source_id`, `received_at` with FK `(wallet_id, delivery_id, source_id, received_at)` → `import_deliveries` on delete cascade (copies of the delivery's), `idx`, `dedup_key`, `status`, `row` jsonb, `outcome` jsonb, `entry_id`* (only when `Committed`), `updated_at`; unique `(wallet_id, delivery_id, idx)`; partial unique `(wallet_id, source_id, dedup_key)` for pending, committing, committed and discarded; index `(wallet_id, entry_id)` where `entry_id` is set |
+| dashboards | `dashboards` | PK `(wallet_id, id)`, `name`, `idx`, `version`, `cards` jsonb (sizes, titles, card types with account, folder and asset ids*) |
 | marketdata | `job_assets` | PK `(job, asset_id*)`, `key` (null for jobs without keys), `created_at`; unique `(job, key)` where `key` is set; no RLS (global) |
 | marketdata | `job_runs` | `id` PK, `job`, `trigger`, `requested_by`*, `date_from` ≤ `date_to`, `started_at`, `heartbeat_at`, `finished_at`, `status`, `prices_written`, `problems` jsonb, `problems_more`; index `(job, started_at DESC, id DESC)`; partial unique `(job)` where `status = 'Running'`; no RLS (global) |
 | icons | `icons` | `wallet_id` nullable (null = global; logical reference), `id` (64 hex), `content_type`, `content` bytea (≤ 102 400), `purposes`, `keywords`, `created_at`; unique `icons_key (wallet_id, id) NULLS NOT DISTINCT`, indexes `(id)`, `(wallet_id, created_at, id)`; RLS `wallet_isolation` + `global_read` + `global_write` |

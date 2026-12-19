@@ -1,5 +1,6 @@
 package online.walletstate.wallets.folders.domain
 
+import online.walletstate.wallets.api.FolderId
 import online.walletstate.common.errors.*
 
 sealed trait FolderError extends AppError

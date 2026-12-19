@@ -1,13 +1,11 @@
 package online.walletstate.wallets.folders.domain
 
 import online.walletstate.common.errors.Example
-import online.walletstate.common.ids.{IdCompanion, WalletId}
+import online.walletstate.common.ids.WalletId
 import online.walletstate.common.validation.Constraint
 import online.walletstate.common.values.{EnumCompanion, ValueCompanion}
+import online.walletstate.wallets.api.FolderId
 import zio.schema.{DeriveSchema, Schema}
-
-opaque type FolderId = Long
-object FolderId extends IdCompanion[FolderId]
 
 enum FolderKind {
   case Accounts, Assets, Income, Expense, Subjects

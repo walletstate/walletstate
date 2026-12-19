@@ -6,8 +6,8 @@ import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.WalletId
 import online.walletstate.wallets.accounts.domain.*
 import online.walletstate.wallets.accounts.domain.AccountOrder.folderKind
-import online.walletstate.wallets.api.{AccountId, AccountRole, AccountType, AssetId}
-import online.walletstate.wallets.folders.domain.{FolderId, FolderKind}
+import online.walletstate.wallets.api.{AccountId, AccountRole, AccountType, AssetId, FolderId}
+import online.walletstate.wallets.folders.domain.FolderKind
 import zio.*
 
 import java.sql.SQLException

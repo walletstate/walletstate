@@ -5,7 +5,8 @@ import type { FieldTree } from '@angular/forms/signals';
 @Component({
   selector: 'ws-field',
   template: `
-    <label [attr.for]="for()" [attr.id]="for() ? for() + '-label' : null">{{ label() }}</label>
+    <!-- prettier-ignore -->
+    <label [attr.for]="for()" [attr.id]="for() ? for() + '-label' : null">{{ label() }}@if (optional()) {&ngsp;<span class="field-optional" i18n="@@field.optional">optional</span>}</label>
     <ng-content />
     @if (error(); as message) {
       <span class="field-error" role="alert" [attr.id]="for() ? for() + '-error' : null">{{
@@ -21,6 +22,8 @@ export class Field {
   readonly label = input.required<string>();
   readonly for = input<string>();
   readonly hint = input<string>();
+  /** Marks a field that may stay empty. */
+  readonly optional = input(false, { transform: booleanAttribute });
   readonly field = input<FieldTree<unknown>>();
 
   protected readonly error = computed(() => {
