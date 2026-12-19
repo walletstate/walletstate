@@ -21,7 +21,7 @@ import { Icon } from '../../ui/icon/icon';
 import { Pill } from '../../ui/pill/pill';
 import { ErrorState, SkeletonRows } from '../../ui/states/states';
 import { Toasts } from '../../ui/toast/toast';
-import { ConfirmDialog, type ConfirmData } from './confirm-dialog';
+import { ConfirmDialog, type ConfirmData } from '../../ui/dialog/confirm-dialog';
 import { ImportsStore } from './imports-store';
 import { problemText, reasonText, skipText } from './outcome-text';
 import { type ItemFilter, SourceFeed, canReject } from './source-feed';

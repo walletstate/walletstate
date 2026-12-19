@@ -23,6 +23,7 @@ export const Icons = {
   plus: [{ path: 'M12 5v14M5 12h14' }],
   tag: [{ path: 'M3 12V4h8l9 9-8 8z' }, { circle: [7.5, 8, 1.2] }],
   search: [{ circle: [11, 11, 7] }, { path: 'm20 20-3.5-3.5' }],
+  grip: [{ path: 'M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01' }],
   more: [{ circle: [5, 12, 1] }, { circle: [12, 12, 1] }, { circle: [19, 12, 1] }],
   check: [{ path: 'm5 12 5 5 9-10' }],
   x: [{ path: 'M6 6l12 12M18 6 6 18' }],

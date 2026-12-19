@@ -1,0 +1,120 @@
+import type { AssetId, Card, CardContent, DashboardView, Valuation } from '../app/api/generated';
+import { $, all, entry, ledger, must, text } from './entries-fixture';
+import { account } from './fake-api';
+import { dashboard } from './fake-dashboards';
+import { cleanUp, settle, startApp } from './test-app';
+
+export { $, all, cleanUp, dashboard, must, settle, startApp, text };
+
+/**
+ * A wallet with the folder «Банки» (Mono Black 4 000 UAH, Bank UAH 1 000 UAH, Bank USD 100 USD), the account «Готівка»
+ * (500 UAH) outside it and the valuations in UAH and USD (1 USD = 41,5 UAH).
+ */
+export function books() {
+  const cash = account('Готівка', 'Asset');
+  const l = ledger((f) => [
+    entry([
+      [f.monoBlack, f.uah.id, '4000'],
+      [f.salary, f.uah.id, '-4000'],
+    ]),
+    entry([
+      [f.bankUah, f.uah.id, '1000'],
+      [f.salary, f.uah.id, '-1000'],
+    ]),
+    entry([
+      [f.bankUsd, f.usd.id, '100'],
+      [f.salary, f.usd.id, '-100'],
+    ]),
+    entry([
+      [cash, f.uah.id, '500'],
+      [f.salary, f.uah.id, '-500'],
+    ]),
+  ]);
+  l.state.accounts = [...l.state.accounts, { ...cash, supportedAssets: [l.uah.id] }];
+  l.state.displayAsset = l.uah.id;
+  const inUah = (asset: AssetId = l.uah.id): Valuation => ({
+    asset,
+    at: '2026-11-27T10:00:00Z',
+    total: '9650',
+    unconverted: [],
+    accounts: [
+      { account: l.monoBlack.id, total: '4000', unconverted: [] },
+      { account: l.bankUah.id, total: '1000', unconverted: [] },
+      { account: l.bankUsd.id, total: '4150', unconverted: [] },
+      { account: cash.id, total: '500', unconverted: [] },
+    ],
+  });
+  l.state.valuation = inUah();
+  l.state.valuations = {
+    [l.uah.id]: inUah(),
+    [l.usd.id]: {
+      asset: l.usd.id,
+      at: '2026-11-27T10:00:00Z',
+      total: '232.53',
+      unconverted: [],
+      accounts: [
+        { account: l.monoBlack.id, total: '96.39', unconverted: [] },
+        { account: l.bankUah.id, total: '24.1', unconverted: [] },
+        { account: l.bankUsd.id, total: '100', unconverted: [] },
+        { account: cash.id, total: '12.04', unconverted: [] },
+      ],
+    },
+  };
+  return { ...l, cash };
+}
+
+export type Books = ReturnType<typeof books>;
+
+export const netWorth = (
+  more: Partial<Extract<CardContent, { type: 'NetWorth' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 4,
+  height: 2,
+  content: { type: 'NetWorth', accounts: [], folders: [], currencies: [], ...more },
+  ...card,
+});
+
+export const balances = (
+  more: Partial<Extract<CardContent, { type: 'Balances' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 4,
+  height: 3,
+  content: { type: 'Balances', accounts: [], folders: [], ...more },
+  ...card,
+});
+
+/** Opens «Головна» of a wallet with one dashboard of these cards. */
+export async function openWith(b: Books, cards: readonly Card[], url = '/home') {
+  const d: DashboardView = dashboard('Огляд', cards);
+  b.state.dashboards = [d];
+  const harness = await startApp(b.state, url);
+  return { harness, dashboard: d };
+}
+
+export const cardOf = (title: string): HTMLElement =>
+  must(
+    all<HTMLElement>('ws-dash-card').find(
+      (c) => c.querySelector('h3')?.textContent?.trim() === title,
+    ),
+    `card ${title}`,
+  );
+
+/** The amounts a card shows, in the order of the screen. */
+export const amountsOf = (title: string): (string | undefined)[] =>
+  text(Array.from(cardOf(title).querySelectorAll<HTMLElement>('.amount')));
+
+/** The text of a card's body, its pieces apart by a space. */
+export function wordsOf(title: string): string {
+  const walker = document.createTreeWalker(
+    must(cardOf(title).querySelector('.dash-card-body')),
+    NodeFilter.SHOW_TEXT,
+  );
+  const words: string[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n.textContent?.replace(/\s+/g, ' ').trim();
+    if (t) words.push(t);
+  }
+  return words.join(' ');
+}

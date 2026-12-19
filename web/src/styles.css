@@ -56,9 +56,10 @@ ws-root {
   width: min(520px, calc(100vw - 2 * var(--sp-6)));
 }
 
-/* A phone's full-screen dialog: the modal fills the panel. */
+/* A phone's full-screen dialog: the modal fills the screen. Not 100 %: a form around the modal has no height of its own,
+   so the modal would grow with its content and push the actions off the screen. */
 .ws-fullscreen-panel .modal {
-  height: 100%;
+  height: 100dvh;
   max-height: none;
   max-width: none;
   border: 0;

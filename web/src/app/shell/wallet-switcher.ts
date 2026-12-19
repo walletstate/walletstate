@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 
 import type { WalletId } from '../api/generated';
 import { errorText } from '../core/errors/error-text';
+import { UnsavedChanges } from '../core/page/unsaved-changes';
 import { Wallets, initials } from '../core/wallet/wallets';
 import { CreateWalletDialog } from '../features/wallets/create-wallet-dialog';
 import { Chip } from '../ui/chip/chip';
@@ -68,6 +69,7 @@ export class WalletSwitcher {
   private readonly dialogs = inject(Dialogs);
   private readonly router = inject(Router);
   private readonly toasts = inject(Toasts);
+  private readonly unsaved = inject(UnsavedChanges);
 
   protected readonly label = computed(() => {
     const name = this.wallets.current()?.name ?? '';
@@ -80,6 +82,7 @@ export class WalletSwitcher {
 
   protected async switchTo(id: WalletId): Promise<void> {
     if (id === this.wallets.current()?.id) return;
+    if (!(await this.unsaved.canLeave())) return;
     const r = await this.wallets.enter(id);
     if (!r.ok) {
       this.toasts.show('err', errorText(r.failure).message);
@@ -89,7 +92,8 @@ export class WalletSwitcher {
     await this.router.navigateByUrl(this.router.url, { onSameUrlNavigation: 'reload' });
   }
 
-  protected create(): void {
+  protected async create(): Promise<void> {
+    if (!(await this.unsaved.canLeave())) return;
     this.dialogs.open(CreateWalletDialog);
   }
 
