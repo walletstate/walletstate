@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дашборди — макет</title>
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../components/_ref.css">
+<style>
+  .frames { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: 0 var(--sp-7) var(--sp-9); align-items: flex-start; }
+  figure { margin: 0; } figcaption { font-size: 12.5px; color: var(--text-2); margin-bottom: var(--sp-2); }
+  iframe { border: 1px solid var(--border-hi); border-radius: var(--r-md); background: var(--bg); }
+</style>
+</head>
+<body class="ref">
+<header class="ref-head"><a href="../README.md">← Дашборди</a><h1>Дашборди — макет</h1>
+<p>Кожен екран у фреймі своєї ширини. Статус і рішення — у README.</p></header>
+<main class="frames">
+    <figure><figcaption>Головна, широкий екран</figcaption><iframe src="home-1600.html" width="1600" height="800" title="Головна, широкий екран"></iframe></figure>
+    <figure><figcaption>Головна, планшет</figcaption><iframe src="home-tablet.html" width="900" height="700" title="Головна, планшет"></iframe></figure>
+    <figure><figcaption>Головна, телефон, темна</figcaption><iframe src="home-phone-dark.html" width="390" height="844" title="Головна, телефон, темна"></iframe></figure>
+    <figure><figcaption>Ще немає дашбордів</figcaption><iframe src="empty-1280.html" width="1280" height="800" title="Ще немає дашбордів"></iframe></figure>
+    <figure><figcaption>Новий дашборд</figcaption><iframe src="create-1280.html" width="1280" height="800" title="Новий дашборд"></iframe></figure>
+    <figure><figcaption>Дашборд без карток</figcaption><iframe src="no-cards-1280.html" width="1280" height="800" title="Дашборд без карток"></iframe></figure>
+    <figure><figcaption>Меню дашборда</figcaption><iframe src="menu-1280.html" width="1280" height="800" title="Меню дашборда"></iframe></figure>
+    <figure><figcaption>Редагування</figcaption><iframe src="edit-1600.html" width="1600" height="800" title="Редагування"></iframe></figure>
+    <figure><figcaption>Редагування, телефон</figcaption><iframe src="edit-phone.html" width="390" height="844" title="Редагування, телефон"></iframe></figure>
+    <figure><figcaption>Редактор картки «Чиста вартість»</figcaption><iframe src="editor-networth-1600.html" width="1600" height="800" title="Редактор картки «Чиста вартість»"></iframe></figure>
+    <figure><figcaption>Редактор картки «Баланси», телефон</figcaption><iframe src="editor-balances-phone.html" width="390" height="844" title="Редактор картки «Баланси», телефон"></iframe></figure>
+    <figure><figcaption>Конфлікт під час збереження</figcaption><iframe src="conflict-1280.html" width="1280" height="800" title="Конфлікт під час збереження"></iframe></figure>
+    <figure><figcaption>Стани карток</figcaption><iframe src="states-1280.html" width="1280" height="800" title="Стани карток"></iframe></figure>
+</main>
+</body>
+</html>
