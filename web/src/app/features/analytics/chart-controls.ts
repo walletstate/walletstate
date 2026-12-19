@@ -17,6 +17,28 @@ export interface CurrencyOption {
   readonly label: string;
 }
 
+interface OfferedAsset {
+  readonly asset: {
+    readonly id: AssetId;
+    readonly ticker: string;
+    readonly symbol?: string | null;
+    readonly isActive: boolean;
+  };
+}
+
+/** The wallet's currencies to choose from: the active ones and the reporting one, even when it is retired. */
+export function currencyOptions(
+  assets: readonly OfferedAsset[],
+  reporting: AssetId | null,
+): readonly CurrencyOption[] {
+  return assets
+    .filter((w) => w.asset.isActive || w.asset.id === reporting)
+    .map((w) => ({
+      id: w.asset.id,
+      label: w.asset.symbol ? `${w.asset.ticker}, ${w.asset.symbol}` : w.asset.ticker,
+    }));
+}
+
 /** The currency of the screen: the wallet's currencies and, where the screen can show them, «Кожна окремо». */
 @Component({
   selector: 'ws-currency-select',

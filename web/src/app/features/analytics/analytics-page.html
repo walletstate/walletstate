@@ -115,7 +115,7 @@
                 } @else {
                   <p i18n="@@analytics.chartNoReporting">
                     The wallet has no reporting currency yet. Choose a currency for this screen, or
-                    set the reporting one in the settings.
+                    set the reporting currency in the settings.
                   </p>
                   <ws-currency-select
                     [options]="currencies()"
@@ -129,75 +129,15 @@
               </div>
             </section>
           }
-          @case ('loading') {
-            <section class="card chart-card" aria-busy="true">
-              <div class="chart-head">
-                <h2 i18n="@@analytics.chartTitle">Income and expenses</h2>
-                <ws-step-select
-                  [offered]="stepsOffered()"
-                  [step]="stepChoice()"
-                  (picked)="pickStep($event)"
-                />
-              </div>
-              <div
-                class="chart-plot"
-                aria-busy="true"
-                i18n-aria-label="@@state.loading"
-                aria-label="Loading"
-              >
-                <div class="skeleton"></div>
-              </div>
-            </section>
-          }
-          @case ('failed') {
-            <section class="card chart-card" role="alert">
-              <div class="chart-head">
-                <h2 i18n="@@analytics.chartTitle">Income and expenses</h2>
-                <ws-step-select
-                  [offered]="stepsOffered()"
-                  [step]="stepChoice()"
-                  (picked)="pickStep($event)"
-                />
-              </div>
-              <div class="chart-message">
-                <h3 i18n="@@analytics.chartFailed">Could not load the chart</h3>
-                @if (flowFailure(); as text) {
-                  <p>{{ text.message }}</p>
-                  @if (text.requestId) {
-                    <p><span i18n="@@state.requestId">Request:</span> {{ text.requestId }}</p>
-                  }
-                }
-                <button type="button" wsButton="ghost" (click)="retryChart()" i18n="@@state.retry">
-                  Try again
-                </button>
-              </div>
-            </section>
-          }
-          @case ('empty') {
-            <section class="card chart-card">
-              <div class="chart-message">
-                <h3 i18n="@@analytics.chartEmpty">No sums for this filter</h3>
-                <p i18n="@@analytics.chartEmptyText">Change the period or reset the filters.</p>
-                @if (screen.isOn()) {
-                  <button
-                    type="button"
-                    wsButton="ghost"
-                    (click)="screen.reset()"
-                    i18n="@@ledgerFilter.resetFilters"
-                  >
-                    Reset filters
-                  </button>
-                }
-              </div>
-            </section>
-          }
-          @case ('ready') {
+          @default {
             <ws-bar-chart
               i18n-heading="@@analytics.chartTitle"
               heading="Income and expenses"
               [points]="flowPoints()"
               [step]="flowStep()"
               [asset]="flowAsset()"
+              [blank]="chartState() !== 'ready'"
+              [(table)]="showTable"
             >
               <ws-step-select
                 chartControls
@@ -205,6 +145,57 @@
                 [step]="stepChoice()"
                 (picked)="pickStep($event)"
               />
+              <div chartBlank>
+                @switch (chartState()) {
+                  @case ('loading') {
+                    <div
+                      class="chart-plot"
+                      aria-busy="true"
+                      i18n-aria-label="@@state.loading"
+                      aria-label="Loading"
+                    >
+                      <div class="skeleton"></div>
+                    </div>
+                  }
+                  @case ('failed') {
+                    <div class="chart-message" role="alert">
+                      <h3 i18n="@@analytics.chartFailed">Could not load the chart</h3>
+                      @if (flowFailure(); as text) {
+                        <p>{{ text.message }}</p>
+                        @if (text.requestId) {
+                          <p><span i18n="@@state.requestId">Request:</span> {{ text.requestId }}</p>
+                        }
+                      }
+                      <button
+                        type="button"
+                        wsButton="ghost"
+                        (click)="retryChart()"
+                        i18n="@@state.retry"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  }
+                  @case ('empty') {
+                    <div class="chart-message">
+                      <h3 i18n="@@analytics.chartEmpty">No sums for this filter</h3>
+                      <p i18n="@@analytics.chartEmptyText">
+                        Change the period or reset the filters.
+                      </p>
+                      @if (screen.isOn()) {
+                        <button
+                          type="button"
+                          wsButton="ghost"
+                          (click)="screen.reset()"
+                          i18n="@@ledgerFilter.resetFilters"
+                        >
+                          Reset filters
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
               <ws-chart-unpriced chartFoot [label]="unpricedLabel" [items]="unpricedFlows()" />
             </ws-bar-chart>
           }
@@ -271,12 +262,17 @@
                         <td class="num" role="cell">
                           <span class="totals-label" i18n="@@analytics.income">Income</span>
                           <div class="totals-figure">
-                            <ws-amount [value]="row.income.amount" [asset]="row.unit" />
+                            <ws-amount
+                              [value]="row.income.amount"
+                              [asset]="row.unit"
+                              [exact]="currency() === null"
+                            />
                             @if (row.income.was !== null) {
                               <span class="totals-was"
                                 ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
                                   [value]="row.income.was"
                                   [asset]="row.unit"
+                                  [exact]="currency() === null"
                               /></span>
                             }
                           </div>
@@ -284,12 +280,17 @@
                         <td class="num" role="cell">
                           <span class="totals-label" i18n="@@analytics.expenses">Expenses</span>
                           <div class="totals-figure">
-                            <ws-amount [value]="row.expenses.amount" [asset]="row.unit" />
+                            <ws-amount
+                              [value]="row.expenses.amount"
+                              [asset]="row.unit"
+                              [exact]="currency() === null"
+                            />
                             @if (row.expenses.was !== null) {
                               <span class="totals-was"
                                 ><span i18n="@@analytics.was">was</span>&ngsp;<ws-amount
                                   [value]="row.expenses.was"
                                   [asset]="row.unit"
+                                  [exact]="currency() === null"
                               /></span>
                             }
                           </div>
@@ -303,6 +304,7 @@
                               [class.amt-neg]="row.result.negative"
                               [value]="row.result.amount"
                               [asset]="row.unit"
+                              [exact]="currency() === null"
                             />
                             @if (row.result.was !== null) {
                               <span class="totals-was"
@@ -310,6 +312,7 @@
                                   plus
                                   [value]="row.result.was"
                                   [asset]="row.unit"
+                                  [exact]="currency() === null"
                               /></span>
                             }
                           </div>
@@ -454,6 +457,7 @@
       [class.amt-muted]="was ? cell.wasZero : cell.zero"
       [value]="amount"
       [asset]="cell.unit"
+      [exact]="currency() === null"
     />
   }
 </ng-template>

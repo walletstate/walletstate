@@ -24,10 +24,23 @@ export function niceTicks(lo: number, hi: number, count = 4): number[] {
   return Array.from({ length: last - first + 1 }, (_, i) => +((first + i) * step).toPrecision(12));
 }
 
-const compact = new Intl.NumberFormat('uk-UA', { notation: 'compact', maximumFractionDigits: 1 });
+const ruler = new Intl.NumberFormat('uk-UA', { useGrouping: false, maximumFractionDigits: 10 });
 
-/** An axis value as a short text: «25 тис.», «1,5 млн». It is a label of the axis, not an amount of the ledger. */
-export const axisLabel = (value: number): string => compact.format(value);
+/**
+ * An axis value as a short text: «25 тис.», «1,5 млн». Its unit comes from its size, its fraction digits from the
+ * `step` between ticks, so neighbours always read differently. It is a label of the axis, not an amount of the ledger.
+ */
+export function axisLabel(value: number, step = 1): string {
+  const abs = Math.abs(value);
+  const [unit, name] =
+    abs >= 1_000_000 ? [1_000_000, ' млн'] : abs >= 1000 ? [1000, ' тис.'] : [1, ''];
+  const scaled = value / unit;
+  const digits = Math.max(0, -Math.floor(Math.log10(step / unit)) + 1);
+  const rounded = Number.isInteger(+scaled.toFixed(10))
+    ? scaled
+    : +scaled.toFixed(Math.min(digits, 10));
+  return `${ruler.format(rounded)}${name}`.replace('-', '−');
+}
 
 /** The labels of the steps that fit: every n-th one, counted back from the marked point or the last one. */
 export function thinLabels(
@@ -70,6 +83,18 @@ interface Frame {
   readonly y: (value: number) => number;
 }
 
+interface Axis {
+  readonly left: number;
+  readonly texts: readonly string[];
+}
+
+/** The texts of the ticks and the start margin that holds the widest of them. */
+function axisOf(ticks: readonly number[]): Axis {
+  const step = ticks.length > 1 ? (ticks[1] ?? 0) - (ticks[0] ?? 0) : 1;
+  const texts = ticks.map((v) => axisLabel(v, step));
+  return { texts, left: Math.max(AxisWidth, Math.max(...texts.map((t) => t.length)) * 7 + 14) };
+}
+
 function frame(
   width: number,
   height: number,
@@ -77,7 +102,9 @@ function frame(
   texts: readonly string[],
   centers: readonly number[],
   marked: number | null,
+  axis: Axis,
 ): Frame {
+  const { left, texts: tickTexts } = axis;
   const bottom = height - LabelRoom;
   const first = values[0] ?? 0;
   const last = values[values.length - 1] ?? 1;
@@ -85,7 +112,7 @@ function frame(
   const ticks = values.map((value) => ({
     value,
     y: y(value),
-    text: axisLabel(value),
+    text: tickTexts[values.indexOf(value)] ?? '',
     zero: value === 0 || (value === first && first > 0),
   }));
   const labels = thinLabels(texts, centers, marked).flatMap((text, index) => {
@@ -103,7 +130,7 @@ function frame(
       },
     ];
   });
-  return { width, height, left: AxisWidth, bottom, ticks, labels, y };
+  return { width, height, left, bottom, ticks, labels, y };
 }
 
 export interface BarsLayout extends Frame {
@@ -141,10 +168,11 @@ export function barsLayout(
 ): BarsLayout {
   const flat = [...values.flat(), 0];
   const ticks = niceTicks(Math.min(...flat), Math.max(...flat));
-  const left = AxisWidth;
+  const axis = axisOf(ticks);
+  const left = axis.left;
   const band = (width - left) / Math.max(1, values.length);
   const centers = values.map((_, i) => left + band * (i + 0.5));
-  const f = frame(width, height, ticks, texts, centers, marked);
+  const f = frame(width, height, ticks, texts, centers, marked, axis);
   const w = Math.min(MaxBar, Math.max(MinBar, (band * 0.64 - Gap) / 2));
   const zero = f.y(0);
   return {
@@ -187,10 +215,11 @@ export function lineLayout(
 ): LineLayout {
   const every = opening === null ? values : [opening, ...values];
   const ticks = niceTicks(Math.min(...every), Math.max(...every));
-  const left = AxisWidth;
+  const axis = axisOf(ticks);
+  const left = axis.left;
   const band = (width - left - LineMargin) / Math.max(1, values.length);
   const xs = values.map((_, i) => left + band * (i + 1));
-  const f = frame(width, height, ticks, texts, xs, marked);
+  const f = frame(width, height, ticks, texts, xs, marked, axis);
   const first = ticks[0] ?? 0;
   const top = ticks[ticks.length - 1] ?? 0;
   const base = f.y(top > 0 ? Math.max(0, first) : top);

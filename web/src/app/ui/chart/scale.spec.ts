@@ -1,4 +1,4 @@
-import { barsLayout, column, lineLayout, niceTicks, thinLabels } from './scale';
+import { axisLabel, barsLayout, column, lineLayout, niceTicks, thinLabels } from './scale';
 
 describe('chart scale', () => {
   it('picks round ticks that cover the values', () => {
@@ -51,8 +51,8 @@ describe('chart scale', () => {
 
   it('puts a line point at its step and the opening value at the start edge', () => {
     const layout = lineLayout(300, 240, ['a', 'b', 'c'], 440_000, [452_000, 460_000, 476_000], 1);
-    expect(layout.xs[0]).toBeCloseTo(58 + (300 - 58 - 8) / 3, 5);
-    expect(layout.line.startsWith('M58.0 ')).toBe(true);
+    expect(layout.xs[0]).toBeCloseTo(layout.left + (300 - layout.left - 8) / 3, 5);
+    expect(layout.line.startsWith(`M${layout.left.toFixed(1)} `)).toBe(true);
     expect(layout.cross).toBe(layout.xs[1]);
     expect(layout.dots.map((d) => d.index)).toEqual([1, 2]);
     expect(layout.ticks[0]?.zero).toBe(true);
@@ -64,5 +64,38 @@ describe('chart scale', () => {
     const layout = lineLayout(300, 240, ['a'], null, [10], null);
     expect(layout.line).toMatch(/^M[\d.]+ [\d.]+$/);
     expect(layout.dots).toHaveLength(1);
+  });
+});
+
+describe('axis labels', () => {
+  const labels = (lo: number, hi: number) => {
+    const ticks = niceTicks(lo, hi);
+    const step = (ticks[1] ?? 1) - (ticks[0] ?? 0);
+    return ticks.map((t) => axisLabel(t, step));
+  };
+
+  it('keeps the fraction digits the step needs, so a range far from zero reads differently at every tick', () => {
+    const range = labels(1_245_000, 1_272_000);
+    expect(new Set(range).size).toBe(range.length);
+    expect(range[0]).toBe('1,24 млн');
+    expect(labels(41_250, 41_250 + 1000).every((l) => l.endsWith(' тис.'))).toBe(true);
+    const small = labels(0, 0.004);
+    expect(new Set(small).size).toBe(small.length);
+    expect(small.at(-1)).toBe('0,004');
+  });
+
+  it('reads round values plainly and negative ones with a true minus', () => {
+    expect(labels(0, 100_000)).toEqual(['0', '25 тис.', '50 тис.', '75 тис.', '100 тис.']);
+    expect(labels(-50_000, 50_000)[0]).toBe('−50 тис.');
+    expect(axisLabel(1_500_000, 500_000)).toBe('1,5 млн');
+  });
+
+  it('gives a start margin that holds the widest label', () => {
+    const wide = barsLayout(640, 220, ['a'], [[1_245_000, 1_272_000]], null);
+    const narrow = barsLayout(640, 220, ['a'], [[10, 20]], null);
+    const longest = Math.max(...wide.ticks.map((t) => t.text.length));
+    expect(wide.left).toBeGreaterThanOrEqual(longest * 7 + 14);
+    expect(narrow.left).toBe(58);
+    expect(new Set(wide.ticks.map((t) => t.text)).size).toBe(wide.ticks.length);
   });
 });

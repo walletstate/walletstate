@@ -1,7 +1,6 @@
 import type { EntryKind } from '../../api/generated';
 import { MaxFractionDigits, addAmounts, negateAmount, signOf } from '../entries/decimal';
 import { type TagFilterValue, parseTagFilter, tagFilterText } from '../tags/tag-filter';
-import type { LedgerDimension } from '../../ui/ledger-filter/ledger-filter';
 
 export const PeriodPresets = [
   'today',
@@ -30,6 +29,9 @@ const MaxSignificantDigits = 38;
 
 /** The dimensions that hold ids; a folder lands in the one of its kind. */
 export type IdDimension = 'accounts' | 'categories' | 'assets' | 'subjects';
+
+/** The sections a filter panel can offer, in the order it shows them. */
+export type LedgerDimension = IdDimension | 'search' | 'period' | 'kind' | 'tags' | 'amount';
 
 /**
  * One selection of entries, as `wallets-ledger-filter` defines it: the same in the API, the web address and (later)

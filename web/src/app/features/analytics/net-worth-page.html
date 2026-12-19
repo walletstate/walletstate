@@ -62,7 +62,7 @@
                   <h3 i18n="@@analytics.chartNeedsCurrency">A chart needs one currency</h3>
                   <p i18n="@@analytics.chartNoReporting">
                     The wallet has no reporting currency yet. Choose a currency for this screen, or
-                    set the reporting one in the settings.
+                    set the reporting currency in the settings.
                   </p>
                   <ws-currency-select
                     [options]="currencies()"
@@ -93,61 +93,7 @@
                 </div>
               </section>
             }
-            @case ('loading') {
-              <section class="card chart-card" aria-busy="true">
-                <div class="chart-head">
-                  <h2 i18n="@@analytics.netWorth.title">Net worth</h2>
-                  <ws-step-select
-                    [offered]="stepsOffered()"
-                    [step]="stepChoice()"
-                    (picked)="pickStep($event)"
-                  />
-                </div>
-                <div
-                  class="chart-plot"
-                  aria-busy="true"
-                  i18n-aria-label="@@state.loading"
-                  aria-label="Loading"
-                >
-                  <div class="skeleton"></div>
-                </div>
-              </section>
-            }
-            @case ('failed') {
-              <section class="card chart-card" role="alert">
-                <div class="chart-head">
-                  <h2 i18n="@@analytics.netWorth.title">Net worth</h2>
-                  <ws-step-select
-                    [offered]="stepsOffered()"
-                    [step]="stepChoice()"
-                    (picked)="pickStep($event)"
-                  />
-                </div>
-                <div class="chart-message">
-                  <h3 i18n="@@analytics.chartFailed">Could not load the chart</h3>
-                  @if (failure(); as text) {
-                    <p>{{ text.message }}</p>
-                    @if (text.requestId) {
-                      <p><span i18n="@@state.requestId">Request:</span> {{ text.requestId }}</p>
-                    }
-                  }
-                  <button type="button" wsButton="ghost" (click)="retry()" i18n="@@state.retry">
-                    Try again
-                  </button>
-                </div>
-              </section>
-            }
-            @case ('empty') {
-              <section class="card chart-card">
-                <div class="chart-message">
-                  <h3 i18n="@@analytics.netWorth.empty">Nothing to show yet</h3>
-                  <p i18n="@@analytics.netWorth.emptyText">
-                    The chart appears after the first entry on your accounts.
-                  </p>
-                </div>
-              </section>
-            }
-            @case ('ready') {
+            @default {
               <ws-line-chart
                 i18n-heading="@@analytics.netWorth.title"
                 heading="Net worth"
@@ -155,6 +101,8 @@
                 [opening]="series()?.opening?.total ?? null"
                 [step]="step()"
                 [asset]="asset()"
+                [blank]="state() !== 'ready'"
+                [(table)]="showTable"
                 [(marked)]="marked"
               >
                 <ws-step-select
@@ -168,13 +116,7 @@
                     <ws-amount [value]="summary.total" [asset]="asset()" [exact]="false" />
                     @if (summary.change; as change) {
                       <p>
-                        <ws-amount
-                          plus
-                          [class.amt-pos]="change.gain"
-                          [value]="change.amount"
-                          [asset]="asset()"
-                          [exact]="false"
-                        />
+                        <ws-amount plus [value]="change.amount" [asset]="asset()" [exact]="false" />
                         · {{ change.percent }}
                         <ng-container i18n="@@analytics.netWorth.since">since</ng-container>
                         {{ change.since }}
@@ -182,6 +124,59 @@
                     }
                   </div>
                 }
+                <div chartBlank>
+                  @switch (state()) {
+                    @case ('loading') {
+                      <div
+                        class="chart-plot"
+                        aria-busy="true"
+                        i18n-aria-label="@@state.loading"
+                        aria-label="Loading"
+                      >
+                        <div class="skeleton"></div>
+                      </div>
+                    }
+                    @case ('failed') {
+                      <div class="chart-message" role="alert">
+                        <h3 i18n="@@analytics.chartFailed">Could not load the chart</h3>
+                        @if (failure(); as text) {
+                          <p>{{ text.message }}</p>
+                          @if (text.requestId) {
+                            <p>
+                              <span i18n="@@state.requestId">Request:</span> {{ text.requestId }}
+                            </p>
+                          }
+                        }
+                        <button
+                          type="button"
+                          wsButton="ghost"
+                          (click)="retry()"
+                          i18n="@@state.retry"
+                        >
+                          Try again
+                        </button>
+                      </div>
+                    }
+                    @case ('notStarted') {
+                      <div class="chart-message">
+                        <h3 i18n="@@analytics.netWorth.notStarted">
+                          The period has not started yet
+                        </h3>
+                        <p i18n="@@analytics.netWorth.notStartedText">
+                          Choose a period that has begun.
+                        </p>
+                      </div>
+                    }
+                    @case ('empty') {
+                      <div class="chart-message">
+                        <h3 i18n="@@analytics.netWorth.empty">Nothing to show yet</h3>
+                        <p i18n="@@analytics.netWorth.emptyText">
+                          The chart appears after the first entry on your accounts.
+                        </p>
+                      </div>
+                    }
+                  }
+                </div>
                 <ws-chart-unpriced chartFoot [label]="unpricedLabel()" [items]="unpriced()" />
               </ws-line-chart>
             }

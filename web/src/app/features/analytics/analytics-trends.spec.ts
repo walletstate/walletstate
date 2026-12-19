@@ -173,14 +173,66 @@ describe('«Аналітика»: sums and charts in one currency', () => {
     expect(clean(unpriced[0])).toContain('не враховано');
   });
 
-  it('Entries behind a converted sum: the link keeps the filter and the asset of the row', async () => {
+  it('Entries behind a converted sum: the link has no asset of the currency and keeps the assets of the filter', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    await startApp(f.state, `/analytics?asset=${f.usd.id}&asset=${f.uah.id}`);
+    const hrefs = all<HTMLAnchorElement>('.totals-card tbody a').map((a) => a.getAttribute('href'));
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const href of hrefs) {
+      const query = new URLSearchParams(href?.split('?')[1]);
+      expect(href?.startsWith('/entries?')).toBe(true);
+      expect(query.getAll('asset').sort()).toEqual([f.uah.id, f.usd.id].sort());
+    }
+    expect(hrefs.some((h) => h?.includes(`category=${f.commission.id}`))).toBe(true);
+    const plain = books();
+    plain.state.displayAsset = plain.uah.id;
+    cleanUp();
+    TestBed.resetTestingModule();
+    await startApp(plain.state, '/analytics');
+    const open = all<HTMLAnchorElement>('.totals-card tbody a').map((a) => a.getAttribute('href'));
+    expect(open.length).toBeGreaterThan(0);
+    expect(open.every((h) => !h?.includes('asset='))).toBe(true);
+  });
+
+  it('keeps the focus on the step select after a change, and the table a table', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    f.state.series = { incomeExpenses: () => flows(f.uah.id) };
+    await startApp(f.state, '/analytics');
+    all<HTMLButtonElement>('ws-bar-chart .chart-head button')[0]?.click();
+    await settle();
+    expect(all('ws-bar-chart .chart-table')).toHaveLength(1);
+    const select = $<HTMLSelectElement>('ws-bar-chart ws-step-select select');
+    select.focus();
+    await choose(select, 'Тижні');
+    expect($<HTMLSelectElement>('ws-bar-chart ws-step-select select')).toBe(select);
+    expect(document.activeElement).toBe(select);
+    expect(all('ws-bar-chart .chart-table')).toHaveLength(1);
+    expect(all('ws-bar-chart .chart-plot')).toEqual([]);
+    await choose($<HTMLSelectElement>('.totals-compare ws-currency-select select'), 'USD');
+    expect(all('ws-bar-chart .chart-table')).toHaveLength(1);
+  });
+
+  it('offers the reporting currency even when it is retired, and the active ones', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    f.state.walletAssets = f.state.walletAssets.map((w) =>
+      w.asset.id === f.uah.id ? { ...w, asset: { ...w.asset, isActive: false } } : w,
+    );
+    await startApp(f.state, '/analytics');
+    const select = $<HTMLSelectElement>('.totals-compare ws-currency-select select');
+    const labels = Array.from(select.options).map((o) => o.textContent?.trim());
+    expect(labels.some((l) => l?.startsWith('UAH'))).toBe(true);
+    expect(labels.some((l) => l?.startsWith('USD'))).toBe(true);
+    expect(select.value).toBe(f.uah.id);
+  });
+
+  it('adds no tab stop to a converted sum', async () => {
     const f = books();
     f.state.displayAsset = f.uah.id;
     await startApp(f.state, '/analytics');
-    const hrefs = all<HTMLAnchorElement>('.totals-card tbody a').map((a) => a.getAttribute('href'));
-    expect(hrefs.length).toBeGreaterThan(0);
-    expect(hrefs.every((h) => h?.startsWith('/entries?'))).toBe(true);
-    expect(hrefs.some((h) => h?.includes(`category=${f.commission.id}`))).toBe(true);
+    expect(all('.totals-card ws-amount[tabindex]')).toEqual([]);
   });
 
   it('The chart fails: the message with a retry shows, the tables stay, and a retry loads again', async () => {
@@ -269,6 +321,7 @@ describe('«Чиста вартість»', () => {
 
   it('offers a currency choice without one, and says there is nothing to show without points', async () => {
     const f = books();
+    f.state.entries = [];
     await startApp(f.state, '/analytics/net-worth');
     expect(clean($('.chart-message h3'))).toBe('Для графіка потрібна одна валюта');
     expect(f.state.seriesQueries ?? []).toEqual([]);
@@ -321,6 +374,45 @@ describe('«Чиста вартість»', () => {
       'ws-analytics-tabs a[href^="/analytics"]:not([href*="net-worth"])',
     );
     expect(back.getAttribute('href')).toContain(`category=${f.groceries.id}`);
+  });
+
+  it('says there is nothing to show yet when the accounts have no entry, also for this year', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    f.state.entries = [];
+    await startApp(f.state, '/analytics/net-worth');
+    expect(f.state.seriesQueries).toEqual([`net-worth?period=this-year&in=${f.uah.id}`]);
+    expect(clean($('.chart-message h3'))).toBe('Тут ще нема що показати');
+    expect(all('ws-line-chart .chart-plot')).toEqual([]);
+  });
+
+  it('says the period has not started when it begins after today', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    await startApp(f.state, '/analytics/net-worth?from=2027-02-01&to=2027-03-01');
+    expect(clean($('.chart-message h3'))).toBe('Цей період ще не почався');
+  });
+
+  it('keeps the focus on the step select and the table when the step changes', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    await startApp(f.state, '/analytics/net-worth');
+    all<HTMLButtonElement>('ws-line-chart .chart-head button')[0]?.click();
+    await settle();
+    expect(all('ws-line-chart .chart-table')).toHaveLength(1);
+    const select = $<HTMLSelectElement>('ws-line-chart ws-step-select select');
+    select.focus();
+    await choose(select, 'Тижні');
+    expect(document.activeElement).toBe($('ws-line-chart ws-step-select select'));
+    expect(all('ws-line-chart .chart-table')).toHaveLength(1);
+  });
+
+  it('shows the change in the colour of the text, with the sign alone to tell it', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    f.state.series = { netWorth: () => worth(f.uah.id) };
+    await startApp(f.state, '/analytics/net-worth');
+    expect(all('.chart-value .amt-pos')).toEqual([]);
   });
 
   it('The chart fails: the message with a retry shows', async () => {

@@ -375,7 +375,7 @@ test('Sums in the reporting currency: the default adds the assets together, and 
   await priceDollar(page, b);
   await setReportingCurrency(page, b.uah);
   await page.goto('/analytics');
-  await expect(page.locator('main .totals-dates')).toContainText('Суми перераховано');
+  await expect(page.locator('main .totals-bar')).toContainText('Суми перераховано');
   const trips = row(page, 'Витрати', 'Подорожі').locator('td').first();
   await expect(trips).toContainText(money('7 800,00 ₴'));
   await expect(row(page, 'Підсумок', 'USD')).toHaveCount(0);
@@ -399,6 +399,7 @@ test('A year by months: the chart reads by keyboard and the same figures are a t
 }) => {
   await registerWithWallet(page);
   const b = await seedLedger(page);
+  await priceDollar(page, b);
   await setReportingCurrency(page, b.uah);
   for (const size of [
     { width: 1280, height: 900 },
@@ -419,7 +420,14 @@ test('A year by months: the chart reads by keyboard and the same figures are a t
     ).toBe(true);
     await page.getByRole('button', { name: 'Показати таблицею' }).click();
     await expect(page.locator('ws-bar-chart .chart-table tbody tr').first()).toBeVisible();
-    await expect(page.locator('ws-bar-chart .chart-table tfoot')).toContainText('Разом');
+    const whole = page.locator('ws-bar-chart .chart-table tfoot');
+    const summary = row(page, 'Підсумок', 'UAH');
+    await expect(summary.locator('.totals-figure > .amount').first()).toHaveText(
+      money('40 000,00 ₴'),
+    );
+    const figures = await summary.locator('.totals-figure > .amount').allInnerTexts();
+    expect(figures).toHaveLength(3);
+    for (const figure of figures) await expect(whole).toContainText(money(figure.trim()));
     await page.getByRole('button', { name: 'Показати графіком' }).click();
   }
 });
@@ -436,9 +444,30 @@ test('Net worth: the change over the year, only some accounts, and the filter ke
   await expect(page).toHaveURL(new RegExp(`account=${b.bankUah}`));
   await expect(page).toHaveURL(new RegExp(`category=${b.groceries}`));
   await expect(page.locator('ws-line-chart .chart-plot')).toBeVisible();
-  await expect(page.locator('ws-line-chart .chart-value')).toContainText(money('40 000,00 ₴'));
+  await expect(page.locator('ws-line-chart .chart-value')).toContainText(money('39 700,00 ₴'));
   await expect(page.locator('ws-line-chart .chart-value')).toContainText('з ');
   await page.getByRole('link', { name: 'Доходи й витрати' }).click();
   await expect(page).toHaveURL(new RegExp(`category=${b.groceries}`));
   await expect(page).toHaveURL(new RegExp(`account=${b.bankUah}`));
+});
+
+test('Only some accounts: a folder chosen on the net worth stays in the address and the chip after a reload', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const b = await seedLedger(page);
+  await setReportingCurrency(page, b.uah);
+  const listed = await page.request.get('/api/folders?kind=Accounts');
+  expect(listed.ok()).toBe(true);
+  const banks = ((await listed.json()) as { id: string; name: string }[]).find(
+    (f) => f.name === 'Банки',
+  );
+  expect(banks).toBeDefined();
+  await page.goto(`/analytics/net-worth?period=this-year&folder=${banks?.id}`);
+  await expect(page.locator('ws-line-chart .chart-plot')).toBeVisible();
+  await expect(chips(page).filter({ hasText: 'Банки' })).toHaveCount(1);
+  await page.reload();
+  await expect(page).toHaveURL(new RegExp(`folder=${banks?.id}`));
+  await expect(page.locator('ws-line-chart .chart-plot')).toBeVisible();
+  await expect(chips(page).filter({ hasText: 'Банки' })).toHaveCount(1);
 });

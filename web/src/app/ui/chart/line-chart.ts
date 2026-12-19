@@ -53,7 +53,10 @@ export class LineChart {
   private readonly plot = viewChild<ElementRef<HTMLElement>>('plot');
   private readonly measured = measuredWidth(() => this.plot());
   private readonly pinned = signal<number | null>(null);
-  protected readonly table = signal(false);
+  /** Shows the figures as a table; the screen may hold the choice, so it stays when the data is reloaded. */
+  readonly table = model(false);
+  /** Nothing to draw yet or any more: the projected `[chartBlank]` takes the place of the figures, the head stays. */
+  readonly blank = input(false);
 
   protected readonly width = computed(() => this.measured() || DefaultWidth);
   protected readonly height = computed(() => (this.width() < 500 ? 240 : 320));

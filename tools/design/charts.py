@@ -12,12 +12,14 @@ def ticks(lo, hi, count=4):
     return [i * step for i in range(first, last + 1)]
 
 
-def short(v):
-    def num(x):
-        return f"{x:.1f}".rstrip("0").rstrip(".").replace(".", ",").replace("-", "−")
-    if abs(v) >= 1_000_000:
-        return num(v / 1_000_000) + " млн"
-    return num(v / 1000) + " тис." if abs(v) >= 1000 else num(v)
+def short(v, step):
+    """A tick's label: its unit by size, its fraction digits by the step, so neighbours always differ."""
+    unit, name = next(((u, n) for u, n in ((1_000_000, " млн"), (1000, " тис.")) if abs(v) >= u), (1, ""))
+    text = f"{v / unit:.10f}".rstrip("0").rstrip(".")
+    digits = max(0, -math.floor(math.log10(step / unit)) + 1)
+    if "." in text:
+        text = f"{v / unit:.{digits}f}".rstrip("0").rstrip(".")
+    return text.replace(".", ",").replace("-", "−") + name
 
 
 def thinned(labels, centers, marked, room=27):
@@ -35,7 +37,7 @@ def frame(width, height, values, labels, centers, marked, left):
     for v in values:
         cls = "chart-zero" if v == 0 or (v == values[0] and values[0] > 0) else "chart-grid"
         out.append(f'<line class="{cls}" x1="{left}" x2="{width}" y1="{y(v):.1f}" y2="{y(v):.1f}"/>'
-                   f'<text class="chart-tick" x="{left - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{short(v)}</text>')
+                   f'<text class="chart-tick" x="{left - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{short(v, values[1] - values[0])}</text>')
     for i, (label, x) in enumerate(zip(thinned(labels, centers, marked), centers)):
         if label:
             cls = "chart-tick is-marked" if i == marked else "chart-tick"

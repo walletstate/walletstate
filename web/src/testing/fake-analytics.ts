@@ -195,14 +195,110 @@ function seriesApi(
     `${key.split(' ')[1]?.split('/').at(-1)}?${req.params.toString()}`,
   );
   const net = key.endsWith('net-worth');
+  const today = dayKey(Date.now(), state.zone);
+  const preset = req.params.get('period');
+  const span: DaySpan = preset
+    ? (presetSpan(preset, today) ?? { from: null, to: null })
+    : { from: req.params.get('from'), to: req.params.get('to') };
+  const covered = net ? coveredPostings(state, req, today) : [];
+  const started = !span.from || span.from <= today;
   const given = (net ? state.series?.netWorth : state.series?.incomeExpenses)?.(req.params);
   if (given && 'error' in given)
     return throwError(
       () => new HttpErrorResponse({ status: 400, error: { ...given, message: given.error } }),
     );
   const asset = (req.params.get('in') ?? state.displayAsset ?? '') as AssetId;
+  if (net && started && covered.length > 0 && !given)
+    return of(
+      new HttpResponse({
+        status: 200,
+        body: netWorthOf(state, asset, covered, span, today),
+      }),
+    );
   const empty: IncomeExpensesSeries | NetWorthSeries = net
     ? { asset, step: 'month', period: null, opening: null, points: [] }
     : { asset, step: 'month', period: null, points: [] };
-  return of(new HttpResponse({ status: 200, body: given ?? empty }));
+  return of(
+    new HttpResponse({
+      status: 200,
+      body: net && !(started && covered.length > 0) ? empty : (given ?? empty),
+    }),
+  );
+}
+
+interface Posting {
+  readonly day: string;
+  readonly asset: string;
+  readonly amount: string;
+}
+
+/**
+ * The postings of the covered accounts up to today, as the server covers them: the Asset and Liability accounts among
+ * the chosen ones and those in the chosen folders and their sub-folders, all of them when nothing is chosen, none
+ * when what is chosen is not there.
+ */
+function coveredPostings(state: FakeState, req: HttpRequest<unknown>, today: string): Posting[] {
+  const chosen = req.params.getAll('account') ?? [];
+  const chosenFolders = req.params.getAll('folder') ?? [];
+  const inside = new Set<string>(chosenFolders);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const f of state.folders)
+      if (f.parent && inside.has(f.parent) && !inside.has(f.id)) {
+        inside.add(f.id);
+        grew = true;
+      }
+  }
+  const asked = chosen.length + chosenFolders.length > 0;
+  const accounts = new Set(
+    state.accounts
+      .filter((a) => !a.role && (a.type === 'Asset' || a.type === 'Liability'))
+      .filter((a) => !asked || chosen.includes(a.id) || (a.folder != null && inside.has(a.folder)))
+      .map((a) => a.id as string),
+  );
+  return state.entries.flatMap((e) => {
+    const day = dayKey(e.datetime, state.zone);
+    return day > today
+      ? []
+      : e.postings
+          .filter((p) => accounts.has(p.account))
+          .map((p) => ({ day, asset: p.asset as string, amount: p.amount }));
+  });
+}
+
+/** One point from the first posting to today: the covered postings converted at the flat `rates` of the test. */
+function netWorthOf(
+  state: FakeState,
+  into: AssetId,
+  postings: readonly Posting[],
+  span: DaySpan,
+  today: string,
+): NetWorthSeries {
+  const unconverted = new Map<string, string>();
+  let total = '0';
+  for (const p of postings) {
+    const rate = p.asset === into ? '1' : state.rates?.[p.asset];
+    if (rate) total = addAmounts(total, multiplyAmounts(p.amount, rate));
+    else unconverted.set(p.asset, addAmounts(unconverted.get(p.asset) ?? '0', p.amount));
+  }
+  const first = postings.map((p) => p.day).sort()[0] ?? today;
+  const from = span.from && span.from > first ? span.from : first;
+  return {
+    asset: into,
+    step: 'month',
+    period: { from, to: span.to && span.to < today ? span.to : today },
+    opening: { total: '0', unconverted: [] },
+    points: [
+      {
+        from,
+        to: today,
+        complete: false,
+        total,
+        unconverted: [...unconverted].map(([asset, amount]) => ({
+          asset: asset as AssetId,
+          amount,
+        })),
+      },
+    ],
+  };
 }

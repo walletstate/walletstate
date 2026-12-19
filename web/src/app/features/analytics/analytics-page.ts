@@ -55,7 +55,7 @@ import { AnalyticsTabs } from './analytics-tabs';
 import {
   ChartUnpriced,
   CurrencySelect,
-  type CurrencyOption,
+  currencyOptions,
   StepSelect,
   type UnpricedItem,
 } from './chart-controls';
@@ -185,14 +185,8 @@ export class AnalyticsPage {
   protected readonly reporting = this.wallets.displayAsset;
   /** The asset the sums are converted into; null shows each asset on its own. */
   protected readonly currency = computed(() => currencyOf(this.choice(), this.reporting()));
-  protected readonly currencies = computed<readonly CurrencyOption[]>(() =>
-    this.walletAssets
-      .active()
-      .filter((w) => w.asset.isActive)
-      .map((w) => ({
-        id: w.asset.id,
-        label: w.asset.symbol ? `${w.asset.ticker}, ${w.asset.symbol}` : w.asset.ticker,
-      })),
+  protected readonly currencies = computed(() =>
+    currencyOptions(this.walletAssets.active(), this.reporting()),
   );
   protected readonly reportingTicker = computed(() => {
     const id = this.reporting();
@@ -453,6 +447,7 @@ export class AnalyticsPage {
       }));
     });
   });
+  protected readonly showTable = signal(false);
   protected readonly chartState = computed<'currency' | 'loading' | 'failed' | 'empty' | 'ready'>(
     () => {
       if (this.currency() === null) return 'currency';

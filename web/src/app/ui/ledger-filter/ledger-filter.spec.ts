@@ -6,7 +6,8 @@ import { of } from 'rxjs';
 import { TagsApi } from '../../api/generated';
 import type { CheckGroup } from '../../core/ledger-filter/check-nodes';
 import { type LedgerFilter, emptyLedgerFilter } from '../../core/ledger-filter/ledger-filter';
-import { AllDimensions, type LedgerDimension, LedgerFilterPanel } from './ledger-filter';
+import type { LedgerDimension } from '../../core/ledger-filter/ledger-filter';
+import { AllDimensions, LedgerFilterPanel } from './ledger-filter';
 
 const accountNames = [
   'Mono Black (A)',

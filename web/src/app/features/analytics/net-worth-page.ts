@@ -19,9 +19,10 @@ import {
   currencyOf,
 } from '../../core/analytics/view-address';
 import { SessionStore } from '../../core/auth/session';
-import { addAmounts, negateAmount, percentChange, signOf } from '../../core/entries/decimal';
+import { addAmounts, negateAmount, percentChange } from '../../core/entries/decimal';
 import { EntriesStore } from '../../core/entries/entries-store';
 import { EntryLookups } from '../../core/entries/entry-lookups';
+import { dayKey } from '../../core/entries/entry-time';
 import { errorText } from '../../core/errors/error-text';
 import { ledgerFilterQuery } from '../../core/ledger-filter/ledger-filter';
 import { LedgerFilterRoute } from '../../core/ledger-filter/ledger-filter-route';
@@ -46,7 +47,7 @@ import { AnalyticsTabs } from './analytics-tabs';
 import {
   ChartUnpriced,
   CurrencySelect,
-  type CurrencyOption,
+  currencyOptions,
   StepSelect,
   type UnpricedItem,
 } from './chart-controls';
@@ -103,14 +104,8 @@ export class NetWorthPage {
   protected readonly currency = computed(() =>
     currencyOf(this.choice().kind === 'own' ? currencyDefault : this.choice(), this.reporting()),
   );
-  protected readonly currencies = computed<readonly CurrencyOption[]>(() =>
-    this.walletAssets
-      .active()
-      .filter((w) => w.asset.isActive)
-      .map((w) => ({
-        id: w.asset.id,
-        label: w.asset.symbol ? `${w.asset.ticker}, ${w.asset.symbol}` : w.asset.ticker,
-      })),
+  protected readonly currencies = computed(() =>
+    currencyOptions(this.walletAssets.active(), this.reporting()),
   );
   protected readonly reportingTicker = computed(() => {
     const id = this.reporting();
@@ -170,8 +165,16 @@ export class NetWorthPage {
 
   protected readonly marked = signal<number | null>(null);
 
+  protected readonly showTable = signal(false);
+
+  /** The chosen period starts after today. */
+  private readonly notStarted = computed(() => {
+    const { from, period } = this.screen.scoped();
+    return period === null && from !== null && from > dayKey(Date.now(), this.wallets.zone());
+  });
+
   protected readonly state = computed<
-    'currency' | 'gone' | 'loading' | 'failed' | 'empty' | 'ready'
+    'currency' | 'gone' | 'loading' | 'failed' | 'notStarted' | 'empty' | 'ready'
   >(() => {
     if (this.gone()) return 'gone';
     if (this.currency() === null) return 'currency';
@@ -179,7 +182,8 @@ export class NetWorthPage {
       case 'failed':
         return 'failed';
       case 'ready':
-        return this.points().length === 0 ? 'empty' : 'ready';
+        if (this.points().length > 0) return 'ready';
+        return this.notStarted() ? 'notStarted' : 'empty';
       default:
         return 'loading';
     }
@@ -198,7 +202,6 @@ export class NetWorthPage {
       total: last.total,
       change: {
         amount: change,
-        gain: signOf(change) > 0,
         percent: percentText(percentChange(last.total, opening)),
         since: shortDate(dayBefore(from)),
       },

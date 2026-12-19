@@ -1,17 +1,21 @@
 <div class="chart-head">
   <h2>{{ heading() }}</h2>
   <ng-content select="[chartControls]" />
-  <button type="button" wsButton="ghost" size="sm" (click)="toggleTable()">
-    @if (table()) {
-      <ws-icon name="analytics" [size]="16" />
-      <ng-container i18n="@@chart.showChart">Show as chart</ng-container>
-    } @else {
-      <ws-icon name="table" [size]="16" />
-      <ng-container i18n="@@chart.showTable">Show as table</ng-container>
-    }
-  </button>
+  @if (!blank()) {
+    <button type="button" wsButton="ghost" size="sm" (click)="toggleTable()">
+      @if (table()) {
+        <ws-icon name="analytics" [size]="16" />
+        <ng-container i18n="@@chart.showChart">Show as chart</ng-container>
+      } @else {
+        <ws-icon name="table" [size]="16" />
+        <ng-container i18n="@@chart.showTable">Show as table</ng-container>
+      }
+    </button>
+  }
 </div>
-@if (table()) {
+@if (blank()) {
+  <ng-content select="[chartBlank]" />
+} @else if (table()) {
   <table class="chart-table">
     <thead>
       <tr>
@@ -170,4 +174,6 @@
     </svg>
   </div>
 }
-<ng-content select="[chartFoot]" />
+@if (!blank()) {
+  <ng-content select="[chartFoot]" />
+}
