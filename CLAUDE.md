@@ -11,7 +11,7 @@ development** with **[OpenSpec](https://github.com/Fission-AI/OpenSpec)**: every
 capability is specified before it is built.
 
 **Status:** `main` has the ledger, accounts, assets, prices, subjects, deposits,
-bonds and funds, category analytics, webhook imports, users and shared wallets are
+bonds and funds, category analytics, dashboards, webhook imports, users and shared wallets are
 implemented (`openspec/specs/`). Every planned feature is a short proposal in
 `openspec/changes/` (`openspec list`), to be expanded with specs, design and tasks
 before implementation.
@@ -52,7 +52,7 @@ point server and web work at the coding rules.
 
 Read these before changing anything:
 
-- `openspec/project/constitution.md` — **non-negotiable principles** (v3.0.3)
+- `openspec/project/constitution.md` — **non-negotiable principles** (v3.0.4)
 - `openspec/project/product-overview.md` — vision, personas, scope, glossary
 - `openspec/project/architecture/domain-model.md` — entities, invariants, data model
 - `openspec/project/architecture/coding-rules.md` — **how server code is written**
@@ -89,8 +89,8 @@ Commands (sbt 2 runs as a server; chain commands with `;` in one argument):
 
 ```
 server/   modular monolith: common (kernel) + auth (infra) + users, wallets (the
-          wallet core, in area sub-packages, analytics queries among them), imports, marketdata, icons, admin,
-          mcp (infra: the MCP endpoint); dashboards comes later
+          wallet core, in area sub-packages, analytics queries among them), imports, dashboards (configuration
+          only), marketdata, icons, admin, mcp (infra: the MCP endpoint)
 design/   design tokens (single source), components, per-feature mockups
 web/      Angular SPA on a client generated from the endpoint declarations
 tools/    dev tools: codegen (web client generator, sbt project), design generators,

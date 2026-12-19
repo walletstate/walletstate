@@ -4,7 +4,7 @@ These are the non-negotiable principles of WalletState. Every capability spec,
 design and code change is checked against them. An exception is allowed only when
 it is written down explicitly in the relevant spec, with a justification.
 
-Version: 3.0.3 · Ratified: 2026-06-14 · Last amended: 2026-12-16 · Scope: WalletState
+Version: 3.0.4 · Ratified: 2026-06-14 · Last amended: 2026-12-18 · Scope: WalletState
 (double-entry ledger, self-hostable and SaaS-grade multi-tenant).
 
 How code is shaped day to day (module layout, endpoints, errors, ids, tests) is
@@ -139,7 +139,8 @@ Rules:
   never on their internals or tables.
 - **Write owners vs. read consumers.** `wallets` owns all wallet data. `imports`
   writes entries and `marketdata` writes market prices only through `wallets.api`;
-  `dashboards` reads only through it. `wallets` refers to icons by
+  `dashboards` stores configuration only and reads no wallet data: clients run its
+  cards' queries on the endpoints of the owning modules. `wallets` refers to icons by
   `IconId` from `icons.api`. `admin` owns the administration endpoints and changes
   other modules' data only through their `api` (global assets through `wallets.api`).
 - Wallet isolation (§III) holds within and across modules.
