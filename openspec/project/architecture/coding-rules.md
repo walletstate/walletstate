@@ -52,7 +52,8 @@ online/walletstate/<module>/
   signatures (ids, entities, commands, filters, errors) live in `api/` itself, and the
   module's own areas import them from there; re-exporting area types (`export`, type
   aliases) does not count, because the architecture test sees the original class.
-  Implementations, row types, validators and HTTP DTOs stay in the area.
+  Implementations, row types, validators and HTTP DTOs stay in the area, except request shapes and their validators that another
+  module accepts too (`AssetBodyValidation`, `LedgerFilterValidation`).
 
 ## 2. Domain
 
@@ -355,7 +356,7 @@ online/walletstate/<module>/
   `Page.of(rows, request)(key)` returns `Page[T] { items, next, prev }` (`Page.schema(name)`
   names the OpenAPI component). Filters are optional query parameters declared on the
   endpoint. A list or query that selects ledger entries takes the shared ledger filter
-  (`LedgerFilterQuery` and `LedgerFilterValidation` in `wallets.entries.http`) as a second
+  (`LedgerFilterQuery` and `LedgerFilterValidation` in `wallets.api`) as a second
   `.query(...)` input beside the paging query, so its parameters stay flat; repeated
   parameters are `List[String]` fields. A tree the client needs whole (folders) is returned unpaged as a flat list in
   depth-first order, only when a hard limit bounds its size.
