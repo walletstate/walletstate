@@ -6,6 +6,7 @@ import {
   dialog,
   entry,
   fill,
+  pickDay,
   ledger,
   submitDialog,
   text,
@@ -83,11 +84,11 @@ describe('account page', () => {
   it('shows the balances at the end of a chosen day', async () => {
     const l = mono();
     await startApp(l.state, `/accounts/${l.monoBlack.id}`);
-    await fill('#account-date', '2024-03-05');
+    await pickDay('#account-date', '2024-03-05');
     expect(figures()).toEqual(['5 000,00 ₴']);
-    await fill('#account-date', '2024-03-10');
+    await pickDay('#account-date', '2024-03-10');
     expect(figures()).toEqual(['4 189,26 ₴']);
-    await fill('#account-date', '2024-02-01');
+    await pickDay('#account-date', '2024-02-01');
     expect(text(all('.scroll-area p.form-note'))).toEqual(['На цю дату залишку немає.']);
     const asked = l.state.calls.filter((c) => c === 'GET /api/balances');
     expect(asked.length).toBeGreaterThanOrEqual(3);

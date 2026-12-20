@@ -2,6 +2,7 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import {
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -11,8 +12,18 @@ import {
   viewChild,
 } from '@angular/core';
 
-import type { AccountId, AccountView, AssetId, FolderId, FolderView } from '../../api/generated';
+import type {
+  AccountBalance,
+  AccountId,
+  AccountView,
+  AssetId,
+  FolderId,
+  FolderView,
+} from '../../api/generated';
 import { SessionStore } from '../../core/auth/session';
+import { AsOfRoute, DateFieldCommit, dottedDay, pastDay } from '../../core/entries/as-of-date';
+import { dayKey } from '../../core/entries/entry-time';
+import { EntriesStore } from '../../core/entries/entries-store';
 import { shownAmount } from '../../core/entries/shown-sign';
 import { ValuationStore } from '../../core/prices/valuation-store';
 import { BalancesStore } from '../../core/entries/balances-store';
@@ -34,10 +45,12 @@ import {
 import type { AmountAsset } from '../../core/format/amount';
 import { hasTag, type TagFilterValue } from '../../core/tags/tag-filter';
 import { TagRoute, tagFilterOf } from '../../core/tags/tag-route';
+import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { Amount } from '../../ui/amount/amount';
 import { Button } from '../../ui/button/button';
 import { Dialogs } from '../../ui/dialog/dialog';
+import { Input } from '../../ui/field/field';
 import { Icon } from '../../ui/icon/icon';
 import { ActiveFilters, tagActiveFilters } from '../../ui/tag-filter/active-filters';
 import { TagFilter } from '../../ui/tag-filter/tag-filter';
@@ -59,6 +72,7 @@ import { accountFailureToast } from './account/account-failure';
 import { kindText } from './account/account-labels';
 import { type TabTree, tabTree } from './account/account-tree';
 import { AccountsStore } from './account/accounts-store';
+import { DatedFigures } from './account/dated-figures';
 import { worthOf, withWorth } from './account/account-worth';
 import { SystemAccounts } from './account/system-accounts';
 
@@ -87,6 +101,7 @@ function savedArchived(): boolean {
     Empty,
     ErrorState,
     Icon,
+    Input,
     RouterLink,
     Switch,
     SystemAccounts,
@@ -97,6 +112,7 @@ function savedArchived(): boolean {
     TreeActions,
   ],
   templateUrl: './accounts-page.html',
+  providers: [DatedFigures],
   host: {
     class: 'page-stack',
     '[class.page]': 'isAccounts',
@@ -115,9 +131,56 @@ export class AccountsPage {
   private readonly toasts = inject(Toasts);
   private readonly tree = viewChild(Tree);
   private readonly tagRoute = inject(TagRoute);
+  private readonly asOfRoute = inject(AsOfRoute);
+  protected readonly dated = inject(DatedFigures);
+  private readonly entries = inject(EntriesStore);
+  private readonly zone = inject(Wallets).zone;
 
   /** `?tag=` of the address. */
   readonly tag = input<string>();
+  /** `?date=` of the address; only «Рахунки» reads it. */
+  readonly date = input<string>();
+  /** The past day the figures are of (`2026-11-30`), null for now. */
+  protected readonly asOf = computed(() =>
+    this.isAccounts ? pastDay(this.date(), this.zone()) : null,
+  );
+  protected readonly today = computed(() => dayKey(Date.now(), this.zone()));
+  protected readonly asOfText = computed(() => dottedDay(this.asOf() ?? ''));
+  private writtenSeen = this.entries.written();
+  /** The figures of the past day, once they are loaded: never those of another date. */
+  private readonly datedReady = computed(
+    () =>
+      this.asOf() !== null &&
+      this.dated.date() === this.asOf() &&
+      ['ready', 'none'].includes(this.dated.status()),
+  );
+  /** Where the net worth comes from: the shared stores for now, the dated one for a past day. */
+  protected readonly netWorthStatus = computed(() => {
+    if (this.asOf() === null) return this.valuation.status();
+    if (this.dated.date() !== this.asOf()) return 'loading';
+    const status = this.dated.status();
+    return status === 'idle' ? 'loading' : status;
+  });
+  protected readonly netWorth = computed(() =>
+    this.asOf() === null
+      ? this.valuation.valuation()
+      : this.datedReady()
+        ? this.dated.valuation()
+        : null,
+  );
+  protected readonly datedFailed = computed(
+    () => this.asOf() !== null && this.netWorthStatus() === 'failed',
+  );
+  protected readonly datedLoading = computed(
+    () => this.asOf() !== null && this.netWorthStatus() === 'loading',
+  );
+  private readonly balancesNow = computed(() =>
+    this.asOf() === null
+      ? this.balances.byAccount()
+      : this.datedReady()
+        ? this.dated.byAccount()
+        : new Map<AccountId, readonly AccountBalance[]>(),
+  );
   protected readonly filter = tagFilterOf(() => this.tag());
   protected readonly activeFilters = computed(() => tagActiveFilters(this.filter()));
 
@@ -138,7 +201,7 @@ export class AccountsPage {
   private readonly balanceRows = computed(() => {
     const rows = new Map<AccountId, TreeBalance[]>();
     const type = this.kind === 'Income' ? 'Income' : undefined;
-    for (const [account, list] of this.balances.byAccount())
+    for (const [account, list] of this.balancesNow())
       rows.set(
         account,
         list.map((b) => ({
@@ -157,22 +220,34 @@ export class AccountsPage {
       this.showRetired(),
       this.accounts.tickers(),
       this.balanceRows(),
+      this.asOf(),
+      this.retiredWithBalance(),
     ),
+  );
+  /** On a past day the archived accounts that held a balance then show, so that the rows add up to the net worth. */
+  private readonly retiredWithBalance = computed<ReadonlySet<AccountId>>(
+    () =>
+      new Set(
+        this.accounts
+          .accountsOf(this.kind)
+          .filter((a) => !a.isActive && (this.balancesNow().get(a.id)?.length ?? 0) > 0)
+          .map((a) => a.id),
+      ),
   );
   /** The reporting currency as an amount is written. */
   protected readonly reporting = computed<AmountAsset>(() => {
-    const id = this.valuation.valuation()?.asset;
+    const id = this.netWorth()?.asset;
     return (id ? this.walletAssets.of(id)?.asset : undefined) ?? { ticker: '…' };
   });
   protected readonly nodes = computed(() => {
     const f = this.filter();
     const nodes = this.tab().nodes(f ? (a) => hasTag(a.tags, f) : undefined);
-    const valuation = this.valuation.valuation();
+    const valuation = this.netWorth();
     if (!this.isAccounts || !valuation) return nodes;
     const worth = worthOf(
       valuation,
       this.accounts.accountsOf(this.kind),
-      this.balances.byAccount(),
+      this.balancesNow(),
       this.folders.tree(),
       this.reporting(),
     );
@@ -226,6 +301,33 @@ export class AccountsPage {
       });
     });
     effect(() => {
+      const date = this.asOf();
+      const wallet = this.session.session()?.walletId;
+      const zone = this.zone();
+      untracked(() => {
+        if (date && wallet) void this.dated.show(date, zone);
+        else this.dated.clear();
+      });
+    });
+    effect(() => {
+      const written = this.entries.written();
+      untracked(() => {
+        if (written === this.writtenSeen) return;
+        this.writtenSeen = written;
+        void this.dated.reload();
+      });
+    });
+    effect(() => {
+      // An invalid tag is dropped by its own navigation; a second one now would cancel it, so the date waits.
+      if (
+        this.isAccounts &&
+        this.date() !== undefined &&
+        !this.asOf() &&
+        !(this.tag() && !this.filter())
+      )
+        untracked(() => this.asOfRoute.set(null, true));
+    });
+    effect(() => {
       if (this.filter()) untracked(() => setTimeout(() => this.tree()?.expandAll()));
     });
     this.watchPointer();
@@ -233,6 +335,29 @@ export class AccountsPage {
 
   protected setFilter(filter: TagFilterValue | null): void {
     this.tagRoute.set(filter);
+  }
+
+  /** The date field: a past day goes into the address; today or nothing clears it; a later day or a half-typed one is undone. */
+  protected readonly dateField = new DateFieldCommit((field) => this.setDate(field));
+  private readonly dateInput = viewChild<ElementRef<HTMLInputElement>>('dateInput');
+  /** The folders folded in the tree; kept here so they stay folded while another date loads. */
+  protected readonly folded = signal<ReadonlySet<string>>(new Set());
+
+  private setDate(field: HTMLInputElement): void {
+    const value = field.value;
+    if (value === '' || value === this.today()) {
+      field.value = this.today();
+      if (this.asOf() !== null) this.asOfRoute.set(null);
+      return;
+    }
+    const day = pastDay(value, this.zone());
+    if (day === null) field.value = this.asOf() ?? this.today();
+    else if (day !== this.asOf()) this.asOfRoute.set(day);
+  }
+
+  protected backToToday(): void {
+    this.asOfRoute.set(null);
+    this.dateInput()?.nativeElement.focus();
   }
 
   protected applyTag(tag: { readonly key: string; readonly value: string }): void {
@@ -246,6 +371,11 @@ export class AccountsPage {
   protected reload(): void {
     void this.folders.load();
     void this.accounts.load();
+  }
+
+  protected retryDated(): void {
+    const date = this.asOf();
+    if (date) void this.dated.show(date, this.zone());
   }
 
   protected setArchived(on: boolean): void {

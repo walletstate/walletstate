@@ -4,7 +4,7 @@ import {
   HttpResponse,
   type HttpRequest,
 } from '@angular/common/http';
-import { type Observable, of, throwError } from 'rxjs';
+import { type Observable, delay, of, throwError } from 'rxjs';
 
 import type {
   AccountId,
@@ -270,11 +270,13 @@ export function entriesApi(
         sums.set(k, row);
       }
     }
-    return ok(
+    const reply = ok(
       [...sums.values()]
         .map((r) => ({ account: r.account, asset: r.asset, amount: sumAmounts(r.amounts) }))
         .filter((r) => signOf(r.amount) !== 0),
     );
+    const wait = at ? (state.atDelay?.(at) ?? 0) : 0;
+    return wait > 0 ? reply.pipe(delay(wait)) : reply;
   }
 
   if (register) {

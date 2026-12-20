@@ -6,6 +6,8 @@ import { type RouterStateSnapshot, TitleStrategy } from '@angular/router';
 export interface BackLink {
   readonly label: string;
   readonly link: string;
+  /** Query parameters of the page it leads to (the date «Рахунки» was on). */
+  readonly query?: Readonly<Record<string, string>>;
 }
 
 /** Route titles shown in the top bar and the browser tab; a page may replace its title or add a back link. */

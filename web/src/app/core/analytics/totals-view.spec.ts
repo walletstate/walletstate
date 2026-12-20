@@ -1,7 +1,8 @@
 import type { AccountId, AssetId, CategoryRow, FolderView } from '../../api/generated';
 import { FolderTree } from '../folders/folder-tree';
 import { account, folder, folders } from '../../../testing/fake-api';
-import { percentText, totalsView } from './totals-view';
+import { type CheckLeaf, checkNodes } from '../ledger-filter/check-nodes';
+import { type GroupedRow, groupedView, percentText, totalsView } from './totals-view';
 
 const uah = '1' as AssetId;
 const usd = '2' as AssetId;
@@ -161,5 +162,103 @@ describe('percent text', () => {
     expect(percentText(-36)).toBe('−36 %');
     expect(percentText(0)).toBe('0 %');
     expect(percentText(null)).toBe('—');
+  });
+});
+
+describe('totals by account', () => {
+  const mono = folder('MonoBank', null, { kind: 'Accounts' });
+  const [monoF] = folders(mono) as [FolderView];
+  const black = account('Mono Black', 'Asset', { folder: monoF.id, idx: 0 });
+  const white = account('Mono White', 'Asset', { folder: monoF.id, idx: 1 });
+  const cash = account('Готівка', 'Asset', { idx: 0 });
+  const old = account('Стара картка', 'Asset', { idx: 1, isActive: false });
+  const leaf = (a: typeof black): CheckLeaf => ({
+    id: a.id,
+    label: a.name,
+    folder: a.folder,
+    idx: a.idx,
+    retired: !a.isActive,
+  });
+  const nodes = checkNodes(new FolderTree([monoF]), [black, white, cash, old].map(leaf));
+  const item = (a: { id: string }, type: 'Income' | 'Expense', amount: string, was?: string) =>
+    ({
+      key: a.id,
+      source: 'item',
+      type,
+      asset: uah,
+      amount,
+      comparedAmount: was ?? null,
+    }) as GroupedRow;
+  const rest = (source: 'several' | 'none', amount: string): GroupedRow => ({
+    key: null,
+    source,
+    type: 'Expense',
+    asset: uah,
+    amount,
+    comparedAmount: null,
+  });
+  const grouped = (rows: GroupedRow[], compared = false) =>
+    groupedView({ rows, nodes, icons: new Map(), assetOrder: [uah], compared });
+
+  it('Spending by account: the folder sums its accounts, the shared sum follows, and the total is the same', () => {
+    const v = grouped([
+      item(black, 'Expense', '1000'),
+      item(white, 'Expense', '500'),
+      rest('several', '300'),
+    ]);
+    expect(v.expenses.rows.map((r) => [r.label, r.depth, r.folder, r.cells[0]?.amount])).toEqual([
+      ['MonoBank', 0, true, '1500'],
+      ['Mono Black', 1, false, '1000'],
+      ['Mono White', 1, false, '500'],
+    ]);
+    expect(v.expenses.loose.map((r) => [r.kind, r.cells[0]?.amount])).toEqual([['several', '300']]);
+    expect(v.expenses.total[0]?.amount).toBe('1800');
+    expect(v.income.rows).toEqual([]);
+    expect(v.empty).toBe(false);
+  });
+
+  it('shows income positive, an archived account marked and last, and items without sums left out', () => {
+    const v = grouped([item(old, 'Income', '-200'), item(cash, 'Income', '-50')]);
+    expect(v.income.rows.map((r) => [r.label, r.retired, r.cells[0]?.amount])).toEqual([
+      ['Готівка', false, '50'],
+      ['Стара картка', true, '200'],
+    ]);
+    expect(v.income.total[0]?.amount).toBe('250');
+  });
+
+  it('keeps the compared sums and an account that has only the compared one', () => {
+    const v = grouped([item(black, 'Expense', '0', '900')], true);
+    expect(v.expenses.rows[1]?.cells[0]).toMatchObject({ amount: '0', was: '900', percent: -100 });
+  });
+
+  it('reports an account the tree does not know: no row of its own, but its sum is in the total', () => {
+    const v = grouped([item(black, 'Expense', '10'), item({ id: '9999' }, 'Expense', '5')]);
+    expect(v.unknown).toEqual(['9999']);
+    expect(v.expenses.total[0]?.amount).toBe('15');
+    expect(v.expenses.rows.map((r) => r.label)).toEqual(['MonoBank', 'Mono Black']);
+  });
+
+  it('is not empty while the only sums are of an account the tree does not know', () => {
+    expect(grouped([item({ id: '9999' }, 'Expense', '5')]).empty).toBe(false);
+    expect(grouped([]).empty).toBe(true);
+  });
+});
+
+describe('totals by subject', () => {
+  it('Wallet without subjects: only «none», with the sums of the total', () => {
+    const v = groupedView({
+      rows: [
+        { key: null, source: 'none', type: 'Expense', asset: uah, amount: '700' },
+        { key: null, source: 'none', type: 'Income', asset: uah, amount: '-900' },
+      ],
+      nodes: [],
+      icons: new Map(),
+      assetOrder: [uah],
+      compared: false,
+    });
+    expect(v.expenses.rows).toEqual([]);
+    expect(v.expenses.loose.map((r) => [r.kind, r.cells[0]?.amount])).toEqual([['none', '700']]);
+    expect(v.income.loose.map((r) => [r.kind, r.cells[0]?.amount])).toEqual([['none', '900']]);
+    expect(v.empty).toBe(false);
   });
 });

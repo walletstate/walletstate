@@ -91,6 +91,23 @@ function merge(into: Sums, from: Sums): void {
   }
 }
 
+/** The cells of sums in the wallet's asset order, with the comparison when `compared`. */
+function cellMaker(assetOrder: readonly AssetId[], compared: boolean) {
+  const order = new Map(assetOrder.map((a, i) => [a, i] as const));
+  const rank = (a: AssetId): number => order.get(a) ?? Number.MAX_SAFE_INTEGER;
+  const byAsset = (a: AssetId, b: AssetId): number =>
+    rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
+  const cell = (asset: AssetId, sums: Sums): Cell => {
+    const sum = sums.get(asset);
+    const amount = sumAmounts(sum?.amounts ?? []);
+    const was = compared ? sumAmounts(sum?.was ?? []) : null;
+    return { asset, amount, was, percent: was === null ? null : percentChange(amount, was) };
+  };
+  const cells = (sums: Sums): Cell[] =>
+    [...sums.keys()].sort(byAsset).map((asset) => cell(asset, sums));
+  return { byAsset, cell, cells };
+}
+
 /**
  * The totals of an answer as the screen shows them: a summary per asset, and for expenses and income the folders and
  * categories of the wallet in tree order with the sums of everything in a folder. Income is shown as positive amounts
@@ -98,10 +115,7 @@ function merge(into: Sums, from: Sums): void {
  * sum, and there is none when that is zero or negative. Everything is exact decimal arithmetic.
  */
 export function totalsView(input: TotalsInput): TotalsView {
-  const order = new Map(input.assetOrder.map((a, i) => [a, i] as const));
-  const rank = (a: AssetId): number => order.get(a) ?? Number.MAX_SAFE_INTEGER;
-  const byAsset = (a: AssetId, b: AssetId): number =>
-    rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
+  const { byAsset, cell, cells } = cellMaker(input.assetOrder, input.compared);
 
   const own = new Map<AccountId, Sums>();
   for (const row of input.rows) {
@@ -116,15 +130,6 @@ export function totalsView(input: TotalsInput): TotalsView {
     );
     own.set(row.category, sums);
   }
-
-  const cell = (asset: AssetId, sums: Sums): Cell => {
-    const sum = sums.get(asset);
-    const amount = sumAmounts(sum?.amounts ?? []);
-    const was = input.compared ? sumAmounts(sum?.was ?? []) : null;
-    return { asset, amount, was, percent: was === null ? null : percentChange(amount, was) };
-  };
-  const cells = (sums: Sums): Cell[] =>
-    [...sums.keys()].sort(byAsset).map((asset) => cell(asset, sums));
 
   const side = (type: 'Income' | 'Expense'): { side: Side; sums: Sums } => {
     const leaves: CheckLeaf[] = [...input.accounts.values()]
@@ -206,4 +211,150 @@ export function percentText(percent: number | null): string {
   if (percent === null) return '—';
   if (percent === 0) return '0 %';
   return `${percent > 0 ? '+' : '−'}${Math.abs(percent)} %`;
+}
+
+/** A sum of an account or a subject: of an item of the tree, or of what has none (several accounts, no account, no subject). */
+export interface GroupedRow {
+  /** The id of the account or subject; null for `several` and `none`. */
+  readonly key: string | null;
+  readonly source: 'item' | 'several' | 'none';
+  readonly type: 'Income' | 'Expense';
+  readonly asset: AssetId;
+  readonly amount: string;
+  readonly comparedAmount?: string | null;
+}
+
+/** A row after the tree: «Кілька рахунків», «Без рахунку» or «Без об'єкта». It is never a link. */
+export interface LooseRow {
+  readonly kind: 'several' | 'none';
+  readonly cells: readonly Cell[];
+}
+
+export interface GroupedSide {
+  /** Folders and items in tree order, the same rows as a side by category. */
+  readonly rows: readonly TreeRow[];
+  readonly loose: readonly LooseRow[];
+  /** Everything of the side: the items of the tree and the loose rows. */
+  readonly total: readonly Cell[];
+}
+
+export interface GroupedView {
+  readonly expenses: GroupedSide;
+  readonly income: GroupedSide;
+  /** Ids of the answer that the tree does not hold (not loaded yet): their sums wait for a reload. */
+  readonly unknown: readonly string[];
+  readonly empty: boolean;
+}
+
+export interface GroupedInput {
+  readonly rows: readonly GroupedRow[];
+  /** The wallet's folders and items of this kind in tree order. */
+  readonly nodes: readonly CheckNode[];
+  readonly icons: ReadonlyMap<string, string | null>;
+  readonly assetOrder: readonly AssetId[];
+  readonly compared: boolean;
+}
+
+/**
+ * The tables by account or by subject: the wallet's tree with the sums of everything in a folder (the same rows,
+ * columns and signs as by category), then the rows that belong to no item. A tree item without a sum is left out, and
+ * so is a folder without any. The sums of ids the tree does not know yet have no row but count in the total, so that it
+ * always equals the total by category.
+ */
+export function groupedView(input: GroupedInput): GroupedView {
+  const { cells } = cellMaker(input.assetOrder, input.compared);
+  const known = new Set<string>();
+  const mark = (nodes: readonly CheckNode[]): void => {
+    for (const n of nodes) {
+      if (n.folder) mark(n.children ?? []);
+      else known.add(n.id);
+    }
+  };
+  mark(input.nodes);
+
+  const unknown = new Set<string>();
+  const sums = (type: 'Income' | 'Expense') => {
+    const own = new Map<string, Sums>();
+    const loose = new Map<'several' | 'none', Sums>();
+    const strangers: Sums = new Map();
+    for (const row of input.rows) {
+      if (row.type !== type) continue;
+      let target: Sums;
+      if (row.source === 'item' && row.key !== null) {
+        if (known.has(row.key)) {
+          target = own.get(row.key) ?? new Map();
+          own.set(row.key, target);
+        } else {
+          unknown.add(row.key);
+          target = strangers;
+        }
+      } else {
+        const kind = row.source === 'several' ? 'several' : 'none';
+        target = loose.get(kind) ?? new Map();
+        loose.set(kind, target);
+      }
+      add(
+        target,
+        row.asset,
+        shownAmount(type, row.amount),
+        input.compared ? shownAmount(type, row.comparedAmount ?? '0') : null,
+      );
+    }
+    return { own, loose, strangers };
+  };
+
+  const side = (type: 'Income' | 'Expense'): GroupedSide => {
+    const { own, loose, strangers } = sums(type);
+    const grow = (node: CheckNode): Branch | null => {
+      if (!node.folder) {
+        const mine = own.get(node.id);
+        return mine ? { node, sums: mine, children: [] } : null;
+      }
+      const children = (node.children ?? []).flatMap((n) => grow(n) ?? []);
+      if (children.length === 0) return null;
+      const all: Sums = new Map();
+      for (const child of children) merge(all, child.sums);
+      return { node, sums: all, children };
+    };
+    const rows: TreeRow[] = [];
+    const walk = (branch: Branch, depth: number, ancestors: readonly string[]): void => {
+      const { node } = branch;
+      rows.push({
+        id: node.id,
+        label: node.label,
+        folder: !!node.folder,
+        retired: !!node.retired,
+        depth,
+        icon: node.folder ? null : (input.icons.get(node.id) ?? null),
+        ancestors,
+        cells: cells(branch.sums),
+      });
+      for (const child of branch.children)
+        walk(child, depth + 1, node.folder ? [...ancestors, node.id] : ancestors);
+    };
+    for (const branch of input.nodes.flatMap((n) => grow(n) ?? [])) walk(branch, 0, []);
+    const total: Sums = new Map();
+    for (const mine of own.values()) merge(total, mine);
+    for (const mine of loose.values()) merge(total, mine);
+    merge(total, strangers);
+    return {
+      rows,
+      loose: (['several', 'none'] as const).flatMap((kind) => {
+        const mine = loose.get(kind);
+        return mine ? [{ kind, cells: cells(mine) }] : [];
+      }),
+      total: cells(total),
+    };
+  };
+
+  const expenses = side('Expense');
+  const income = side('Income');
+  return {
+    expenses,
+    income,
+    unknown: [...unknown].sort(),
+    empty:
+      unknown.size === 0 &&
+      expenses.rows.length + expenses.loose.length + income.rows.length + income.loose.length === 0,
+  };
 }

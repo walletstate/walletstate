@@ -4,6 +4,7 @@ import {
   type AccountBalance,
   type AccountId,
   type ApiError,
+  type AssetId,
   EntriesApi,
   type WalletId,
 } from '../../api/generated';
@@ -12,6 +13,19 @@ import { request } from '../http/api-result';
 import { WalletAssetsStore } from '../wallet-assets/wallet-assets-store';
 
 export type BalancesStatus = 'loading' | 'ready' | 'failed';
+
+/** The balances of each account, in the wallet's asset order. */
+export function balancesByAccount(
+  list: readonly AccountBalance[],
+  walletAssets: readonly { readonly asset: { readonly id: AssetId } }[],
+): ReadonlyMap<AccountId, readonly AccountBalance[]> {
+  const order = new Map(walletAssets.map((w, i) => [w.asset.id, i] as const));
+  const rank = (b: AccountBalance) => order.get(b.asset) ?? Number.MAX_SAFE_INTEGER;
+  const out = new Map<AccountId, AccountBalance[]>();
+  for (const b of [...list].sort((x, y) => rank(x) - rank(y)))
+    out.set(b.account, [...(out.get(b.account) ?? []), b]);
+  return out;
+}
 
 /** The current balances of the wallet's accounts (non-zero, per asset); entry writes refresh them. */
 @Injectable({ providedIn: 'root' })
@@ -25,14 +39,7 @@ export class BalancesStore {
   readonly failure = signal<ApiFailure<ApiError> | null>(null);
 
   /** The balances of each account, in the wallet's asset order. */
-  readonly byAccount = computed(() => {
-    const order = new Map(this.walletAssets.list().map((w, i) => [w.asset.id, i] as const));
-    const rank = (b: AccountBalance) => order.get(b.asset) ?? Number.MAX_SAFE_INTEGER;
-    const out = new Map<AccountId, AccountBalance[]>();
-    for (const b of [...this.list()].sort((x, y) => rank(x) - rank(y)))
-      out.set(b.account, [...(out.get(b.account) ?? []), b]);
-    return out;
-  });
+  readonly byAccount = computed(() => balancesByAccount(this.list(), this.walletAssets.list()));
 
   enter(wallet: WalletId | null): void {
     if (wallet === this.wallet) {

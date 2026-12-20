@@ -10,6 +10,7 @@ describe('currency and step in the address', () => {
     expect(parseView(params('period=this-month'))).toEqual({
       currency: { kind: 'default' },
       step: null,
+      grouping: 'categories',
       invalid: false,
     });
   });
@@ -19,6 +20,7 @@ describe('currency and step in the address', () => {
     expect(parseView(params('in=1004&step=month'))).toEqual({
       currency: { kind: 'asset', asset: '1004' },
       step: 'month',
+      grouping: 'categories',
       invalid: false,
     });
   });
@@ -30,17 +32,32 @@ describe('currency and step in the address', () => {
     'step=hour',
     'step=month&step=week',
     'in=99999999999999999999',
+    'groupBy=assets',
+    'groupBy=categories',
+    'groupBy=accounts&groupBy=subjects',
+    'groupBy=',
   ])('drops %s as invalid', (query) => {
     expect(parseView(params(query)).invalid).toBe(true);
   });
 
   it('writes nothing for the default and the picked step', () => {
-    expect(viewParams({ kind: 'default' }, null)).toEqual({ in: null, step: null });
-    expect(viewParams({ kind: 'own' }, 'week')).toEqual({ in: 'own', step: 'week' });
+    expect(viewParams({ kind: 'default' }, null)).toEqual({ in: null, step: null, groupBy: null });
+    expect(viewParams({ kind: 'own' }, 'week')).toEqual({ in: 'own', step: 'week', groupBy: null });
     expect(viewParams({ kind: 'asset', asset: '1004' as never }, null)).toEqual({
       in: '1004',
       step: null,
+      groupBy: null,
     });
+  });
+
+  it('reads the grouping and writes it unless it is the default', () => {
+    expect(parseView(params('groupBy=accounts'))).toMatchObject({
+      grouping: 'accounts',
+      invalid: false,
+    });
+    expect(parseView(params('groupBy=subjects')).grouping).toBe('subjects');
+    expect(viewParams({ kind: 'default' }, null, 'subjects').groupBy).toBe('subjects');
+    expect(viewParams({ kind: 'default' }, null, 'categories').groupBy).toBeNull();
   });
 
   it('converts into the chosen asset, else the reporting one, else nothing', () => {

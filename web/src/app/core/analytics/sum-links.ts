@@ -52,3 +52,41 @@ export function sumsQuery(
     }),
   });
 }
+
+/** The dimension of the ledger filter a grouping of the tables stands for, with the kind of folder it keeps. */
+const groupings = {
+  accounts: { kind: 'Accounts' },
+  subjects: { kind: 'Subjects' },
+} as const satisfies Record<string, { kind: FolderKind }>;
+
+/**
+ * The address of «Операції» for the entries behind the sum of an account or a subject in an asset: the screen's filter
+ * with this account (or subject) in place of its accounts (or subjects) and their folders, the categories and their
+ * folders kept, and the asset and period as `sumQuery` has them.
+ */
+export function groupSumQuery(
+  filter: LedgerFilter,
+  folderKind: (id: string) => FolderKind | undefined,
+  grouping: keyof typeof groupings,
+  id: string,
+  asset: AssetId,
+  compared: DaySpan | null = null,
+  converted = false,
+): LedgerQuery {
+  const period = compared
+    ? { period: null, from: compared.from ?? null, to: compared.to ?? null }
+    : {};
+  const own = groupings[grouping].kind;
+  return ledgerFilterQuery({
+    ...filter,
+    ...period,
+    [grouping]: [id],
+    assets: converted ? filter.assets : [asset],
+    folders: filter.folders.filter((folder) => {
+      const kind = folderKind(folder);
+      if (kind === undefined) return true;
+      if (kind === own) return false;
+      return kind === 'Assets' ? converted : true;
+    }),
+  });
+}

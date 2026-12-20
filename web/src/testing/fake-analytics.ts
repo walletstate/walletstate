@@ -7,11 +7,13 @@ import {
 import { type Observable, delay, of, throwError } from 'rxjs';
 
 import type {
+  AccountRow,
   AssetId,
   CategoryRow,
   DaySpan,
   IncomeExpensesSeries,
   NetWorthSeries,
+  SubjectRow,
 } from '../app/api/generated';
 import { addAmounts, multiplyAmounts, signOf } from '../app/core/entries/decimal';
 import { dayKey } from '../app/core/entries/entry-time';
@@ -102,7 +104,15 @@ export function analyticsApi(
 ): Observable<HttpEvent<unknown>> | undefined {
   if (key === 'GET /api/analytics/income-expenses' || key === 'GET /api/analytics/net-worth')
     return seriesApi(state, req, key);
-  if (key !== 'GET /api/analytics/categories') return undefined;
+  const grouping =
+    key === 'GET /api/analytics/categories'
+      ? 'categories'
+      : key === 'GET /api/analytics/accounts'
+        ? 'accounts'
+        : key === 'GET /api/analytics/subjects'
+          ? 'subjects'
+          : null;
+  if (grouping === null) return undefined;
   (state.analytics ??= []).push(req.params.toString());
   const compare = req.params.get('compare');
   if (compare !== null && compare !== 'previous')
@@ -150,7 +160,14 @@ export function analyticsApi(
       for (const p of e.postings) {
         if (!categoryIds.has(p.account) || (categories && !categories.has(p.account))) continue;
         if (!rowMatches(p)) continue;
-        const at = `${p.account}/${p.asset}`;
+        const group =
+          grouping === 'accounts'
+            ? accountOfSum(state, e.postings, p)
+            : grouping === 'subjects'
+              ? `s:${p.subject ?? ''}`
+              : `${p.account}`;
+        const type = state.accounts.find((a) => a.id === p.account)?.type;
+        const at = `${grouping === 'categories' ? p.account : `${group}|${type}`}/${p.asset}`;
         found.set(at, addAmounts(found.get(at) ?? '0', p.amount));
       }
     }
@@ -192,9 +209,67 @@ export function analyticsApi(
       amount: r.amount,
       comparedAmount: r.comparedAmount,
     }));
-  const answer = of(new HttpResponse({ status: 200, body: { period, compared, rows } }));
+  const grouped = (): (AccountRow | SubjectRow)[] =>
+    rows.map((r) => {
+      const [group = '', type = ''] = r.category.split('|');
+      const base = {
+        type: type as AccountRow['type'],
+        asset: r.asset,
+        amount: r.amount,
+        comparedAmount: r.comparedAmount,
+      };
+      if (grouping === 'subjects') {
+        const id = group.slice(2);
+        return { subject: (id || null) as SubjectRow['subject'], ...base };
+      }
+      const source = group === 'several' ? 'Several' : group === 'none' ? 'None' : 'Account';
+      return {
+        source,
+        account: (source === 'Account' ? group.slice(2) : null) as AccountRow['account'],
+        ...base,
+      };
+    });
+  const answer = of(
+    new HttpResponse({
+      status: 200,
+      body: { period, compared, rows: grouping === 'categories' ? rows : grouped() },
+    }),
+  );
   const wait = state.analyticsDelay?.(req.params.toString()) ?? 0;
   return wait > 0 ? answer.pipe(delay(wait)) : answer;
+}
+
+/**
+ * The account of a counted posting, as `Account of a sum` says: among the entry's own accounts (Asset, Liability and
+ * Equity without a system role) those whose sum in the posting's asset has the opposite sign, else those with an
+ * opposite sum in any asset, else all of them. «a:id», «several» or «none».
+ */
+function accountOfSum(
+  state: FakeState,
+  postings: readonly { account: string; asset: string; amount: string }[],
+  posting: { asset: string; amount: string },
+): string {
+  const own = new Map<string, Map<string, string>>();
+  for (const q of postings) {
+    const account = state.accounts.find((a) => a.id === q.account);
+    if (!account || account.role || !['Asset', 'Liability', 'Equity'].includes(account.type))
+      continue;
+    const sums = own.get(q.account) ?? new Map<string, string>();
+    sums.set(q.asset, addAmounts(sums.get(q.asset) ?? '0', q.amount));
+    own.set(q.account, sums);
+  }
+  const opposite = signOf(posting.amount) * -1;
+  const withSign = (sums: Map<string, string>, asset?: string) =>
+    [...sums].some(([a, v]) => (asset === undefined || a === asset) && signOf(v) === opposite);
+  const all = [...own];
+  const found = [
+    all.filter(([, sums]) => withSign(sums, posting.asset)),
+    all.filter(([, sums]) => withSign(sums)),
+    all,
+  ].find((step) => step.length > 0);
+  if (!found) return 'none';
+  const [first] = found;
+  return found.length === 1 && first ? `a:${first[0]}` : 'several';
 }
 
 /** A series the test provides, or an empty one; a body with `error` answers as that failure with a 400. */

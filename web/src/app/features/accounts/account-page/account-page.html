@@ -31,7 +31,15 @@
             for="account-date"
             [field]="form.date"
           >
-            <input wsInput id="account-date" type="date" [formField]="form.date" />
+            <input
+              wsInput
+              id="account-date"
+              type="date"
+              [formField]="form.date"
+              (keydown)="dateField.keydown($event)"
+              (change)="dateField.change($any($event.target))"
+              (blur)="dateField.blur($any($event.target))"
+            />
           </ws-field>
         </div>
         @if (figuresFailure(); as failure) {

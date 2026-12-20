@@ -12,13 +12,17 @@ export const currencyOwn: CurrencyChoice = { kind: 'own' };
 
 export const SeriesSteps: readonly SeriesStep[] = ['day', 'week', 'month', 'quarter', 'year'];
 
-/** The parameters of the currency and the step in the screen's address; `null` removes one from it. */
+/** What the tables of «Доходи й витрати» are grouped by. */
+export type Grouping = 'categories' | 'accounts' | 'subjects';
+
+/** The parameters of the currency, the step and the grouping in the screen's address; `null` removes one from it. */
 export interface ViewAddress {
   readonly in: string | null;
   readonly step: string | null;
+  readonly groupBy: string | null;
 }
 
-export const ViewParams = ['in', 'step'] as const;
+export const ViewParams = ['in', 'step', 'groupBy'] as const;
 
 /** Anything that gives all the values of a query parameter (Angular's `ParamMap`). */
 export interface ParamValues {
@@ -29,6 +33,7 @@ export interface ParsedView {
   readonly currency: CurrencyChoice;
   /** `null` is the step the server picks. */
   readonly step: SeriesStep | null;
+  readonly grouping: Grouping;
   /** The address held a value that is no valid one; it is dropped from it. */
   readonly invalid: boolean;
 }
@@ -45,20 +50,32 @@ export function parseView(params: ParamValues): ParsedView {
       choice = { kind: 'asset', asset: currency as AssetId };
     else invalid = true;
   }
+  const [groupBy, ...moreGroup] = params.getAll('groupBy');
+  let grouping: Grouping = 'categories';
+  if (groupBy !== undefined) {
+    if (moreGroup.length === 0 && (groupBy === 'accounts' || groupBy === 'subjects'))
+      grouping = groupBy;
+    else invalid = true;
+  }
   let picked: SeriesStep | null = null;
   if (step !== undefined) {
     if (moreStep.length === 0 && (SeriesSteps as readonly string[]).includes(step))
       picked = step as SeriesStep;
     else invalid = true;
   }
-  return { currency: choice, step: picked, invalid };
+  return { currency: choice, step: picked, grouping, invalid };
 }
 
-/** The currency and the step as the address holds them. */
-export function viewParams(currency: CurrencyChoice, step: SeriesStep | null): ViewAddress {
+/** The currency, the step and the grouping as the address holds them; categories are the default and write nothing. */
+export function viewParams(
+  currency: CurrencyChoice,
+  step: SeriesStep | null,
+  grouping: Grouping = 'categories',
+): ViewAddress {
   return {
     in: currency.kind === 'own' ? 'own' : currency.kind === 'asset' ? currency.asset : null,
     step,
+    groupBy: grouping === 'categories' ? null : grouping,
   };
 }
 
