@@ -737,6 +737,13 @@
 }
 .tag-pop .stat-label { flex: 1 1 100%; }
 
+/* The figures of the screen are of a past date: says which one and leads back to today. */
+.past-date { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-4); background: var(--warn-soft); border-radius: var(--r-md); font-size: 14px; }
+.past-date > svg { flex: none; color: var(--warn); }
+.past-date > p { margin: 0; flex: 1 1 14rem; min-width: 0; }
+.date-field { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: 13.5px; color: var(--text-2); }
+.date-field .input { width: 150px; }
+
 /* Tabular rows: a list page's tree or list that is at least 880 px wide lays what follows the name out in columns
    shared by every row (subgrid): name | tags | balances | value | actions. Narrower, or without subgrid, rows wrap
    as in «Tree rows fit their content». The container is the `ws-tree` host or a `.list-box` around a `.list`. */
@@ -931,6 +938,10 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
 .totals-compare label { display: flex; align-items: center; gap: var(--sp-2); }
 .totals-compare .select { width: auto; min-width: 190px; }
 .totals-compare .input { width: 150px; }
+/* What the tables below group by, the button that folds all their folders, and a note on how a sum is assigned. */
+.totals-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.totals-group > .btn { margin-inline-start: auto; }
+.totals-group > .form-note { flex: 1 1 100%; }
 .totals-card { padding: var(--sp-4) var(--sp-5) var(--sp-3); }
 .totals-card > h2 { margin: 0 0 var(--sp-2); font-size: 15px; font-weight: 700; }
 .totals-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 14px; }

@@ -614,8 +614,17 @@ def totals_parts():
              + '</tbody><tfoot><tr><th scope="row">Разом</th><td class="num">' + lines([total("17 490,50 ₴", "15 510,00 ₴", "+13 %", False), total("120,00 €", "0,00 €", "—", False)])
              + '</td><td class="num totals-before">' + lines(['<span class="amount">15 510,00 ₴</span>', '<span class="amount">0,00 €</span>'])
              + '</td><td class="num totals-diff">' + lines(["<span>+13 %</span>", "<span>—</span>"]) + '</td></tr></tfoot></table></section>')
+    grouping = ('<div class="totals-group"><div class="segmented" role="radiogroup" aria-label="Групувати за"><button type="button" role="radio" aria-checked="false">Категорії</button>'
+                '<button type="button" role="radio" aria-checked="true" class="on">Рахунки</button><button type="button" role="radio" aria-checked="false">Об\'єкти</button></div>'
+                '<button class="btn btn-ghost btn-sm" type="button">Згорнути все</button><p class="form-note">Сума належить рахунку, з якого її сплачено або на який вона надійшла.</p></div>')
+    clock = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+    past = (f'<div class="past-date" role="status">{clock}<p><b>Станом на 30.11.2026.</b> Баланси й ціни на кінець цього дня, назви й папки теперішні.</p>'
+            '<button class="btn btn-soft btn-sm" type="button">Повернутися до сьогодні</button></div>'
+            '<label class="date-field">Станом на<input class="input" type="date" value="2026-11-30"></label>')
     wide = 'ref-stack" style="max-width: 860px'
     return (group("Вибір порівняння й дати обох періодів", bar, wide) + group("Підсумок за активами", summary, wide)
+            + group("Групування таблиць, згортання папок і примітка, чия це сума", grouping, wide)
+            + group("Екран на минулу дату: смуга й поле дати", past, wide)
             + group("Дерево категорій із сумами · кілька активів, згорнута папка, архівна категорія", table, wide))
 
 

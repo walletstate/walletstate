@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Групування аналітики й рахунки на дату — макет</title>
+<link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="../../components/_ref.css">
+<style>
+  .frames { display: flex; flex-wrap: wrap; gap: var(--sp-6); padding: 0 var(--sp-7) var(--sp-9); align-items: flex-start; }
+  figure { margin: 0; } figcaption { font-size: 12.5px; color: var(--text-2); margin-bottom: var(--sp-2); }
+  iframe { border: 1px solid var(--border-hi); border-radius: var(--r-md); background: var(--bg); }
+</style>
+</head>
+<body class="ref">
+<header class="ref-head"><a href="../README.md">← Групування аналітики й рахунки на дату</a><h1>Групування аналітики й рахунки на дату — макет</h1>
+<p>Кожен екран у фреймі своєї ширини. Статус і рішення — у README.</p></header>
+<main class="frames">
+    <figure><figcaption>За рахунками</figcaption><iframe src="by-account-1600.html" width="1600" height="800" title="За рахунками"></iframe></figure>
+    <figure><figcaption>За об&#x27;єктами, темна</figcaption><iframe src="by-subject-1280-dark.html" width="1280" height="800" title="За об&#x27;єктами, темна"></iframe></figure>
+    <figure><figcaption>Лише папки</figcaption><iframe src="collapsed-1280.html" width="1280" height="800" title="Лише папки"></iframe></figure>
+    <figure><figcaption>За рахунками, телефон</figcaption><iframe src="by-account-phone.html" width="390" height="844" title="За рахунками, телефон"></iframe></figure>
+    <figure><figcaption>Стани</figcaption><iframe src="states-1280.html" width="1280" height="800" title="Стани"></iframe></figure>
+    <figure><figcaption>Рахунки на минулу дату</figcaption><iframe src="accounts-date-1600.html" width="1600" height="800" title="Рахунки на минулу дату"></iframe></figure>
+    <figure><figcaption>Рахунки на минулу дату, телефон, темна</figcaption><iframe src="accounts-date-phone-dark.html" width="390" height="844" title="Рахунки на минулу дату, телефон, темна"></iframe></figure>
+</main>
+</body>
+</html>
