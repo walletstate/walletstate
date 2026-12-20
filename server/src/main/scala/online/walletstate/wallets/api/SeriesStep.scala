@@ -1,4 +1,4 @@
-package online.walletstate.wallets.analytics.domain
+package online.walletstate.wallets.api
 
 import online.walletstate.common.validation.Constraint
 import zio.schema.annotation.caseName
@@ -52,9 +52,6 @@ enum SeriesStep {
   }
 }
 
-/** One point of a series: the days of its step inside the period, and whether the step is whole and over. */
-final case class Bucket(from: LocalDate, to: LocalDate, complete: Boolean)
-
 object SeriesStep {
   given Schema[SeriesStep] = DeriveSchema.gen[SeriesStep]
 
@@ -68,19 +65,4 @@ object SeriesStep {
   /** The step used when none is asked for, by the number of days of the period. */
   def pick(days: Long): SeriesStep =
     if (days <= 31) Day else if (days <= 182) Week else if (days <= 1096) Month else if (days <= 3653) Quarter else Year
-
-  /** The days from `from` to `to`, both inclusive, as the steps they touch, oldest first; `today` tells which steps are not over. */
-  def buckets(step: SeriesStep, from: LocalDate, to: LocalDate, today: LocalDate): List[Bucket] =
-    Iterator
-      .iterate(step.start(from))(step.next)
-      .takeWhile(!_.isAfter(to))
-      .map { first =>
-        val last = step.end(first)
-        Bucket(
-          if (first.isBefore(from)) from else first,
-          if (last.isAfter(to)) to else last,
-          !first.isBefore(from) && !last.isAfter(to) && last.isBefore(today)
-        )
-      }
-      .toList
 }

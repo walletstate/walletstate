@@ -391,6 +391,18 @@ object LedgerFilterSpec extends ZIOSpecDefault {
             ids(day) == List(id(today))
           )
         },
+        test("the last 12 months start on the first day of the month 11 months back") {
+          for {
+            _      <- TestClock.setTime(Dec5)
+            routes <- TestApp.routes()
+            c      <- member(routes, "alice")
+            w      <- world(c)
+            before <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2025-12-31T21:30:00Z")
+            first  <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2025-12-31T22:00:00Z")
+            today  <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2026-12-05T07:00:00Z")
+            r      <- c.get("/api/entries?period=last-12-months")
+          } yield assertTrue(ids(r).toSet == Set(id(first), id(today)), !ids(r).contains(id(before)))
+        },
         test("an entry later today is within today, and tomorrow is not") {
           for {
             _        <- TestClock.setTime(Dec5)

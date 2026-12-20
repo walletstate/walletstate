@@ -210,7 +210,7 @@ final case class AnalyticsServiceLive(
         val used   = step.getOrElse(SeriesStep.pick(ChronoUnit.DAYS.between(f, t) + 1))
         val points = used.count(f, t)
         if (points > SeriesStep.Limit) ZIO.fail(SeriesTooLong(points.toInt, SeriesStep.Limit))
-        else ZIO.some((used, SeriesStep.buckets(used, f, t, today)))
+        else ZIO.some((used, Bucket.over(used, f, t, today)))
     }
 
   private def regroup[A](sizes: List[Int], items: List[A]): List[List[A]] =

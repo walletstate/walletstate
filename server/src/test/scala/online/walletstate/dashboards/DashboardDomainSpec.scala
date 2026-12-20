@@ -4,7 +4,7 @@ import online.walletstate.common.ids.WalletId
 import online.walletstate.dashboards.domain.*
 import online.walletstate.dashboards.http.*
 import online.walletstate.dashboards.http.CardContentBody.*
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, SubjectId}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, SeriesStep, SubjectId}
 import zio.json.*
 import zio.schema.Schema
 import zio.schema.codec.JsonCodec
@@ -53,10 +53,10 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       amountMax
     )
 
-  private def incomeExpenses(filter: LedgerFilterBody): CardContentBody = IncomeExpensesBody(filter, Comparison.Previous)
+  private def incomeExpenses(filter: LedgerFilterBody): CardContentBody = IncomeExpensesBody(filter, Comparison.Previous, None)
 
   private def top(filter: LedgerFilterBody = filterBody(), limit: Int = 5): CardContentBody =
-    TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit)
+    TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit, None)
 
   private def stored(filter: LedgerFilterBody): Either[Any, LedgerFilterQuery] =
     DashboardsValidation.create
@@ -64,12 +64,24 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       .toEither
       .map(_.cards.head.content)
       .flatMap {
-        case CardContent.IncomeExpenses(f, _) => Right(f)
-        case other                            => Left(other)
+        case CardContent.IncomeExpenses(f, _, _) => Right(f)
+        case other                               => Left(other)
       }
 
   private def dashboard(n: Long, idx: Int): Dashboard =
     Dashboard(DashboardId.fromLong(n), WalletId.fromLong(1L), DashboardName.from(s"D$n").get, idx, 1, Nil)
+
+  def trend(
+      period: Option[String] = Some("last-12-months"),
+      from: Option[String] = None,
+      to: Option[String] = None,
+      step: Option[String] = None,
+      accounts: RequiredList[AccountId] = RequiredList.of(Nil),
+      folders: RequiredList[FolderId] = RequiredList.of(Nil)
+  ): CardContentBody                  = NetWorthTrendBody(accounts, folders, period, from, to, step, None)
+  def found(content: CardContentBody) = violations(CreateDashboardBody("Огляд", List(card(content = content))))
+  def saved(content: CardContentBody) =
+    DashboardsValidation.create.run(CreateDashboardBody("Огляд", List(card(content = content)))).toEither.map(_.cards.head.content)
 
   def spec = suite("Dashboard domain")(
     suite("validation")(
@@ -118,6 +130,58 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           result.map(_.cards.map(c => c.title.map(_.value))) == Right(List(Some("Банки"), None)),
           result.map(_.cards.map(c => c.width.value)) == Right(List(4, 12))
         )
+      }
+    ),
+    suite("chart cards")(
+      test("Chart without a period") {
+        assertTrue(
+          found(trend(period = None, step = Some("decade"))) == List("cards[0].content.period", "cards[0].content.step"),
+          found(trend(period = None, from = Some("2026-01-01"))).isEmpty,
+          found(trend(period = None, to = Some("2026-01-01"))).isEmpty
+        )
+      },
+      test("Omitted lists of a chart") {
+        assertTrue(
+          found(trend(accounts = RequiredList.omitted, folders = RequiredList.omitted)) ==
+            List("cards[0].content.accounts", "cards[0].content.folders")
+        )
+      },
+      test("A period of a chart follows the rules of the ledger filter") {
+        assertTrue(
+          found(trend(period = Some("next-decade"))) == List("cards[0].content.period"),
+          found(trend(from = Some("2026-01-01"))) == List("cards[0].content.from"),
+          found(trend(period = None, from = Some("2026-02-01"), to = Some("2026-01-01"))) == List("cards[0].content.to"),
+          found(trend(accounts = RequiredList.of(List(1L, 1L).map(account)))) == List("cards[0].content.accounts[1]")
+        )
+      },
+      test("The period and the step of a chart are stored normalised") {
+        assertTrue(
+          saved(trend(period = None, from = Some(" 2026-01-01"), step = Some("month"))) ==
+            Right(CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None)),
+          saved(trend(step = None)) == Right(CardContent.NetWorthTrend(Nil, Nil, Some("last-12-months"), None, None, None, None))
+        )
+      },
+      test("Bars of income and expenses need a filter with a period and know their step") {
+        def bars(filter: LedgerFilterBody, step: Option[String] = None) = IncomeExpensesTrendBody(filter, TrendShow.Both, step, None)
+        assertTrue(
+          found(bars(filterBody(period = None))) == List("cards[0].content.filter.period"),
+          found(bars(filterBody(), Some("decade"))) == List("cards[0].content.step"),
+          found(bars(filterBody(account = RequiredList.omitted))) == List("cards[0].content.filter.account"),
+          found(bars(filterBody(period = Some("last-12-months")), Some("quarter"))).isEmpty
+        )
+      },
+      test("Unknown show") {
+        val codec = JsonCodec.jsonCodec(Schema[CardContentBody])
+        val json  = """{"type":"IncomeExpensesTrend","filter":{"period":"this-month","kind":[]},"show":"Net","step":null,"currency":null}"""
+        assertTrue(codec.decodeJson(json).isLeft)
+      },
+      test("A currency of a card is not checked against the wallet") {
+        val sums = IncomeExpensesBody(filterBody(), Comparison.Previous, Some(asset(99)))
+        assertTrue(saved(sums) == Right(CardContent.IncomeExpenses(
+          saved(sums).toOption.collect { case CardContent.IncomeExpenses(f, _, _) => f }.get,
+          Comparison.Previous,
+          Some(asset(99))
+        )))
       }
     ),
     suite("filter of a card")(
@@ -254,22 +318,59 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val roundTrips = stored.map(json => codec.decodeJson(json).map(cards => codec.encodeJson(cards, None).toString))
         assertTrue(roundTrips == stored.map(Right(_)))
       },
-      test("the cards with a filter are pinned: literal stored JSON decodes and encodes to itself, beside the earlier types") {
+      test("Sums stored without a currency: literal JSON stored before the currency decodes with none and is written with null") {
         val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
         val filter =
           """"filter":{"q":null,"period":"this-month","from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":["trip=lviv"],"amountMin":null,"amountMax":null}"""
         val dated =
           """"filter":{"q":"кафе","period":null,"from":"2026-01-01","to":null,"kind":["Spending"],"account":[],"category":["9"],"asset":["3"],"subject":["4"],"folder":["5"],"tag":[],"amountMin":"5.50","amountMax":"100"}"""
-        val cards = List(
+        val before = List(
           s"""{"title":"Витрати й доходи","width":4,"height":3,"content":{"type":"IncomeExpenses",$filter,"compare":"Previous"}}""",
           s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$dated,"side":"Income","groupBy":"Folders","limit":10}}""",
           """{"title":null,"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]}}"""
         )
-        val stored = s"[${cards.mkString(",")}]"
+        val stored = s"[${before.mkString(",")}]"
+        val read   = codec.decodeJson(stored)
         assertTrue(
-          codec.decodeJson(stored).map(c => codec.encodeJson(c, None).toString) == Right(stored),
-          codec.decodeJson(stored).map(_.map(_.content.getClass.getSimpleName)) ==
-            Right(List("IncomeExpenses", "TopCategories", "NetWorth"))
+          read.map(_.map(_.content.getClass.getSimpleName)) == Right(List("IncomeExpenses", "TopCategories", "NetWorth")),
+          read.map(_.collect { case Card(_, _, _, CardContent.IncomeExpenses(_, _, c)) => c }) == Right(List(None)),
+          read.map(_.collect { case Card(_, _, _, CardContent.TopCategories(_, _, _, _, c)) => c }) == Right(List(None)),
+          read.map(c => codec.encodeJson(c, None).toString) == Right(
+            stored
+              .replace(""""compare":"Previous"}""", """"compare":"Previous","currency":null}""")
+              .replace(""""limit":10}""", """"limit":10,"currency":null}""")
+          )
+        )
+      },
+      test("the cards with a filter and a currency are pinned: literal stored JSON decodes and encodes to itself") {
+        val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
+        val filter =
+          """"filter":{"q":null,"period":"last-12-months","from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
+        val cards = List(
+          s"""{"title":null,"width":4,"height":3,"content":{"type":"IncomeExpenses",$filter,"compare":"None","currency":"3"}}""",
+          s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":5,"currency":null}}""",
+          """{"title":null,"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]}}"""
+        )
+        val stored = s"[${cards.mkString(",")}]"
+        assertTrue(codec.decodeJson(stored).map(c => codec.encodeJson(c, None).toString) == Right(stored))
+      },
+      test("the chart cards are pinned: literal stored JSON decodes and encodes to itself") {
+        val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
+        val filter =
+          """"filter":{"q":null,"period":null,"from":"2026-10-01","to":"2026-12-31","kind":[],"account":[],"category":["9"],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
+        val cards = List(
+          """{"title":null,"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":["1"],"folders":["2"],"period":"last-12-months","from":null,"to":null,"step":"month","currency":"3"}}""",
+          """{"title":"Дні","width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":null,"from":"2026-01-01","to":null,"step":null,"currency":null}}""",
+          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Expenses","step":"week","currency":null}}"""
+        )
+        val stored = s"[${cards.mkString(",")}]"
+        val read   = codec.decodeJson(stored)
+        assertTrue(
+          read.map(c => codec.encodeJson(c, None).toString) == Right(stored),
+          read.map(_.map(_.content.getClass.getSimpleName)) == Right(List("NetWorthTrend", "NetWorthTrend", "IncomeExpensesTrend")),
+          read.map(_.head.content) == Right(
+            CardContent.NetWorthTrend(List(account(1)), List(folder(2)), Some("last-12-months"), None, None, Some(SeriesStep.Month), Some(asset(3)))
+          )
         )
       },
       test("entries, unsorted and payments are pinned: literal stored JSON decodes and encodes to itself") {
@@ -311,8 +412,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val json  = """{"type":"TopCategories","filter":{"period":"this-month","kind":[]},"side":"Expenses","groupBy":"Categories","limit":5}"""
         assertTrue(
           codec.decodeJson(json).map {
-            case TopCategoriesBody(f, _, _, _) => (f.kind.values, f.account.values)
-            case _                             => (None, None)
+            case TopCategoriesBody(f, _, _, _, _) => (f.kind.values, f.account.values)
+            case _                                => (None, None)
           } == Right((Some(Nil), None))
         )
       },

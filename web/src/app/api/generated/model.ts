@@ -2092,7 +2092,9 @@ export type CardContent =
   | ({ readonly type: 'TopCategories' } & TopCategories)
   | ({ readonly type: 'Entries' } & Entries)
   | { readonly type: 'Unsorted' }
-  | ({ readonly type: 'UpcomingPayments' } & UpcomingPayments);
+  | ({ readonly type: 'UpcomingPayments' } & UpcomingPayments)
+  | ({ readonly type: 'NetWorthTrend' } & NetWorthTrend)
+  | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrend);
 
 export interface NetWorth {
   readonly accounts: readonly AccountId[];
@@ -2109,6 +2111,7 @@ export interface Balances {
 export interface IncomeExpenses {
   readonly filter: LedgerFilterQuery;
   readonly compare: Comparison;
+  readonly currency?: AssetId | null;
 }
 
 export interface LedgerFilterQuery {
@@ -2136,6 +2139,7 @@ export interface TopCategories {
   readonly side: CardSide;
   readonly groupBy: CardGrouping;
   readonly limit: number;
+  readonly currency?: AssetId | null;
 }
 
 export type CardSide =
@@ -2158,6 +2162,28 @@ export interface UpcomingPayments {
   readonly limit: number;
 }
 
+export interface NetWorthTrend {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly period?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly step?: SeriesStep | null;
+  readonly currency?: AssetId | null;
+}
+
+export interface IncomeExpensesTrend {
+  readonly filter: LedgerFilterQuery;
+  readonly show: TrendShow;
+  readonly step?: SeriesStep | null;
+  readonly currency?: AssetId | null;
+}
+
+export type TrendShow =
+  | 'Both'
+  | 'Expenses'
+  | 'Income';
+
 export interface CreateDashboardBody {
   readonly name: string;
   readonly cards: readonly CardBody[];
@@ -2177,7 +2203,9 @@ export type CardContentBody =
   | ({ readonly type: 'TopCategories' } & TopCategoriesBody)
   | ({ readonly type: 'Entries' } & EntriesBody)
   | { readonly type: 'Unsorted' }
-  | ({ readonly type: 'UpcomingPayments' } & UpcomingPaymentsBody);
+  | ({ readonly type: 'UpcomingPayments' } & UpcomingPaymentsBody)
+  | ({ readonly type: 'NetWorthTrend' } & NetWorthTrendBody)
+  | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrendBody);
 
 export interface NetWorthBody {
   readonly accounts: readonly AccountId[];
@@ -2194,6 +2222,7 @@ export interface BalancesBody {
 export interface IncomeExpensesBody {
   readonly filter: LedgerFilterBody;
   readonly compare: Comparison;
+  readonly currency?: AssetId | null;
 }
 
 export interface LedgerFilterBody {
@@ -2217,6 +2246,7 @@ export interface TopCategoriesBody {
   readonly side: CardSide;
   readonly groupBy: CardGrouping;
   readonly limit: number;
+  readonly currency?: AssetId | null;
 }
 
 export interface EntriesBody {
@@ -2229,6 +2259,23 @@ export interface UpcomingPaymentsBody {
   readonly folders: readonly FolderId[];
   readonly days: number;
   readonly limit: number;
+}
+
+export interface NetWorthTrendBody {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly period?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly step?: string | null;
+  readonly currency?: AssetId | null;
+}
+
+export interface IncomeExpensesTrendBody {
+  readonly filter: LedgerFilterBody;
+  readonly show: TrendShow;
+  readonly step?: string | null;
+  readonly currency?: AssetId | null;
 }
 
 export interface DashboardLimitReached {

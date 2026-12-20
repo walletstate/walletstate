@@ -34,13 +34,13 @@ object ComparePeriod {
     period.days(today) match {
       case (Some(from), Some(to)) =>
         period match {
-          case LedgerPeriod.Preset(PeriodPreset.Today | PeriodPreset.Last30Days) => daysBefore(from, to)
-          case LedgerPeriod.Preset(PeriodPreset.ThisWeek)                        => span(from.minusWeeks(1), to.minusWeeks(1))
-          case LedgerPeriod.Preset(PeriodPreset.ThisMonth)                       => span(from.minusMonths(1), to.minusMonths(1))
-          case LedgerPeriod.Preset(PeriodPreset.ThisYear)                        => span(from.minusYears(1), to.minusYears(1))
-          case LedgerPeriod.Preset(PeriodPreset.LastMonth)                       => span(from.minusMonths(1), from.minusDays(1))
-          case LedgerPeriod.Preset(PeriodPreset.LastYear)                        => span(from.minusYears(1), from.minusDays(1))
-          case LedgerPeriod.Dates(_, _)                                          =>
+          case LedgerPeriod.Preset(PeriodPreset.Today | PeriodPreset.Last30Days)      => daysBefore(from, to)
+          case LedgerPeriod.Preset(PeriodPreset.ThisWeek)                             => span(from.minusWeeks(1), to.minusWeeks(1))
+          case LedgerPeriod.Preset(PeriodPreset.ThisMonth)                            => span(from.minusMonths(1), to.minusMonths(1))
+          case LedgerPeriod.Preset(PeriodPreset.ThisYear | PeriodPreset.Last12Months) => span(from.minusYears(1), to.minusYears(1))
+          case LedgerPeriod.Preset(PeriodPreset.LastMonth)                            => span(from.minusMonths(1), from.minusDays(1))
+          case LedgerPeriod.Preset(PeriodPreset.LastYear)                             => span(from.minusYears(1), from.minusDays(1))
+          case LedgerPeriod.Dates(_, _)                                               =>
             wholeMonths(from, to).fold(daysBefore(from, to))(n => span(from.minusMonths(n), from.minusDays(1)))
         }
       case _ => None

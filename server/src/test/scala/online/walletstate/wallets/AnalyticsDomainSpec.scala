@@ -61,6 +61,13 @@ object AnalyticsDomainSpec extends ZIOSpecDefault {
             preset(PeriodPreset.LastYear, "2026-12-13") == span("2024-01-01", "2024-12-31")
           )
         },
+        test("Last 12 months against the year before") {
+          assertTrue(
+            preset(PeriodPreset.Last12Months, "2026-12-13") == span("2025-01-01", "2025-12-13"),
+            preset(PeriodPreset.Last12Months, "2027-01-31") == span("2025-02-01", "2026-01-31"),
+            preset(PeriodPreset.Last12Months, "2028-02-29") == span("2026-03-01", "2027-02-28")
+          )
+        },
         test("last 30 days are the 30 days before them") {
           assertTrue(preset(PeriodPreset.Last30Days, "2026-12-13") == span("2026-10-15", "2026-11-13"))
         },

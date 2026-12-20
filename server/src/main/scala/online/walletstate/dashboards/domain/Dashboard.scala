@@ -4,7 +4,7 @@ import online.walletstate.common.errors.Example
 import online.walletstate.common.ids.{IdCompanion, WalletId}
 import online.walletstate.common.validation.{Constraint, Rule}
 import online.walletstate.common.values.{EnumCompanion, ValueCompanion}
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, SubjectId}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, SeriesStep, SubjectId}
 import zio.prelude.Validation
 import zio.schema.annotation.discriminatorName
 import zio.schema.{DeriveSchema, Schema}
@@ -69,6 +69,15 @@ object CardGrouping extends EnumCompanion[CardGrouping] {
   given Schema[CardGrouping] = DeriveSchema.gen[CardGrouping]
 }
 
+/** Which sides of the flows a chart draws. */
+enum TrendShow {
+  case Both, Expenses, Income
+}
+
+object TrendShow extends EnumCompanion[TrendShow] {
+  given Schema[TrendShow] = DeriveSchema.gen[TrendShow]
+}
+
 /** What a card shows, told apart by `type`; a new type is a new case, with no change to stored cards. */
 @discriminatorName("type")
 sealed trait CardContent
@@ -81,11 +90,14 @@ object CardContent {
   /** A line per chosen account or folder, optionally valued in one currency. */
   final case class Balances(accounts: List[AccountId], folders: List[FolderId], currency: Option[AssetId]) extends CardContent
 
-  /** Income, expenses and result of the filter's period per asset; `filter` is stored normalised and here always has a period. */
-  final case class IncomeExpenses(filter: LedgerFilterQuery, compare: Comparison) extends CardContent
+  /**
+   * Income, expenses and result of the filter's period per asset, or all in `currency`; `filter` is stored normalised and here always has a period.
+   */
+  final case class IncomeExpenses(filter: LedgerFilterQuery, compare: Comparison, currency: Option[AssetId]) extends CardContent
 
-  /** The largest expense or income categories (or top-level folders) of the filter's period, `limit` rows per asset. */
-  final case class TopCategories(filter: LedgerFilterQuery, side: CardSide, groupBy: CardGrouping, limit: Int) extends CardContent
+  /** The largest expense or income categories (or top-level folders) of the filter's period, `limit` rows per asset or in `currency`. */
+  final case class TopCategories(filter: LedgerFilterQuery, side: CardSide, groupBy: CardGrouping, limit: Int, currency: Option[AssetId])
+      extends CardContent
 
   /** The `limit` newest entries that match the filter; without a period, of all dates. */
   final case class Entries(filter: LedgerFilterQuery, limit: Int) extends CardContent
@@ -95,6 +107,24 @@ object CardContent {
 
   /** Due payments and those of the next `days` days of the chosen deposits and holdings, `limit` rows in all; nothing chosen means all of them. */
   final case class UpcomingPayments(subjects: List[SubjectId], folders: List[FolderId], days: Int, limit: Int) extends CardContent
+
+  /**
+   * The net worth of the chosen accounts over time in one currency (none: the reporting one); the period is stored as a preset code or as dates,
+   * normalised, and one of them is always there.
+   */
+  final case class NetWorthTrend(
+      accounts: List[AccountId],
+      folders: List[FolderId],
+      period: Option[String],
+      from: Option[String],
+      to: Option[String],
+      step: Option[SeriesStep],
+      currency: Option[AssetId]
+  ) extends CardContent
+
+  /** Income and expenses of the filter's period per step in one currency (none: the reporting one); `filter` always has a period. */
+  final case class IncomeExpensesTrend(filter: LedgerFilterQuery, show: TrendShow, step: Option[SeriesStep], currency: Option[AssetId])
+      extends CardContent
 
   given Schema[CardContent] = DeriveSchema.gen[CardContent]
 }

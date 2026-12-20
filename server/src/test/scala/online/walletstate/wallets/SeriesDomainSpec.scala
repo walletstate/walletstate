@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
-import online.walletstate.wallets.analytics.domain.{Converted, Series, SeriesStep}
+import online.walletstate.wallets.analytics.domain.{Bucket, Converted, Series}
+import online.walletstate.wallets.api.SeriesStep
 import online.walletstate.wallets.api.AssetId
 import online.walletstate.wallets.prices.domain.DayEnd
 import zio.test.*
@@ -22,7 +23,7 @@ object SeriesDomainSpec extends ZIOSpecDefault {
     suite("Series")(
       suite("Steps")(
         test("Unfinished month") {
-          val buckets = SeriesStep.buckets(SeriesStep.Month, d("2026-01-01"), d("2026-12-13"), d("2026-12-13"))
+          val buckets = Bucket.over(SeriesStep.Month, d("2026-01-01"), d("2026-12-13"), d("2026-12-13"))
           assertTrue(
             buckets.size == 12,
             buckets.last.from == d("2026-12-01"),
@@ -33,14 +34,14 @@ object SeriesDomainSpec extends ZIOSpecDefault {
           )
         },
         test("A step cut by the period at both ends is not complete") {
-          val buckets = SeriesStep.buckets(SeriesStep.Month, d("2026-01-15"), d("2026-03-10"), d("2026-12-13"))
+          val buckets = Bucket.over(SeriesStep.Month, d("2026-01-15"), d("2026-03-10"), d("2026-12-13"))
           assertTrue(
             buckets.map(b => (b.from.toString, b.to.toString, b.complete)) ==
               List(("2026-01-15", "2026-01-31", false), ("2026-02-01", "2026-02-28", true), ("2026-03-01", "2026-03-10", false))
           )
         },
         test("A step whose last day is today is not complete, yesterday is") {
-          val days = SeriesStep.buckets(SeriesStep.Day, d("2026-12-12"), d("2026-12-13"), d("2026-12-13"))
+          val days = Bucket.over(SeriesStep.Day, d("2026-12-12"), d("2026-12-13"), d("2026-12-13"))
           assertTrue(days.map(_.complete) == List(true, false))
         },
         test("Step picked by the system") {
@@ -89,7 +90,7 @@ object SeriesDomainSpec extends ZIOSpecDefault {
         test("Points have no gaps, cover the period and are as many as counted") {
           check(anyStep, anyDay, Gen.int(0, 1500)) { (step, from, length) =>
             val to      = from.plusDays(length)
-            val buckets = SeriesStep.buckets(step, from, to, to)
+            val buckets = Bucket.over(step, from, to, to)
             assertTrue(
               buckets.size == step.count(from, to),
               buckets.head.from == from,
@@ -115,7 +116,7 @@ object SeriesDomainSpec extends ZIOSpecDefault {
           assertTrue(DayEnd.instant(d("2026-12-13"), kyiv, now) == now, DayEnd.instant(d("2027-01-01"), kyiv, now) == now)
         },
         test("The day after a clock change is a step of its own") {
-          val days = SeriesStep.buckets(SeriesStep.Day, d("2026-03-28"), d("2026-03-30"), d("2026-12-13"))
+          val days = Bucket.over(SeriesStep.Day, d("2026-03-28"), d("2026-03-30"), d("2026-12-13"))
           assertTrue(days.map(_.from.toString) == List("2026-03-28", "2026-03-29", "2026-03-30"))
         }
       ),

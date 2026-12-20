@@ -73,6 +73,17 @@ object LedgerFilterDomainSpec extends ZIOSpecDefault {
       test("last year is the whole previous year") {
         assertTrue(preset(PeriodPreset.LastYear, Saturday) == (Some("2024-12-31T22:00:00Z"), Some("2025-12-31T22:00:00Z")))
       },
+      test("Last 12 months are the 11 whole months before this one and this one to today") {
+        def days(today: String)            = LedgerPeriod.Preset(PeriodPreset.Last12Months).days(LocalDate.parse(today))
+        def span(from: String, to: String) = (Some(LocalDate.parse(from)), Some(LocalDate.parse(to)))
+        assertTrue(
+          preset(PeriodPreset.Last12Months, Saturday) == (Some("2025-12-31T22:00:00Z"), Some("2026-12-05T22:00:00Z")),
+          days("2026-12-05") == span("2026-01-01", "2026-12-05"),
+          days("2027-01-31") == span("2026-02-01", "2027-01-31"),
+          days("2028-02-29") == span("2027-03-01", "2028-02-29"),
+          days("2026-01-01") == span("2025-02-01", "2026-01-01")
+        )
+      },
       test("a day with a time change is 23 hours long") {
         assertTrue(preset(PeriodPreset.Today, "2026-03-29T12:00:00Z") == (Some("2026-03-28T22:00:00Z"), Some("2026-03-29T21:00:00Z")))
       },
@@ -155,7 +166,7 @@ object LedgerFilterDomainSpec extends ZIOSpecDefault {
       test("a period is one of the presets") {
         assertTrue(
           names(none.copy(period = Some("next-decade"))) == List("period"),
-          PeriodPreset.codes == List("today", "this-week", "this-month", "last-month", "last-30-days", "this-year", "last-year")
+          PeriodPreset.codes == List("today", "this-week", "this-month", "last-month", "last-30-days", "this-year", "last-year", "last-12-months")
         )
       },
       test("a period and dates need no zone: the wallet's zone decides") {
