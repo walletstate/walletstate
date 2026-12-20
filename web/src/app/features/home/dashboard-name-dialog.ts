@@ -39,6 +39,7 @@ export interface DashboardNameData {
           <input
             wsInput
             id="dashboard-name"
+            cdkFocusInitial
             autocomplete="off"
             [formField]="form.name"
             [wsInvalid]="form.name().touched() && form.name().invalid()"

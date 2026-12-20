@@ -1,4 +1,4 @@
-import { asset, walletAsset } from '../../../testing/fake-api';
+import { asset, folder, walletAsset } from '../../../testing/fake-api';
 import {
   amountsOf,
   balances,
@@ -165,6 +165,15 @@ describe('the cards of «Головна»', () => {
       const b = books();
       await openWith(b, [balances()]);
       expect(text(all('.dash-line-name'))).toEqual(['Банки', 'Готівка']);
+    });
+
+    it('Folders of the same name: a folder inside another is named by its path', async () => {
+      const b = books();
+      const privat = folder('Приват', null, { idx: 1 });
+      const cards = [folder('Картки', b.banks), folder('Картки', privat)];
+      b.state.folders = [...b.state.folders, privat, ...cards];
+      await openWith(b, [balances({ folders: cards.map((f) => f.id) })]);
+      expect(text(all('.dash-line-name'))).toEqual(['Банки › Картки', 'Приват › Картки']);
     });
 
     it('links an account to its page and gives a folder no link', async () => {

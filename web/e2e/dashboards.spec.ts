@@ -132,6 +132,55 @@ test('first visit: creates «Огляд», adds a card, saves, and shows it afte
   expect(books.banks).toBeTruthy();
 });
 
+test('naming a dashboard from the keyboard', async ({ page }) => {
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Створити дашборд' }).click();
+  await expect(page.getByLabel('Назва')).toBeFocused();
+  await page.keyboard.type('Огляд');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/home\/\d+$/);
+  await expect(page.locator('.dash-edit input')).toHaveValue('Огляд');
+});
+
+test('the accounts tree of the card editor follows its search field', async ({ page }) => {
+  for (let i = 1; i <= 9; i++) await createAccount(page, { name: `Рахунок ${i}` });
+  await dashboard(page, 'Огляд');
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Додати картку' }).first().click();
+  const editor = page.getByRole('dialog');
+  await expect(editor.locator('.check-tree')).toBeVisible();
+  // Measured at one moment: the dialog scales while it opens.
+  const { gap, narrower, iconOff } = await editor.evaluate((root) => {
+    const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+    const [search, icon, tree] = [
+      box('.search-box input'),
+      box('.search-box svg'),
+      box('.check-tree'),
+    ];
+    return {
+      gap: tree.top - search.bottom,
+      narrower: tree.width - search.width,
+      iconOff: icon.top + icon.height / 2 - (search.top + search.height / 2),
+    };
+  });
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(24);
+  expect(Math.abs(narrower)).toBeLessThan(1);
+  expect(Math.abs(iconOff)).toBeLessThan(1);
+});
+
+test('«Баланси» names folders of the same name by their paths', async ({ page }) => {
+  const cards: string[] = [];
+  for (const bank of ['Monobank', 'Приват'])
+    cards.push(await createFolder(page, 'Картки', await createFolder(page, bank)));
+  await dashboard(page, 'Огляд', [balances({ folders: cards }, 'Баланси')]);
+  await page.goto('/home');
+  await expect(page.locator('.dash-line-name')).toHaveText([
+    'Monobank › Картки',
+    'Приват › Картки',
+  ]);
+});
+
 test('switching tabs keeps the dashboard after a reload; a deleted dashboard falls back to the main one', async ({
   page,
 }) => {

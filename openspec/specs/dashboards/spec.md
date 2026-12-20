@@ -194,7 +194,7 @@ A dashboard's menu SHALL offer «Редагувати», «Новий дашбо
 «Видалити», which asks for confirmation. Tabs can also be dragged.
 
 With no dashboards the screen SHALL explain what a dashboard is and offer «Створити дашборд».
-Creating asks for a name and opens the new dashboard in edit mode. A dashboard without cards
+Creating asks for a name, with the focus in its field, and opens the new dashboard in edit mode. A dashboard without cards
 offers «Додати картку».
 
 #### Scenario: First visit
@@ -210,6 +210,10 @@ offers «Додати картку».
 #### Scenario: Deleted dashboard in the address
 - **WHEN** a member opens the address of a dashboard that was deleted
 - **THEN** the main dashboard is shown
+
+#### Scenario: Naming from the keyboard
+- **WHEN** a member chooses «Створити дашборд», types «Огляд» and presses Enter
+- **THEN** «Огляд» is created and opens in edit mode
 
 ### Requirement: Card grid
 Cards SHALL flow in their order through a grid of 12 columns: each takes the next place it fits,
@@ -262,7 +266,7 @@ dashboard.
 Adding or setting up a card SHALL open an editor with the card's type, the settings of that type,
 an optional title, the width and height, and a live preview that shows the wallet's real data as the
 card would. Accounts and folders are chosen in the same tree as in the ledger filter, retired
-accounts included; currencies among the wallet's currencies. Without a title the card is named by
+accounts included, with its search field right above it; currencies among the wallet's currencies. Without a title the card is named by
 its type.
 
 For a card with a filter the editor SHALL offer the filter panel of `wallets-ledger-filter` with
@@ -333,6 +337,11 @@ saved. The card SHALL NOT be saved while a date or an amount range of the filter
 - **WHEN** a member changes the type to «Витрати й доходи в часі»
 - **THEN** the chart is of «Кафе» over the last 12 months, not of this month
 
+#### Scenario: Search above the tree
+- **GIVEN** a wallet with enough accounts for the tree to have a search field
+- **WHEN** a member adds a card of accounts
+- **THEN** the tree follows the search field without an empty space between them
+
 ### Requirement: Net worth card
 «Чиста вартість» SHALL show, for each chosen currency in the chosen order, the sum of the valuation
 (`GET /api/valuation`) of the card's accounts now; the first currency is the main figure. What has
@@ -366,7 +375,7 @@ tree, with its balances per asset; a folder's line sums everything in it per ass
 inside a chosen folder has no line of its own. Nothing chosen means a line per top-level folder
 and per account outside folders. With a currency each line also has its value in it,
 unless its only balance is already in that currency. An account's line links
-to the account.
+to the account. A folder inside another is named by its path from the top level, «Monobank › Картки».
 
 A retired account without a balance is left out, unless it was chosen itself; a shown retired
 account is marked «архів».
@@ -380,6 +389,11 @@ account is marked «архів».
 - **GIVEN** a card of the account «Privat», which was then retired with 0 UAH
 - **WHEN** a member opens the dashboard
 - **THEN** «Privat» is shown with the mark «архів»
+
+#### Scenario: Folders of the same name
+- **GIVEN** the folders «Monobank» and «Приват», each with a folder «Картки»
+- **WHEN** a member opens a dashboard with a card of both folders «Картки»
+- **THEN** its lines are «Monobank › Картки» and «Приват › Картки»
 
 ### Requirement: Card states
 Each card SHALL load on its own and show its own loading and failure with a retry, so one card's
