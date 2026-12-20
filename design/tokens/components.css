@@ -739,7 +739,7 @@
 
 /* The figures of the screen are of a past date: says which one and leads back to today. */
 .past-date { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); padding: var(--sp-3) var(--sp-4); background: var(--warn-soft); border-radius: var(--r-md); font-size: 14px; }
-.past-date > svg { flex: none; color: var(--warn); }
+.past-date > :is(svg, ws-icon) { flex: none; color: var(--warn); }
 .past-date > p { margin: 0; flex: 1 1 14rem; min-width: 0; }
 .date-field { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: 13.5px; color: var(--text-2); }
 .date-field .input { width: 150px; }

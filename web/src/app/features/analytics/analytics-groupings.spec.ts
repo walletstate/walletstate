@@ -115,6 +115,8 @@ describe('«Аналітика» by account and by subject', () => {
       ['Кілька рахунків', '300,00 ₴'],
       ['Без рахунку', '200,00 ₴'],
     ]);
+    const monoBlack = rowsOf('Витрати').find((r) => r.name === 'Mono Black')?.row;
+    expect(monoBlack?.querySelector('.totals-icon path')?.getAttribute('d')).toBe('M3 10h18');
     expect(total('Витрати')).toBe(byCategory);
     expect(clean($('.totals-summary'))).toBe(summary);
     expect($('.totals-group .form-note').textContent?.trim()).toBe(

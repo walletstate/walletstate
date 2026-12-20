@@ -476,13 +476,14 @@ export class AnalyticsPage {
     });
     const expenses = $localize`:@@analytics.expenses:Expenses`;
     const income = $localize`:@@analytics.income:Income`;
+    const itemIcon: IconName = grouping === 'accounts' ? 'card' : 'target';
     const sides =
       grouping === 'categories'
         ? view
           ? [side(expenses, 'cart', view.expenses), side(income, 'upload', view.income)]
           : []
         : answer
-          ? [side(expenses, 'cart', answer.expenses), side(income, 'upload', answer.income)]
+          ? [side(expenses, itemIcon, answer.expenses), side(income, itemIcon, answer.income)]
           : [];
     return sides.filter((s) => s.rows.length > 0);
   });
