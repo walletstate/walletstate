@@ -51,7 +51,8 @@ function treeOrder(
 
 /**
  * The lines of «Баланси»: a line per chosen folder and per chosen account in the order of the accounts tree, nothing
- * chosen meaning the top-level folders and the accounts outside folders. A folder sums everything below it per asset.
+ * chosen meaning the top-level folders and the accounts outside folders. A folder sums everything below it per asset
+ * and is named by its path, so «Картки» of two banks tell apart.
  * With a valuation each line also gets its value, unless its only balance is already in that currency or nothing in it
  * has a price. A retired account without a balance is left out unless it was chosen itself.
  */
@@ -133,7 +134,12 @@ export function balanceLines(
   const folderLines = folders.flatMap((id) => {
     const f = tree.get(id);
     return f
-      ? [{ at: order.get(id) ?? 0, line: line(id, f.name, true, false, accountsOf(id), undefined) }]
+      ? [
+          {
+            at: order.get(id) ?? 0,
+            line: line(id, tree.path(id), true, false, accountsOf(id), undefined),
+          },
+        ]
       : [];
   });
   const accountLines = singles.flatMap((id) => {
