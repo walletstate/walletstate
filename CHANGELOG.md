@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/walletstate/walletstate/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* add chart cards and sums in one currency to dashboards ([#19](https://github.com/walletstate/walletstate/issues/19)) ([61c5023](https://github.com/walletstate/walletstate/commit/61c50238b0febd9baa3ac9ad5301d8d63aaec48218f2aee7a5d137ecc9789e08))
+* add charts, net worth and one currency to analytics ([#18](https://github.com/walletstate/walletstate/issues/18)) ([5a39ccf](https://github.com/walletstate/walletstate/commit/5a39ccff70439b72a538ab83c2d24d64f84ff55c82805f9cb37ced0994d7b91b))
+* add dashboards to the home page ([#14](https://github.com/walletstate/walletstate/issues/14)) ([88f7570](https://github.com/walletstate/walletstate/commit/88f7570e181774ea236b3ec70c2b5faaaf5c91a08e07eb6b60108893d9ce81a8))
+* add entries, unsorted and upcoming payments cards ([#17](https://github.com/walletstate/walletstate/issues/17)) ([07c02a8](https://github.com/walletstate/walletstate/commit/07c02a8736e37575db95f99384fd3420933859d7620dfffba559493dbbc848de))
+* add spending and top categories cards to dashboards ([#16](https://github.com/walletstate/walletstate/issues/16)) ([6e6a360](https://github.com/walletstate/walletstate/commit/6e6a3604f7b0a20253500472ae9f25e34072fd1e32bd5f180a0380f94c73bfad))
+* group analytics by account or subject, show balances on a date ([#20](https://github.com/walletstate/walletstate/issues/20)) ([b5a5e8e](https://github.com/walletstate/walletstate/commit/b5a5e8e70f01a764525b33f726b1c0016e132490d8eb899d99180cd6751a112f))
+
+
+### Bug Fixes
+
+* **web:** name nested folders by path and tidy dashboard editing ([#21](https://github.com/walletstate/walletstate/issues/21)) ([5201cd9](https://github.com/walletstate/walletstate/commit/5201cd9f92bdeb2cd652f64bc0842daca4ab5d8e071de2068520f6710b2a71d8))
+
 ## [0.2.0](https://github.com/walletstate/walletstate/compare/v0.1.0...v0.2.0) (2026-12-18)
 
 
