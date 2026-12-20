@@ -216,4 +216,90 @@ describe('charts', () => {
     fixture.detectChanges();
     expect(document.querySelectorAll('.chart-bar')).toHaveLength(0);
   });
+
+  describe('inside a card', () => {
+    @Component({
+      imports: [BarChart, LineChart],
+      template: `
+        <div class="dash-card-body">
+          <ws-bar-chart
+            [framed]="false"
+            heading="Кафе"
+            [points]="bars"
+            step="month"
+            [asset]="asset"
+            [show]="show()"
+            [(table)]="table"
+          />
+          <ws-line-chart
+            [framed]="false"
+            heading="Рух"
+            [points]="line"
+            opening="440000"
+            step="month"
+            [asset]="asset"
+          />
+        </div>
+      `,
+    })
+    class Inside {
+      protected readonly asset = uah;
+      protected readonly bars = months;
+      protected readonly line = worth;
+      readonly show = signal<'Both' | 'Expenses' | 'Income'>('Both');
+      readonly table = signal(false);
+    }
+
+    function inside() {
+      const fixture = TestBed.createComponent(Inside);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('has no heading and no frame, is named by the card and keeps the toggle in the bar beside the readout', () => {
+      inside();
+      for (const chart of Array.from(document.querySelectorAll('ws-bar-chart, ws-line-chart'))) {
+        expect(chart.classList.contains('dash-chart')).toBe(true);
+        expect(chart.classList.contains('card')).toBe(false);
+        expect(chart.querySelector('.chart-head')).toBeNull();
+        const bar = chart.querySelector('.dash-chart-bar');
+        expect(bar?.querySelector('.chart-readout')).not.toBeNull();
+        expect(bar?.querySelector('button.icon-btn')?.getAttribute('aria-label')).toBe(
+          'Показати таблицею',
+        );
+      }
+      expect(plots()[0]?.getAttribute('aria-label')).toContain('Кафе');
+    });
+
+    it('Bars of expenses alone: marking a month, then the table shows only the expenses', () => {
+      const fixture = inside();
+      fixture.componentInstance.show.set('Expenses');
+      fixture.detectChanges();
+      press(plots()[0]!, 'End');
+      fixture.detectChanges();
+      const readout = words(document.querySelector('ws-bar-chart .chart-readout'));
+      expect(readout).toContain('Витрати');
+      expect(readout).not.toContain('Доходи');
+      expect(readout).not.toContain('Результат');
+      document.querySelector<HTMLButtonElement>('ws-bar-chart .dash-chart-bar button')!.click();
+      fixture.detectChanges();
+      const head = words(document.querySelector('ws-bar-chart .chart-table thead'));
+      expect(head).toContain('Витрати');
+      expect(head).not.toContain('Доходи');
+      expect(head).not.toContain('Результат');
+      expect(document.querySelectorAll('ws-bar-chart .chart-table tbody tr')).toHaveLength(3);
+    });
+
+    it('keeps the readout in place while a point is marked, as a legend when none is', () => {
+      const fixture = inside();
+      const readout = () => document.querySelector('ws-bar-chart .chart-readout')!;
+      expect(readout().classList.contains('is-legend')).toBe(true);
+      expect(readout().classList.contains('is-pair')).toBe(true);
+      press(plots()[0]!, 'End');
+      fixture.detectChanges();
+      expect(readout().classList.contains('is-pair')).toBe(true);
+      expect(readout().getAttribute('aria-live')).toBe('polite');
+    });
+  });
 });

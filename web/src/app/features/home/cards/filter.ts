@@ -1,4 +1,5 @@
 import type {
+  ApiError,
   AssetId,
   CategoryTotals,
   FolderKind,
@@ -6,6 +7,8 @@ import type {
   LedgerFilterQuery,
 } from '../../../api/generated';
 import { spanText } from '../../../core/analytics/span-text';
+import type { Left } from '../../../core/analytics/unpriced';
+import type { ApiFailure } from '../../../core/http/api-failure';
 import { type TotalsView, totalsView } from '../../../core/analytics/totals-view';
 import { itemIds } from '../../../core/ledger-filter/check-nodes';
 import {
@@ -79,13 +82,25 @@ export function savedFilter(filter: LedgerFilter): LedgerFilterBody {
   };
 }
 
+/** The currency of a card of sums as the query says it: `in`, or nothing for each asset on its own. */
+const currencyQuery = (currency: AssetId | null | undefined): { readonly in?: string } =>
+  currency ? { in: currency } : {};
+
 /** The totals a card with this filter asks for; none when the saved filter cannot be read. */
 export function totalsNeeds(
   saved: LedgerFilterQuery,
   compare: { readonly compare?: string },
+  currency?: AssetId | null,
 ): readonly Need[] {
   const filter = readFilter(saved);
-  return filter ? [{ kind: 'totals', query: { ...ledgerFilterQuery(filter), ...compare } }] : [];
+  return filter
+    ? [
+        {
+          kind: 'totals',
+          query: { ...ledgerFilterQuery(filter), ...compare, ...currencyQuery(currency) },
+        },
+      ]
+    : [];
 }
 
 type Names = LedgerNames;
@@ -150,14 +165,16 @@ export function filterHead(
   names: Names,
   totals: CategoryTotals,
   comparison: 'Previous' | 'None',
+  currency: AssetId | null = null,
 ): FilterHead {
   const query = ledgerFilterQuery(filter);
+  const sums = { in: currency ?? 'own' };
   return {
     period: filter.period ? periodName(filter.period) : periodText(filter),
     dates: filter.period ? spanText(totals.period) : null,
     narrowing: narrowingText(filter, names),
     analytics:
-      comparison === 'None' ? { ...query, compare: 'none', in: 'own' } : { ...query, in: 'own' },
+      comparison === 'None' ? { ...query, compare: 'none', ...sums } : { ...query, ...sums },
     entries: query,
   };
 }
@@ -169,7 +186,10 @@ export type Reading =
       readonly kind: 'ready';
       readonly filter: LedgerFilter;
       readonly totals: CategoryTotals;
+      /** The sums the card counts: those in its currency, or every asset's when it has none. */
       readonly view: TotalsView;
+      /** Rows of other assets than the currency's: they have no price, so no figure counts them. */
+      readonly left: readonly Left[];
       readonly folderKind: (id: string) => FolderKind | undefined;
     };
 
@@ -181,13 +201,20 @@ export function readTotals(
   saved: LedgerFilterQuery,
   compare: { readonly compare?: string },
   data: CardData,
+  currency: AssetId | null = null,
 ): Reading {
   const result = (r: CardResult): Reading => ({ kind: 'result', result: r });
   const filter = readFilter(saved);
   if (!filter) return result({ kind: 'filterGone' });
   const base = data.status(['assets', 'accounts', 'ledger']);
-  const query: TotalsQuery = { ...ledgerFilterQuery(filter), ...compare };
+  const query: TotalsQuery = {
+    ...ledgerFilterQuery(filter),
+    ...compare,
+    ...currencyQuery(currency),
+  };
   const entry = data.totals(query);
+  if (entry?.status === 'failed' && failedWith(entry.failure, 'AssetNotFound'))
+    return result({ kind: 'currencyGone' });
   if (base === 'failed' || entry?.status === 'failed')
     return result({ kind: 'failed', failure: entry?.status === 'failed' ? entry.failure : null });
   if (base === 'loading') return result({ kind: 'loading' });
@@ -195,18 +222,33 @@ export function readTotals(
   if (filterGone(filter, names)) return result({ kind: 'filterGone' });
   if (entry?.status !== 'ready') return result({ kind: 'loading' });
   const trees = data.lookups.trees();
-  const view = totalsView({
-    rows: entry.totals.rows,
-    accounts: data.lookups.index(),
-    trees: { Income: trees.Income, Expense: trees.Expense },
-    assetOrder: itemIds(data.ledger.trees().assets?.flatMap((g) => g.nodes) ?? []) as AssetId[],
-    compared: !!entry.totals.compared,
-  });
+  const viewOf = (rows: CategoryTotals['rows']): TotalsView =>
+    totalsView({
+      rows,
+      accounts: data.lookups.index(),
+      trees: { Income: trees.Income, Expense: trees.Expense },
+      assetOrder: itemIds(data.ledger.trees().assets?.flatMap((g) => g.nodes) ?? []) as AssetId[],
+      compared: !!entry.totals.compared,
+    });
+  const rows = entry.totals.rows;
+  const counted = currency ? rows.filter((r) => r.asset === currency) : rows;
+  const left = currency
+    ? viewOf(rows.filter((r) => r.asset !== currency)).summary.map((r): Left => ({
+        asset: r.asset,
+        income: r.income.amount,
+        expenses: r.expenses.amount,
+      }))
+    : [];
   return {
     kind: 'ready',
     filter,
     totals: entry.totals,
-    view,
+    view: viewOf(counted),
+    left,
     folderKind: (id) => names.folder(id)?.kind,
   };
 }
+
+/** Whether a failure is the server's named error. */
+export const failedWith = (failure: ApiFailure<ApiError>, code: ApiError['error']): boolean =>
+  failure.kind === 'api' && failure.body.error === code;

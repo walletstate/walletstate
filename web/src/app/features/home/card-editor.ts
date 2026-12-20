@@ -1,8 +1,21 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormField, form, submit, validate } from '@angular/forms/signals';
 
-import type { Card, CardGrouping, CardSide, SubjectView } from '../../api/generated';
+import type {
+  Card,
+  CardGrouping,
+  CardSide,
+  SeriesStep,
+  SubjectView,
+  TrendShow,
+} from '../../api/generated';
+import { currencyOptions, stepOptions } from '../../core/analytics/currency-options';
+import { periodDays } from '../../core/analytics/period-span';
+import { stepsFor } from '../../core/analytics/series-points';
+import { dayKey } from '../../core/entries/entry-time';
+import { periodName } from '../../core/ledger-filter/ledger-chips';
 import { accountName } from '../../core/entries/entry-lookups';
 import { ruleText } from '../../core/errors/rule-text';
 import {
@@ -16,7 +29,7 @@ import { DIALOG_DATA, DialogLayout, DialogRef } from '../../ui/dialog/dialog';
 import { Field, Input, Select } from '../../ui/field/field';
 import { Icon } from '../../ui/icon/icon';
 import { missingValues, withoutValue } from '../../core/ledger-filter/ledger-chips';
-import type { LedgerFilter } from '../../core/ledger-filter/ledger-filter';
+import type { LedgerDimension, LedgerFilter } from '../../core/ledger-filter/ledger-filter';
 import { type CheckSelection, CheckTree } from '../../ui/ledger-filter/check-tree';
 import { LedgerFilterPanel } from '../../ui/ledger-filter/ledger-filter';
 import { Segmented } from '../../ui/segmented/segmented';
@@ -25,11 +38,15 @@ import { CardData } from './card-data';
 import {
   type EditorModel,
   cardOf,
+  defaultPeriod,
   editorModel,
   hasFilter,
+  isChart,
   requiresPeriod,
   switchType,
+  trendPanelFilter,
   withFilter,
+  withTrendFilter,
 } from './card-editor-model';
 import { CardFrame } from './card-frame';
 import { cardKinds, cardTypes } from './cards/card-kinds';
@@ -70,6 +87,7 @@ export interface CardEditorData {
     Icon,
     Input,
     LedgerFilterPanel,
+    NgTemplateOutlet,
     Segmented,
     Select,
   ],
@@ -98,7 +116,9 @@ export class CardEditor {
     ? $localize`:@@dash.editHeading:Set up the card`
     : $localize`:@@dash.addHeading:New card`;
 
-  protected readonly model = signal<EditorModel>(editorModel(this.input.card, this.input.type));
+  protected readonly model = signal<EditorModel>(
+    editorModel(this.input.card, this.input.type, this.data.reporting()),
+  );
   protected readonly form = form(this.model, (p) => {
     validate(p.title, ({ value }) =>
       value().trim().length > MaxTitleLength
@@ -166,11 +186,64 @@ export class CardEditor {
   protected readonly filtered = computed(() => hasFilter(this.model().type));
   protected readonly isTop = computed(() => this.model().type === 'TopCategories');
   protected readonly isFlow = computed(() => this.model().type === 'IncomeExpenses');
+  protected readonly isFlowsTrend = computed(() => this.model().type === 'IncomeExpensesTrend');
+  protected readonly isNetWorthTrend = computed(() => this.model().type === 'NetWorthTrend');
+  protected readonly isChartType = computed(() => isChart(this.model().type));
   protected readonly isEntries = computed(() => this.model().type === 'Entries');
   protected readonly isPayments = computed(() => this.model().type === 'UpcomingPayments');
   protected readonly usesAccounts = computed(
     () => this.model().type === 'NetWorth' || this.model().type === 'Balances',
   );
+  /** «Чиста вартість у часі» offers only the period and the accounts of the filter panel. */
+  protected readonly trendDimensions: readonly LedgerDimension[] = ['period', 'accounts'];
+  /** What the panel shows: the model's filter, or for the line of net worth its period with its accounts. */
+  protected readonly panelFilter = computed(() =>
+    this.isNetWorthTrend() ? trendPanelFilter(this.model()) : this.model().filter,
+  );
+  protected readonly showLabel = $localize`:@@dash.show:Show`;
+  protected readonly shows: readonly { value: TrendShow; label: string }[] = [
+    { value: 'Both', label: $localize`:@@dash.showBoth:Income and expenses` },
+    { value: 'Expenses', label: $localize`:@@dash.sideExpenses:Expenses` },
+    { value: 'Income', label: $localize`:@@dash.sideIncome:Income` },
+  ];
+  /** The wallet's currencies a sum or a chart can be in, as the screens of «Аналітика» name them. */
+  protected readonly currencyChoices = computed(() =>
+    currencyOptions(this.data.walletAssets.active(), this.data.reporting()),
+  );
+  /** The currency the select shows: a chart without one follows the reporting currency. */
+  protected readonly shownCurrency = computed(() => {
+    const chosen = this.model().sumsCurrency;
+    if (chosen) return chosen;
+    return this.isChartType() ? (this.data.reporting() ?? '') : 'own';
+  });
+  /** The saved currency of the card when the wallet no longer offers it: shown as an option of its own. */
+  protected readonly unlistedCurrency = computed(() => {
+    const id = this.model().sumsCurrency;
+    if (!id || this.data.walletAssets.status() !== 'ready') return null;
+    if (this.currencyChoices().some((o) => o.id === id)) return null;
+    const known = this.data.walletAssets.of(id as never);
+    return {
+      id,
+      label: known ? known.asset.ticker : $localize`:@@dash.currencyUnavailable:unavailable`,
+    };
+  });
+  /** The period the notice about an unreadable filter names. */
+  protected readonly defaultPeriodName = computed(() =>
+    periodName(defaultPeriod(this.model().type)),
+  );
+  /** The days of the period the chart would cover now, for the steps that fit it. */
+  protected readonly stepChoices = computed(() => {
+    const m = this.model();
+    const f = m.filter;
+    const today = dayKey(Date.now(), this.data.zone());
+    const span = periodDays(
+      f.period || f.from || f.to ? f : { ...f, period: defaultPeriod(m.type) },
+      today,
+    );
+    // An open end is today in the wallet's zone.
+    const days = span.from && !span.to ? { ...span, to: today } : span;
+    return stepOptions(stepsFor(days), m.step ? (m.step as SeriesStep) : null);
+  });
 
   /** The deposits and holdings with their folders, and what was chosen before that is neither any more. */
   protected readonly subjectGroups = computed<readonly CheckGroup[]>(() => {
@@ -193,18 +266,25 @@ export class CardEditor {
   /** The panel names things with the lookups of the ledger filter, so it waits for them. */
   protected readonly ledgerReady = computed(() => this.data.ledger.status() === 'ready');
   protected readonly trees = this.data.ledger.trees;
-  /** This month is the card's default, not a filter it was given. */
+  /** The default period of the card's type is not a filter it was given. */
   protected readonly quietPeriod = computed(() => {
     const f = this.model().filter;
-    return requiresPeriod(this.model().type) && f.period === 'this-month' && !f.from && !f.to;
+    return (
+      requiresPeriod(this.model().type) &&
+      f.period === defaultPeriod(this.model().type) &&
+      !f.from &&
+      !f.to
+    );
   });
 
   protected readonly missing = computed(() =>
-    this.ledgerReady() ? missingValues(this.model().filter, this.data.ledger.names()) : [],
+    this.ledgerReady() ? missingValues(this.panelFilter(), this.data.ledger.names()) : [],
   );
   private readonly panel = viewChild(LedgerFilterPanel);
   /** A date or an amount range of the filter is not valid: the card is not saved meanwhile. */
-  protected readonly rangeInvalid = computed(() => this.filtered() && !!this.panel()?.invalid());
+  protected readonly rangeInvalid = computed(
+    () => (this.filtered() || this.isNetWorthTrend()) && !!this.panel()?.invalid(),
+  );
   protected readonly refused = signal(false);
   private readonly sizeChosen = signal(false);
 
@@ -213,17 +293,23 @@ export class CardEditor {
 
   constructor() {
     effect(() => {
-      if (this.filtered() || this.isPayments()) untracked(() => this.data.ensureLedger());
+      if (this.filtered() || this.isPayments() || this.isNetWorthTrend())
+        untracked(() => this.data.ensureLedger());
     });
   }
 
   protected setType(type: CardType): void {
     const names = this.data.ledger.names();
     this.model.update((m) => {
-      const next = switchType(m, type, (id) => {
-        const folder = names.folder(id);
-        return !folder || folder.kind === 'Accounts';
-      });
+      const next = switchType(
+        m,
+        type,
+        (id) => {
+          const folder = names.folder(id);
+          return !folder || folder.kind === 'Accounts';
+        },
+        this.data.reporting(),
+      );
       const after = cardKinds[type];
       // A new card follows the size of its type until a width or a height is chosen.
       return !this.original && !this.sizeChosen()
@@ -239,12 +325,29 @@ export class CardEditor {
   protected removeMissing(chipId?: string): void {
     this.model.update((m) => {
       const ids = chipId ? [chipId] : this.missing().map((c) => c.id);
-      return { ...m, filter: ids.reduce(withoutValue, m.filter) };
+      const filter = ids.reduce(withoutValue, this.panelFilter());
+      return m.type === 'NetWorthTrend' ? withTrendFilter(m, filter) : { ...m, filter };
     });
   }
 
   protected setFilter(filter: LedgerFilter): void {
-    this.model.update((m) => withFilter(m, filter));
+    this.model.update((m) =>
+      m.type === 'NetWorthTrend' ? withTrendFilter(m, filter) : withFilter(m, filter),
+    );
+  }
+
+  protected setShow(show: TrendShow): void {
+    this.model.update((m) => ({ ...m, show }));
+  }
+
+  protected pickCurrency(value: string): void {
+    this.model.update((m) => ({
+      ...m,
+      // A chart that is asked for the reporting currency follows it, so it saves none.
+      sumsCurrency:
+        value === 'own' || (isChart(m.type) && value === this.data.reporting()) ? '' : value,
+      own: value === 'own',
+    }));
   }
 
   protected setDays(days: string): void {

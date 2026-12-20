@@ -158,33 +158,51 @@ export function column(x: number, w: number, y0: number, y1: number): string {
   );
 }
 
-/** Pairs of bars: `values` are the income and the expenses of each step as numbers; the axis always holds zero. */
+/** What the bars draw of each step: both sides as a pair, or one of them alone. */
+export type BarSides = 'Both' | 'Expenses' | 'Income';
+
+/**
+ * Bars: `values` are the income and the expenses of each step as numbers; the axis always holds zero. A pair has the
+ * income bar first; one side has one bar per step in the middle of the step's band, and its axis knows only that side.
+ */
 export function barsLayout(
   width: number,
   height: number,
   texts: readonly string[],
   values: readonly (readonly [number, number])[],
   marked: number | null,
+  sides: BarSides = 'Both',
 ): BarsLayout {
-  const flat = [...values.flat(), 0];
+  const shown = values.map(([income, expenses]) =>
+    sides === 'Both' ? [income, expenses] : sides === 'Income' ? [income] : [expenses],
+  );
+  const flat = [...shown.flat(), 0];
   const ticks = niceTicks(Math.min(...flat), Math.max(...flat));
   const axis = axisOf(ticks);
   const left = axis.left;
   const band = (width - left) / Math.max(1, values.length);
   const centers = values.map((_, i) => left + band * (i + 0.5));
   const f = frame(width, height, ticks, texts, centers, marked, axis);
-  const w = Math.min(MaxBar, Math.max(MinBar, (band * 0.64 - Gap) / 2));
+  const count = sides === 'Both' ? 2 : 1;
+  const gaps = Gap * (count - 1);
+  const w = Math.min(MaxBar, Math.max(MinBar, (band * 0.64 - gaps) / count));
   const zero = f.y(0);
   return {
     ...f,
     band: marked === null ? null : { x: left + band * marked, width: band },
     bars: values.map(([income, expenses], index) => {
-      const center = centers[index] ?? 0;
-      return {
-        index,
-        income: column(center - Gap / 2 - w, w, zero, f.y(income)),
-        expenses: column(center + Gap / 2, w, zero, f.y(expenses)),
-      };
+      const x = (centers[index] ?? 0) - (w * count + gaps) / 2;
+      return sides === 'Both'
+        ? {
+            index,
+            income: column(x, w, zero, f.y(income)),
+            expenses: column(x + w + Gap, w, zero, f.y(expenses)),
+          }
+        : {
+            index,
+            income: sides === 'Income' ? column(x, w, zero, f.y(income)) : '',
+            expenses: sides === 'Expenses' ? column(x, w, zero, f.y(expenses)) : '',
+          };
     }),
     at: (x) => Math.min(values.length - 1, Math.max(0, Math.floor((x - left) / band))),
   };

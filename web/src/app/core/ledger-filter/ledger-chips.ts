@@ -34,6 +34,8 @@ export function periodName(period: PeriodPreset): string {
       return $localize`:@@ledgerFilter.period.lastMonth:Last month`;
     case 'last-30-days':
       return $localize`:@@ledgerFilter.period.last30Days:30 days`;
+    case 'last-12-months':
+      return $localize`:@@ledgerFilter.period.last12Months:12 months`;
     case 'this-year':
       return $localize`:@@ledgerFilter.period.thisYear:This year`;
     case 'last-year':

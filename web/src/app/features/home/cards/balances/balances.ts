@@ -13,6 +13,7 @@ import type { FolderTree } from '../../../../core/folders/folder-tree';
 import type { AmountAsset } from '../../../../core/format/amount';
 import type { CardData, ValuationKey } from '../../card-data';
 import type { BalanceLine, CardResult, Money } from '../card-result';
+import { failedWith } from '../filter';
 import { coverable, isChosen, onBalanceSheet, resolve } from '../selection';
 
 /** What the lines of the card are built from. */
@@ -151,6 +152,8 @@ export function presentBalances(content: Balances, data: CardData): CardResult {
   const base = data.status(['assets', 'accounts', 'balances']);
   const key = balancesKeys(content)[0];
   const entry = key ? data.valuation(key) : undefined;
+  if (entry?.status === 'failed' && failedWith(entry.failure, 'AssetNotFound'))
+    return { kind: 'currencyGone' };
   if (base === 'failed' || entry?.status === 'failed') return { kind: 'failed', failure: null };
   if (base === 'loading') return { kind: 'loading' };
   const accounts = data.lookups.accounts();

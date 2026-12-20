@@ -19,13 +19,14 @@ object FilterAmount extends DecimalCompanion[FilterAmount](Some(Rule.Min(0)), _.
 final case class AmountRange(min: Option[FilterAmount], max: Option[FilterAmount])
 
 enum PeriodPreset(val code: String) {
-  case Today      extends PeriodPreset("today")
-  case ThisWeek   extends PeriodPreset("this-week")
-  case ThisMonth  extends PeriodPreset("this-month")
-  case LastMonth  extends PeriodPreset("last-month")
-  case Last30Days extends PeriodPreset("last-30-days")
-  case ThisYear   extends PeriodPreset("this-year")
-  case LastYear   extends PeriodPreset("last-year")
+  case Today        extends PeriodPreset("today")
+  case ThisWeek     extends PeriodPreset("this-week")
+  case ThisMonth    extends PeriodPreset("this-month")
+  case LastMonth    extends PeriodPreset("last-month")
+  case Last30Days   extends PeriodPreset("last-30-days")
+  case ThisYear     extends PeriodPreset("this-year")
+  case LastYear     extends PeriodPreset("last-year")
+  case Last12Months extends PeriodPreset("last-12-months")
 }
 
 object PeriodPreset {
@@ -46,13 +47,14 @@ enum LedgerPeriod {
       val month = today.withDayOfMonth(1)
       val year  = today.withDayOfYear(1)
       preset match {
-        case PeriodPreset.Today      => (Some(today), Some(today))
-        case PeriodPreset.ThisWeek   => (Some(today.`with`(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))), Some(today))
-        case PeriodPreset.ThisMonth  => (Some(month), Some(today))
-        case PeriodPreset.LastMonth  => (Some(month.minusMonths(1)), Some(month.minusDays(1)))
-        case PeriodPreset.Last30Days => (Some(today.minusDays(29)), Some(today))
-        case PeriodPreset.ThisYear   => (Some(year), Some(today))
-        case PeriodPreset.LastYear   => (Some(year.minusYears(1)), Some(year.minusDays(1)))
+        case PeriodPreset.Today        => (Some(today), Some(today))
+        case PeriodPreset.ThisWeek     => (Some(today.`with`(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))), Some(today))
+        case PeriodPreset.ThisMonth    => (Some(month), Some(today))
+        case PeriodPreset.LastMonth    => (Some(month.minusMonths(1)), Some(month.minusDays(1)))
+        case PeriodPreset.Last30Days   => (Some(today.minusDays(29)), Some(today))
+        case PeriodPreset.ThisYear     => (Some(year), Some(today))
+        case PeriodPreset.LastYear     => (Some(year.minusYears(1)), Some(year.minusDays(1)))
+        case PeriodPreset.Last12Months => (Some(month.minusMonths(11)), Some(today))
       }
   }
 

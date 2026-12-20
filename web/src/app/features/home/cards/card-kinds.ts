@@ -4,12 +4,17 @@ import type { CardData, Need } from '../card-data';
 import { balancesKeys, presentBalances } from './balances/balances';
 import type { CardResult } from './card-result';
 import type { CardType } from './card-model';
-import { DefaultDays, DefaultRows } from './card-model';
+import { ChartPeriod, DefaultDays, DefaultRows } from './card-model';
 import { entriesNeeds, presentEntries } from './entries/entries';
 import { emptyLedgerFilter } from '../../../core/ledger-filter/ledger-filter';
 import { savedFilter, newFilter } from './filter';
 import { incomeExpensesNeeds, presentIncomeExpenses } from './income-expenses/income-expenses';
 import { netWorthKeys, presentNetWorth } from './net-worth/net-worth';
+import {
+  incomeExpensesTrendNeeds,
+  presentIncomeExpensesTrend,
+} from './income-expenses-trend/income-expenses-trend';
+import { netWorthTrendNeeds, presentNetWorthTrend } from './net-worth-trend/net-worth-trend';
 import { presentTopCategories, topCategoriesNeeds } from './top-categories/top-categories';
 import { presentUnsorted, unsortedNeeds } from './unsorted/unsorted';
 import { paymentsNeeds, presentUpcomingPayments } from './upcoming-payments/upcoming-payments';
@@ -57,6 +62,22 @@ export const cardKinds: Record<CardType, CardKind> = {
     needs: (c) => netWorthKeys(c).map((key) => ({ kind: 'valuation', key })),
     present: presentNetWorth,
   }),
+  NetWorthTrend: kind({
+    type: 'NetWorthTrend',
+    name: $localize`:@@dash.type.netWorthTrend:Net worth over time`,
+    summary: $localize`:@@dash.type.netWorthTrendText:How the sum of the accounts changes`,
+    icon: 'trend',
+    width: 6,
+    height: 4,
+    start: () => ({
+      type: 'NetWorthTrend',
+      accounts: [],
+      folders: [],
+      period: ChartPeriod,
+    }),
+    needs: netWorthTrendNeeds,
+    present: presentNetWorthTrend,
+  }),
   Balances: kind({
     type: 'Balances',
     name: $localize`:@@dash.type.balances:Balances`,
@@ -82,6 +103,21 @@ export const cardKinds: Record<CardType, CardKind> = {
     }),
     needs: incomeExpensesNeeds,
     present: presentIncomeExpenses,
+  }),
+  IncomeExpensesTrend: kind({
+    type: 'IncomeExpensesTrend',
+    name: $localize`:@@dash.type.incomeExpensesTrend:Income and expenses over time`,
+    summary: $localize`:@@dash.type.incomeExpensesTrendText:Bars by days, months or years`,
+    icon: 'analytics',
+    width: 6,
+    height: 4,
+    start: () => ({
+      type: 'IncomeExpensesTrend',
+      filter: savedFilter({ ...newFilter, period: ChartPeriod }),
+      show: 'Both',
+    }),
+    needs: incomeExpensesTrendNeeds,
+    present: presentIncomeExpensesTrend,
   }),
   TopCategories: kind({
     type: 'TopCategories',

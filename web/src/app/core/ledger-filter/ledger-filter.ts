@@ -8,6 +8,7 @@ export const PeriodPresets = [
   'this-month',
   'last-month',
   'last-30-days',
+  'last-12-months',
   'this-year',
   'last-year',
 ] as const;

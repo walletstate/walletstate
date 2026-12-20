@@ -415,6 +415,23 @@ object AnalyticsSpec extends ZIOSpecDefault {
             rows(r, w) == List("Продукти:UAH:1000:800")
           )
         },
+        test("The last 12 months against the same days a year before") {
+          for {
+            _      <- TestClock.setTime(Instant.parse("2026-12-13T09:00:00Z"))
+            routes <- TestApp.routes()
+            c      <- member(routes, "alice")
+            w      <- world(c)
+            _      <- spend(c, w, w.groceries, "1000", "2026-02-05T10:00:00Z")
+            _      <- spend(c, w, w.groceries, "100", "2025-11-20T10:00:00Z")
+            _      <- spend(c, w, w.groceries, "800", "2025-03-12T10:00:00Z")
+            _      <- spend(c, w, w.groceries, "5000", "2024-12-31T10:00:00Z")
+            r      <- totals(c, "period=last-12-months&compare=previous")
+          } yield assertTrue(
+            span(r, "period").contains((Some("2026-01-01"), Some("2026-12-13"))),
+            span(r, "compared").contains((Some("2025-01-01"), Some("2025-12-13"))),
+            rows(r, w) == List("Продукти:UAH:1000:900")
+          )
+        },
         test("Shorter previous month") {
           for {
             _      <- TestClock.setTime(Instant.parse("2026-03-31T09:00:00Z"))

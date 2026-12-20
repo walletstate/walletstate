@@ -71,6 +71,7 @@ describe('ledger filter in the address', () => {
 
   it('reads a period', () => {
     expect(parse({ period: 'last-30-days' }).filter.period).toBe('last-30-days');
+    expect(parse({ period: 'last-12-months' }).filter.period).toBe('last-12-months');
   });
 
   it('drops an unknown period and keeps the rest', () => {

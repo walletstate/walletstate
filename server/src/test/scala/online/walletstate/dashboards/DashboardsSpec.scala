@@ -321,6 +321,84 @@ object DashboardsSpec extends ZIOSpecDefault {
           } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.subjects"))
         }
       ),
+      suite("Chart cards")(
+        test("both charts and a currency of the sums are saved and listed") {
+          val trend =
+            s"""{"title":"Вартість","width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":["7"],"folders":[],"period":"last-12-months","step":"month","currency":"3"}}"""
+          val bars =
+            s"""{"title":"Витрати","width":6,"height":4,"content":{"type":"IncomeExpensesTrend","filter":${filterJson(period =
+                "\"period\":\"last-12-months\""
+              )},"show":"Expenses"}}"""
+          val sums =
+            s"""{"title":"Суми","width":4,"height":3,"content":{"type":"IncomeExpenses","filter":${filterJson()},"compare":"None","currency":"3"}}"""
+          for {
+            routes  <- TestApp.routes()
+            (c, _)  <- member(routes, "alice")
+            created <- create(c, "Огляд", trend, bars, sums)
+            read    <- list(c)
+          } yield assertTrue(
+            created.status == Status.Created,
+            content(read, 0, "type").contains(Json.Str("NetWorthTrend")),
+            content(read, 0, "period").contains(Json.Str("last-12-months")),
+            content(read, 0, "from").contains(Json.Null),
+            content(read, 0, "step").contains(Json.Str("month")),
+            content(read, 0, "currency").contains(Json.Str("3")),
+            content(read, 1, "type").contains(Json.Str("IncomeExpensesTrend")),
+            content(read, 1, "show").contains(Json.Str("Expenses")),
+            content(read, 1, "step").contains(Json.Null),
+            content(read, 1, "filter", "period").contains(Json.Str("last-12-months")),
+            content(read, 2, "currency").contains(Json.Str("3"))
+          )
+        },
+        test("Sums stored without a currency") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- create(c, "Огляд", incomeExpenses("A"), topCategories("B"))
+            read   <- list(c)
+          } yield assertTrue(content(read, 0, "currency").contains(Json.Null), content(read, 1, "currency").contains(Json.Null))
+        },
+        test("Chart without a period") {
+          val trend = """{"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"step":"decade"}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", trend)
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            violated(r) == List("cards[0].content.period", "cards[0].content.step"),
+            count == 0
+          )
+        },
+        test("Omitted lists of a chart") {
+          val trend = """{"width":6,"height":4,"content":{"type":"NetWorthTrend","period":"this-year"}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", trend)
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.accounts", "cards[0].content.folders"))
+        },
+        test("Currency outside the wallet") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            (x, _) <- member(routes, "bob")
+            theirs <- x.post("/api/assets", """{"type":"Crypto","ticker":"MINE","name":"Mine","identifiers":[]}""").map(id)
+            trend =
+              s"""{"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":"this-year","currency":"$theirs"}}"""
+            r    <- create(c, "Огляд", trend)
+            read <- list(c)
+            flow <- c.get(s"/api/analytics/income-expenses?period=this-year&in=$theirs")
+          } yield assertTrue(
+            r.status == Status.Created,
+            content(read, 0, "currency").contains(Json.Str(theirs)),
+            flow.status == Status.NotFound,
+            flow.str("error").contains("AssetNotFound"),
+            !flow.body.contains("Mine")
+          )
+        }
+      ),
       suite("Change a dashboard")(
         test("Cards are replaced in the given order") {
           for {

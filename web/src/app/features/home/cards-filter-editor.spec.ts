@@ -198,7 +198,8 @@ describe('the editor of cards with a filter', () => {
     TestBed.inject(EntriesStore).written.update((n) => n + 1);
     await settle();
     expect(asked()).toBe(1);
-    expect(b.state.analytics!.filter((q) => q.includes('this-month')).length).toBe(2);
+    // The saved card asks without a currency, the new one in the reporting currency: two questions, one refreshed.
+    expect(b.state.analytics!.filter((q) => q.includes('this-month')).length).toBe(3);
   });
 
   describe('a card whose filter has to be repaired', () => {

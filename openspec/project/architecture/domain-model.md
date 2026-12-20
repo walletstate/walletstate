@@ -653,16 +653,23 @@ A **card** has an optional `title`, a `width` (3, 4, 6, 8 or 12 of 12 columns), 
 rows) and its `content`, told apart by `type`:
 - `NetWorth` — `accounts`, `folders`, `currencies` (up to 3; none means the reporting currency);
 - `Balances` — `accounts`, `folders`, `currency` (optional, to value the lines in);
-- `IncomeExpenses` — `filter`, `compare` (`Previous` or `None`): income, expenses and result per asset;
+- `IncomeExpenses` — `filter`, `compare` (`Previous` or `None`), `currency` (optional): income, expenses and result, all in
+  the currency, or per asset without one;
 - `TopCategories` — `filter`, `side` (`Expenses` or `Income`), `groupBy` (`Categories` or top-level
-  `Folders`), `limit` (3–10): the largest rows per asset with their shares;
+  `Folders`), `limit` (3–10), `currency` (optional): the largest rows with their shares, in the currency or per asset;
 - `Entries` — `filter`, `limit` (3–20): the newest entries that match;
 - `Unsorted` — no settings: the number and the balance of the unsorted entries;
 - `UpcomingPayments` — `subjects`, `folders`, `days` (30, 90, 180 or 365), `limit` (3–20): what is due
-  and what comes next on deposits and holdings.
+  and what comes next on deposits and holdings;
+- `NetWorthTrend` — `accounts`, `folders`, a period of its own (`period`, or `from` and `to`), `step` and `currency` (both
+  optional): the net worth over time as a line;
+- `IncomeExpensesTrend` — `filter`, `show` (`Both`, `Expenses` or `Income`), `step` and `currency` (both optional): the sums
+  per step as bars.
+
+A chart without a `currency` is in the reporting one, and without a `step` the server picks it.
 
 `filter` is the **saved ledger filter**: the parameters of the ledger filter under their names, checked
-by the same validator and stored normalised. A period is required in the cards of sums and optional in
+by the same validator and stored normalised. A period is required in the cards of sums and in charts, and optional in
 `Entries`, where none means all dates; a relative one stays relative.
 
 `accounts` and `folders` are the accounts dimension of the ledger filter; both empty mean every

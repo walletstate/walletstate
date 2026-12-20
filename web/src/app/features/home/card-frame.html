@@ -170,9 +170,149 @@
       </p>
     }
     <ws-dash-flow [groups]="r.groups" />
+    <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
   } @else if (r.kind === 'top') {
     <ws-dash-filter [head]="r.head" [links]="!previewing()" />
     <ws-dash-top [groups]="r.groups" [side]="r.side" [links]="!previewing()" />
+    <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
+  } @else if (r.kind === 'chartLoading') {
+    @if (r.head; as head) {
+      <ws-dash-filter [head]="head" [links]="!previewing()" />
+      <div class="dash-chart">
+        <div
+          class="chart-plot"
+          aria-busy="true"
+          i18n-aria-label="@@state.loading"
+          aria-label="Loading"
+        >
+          <div class="skeleton"></div>
+        </div>
+      </div>
+    } @else {
+      <div class="skeleton skeleton-title"></div>
+      <div class="skeleton skeleton-sub"></div>
+    }
+  } @else if (r.kind === 'chartNothing') {
+    <ws-dash-filter [head]="r.head" [links]="!previewing()">
+      <div class="dash-message">
+        @if (r.started) {
+          <p i18n="@@dash.chartNothing">
+            Nothing to show yet. The chart appears after the first entry.
+          </p>
+        } @else {
+          <p i18n="@@dash.chartNotStarted">The period has not started yet.</p>
+        }
+      </div>
+    </ws-dash-filter>
+  } @else if (r.kind === 'netWorthChart') {
+    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    @if (netWorthChart(); as c) {
+      <ws-line-chart
+        [framed]="false"
+        [heading]="name()"
+        [points]="c.points"
+        [opening]="c.opening"
+        [step]="r.series.step"
+        [asset]="c.asset"
+        [(table)]="table"
+        [(marked)]="marked"
+      >
+        @if (c.summary; as summary) {
+          <div class="dash-chart-value" chartValue>
+            <div class="dash-figure">
+              <ws-amount [value]="summary.total" [asset]="c.asset" [exact]="false" />
+            </div>
+            @if (summary.change; as change) {
+              <p>
+                <ws-amount plus [value]="change.amount" [asset]="c.asset" [exact]="false" />
+                · {{ change.percent }}
+                <ng-container i18n="@@analytics.netWorth.since">since</ng-container>
+                {{ change.since }}
+              </p>
+            }
+          </div>
+        }
+        <ws-chart-unpriced
+          chartFoot
+          card
+          [links]="!previewing()"
+          [label]="c.unpricedLabel"
+          [items]="c.unpriced"
+        />
+      </ws-line-chart>
+    }
+  } @else if (r.kind === 'flowsChart') {
+    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    @if (flowsChart(); as c) {
+      <ws-bar-chart
+        [framed]="false"
+        [heading]="name()"
+        [points]="c.points"
+        [step]="r.series.step"
+        [asset]="c.asset"
+        [show]="r.show"
+        [(table)]="table"
+        [(marked)]="marked"
+      >
+        <ws-chart-unpriced
+          chartFoot
+          card
+          [links]="!previewing()"
+          [label]="c.unpricedLabel"
+          [items]="c.unpriced"
+        />
+      </ws-bar-chart>
+    }
+  } @else if (r.kind === 'currencyGone') {
+    <div class="dash-message">
+      <p i18n="@@dash.currencyGone">The currency of this card is no longer in the wallet.</p>
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
+  } @else if (r.kind === 'noChartCurrency') {
+    <div class="dash-message">
+      <p i18n="@@dash.chartNoCurrency">
+        A chart needs one currency. Choose it for the card or set
+        <a [routerLink]="previewing() ? null : '/settings'">the reporting currency in Settings</a>.
+      </p>
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
+  } @else if (r.kind === 'stepTooSmall') {
+    <div class="dash-message">
+      <p i18n="@@dash.stepTooSmall">
+        The step “{{ r.step }}” is too small for this period: it would give more than 400 points.
+      </p>
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="ghost"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
   } @else if (r.kind === 'noEntries') {
     @if (r.head; as head) {
       <ws-dash-filter [head]="head" [links]="!previewing()">
@@ -282,7 +422,7 @@
     <div class="dash-message">
       <p i18n="@@dash.noCurrency">
         To see the sum, choose a currency for the card or
-        <a routerLink="/settings">the reporting currency in Settings</a>.
+        <a [routerLink]="previewing() ? null : '/settings'">the reporting currency in Settings</a>.
       </p>
     </div>
   } @else if (r.kind === 'empty') {

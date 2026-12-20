@@ -1270,6 +1270,42 @@ a.dash-top-name:hover { color: var(--accent-2); }
   .dash-edit-actions { flex: 1; justify-content: flex-end; }
 }
 
+/* A chart in a card: no frame of its own, and the plot takes the height the card leaves it. Marking a point must not
+   move the plot, so the readout has a fixed height at each width; what is ever taller lies over the top of the plot. */
+.dash-card-body:has(> .dash-chart) { display: flex; flex-direction: column; }
+.dash-chart { flex: 1 0 auto; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; margin-top: var(--sp-1); }
+.dash-chart-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); }
+.dash-chart-value p { margin: 0; font-size: 13px; color: var(--text-2); }
+.dash-chart-bar { display: flex; align-items: flex-start; gap: var(--sp-2); }
+.dash-chart-bar > .icon-btn { flex: none; margin: -7px calc(-1 * var(--sp-2)) -7px auto; border-color: transparent; background: transparent; }
+.dash-chart .chart-readout { display: flex; flex: 1; min-width: 0; height: 22px; min-height: 0; font-size: 13px; line-height: 20px; gap: 2px var(--sp-4); align-content: flex-start; position: relative; z-index: 1; pointer-events: none; }
+.dash-chart .chart-readout > span { grid-column: auto; justify-content: flex-start; background: var(--surface); }
+.dash-chart .chart-readout .pill { padding-block: 0; line-height: 18px; }
+.dash-chart .chart-readout > span > .amount { margin-inline-start: 0; }
+.dash-chart .chart-plot { flex: 1 0 200px; }
+.dash-chart .chart-plot svg { position: absolute; inset: 0; height: 100%; }
+.dash-chart .chart-plot .skeleton { position: absolute; inset: 0; height: 100%; }
+.dash-chart .dash-note { margin: 0; }
+.dash-chart .chart-table th, .dash-chart .chart-table td { padding-inline: 4px; font-size: 13px; }
+@container page (min-width: 640px) {
+  .dash-chart .chart-plot { flex-basis: 140px; }
+}
+@container (max-width: 899.98px) {
+  .dash-chart .chart-readout .chart-result { display: none; } /* the table has it */
+}
+@container (max-width: 679.98px) {
+  .dash-chart .chart-readout.is-pair { height: 44px; }
+  .dash-chart .chart-readout.is-pair > span:has(> .chart-when) { flex-basis: 100%; }
+}
+@container (max-width: 459.98px) {
+  .dash-chart .chart-readout { height: 44px; }
+  .dash-chart .chart-readout > span:has(> .chart-when) { flex-basis: 100%; }
+  .dash-chart .chart-readout > span:has(> .amount) > .chart-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (max-width: 259.98px) {
+  .dash-chart .chart-readout.is-pair { height: 66px; }
+}
+
 /* ---- Charts: pairs of bars (income, expenses) and a line with its area ----
    The plot is an SVG as wide as its card; texts are in text colours, the series only in marks and keys. */
 .chart-card { padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }

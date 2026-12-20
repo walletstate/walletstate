@@ -1,6 +1,6 @@
 package online.walletstate.wallets.analytics.domain
 
-import online.walletstate.wallets.api.{AccountId, AssetId}
+import online.walletstate.wallets.api.{AccountId, AssetId, SeriesStep}
 import online.walletstate.wallets.entries.domain.CategoryTotal
 import online.walletstate.wallets.entries.domain.Total
 import online.walletstate.wallets.prices.domain.UnconvertedAmount

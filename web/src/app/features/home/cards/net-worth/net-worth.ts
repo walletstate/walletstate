@@ -11,6 +11,7 @@ import type { FolderTree } from '../../../../core/folders/folder-tree';
 import type { AmountAsset } from '../../../../core/format/amount';
 import type { CardData, ValuationEntry, ValuationKey } from '../../card-data';
 import type { CardResult, Money, Unpriced } from '../card-result';
+import { failedWith } from '../filter';
 import { isChosen, resolve } from '../selection';
 
 /** The valuations the card shows, in the order of its currencies; none chosen means the reporting currency. */
@@ -70,6 +71,8 @@ export function presentNetWorth(content: NetWorth, data: CardData): CardResult {
   const chosen = isChosen(content);
   const base = data.status(chosen ? ['assets', 'accounts'] : ['assets']);
   const entries = netWorthKeys(content).map((k) => data.valuation(k));
+  if (entries.some((e) => e?.status === 'failed' && failedWith(e.failure, 'AssetNotFound')))
+    return { kind: 'currencyGone' };
   if (base === 'failed' || entries.some((e) => e?.status === 'failed'))
     return { kind: 'failed', failure: null };
   if (base === 'loading') return { kind: 'loading' };

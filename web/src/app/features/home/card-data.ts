@@ -7,6 +7,8 @@ import {
   type CategoryTotals,
   EntriesApi,
   type EntryView,
+  type IncomeExpensesSeries,
+  type NetWorthSeries,
   PricesApi,
   UnsortedApi,
   type UnsortedSummary,
@@ -58,16 +60,31 @@ export interface EntriesAnswer {
   readonly more: boolean;
 }
 
-/** What a card asks the shared data for: a valuation, the totals or the newest entries of a ledger filter, the queue's summary or the deposits and holdings. */
+/** The query of the net worth series: the period and accounts, the step and the currency (`in`) as the card saved them. */
+export type NetWorthQuery = NonNullable<Parameters<AnalyticsApi['getNetWorth']>[0]>;
+
+/** The query of the income and expenses series: a ledger filter, the step and the currency (`in`). */
+export type FlowsQuery = NonNullable<Parameters<AnalyticsApi['getIncomeExpenses']>[0]>;
+
+/**
+ * What a card asks the shared data for: a valuation, the totals or the newest entries of a ledger filter, the series of
+ * net worth or of income and expenses, the queue's summary or the deposits and holdings.
+ */
 export type Need =
   | { readonly kind: 'valuation'; readonly key: ValuationKey }
   | { readonly kind: 'totals'; readonly query: TotalsQuery }
+  | { readonly kind: 'netWorth'; readonly query: NetWorthQuery }
+  | { readonly kind: 'flows'; readonly query: FlowsQuery }
   | ({ readonly kind: 'entries' } & EntriesAsk)
   | { readonly kind: 'unsorted' }
   | { readonly kind: 'payments' };
 
 const totalsKey = (query: TotalsQuery): string => JSON.stringify(query);
 const entriesKey = (ask: EntriesAsk): string => JSON.stringify(ask);
+const queryKey = (query: object): string => JSON.stringify(query);
+
+const unpricedOf = (point: { readonly unconverted: readonly { readonly asset: AssetId }[] }) =>
+  point.unconverted.map((u) => u.asset);
 
 /** What a card reads: the data its dashboard shares. */
 export type DataPart = 'assets' | 'accounts' | 'balances' | 'ledger' | 'deposits' | 'holdings';
@@ -120,11 +137,21 @@ export class CardData {
   private readonly queue = new Answers<null, UnsortedSummary>(() =>
     request(this.unsortedApi.getUnsortedSummary()),
   );
+  /** The series of the chart cards, one answer per question; `show` is not part of a question. */
+  private readonly netWorthSeries = new Answers<NetWorthQuery, NetWorthSeries>((query) =>
+    request(this.analytics.getNetWorth(query)),
+  );
+  private readonly flowSeries = new Answers<FlowsQuery, IncomeExpensesSeries>((query) =>
+    request(this.analytics.getIncomeExpenses(query)),
+  );
   /** The unknown categories and assets the lookups were last reloaded for: once for each set, never in a loop. */
   private reloadedFor = '';
 
   /** The zone the wallet's dates are shown in. */
   readonly zone = this.wallets.zone;
+
+  /** The wallet's reporting currency, when it has one. */
+  readonly reporting = this.wallets.displayAsset;
 
   /** The accounts tree of the wallet. */
   readonly tree = computed(() => this.lookups.trees().Accounts);
@@ -144,6 +171,8 @@ export class CardData {
         }
         this.newest.refresh();
         this.queue.refresh();
+        this.netWorthSeries.refresh();
+        this.flowSeries.refresh();
       });
     });
     effect(() => {
@@ -181,6 +210,11 @@ export class CardData {
     for (const summary of this.queue.values())
       for (const b of summary.balances)
         if (!this.walletAssets.of(b.asset)) missing.add(`a${b.asset}`);
+    const lacking = [
+      ...this.netWorthSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(unpricedOf)]),
+      ...this.flowSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(unpricedOf)]),
+    ];
+    for (const asset of lacking) if (!this.walletAssets.of(asset)) missing.add(`a${asset}`);
     return [...missing].sort().join(',');
   });
 
@@ -205,6 +239,8 @@ export class CardData {
     this.queries.clear();
     this.newest.clear();
     this.queue.clear();
+    this.netWorthSeries.clear();
+    this.flowSeries.clear();
     this.reloadedFor = '';
     this.wallet = wallet;
     this.ledgerFor = undefined;
@@ -224,6 +260,15 @@ export class CardData {
 
   newestEntries(ask: EntriesAsk): Answer<EntriesAnswer> | undefined {
     return this.newest.get(entriesKey(ask));
+  }
+
+  /** The net worth series asked for, or undefined while nobody has asked. */
+  netWorthOf(query: NetWorthQuery): Answer<NetWorthSeries> | undefined {
+    return this.netWorthSeries.get(queryKey(query));
+  }
+
+  flowsOf(query: FlowsQuery): Answer<IncomeExpensesSeries> | undefined {
+    return this.flowSeries.get(queryKey(query));
   }
 
   /** The summary of the unsorted queue. */
@@ -246,6 +291,14 @@ export class CardData {
       return this.newest.watch(entriesKey(ask), ask);
     }
     if (need.kind === 'unsorted') return this.queue.watch('summary', null);
+    if (need.kind === 'netWorth') {
+      this.ensureLedger();
+      return this.netWorthSeries.watch(queryKey(need.query), need.query);
+    }
+    if (need.kind === 'flows') {
+      this.ensureLedger();
+      return this.flowSeries.watch(queryKey(need.query), need.query);
+    }
     if (need.kind === 'payments') {
       this.ensureLedger();
       this.ensurePayments();
@@ -305,6 +358,8 @@ export class CardData {
     }
     this.newest.retry();
     this.queue.retry();
+    this.netWorthSeries.retry();
+    this.flowSeries.retry();
     for (const [key, entry] of this.entries()) if (entry.status === 'failed') void this.fetch(key);
     for (const [key, entry] of this.answers())
       if (entry.status === 'failed' && this.watched(key)) void this.fetchTotals(key);

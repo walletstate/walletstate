@@ -7,13 +7,20 @@ import type {
   CardSide,
   Comparison,
   FolderId,
+  SeriesStep,
   SubjectId,
+  TrendShow,
 } from '../../api/generated';
-import { type LedgerFilter, emptyLedgerFilter } from '../../core/ledger-filter/ledger-filter';
+import {
+  type LedgerFilter,
+  type PeriodPreset,
+  emptyLedgerFilter,
+} from '../../core/ledger-filter/ledger-filter';
 import { cardKinds, kindOf } from './cards/card-kinds';
-import { DefaultDays, DefaultRows } from './cards/card-model';
+import { ChartPeriod, DefaultDays, DefaultRows } from './cards/card-model';
 import { type CardType, typeOf } from './cards/card-model';
 import { newFilter, readFilter, savedFilter } from './cards/filter';
+import { trendFilter } from './cards/net-worth-trend/net-worth-trend';
 
 /** What the editor's controls hold: the settings of every type at once, so changing the type keeps the shared ones. */
 export interface EditorModel {
@@ -26,6 +33,17 @@ export interface EditorModel {
   readonly folders: readonly string[];
   readonly currencies: readonly string[];
   readonly currency: string;
+  /**
+   * The currency of a card of sums or a chart: an asset id, or none, which is each asset on its own for sums and the
+   * reporting currency for a chart.
+   */
+  readonly sumsCurrency: string;
+  /** A card of sums that has no currency was set to «Кожна окремо» (as opposed to a currency never chosen). */
+  readonly own: boolean;
+  /** The step of a chart; none is the one the server picks. */
+  readonly step: string;
+  /** What the bars of «Витрати й доходи в часі» draw. */
+  readonly show: TrendShow;
   readonly filter: LedgerFilter;
   /** The period of the filter is the default of a card of sums, not a choice: a card that needs none drops it. */
   readonly periodAdded: boolean;
@@ -48,32 +66,67 @@ export interface EditorModel {
 
 /** The types whose card saves a ledger filter. */
 export const hasFilter = (type: CardType): boolean =>
-  type === 'IncomeExpenses' || type === 'TopCategories' || type === 'Entries';
+  type === 'IncomeExpenses' ||
+  type === 'TopCategories' ||
+  type === 'Entries' ||
+  type === 'IncomeExpensesTrend';
 
-/** The types whose sums are asked for a period: «Аналітика» reads an address without one as this month. */
-export const requiresPeriod = (type: CardType): boolean =>
+/** The cards of sums, which are in one currency or in each asset on its own. */
+export const isSums = (type: CardType): boolean =>
   type === 'IncomeExpenses' || type === 'TopCategories';
 
-/** The types that choose accounts and folders of accounts. */
-const hasAccounts = (type: CardType): boolean => type === 'NetWorth' || type === 'Balances';
+/** The cards that draw a chart, which needs one currency and a step. */
+export const isChart = (type: CardType): boolean =>
+  type === 'NetWorthTrend' || type === 'IncomeExpensesTrend';
+
+/** The types whose figures are asked for a period: «Аналітика» reads an address without one as the default. */
+export const requiresPeriod = (type: CardType): boolean => isSums(type) || isChart(type);
+
+/** The period a new card of the type has, and that «Скинути» returns to. */
+export const defaultPeriod = (type: CardType): PeriodPreset =>
+  isChart(type) ? ChartPeriod : 'this-month';
+
+/** The types that choose accounts and folders of accounts on their own, beside or without a filter. */
+const hasAccounts = (type: CardType): boolean =>
+  type === 'NetWorth' || type === 'Balances' || type === 'NetWorthTrend';
 
 /** The model of a card; a new one starts as `type` with the size and settings of that type. */
-export function editorModel(card: Card | null, type: CardType): EditorModel {
+export function editorModel(
+  card: Card | null,
+  type: CardType,
+  reporting: string | null = null,
+): EditorModel {
   const known = card && kindOf(card) ? (typeOf(card) as CardType) : type;
   const kind = cardKinds[known];
   const content = card ? card.content : kind.start();
-  const read = 'filter' in content ? readFilter(content.filter) : null;
+  const saved = 'filter' in content || content.type === 'NetWorthTrend';
+  const read =
+    'filter' in content
+      ? readFilter(content.filter)
+      : content.type === 'NetWorthTrend'
+        ? withoutAccounts(trendFilter(content))
+        : null;
   return {
     type: known,
     title: card?.title ?? '',
     width: String(card?.width ?? kind.width),
     height: String(card?.height ?? kind.height),
     accounts: 'accounts' in content ? content.accounts : [],
-    folders: content.type === 'NetWorth' || content.type === 'Balances' ? content.folders : [],
+    folders: 'folders' in content && hasAccounts(known) ? content.folders : [],
     currencies: content.type === 'NetWorth' ? content.currencies : [],
     currency: content.type === 'Balances' ? (content.currency ?? '') : '',
-    filter: read ?? newFilter,
-    periodAdded: card === null || !('filter' in content),
+    sumsCurrency:
+      isSums(known) || isChart(known)
+        ? ((content as { currency?: string | null }).currency ??
+          (card === null && isSums(known) ? (reporting ?? '') : ''))
+        : '',
+    own: card !== null && isSums(known) && !(content as { currency?: string | null }).currency,
+    step: 'step' in content ? (content.step ?? '') : '',
+    show: content.type === 'IncomeExpensesTrend' ? content.show : 'Both',
+    filter:
+      read ??
+      (saved && requiresPeriod(known) ? { ...newFilter, period: defaultPeriod(known) } : newFilter),
+    periodAdded: card === null || !saved || read === null,
     compare: content.type === 'IncomeExpenses' ? content.compare : 'Previous',
     side: content.type === 'TopCategories' ? content.side : 'Expenses',
     groupBy: content.type === 'TopCategories' ? content.groupBy : 'Categories',
@@ -86,9 +139,12 @@ export function editorModel(card: Card | null, type: CardType): EditorModel {
     days: String(content.type === 'UpcomingPayments' ? content.days : DefaultDays),
     subjects: content.type === 'UpcomingPayments' ? content.subjects : [],
     subjectFolders: content.type === 'UpcomingPayments' ? content.folders : [],
-    unreadable: 'filter' in content && read === null,
+    unreadable: saved && read === null,
   };
 }
+
+const withoutAccounts = (filter: LedgerFilter | null): LedgerFilter | null =>
+  filter && { ...filter, accounts: [], folders: [] };
 
 /**
  * The model after the type changed. The title, the size and every other setting stay. The chosen accounts and folders of
@@ -100,15 +156,34 @@ export function switchType(
   m: EditorModel,
   type: CardType,
   isAccountFolder: (id: string) => boolean,
+  reporting: string | null = null,
 ): EditorModel {
-  const next = { ...m, ...sharedAccounts(m, isAccountFolder), type };
+  const next = {
+    ...m,
+    ...sharedAccounts(m, isAccountFolder),
+    type,
+    ...currencyAfter(m, type, reporting),
+  };
   if (requiresPeriod(type)) {
-    const filter = withPeriod(next.filter);
+    const filter = withPeriod(next.filter, type, next.periodAdded);
     return { ...next, filter, periodAdded: next.periodAdded || filter !== next.filter };
   }
   return hasFilter(type) && next.periodAdded
     ? { ...next, filter: { ...next.filter, period: null }, periodAdded: false }
     : next;
+}
+
+/**
+ * The currency a card of sums or a chart has after the type changed. «Кожна окремо» is no currency for a chart, and a
+ * currency that came from nowhere is the reporting one for sums, as in a new card.
+ */
+function currencyAfter(
+  m: EditorModel,
+  type: CardType,
+  reporting: string | null,
+): Partial<EditorModel> {
+  if (isSums(type) && m.sumsCurrency === '' && !m.own) return { sumsCurrency: reporting ?? '' };
+  return {};
 }
 
 function sharedAccounts(
@@ -128,18 +203,58 @@ function sharedAccounts(
   return {};
 }
 
-/** A filter without a period means this month, as on «Аналітика». */
-const withPeriod = (filter: LedgerFilter): LedgerFilter =>
-  filter.period || filter.from || filter.to ? filter : { ...filter, period: 'this-month' };
+/** A filter without a period means the default one of the type, which is also what a period not chosen turns into. */
+function withPeriod(filter: LedgerFilter, type: CardType, notChosen = false): LedgerFilter {
+  const has = filter.period || filter.from || filter.to;
+  if (has && !notChosen) return filter;
+  const period = defaultPeriod(type);
+  return filter.period === period && !filter.from && !filter.to
+    ? filter
+    : { ...filter, period, from: null, to: null };
+}
 
 /** The model with the filter the panel reports: «Скинути» hands over the empty one, which a card of sums replaces by this month. */
 export function withFilter(m: EditorModel, filter: LedgerFilter): EditorModel {
   if (filter === emptyLedgerFilter && requiresPeriod(m.type))
-    return { ...m, filter: newFilter, periodAdded: true };
+    return { ...m, filter: { ...newFilter, period: defaultPeriod(m.type) }, periodAdded: true };
   const samePeriod =
     filter.period === m.filter.period && filter.from === m.filter.from && filter.to === m.filter.to;
   return { ...m, filter, periodAdded: m.periodAdded && samePeriod };
 }
+
+/**
+ * The model with the filter of the period and accounts panel of «Чиста вартість у часі»: the accounts and their
+ * folders stay on the model beside the period, as in the cards that have no filter.
+ */
+export function withTrendFilter(m: EditorModel, filter: LedgerFilter): EditorModel {
+  if (filter === emptyLedgerFilter)
+    return {
+      ...m,
+      accounts: [],
+      folders: [],
+      filter: { ...m.filter, period: defaultPeriod(m.type), from: null, to: null },
+      periodAdded: true,
+    };
+  const samePeriod =
+    filter.period === m.filter.period && filter.from === m.filter.from && filter.to === m.filter.to;
+  return {
+    ...m,
+    accounts: filter.accounts,
+    folders: filter.folders,
+    filter: { ...m.filter, period: filter.period, from: filter.from, to: filter.to },
+    periodAdded: m.periodAdded && samePeriod,
+  };
+}
+
+/** The filter the panel of «Чиста вартість у часі» shows: the period and the chosen accounts and folders. */
+export const trendPanelFilter = (m: EditorModel): LedgerFilter => ({
+  ...emptyLedgerFilter,
+  period: m.filter.period,
+  from: m.filter.from,
+  to: m.filter.to,
+  accounts: m.accounts,
+  folders: m.folders,
+});
 
 /**
  * The card the model describes. Ids are branded here, once: they come from the trees and lists the editor offered.
@@ -151,6 +266,13 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
     folders: m.folders as readonly FolderId[],
   };
   const kept = original?.content.type === m.type ? original.content : null;
+  const currency = m.sumsCurrency ? { currency: m.sumsCurrency as AssetId } : {};
+  const step = m.step ? { step: m.step as SeriesStep } : {};
+  // What the editor sets is written afresh; what it leaves unset must not stay from the original.
+  const rest = <T extends object>(from: T | null, ...unset: readonly string[]): Partial<T> =>
+    Object.fromEntries(
+      Object.entries(from ?? {}).filter(([key]) => !unset.includes(key)),
+    ) as Partial<T>;
   let content: CardContent;
   if (m.type === 'NetWorth')
     content = {
@@ -159,21 +281,44 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       ...choice,
       currencies: m.currencies as readonly AssetId[],
     };
+  else if (m.type === 'NetWorthTrend') {
+    const filter = withPeriod(m.filter, m.type);
+    content = {
+      ...rest(kept, 'period', 'from', 'to', 'step', 'currency'),
+      type: 'NetWorthTrend',
+      ...choice,
+      ...(filter.period ? { period: filter.period } : {}),
+      ...(filter.from ? { from: filter.from } : {}),
+      ...(filter.to ? { to: filter.to } : {}),
+      ...step,
+      ...currency,
+    };
+  } else if (m.type === 'IncomeExpensesTrend')
+    content = {
+      ...rest(kept, 'step', 'currency'),
+      type: 'IncomeExpensesTrend',
+      filter: savedFilter(withPeriod(m.filter, m.type)),
+      show: m.show,
+      ...step,
+      ...currency,
+    };
   else if (m.type === 'IncomeExpenses')
     content = {
-      ...kept,
+      ...rest(kept, 'currency'),
       type: 'IncomeExpenses',
-      filter: savedFilter(withPeriod(m.filter)),
+      filter: savedFilter(withPeriod(m.filter, m.type)),
       compare: m.compare as Comparison,
+      ...currency,
     };
   else if (m.type === 'TopCategories')
     content = {
-      ...kept,
+      ...rest(kept, 'currency'),
       type: 'TopCategories',
-      filter: savedFilter(withPeriod(m.filter)),
+      filter: savedFilter(withPeriod(m.filter, m.type)),
       side: m.side,
       groupBy: m.groupBy,
       limit: Number(m.limit),
+      ...currency,
     };
   else if (m.type === 'Entries')
     content = { ...kept, type: 'Entries', filter: savedFilter(m.filter), limit: Number(m.rows) };
@@ -188,9 +333,12 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       limit: Number(m.rows),
     };
   else {
-    const { currency: _old, ...rest } = (kept ?? {}) as Extract<CardContent, { type: 'Balances' }>;
+    const { currency: _old, ...others } = (kept ?? {}) as Extract<
+      CardContent,
+      { type: 'Balances' }
+    >;
     content = {
-      ...rest,
+      ...others,
       type: 'Balances',
       ...choice,
       ...(m.currency ? { currency: m.currency as AssetId } : {}),

@@ -1,6 +1,6 @@
 package online.walletstate.dashboards.http
 
-import online.walletstate.dashboards.domain.{CardGrouping, CardSide, Comparison}
+import online.walletstate.dashboards.domain.{CardGrouping, CardSide, Comparison, TrendShow}
 import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, SubjectId}
 import zio.schema.annotation.{caseName, discriminatorName, optionalField}
 import zio.schema.{DeriveSchema, Schema}
@@ -57,10 +57,16 @@ object CardContentBody {
       currency: Option[AssetId]
   ) extends CardContentBody
 
-  @caseName("IncomeExpenses") final case class IncomeExpensesBody(filter: LedgerFilterBody, compare: Comparison) extends CardContentBody
-
-  @caseName("TopCategories") final case class TopCategoriesBody(filter: LedgerFilterBody, side: CardSide, groupBy: CardGrouping, limit: Int)
+  @caseName("IncomeExpenses") final case class IncomeExpensesBody(filter: LedgerFilterBody, compare: Comparison, currency: Option[AssetId])
       extends CardContentBody
+
+  @caseName("TopCategories") final case class TopCategoriesBody(
+      filter: LedgerFilterBody,
+      side: CardSide,
+      groupBy: CardGrouping,
+      limit: Int,
+      currency: Option[AssetId]
+  ) extends CardContentBody
 
   @caseName("Entries") final case class EntriesBody(filter: LedgerFilterBody, limit: Int) extends CardContentBody
 
@@ -71,6 +77,23 @@ object CardContentBody {
       @optionalField folders: RequiredList[FolderId] = RequiredList.omitted,
       days: Int,
       limit: Int
+  ) extends CardContentBody
+
+  @caseName("NetWorthTrend") final case class NetWorthTrendBody(
+      @optionalField accounts: RequiredList[AccountId] = RequiredList.omitted,
+      @optionalField folders: RequiredList[FolderId] = RequiredList.omitted,
+      period: Option[String],
+      from: Option[String],
+      to: Option[String],
+      step: Option[String],
+      currency: Option[AssetId]
+  ) extends CardContentBody
+
+  @caseName("IncomeExpensesTrend") final case class IncomeExpensesTrendBody(
+      filter: LedgerFilterBody,
+      show: TrendShow,
+      step: Option[String],
+      currency: Option[AssetId]
   ) extends CardContentBody
 
   given Schema[CardContentBody] = DeriveSchema.gen[CardContentBody]

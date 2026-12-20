@@ -1,8 +1,8 @@
 package online.walletstate.wallets.analytics.http
 
-import online.walletstate.wallets.api.{AssetId, LedgerFilter, LedgerFilterQuery, LedgerFilterValidation}
+import online.walletstate.wallets.api.{AssetId, LedgerFilter, LedgerFilterQuery, LedgerFilterValidation, SeriesStep}
 import online.walletstate.common.validation.{Constraint, Rule, Validator}
-import online.walletstate.wallets.analytics.domain.{ComparePeriod, NetWorthFilter, SeriesStep}
+import online.walletstate.wallets.analytics.domain.{ComparePeriod, NetWorthFilter}
 
 object AnalyticsValidation {
 

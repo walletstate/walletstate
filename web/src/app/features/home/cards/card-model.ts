@@ -2,6 +2,9 @@ import type { Card, CardContent } from '../../../api/generated';
 
 export type CardType = CardContent['type'];
 
+/** The period of a new chart: it does not start nearly empty every January. */
+export const ChartPeriod = 'last-12-months';
+
 /** The widths of the grid of 12 columns a card may take. */
 export const Widths = [3, 4, 6, 8, 12] as const;
 export const MaxHeight = 6;

@@ -56,6 +56,8 @@ export function pricesApi(
   const list = /^(GET|POST) \/api\/(admin\/)?prices$/.exec(key);
   if (key === 'GET /api/valuation') {
     const asked = req.params.get('in');
+    if (asked && !state.assets.some((a) => a.id === asked))
+      return fail(404, 'AssetNotFound', { id: asked });
     const answer = (asked ? state.valuations?.[asked] : undefined) ?? state.valuation;
     return answer && (asked || state.displayAsset)
       ? ok(answer)

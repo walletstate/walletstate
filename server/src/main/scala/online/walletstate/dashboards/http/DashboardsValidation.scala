@@ -15,6 +15,7 @@ import online.walletstate.wallets.api.{
   LedgerPeriod,
   LedgerSearch,
   EntryKind,
+  SeriesStep,
   SubjectId
 }
 import zio.prelude.Validation
@@ -132,16 +133,51 @@ object DashboardsValidation {
   private val incomeExpenses: Validator[IncomeExpensesBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: IncomeExpensesBody) => b.filter, filterWithPeriod),
-      passThrough[IncomeExpensesBody, Comparison](_.compare)
-    )(CardContent.IncomeExpenses(_, _))
+      passThrough[IncomeExpensesBody, Comparison](_.compare),
+      passThrough[IncomeExpensesBody, Option[AssetId]](_.currency)
+    )(CardContent.IncomeExpenses(_, _, _))
 
   private val topCategories: Validator[TopCategoriesBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: TopCategoriesBody) => b.filter, filterWithPeriod),
-      passThrough[TopCategoriesBody, CardSide](_.side),
-      passThrough[TopCategoriesBody, CardGrouping](_.groupBy),
-      Validator.field("limit", (b: TopCategoriesBody) => b.limit, Constraint.range(Dashboard.MinTop, Dashboard.MaxTop))
-    )(CardContent.TopCategories(_, _, _, _))
+      Validator(passThrough[TopCategoriesBody, CardSide](_.side), passThrough[TopCategoriesBody, CardGrouping](_.groupBy))((_, _)),
+      Validator.field("limit", (b: TopCategoriesBody) => b.limit, Constraint.range(Dashboard.MinTop, Dashboard.MaxTop)),
+      passThrough[TopCategoriesBody, Option[AssetId]](_.currency)
+    ) { case (filter, (side, groupBy), limit, currency) => CardContent.TopCategories(filter, side, groupBy, limit, currency) }
+
+  private val step: Constraint[String, SeriesStep] = SeriesStep.constraint
+
+  private val incomeExpensesTrend: Validator[IncomeExpensesTrendBody, CardContent] =
+    Validator(
+      Validator.nested("filter", (b: IncomeExpensesTrendBody) => b.filter, filterWithPeriod),
+      passThrough[IncomeExpensesTrendBody, TrendShow](_.show),
+      Validator.field("step", (b: IncomeExpensesTrendBody) => b.step, Constraint.optional(step)),
+      passThrough[IncomeExpensesTrendBody, Option[AssetId]](_.currency)
+    )(CardContent.IncomeExpensesTrend(_, _, _, _))
+
+  private def trendPeriod(b: NetWorthTrendBody): LedgerFilterQuery =
+    LedgerFilterQuery(None, b.period, b.from, b.to, Nil, Nil, Nil, Nil, Nil, Nil, Nil, None, None)
+
+  private val trendPeriodSent: Validator[NetWorthTrendBody, Unit] =
+    Validator(
+      List(FieldViolation("period", Rule.Required)),
+      b =>
+        if (b.period.isDefined || b.from.isDefined || b.to.isDefined) Validation.unit
+        else Validation.fail(FieldViolation("period", Rule.Required))
+    )
+
+  private val netWorthTrend: Validator[NetWorthTrendBody, CardContent] =
+    Validator(
+      Validator(
+        distinct[NetWorthTrendBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
+        distinct[NetWorthTrendBody, FolderId]("folders", _.folders, Dashboard.MaxIds)
+      )((_, _)),
+      Validator(trendPeriodSent, LedgerFilterValidation.filter.contramap(trendPeriod))((_, f) => stored(f)),
+      Validator.field("step", (b: NetWorthTrendBody) => b.step, Constraint.optional(step)),
+      passThrough[NetWorthTrendBody, Option[AssetId]](_.currency)
+    ) { case ((accounts, folders), period, chosen, currency) =>
+      CardContent.NetWorthTrend(accounts, folders, period.period, period.from, period.to, chosen, currency)
+    }
 
   private val entries: Validator[EntriesBody, CardContent] =
     Validator(
@@ -159,15 +195,26 @@ object DashboardsValidation {
 
   private val content: Validator[CardContentBody, CardContent] =
     Validator(
-      List(netWorth, balances, incomeExpenses, topCategories, entries, upcomingPayments).flatMap(_.fields).distinct,
+      List(
+        netWorth,
+        balances,
+        incomeExpenses,
+        topCategories,
+        entries,
+        upcomingPayments,
+        netWorthTrend,
+        incomeExpensesTrend
+      ).flatMap(_.fields).distinct,
       {
-        case b: NetWorthBody         => netWorth.run(b)
-        case b: BalancesBody         => balances.run(b)
-        case b: IncomeExpensesBody   => incomeExpenses.run(b)
-        case b: TopCategoriesBody    => topCategories.run(b)
-        case b: EntriesBody          => entries.run(b)
-        case UnsortedBody()          => Validation.succeed(CardContent.Unsorted())
-        case b: UpcomingPaymentsBody => upcomingPayments.run(b)
+        case b: NetWorthBody            => netWorth.run(b)
+        case b: BalancesBody            => balances.run(b)
+        case b: IncomeExpensesBody      => incomeExpenses.run(b)
+        case b: TopCategoriesBody       => topCategories.run(b)
+        case b: EntriesBody             => entries.run(b)
+        case UnsortedBody()             => Validation.succeed(CardContent.Unsorted())
+        case b: UpcomingPaymentsBody    => upcomingPayments.run(b)
+        case b: NetWorthTrendBody       => netWorthTrend.run(b)
+        case b: IncomeExpensesTrendBody => incomeExpensesTrend.run(b)
       }
     )
 

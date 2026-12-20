@@ -244,8 +244,10 @@ describe('editing a dashboard', () => {
     const dialogEl = () => $('.cdk-dialog-container');
     expect(text(all('.dash-type b'))).toEqual([
       'Чиста вартість',
+      'Чиста вартість у часі',
       'Баланси',
       'Витрати й доходи',
+      'Витрати й доходи в часі',
       'Топ категорій',
       'Операції',
       'Нерозібране',
