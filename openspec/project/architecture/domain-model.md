@@ -618,6 +618,13 @@ per day (see Prices); what has no price stays a row in its own asset. A query ma
 days of the month or year before, whole months by whole months, otherwise as many days right
 before) or chosen dates; both are read in one transaction with one «now».
 
+**Totals by account** and **by subject** sum the same counted postings another way, so their rows add up to
+the totals by category. The subject is the posting's own, or none. The account is another posting's, found among the
+entry's accounts of kind `Asset`, `Liability` and `Equity` without a system role, each with the sum of its postings per
+asset: those of the opposite sign in the posting's asset, else those of the opposite sign in any asset, else all of them.
+One account gets the sum, more than one is «several accounts», none is «no account»; a sum is never split. Folder sums
+are the client's, as for categories.
+
 **Series** split a period into calendar steps (`day`, `week`, `month`, `quarter`, `year`; picked by
 the length of the period when not given, at most 400 points) and are always in one currency, the
 reporting one by default:
@@ -630,7 +637,7 @@ reporting one by default:
 
 Nothing is stored: every sum is computed from postings and prices on request.
 
-Other groupings are agreed but not specified yet (`add-analytics-groupings`). Dashboard cards read these queries from the browser, like any screen.
+Dashboard cards read these queries from the browser, like any screen.
 
 ## Dashboards (`dashboards`)
 
