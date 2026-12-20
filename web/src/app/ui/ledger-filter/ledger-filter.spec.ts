@@ -272,7 +272,21 @@ describe('ws-ledger-filter', () => {
       Array.from(root().querySelectorAll<HTMLElement>('.period-opt')).find(
         (o) => text(o) === name,
       )!;
-    expect(root().querySelectorAll('.period-opt').length).toBe(8);
+    expect(root().querySelectorAll('.period-opt').length).toBe(9);
+    expect(Array.from(root().querySelectorAll<HTMLElement>('.period-opt')).map(text)).toEqual([
+      'Сьогодні',
+      'Цей тиждень',
+      'Цей місяць',
+      'Минулий місяць',
+      '30 днів',
+      '12 місяців',
+      'Цей рік',
+      'Минулий рік',
+      'Свій період',
+    ]);
+    option('12 місяців').click();
+    await settle();
+    expect(last()).toEqual({ ...emptyLedgerFilter, period: 'last-12-months' });
     option('Цей місяць').click();
     await settle();
     expect(last()).toEqual({ ...emptyLedgerFilter, period: 'this-month' });

@@ -54,6 +54,7 @@ describe('ledger filter chips', () => {
     const period = (p: LedgerFilter['period']) => text({ ...emptyLedgerFilter, period: p });
     expect(period('last-month')).toEqual(['Період: Минулий місяць']);
     expect(period('last-30-days')).toEqual(['Період: 30 днів']);
+    expect(period('last-12-months')).toEqual(['Період: 12 місяців']);
     expect(period('last-year')).toEqual(['Період: Минулий рік']);
   });
 

@@ -22,7 +22,7 @@ import {
 import { SessionStore } from '../../core/auth/session';
 import { EntriesStore } from '../../core/entries/entries-store';
 import { EntryLookups } from '../../core/entries/entry-lookups';
-import { signOf, sumAmounts } from '../../core/entries/decimal';
+import { signOf } from '../../core/entries/decimal';
 import { type AmountAsset, formatAmount } from '../../core/format/amount';
 import { itemIds } from '../../core/ledger-filter/check-nodes';
 import {
@@ -52,13 +52,10 @@ import { AnalyticsStore, type TotalsQuery } from './analytics-store';
 import { type Compare, compareQuery } from '../../core/analytics/compare';
 import { CompareRoute } from './compare-route';
 import { AnalyticsTabs } from './analytics-tabs';
-import {
-  ChartUnpriced,
-  CurrencySelect,
-  currencyOptions,
-  StepSelect,
-  type UnpricedItem,
-} from './chart-controls';
+import { CurrencySelect, StepSelect } from './chart-controls';
+import { currencyOptions } from '../../core/analytics/currency-options';
+import { type UnpricedItem, flowUnpriced } from '../../core/analytics/unpriced';
+import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
 import { SeriesLoader } from './series-loader';
 import { ViewRoute } from './view-route';
 import { stepsFor } from '../../core/analytics/series-points';
@@ -77,11 +74,6 @@ import {
 type CompareMode = 'previous' | 'dates' | 'none';
 
 type FlowQuery = Parameters<AnalyticsApi['getIncomeExpenses']>[0];
-
-const sideNote = (side: 'income' | 'expenses'): string =>
-  side === 'income'
-    ? $localize`:@@analytics.unpriced.income:(income)`
-    : $localize`:@@analytics.unpriced.expenses:(expenses)`;
 
 /** A sum of a row as the page shows it: the figures and where each leads. */
 export interface ShownCell extends Cell {
@@ -427,26 +419,9 @@ export class AnalyticsPage {
     stepsFor(this.series()?.period ?? this.totals()?.period ?? null),
   );
   /** What the points have no price for, per asset; income and expenses are told apart where both are there. */
-  protected readonly unpricedFlows = computed<readonly UnpricedItem[]>(() => {
-    const points = this.series()?.points ?? [];
-    const assets = [...new Set(points.flatMap((p) => p.unconverted.map((u) => u.asset)))];
-    const sum = (asset: AssetId, side: 'income' | 'expenses') =>
-      sumAmounts(
-        points.flatMap((p) => p.unconverted.filter((u) => u.asset === asset).map((u) => u[side])),
-      );
-    return assets.flatMap((id) => {
-      const unit = this.lookups.assetOf(id);
-      const sides = (['expenses', 'income'] as const)
-        .map((side) => ({ side, amount: sum(id, side) }))
-        .filter((s) => signOf(s.amount) !== 0);
-      return sides.map(({ side, amount }) => ({
-        id,
-        unit,
-        amount,
-        note: sides.length > 1 ? sideNote(side) : null,
-      }));
-    });
-  });
+  protected readonly unpricedFlows = computed<readonly UnpricedItem[]>(() =>
+    flowUnpriced(this.series()?.points ?? [], (id) => this.lookups.assetOf(id)),
+  );
   protected readonly showTable = signal(false);
   protected readonly chartState = computed<'currency' | 'loading' | 'failed' | 'empty' | 'ready'>(
     () => {

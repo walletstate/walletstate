@@ -20,6 +20,9 @@ import type { Card } from '../../api/generated';
 import type { AmountAsset } from '../../core/format/amount';
 import { Amount } from '../../ui/amount/amount';
 import { Button, IconButton } from '../../ui/button/button';
+import { BarChart } from '../../ui/chart/bar-chart';
+import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
+import { LineChart } from '../../ui/chart/line-chart';
 import { Icon } from '../../ui/icon/icon';
 import { CardData } from './card-data';
 import { type CardSize, measure, sizeAfterDrag } from './card-resize';
@@ -27,6 +30,8 @@ import { cardName, kindOf } from './cards/card-kinds';
 import { DashEntries } from './cards/entries/entries-view';
 import { DashFilter } from './cards/filter-head';
 import { DashFlow } from './cards/income-expenses/flow-view';
+import { flowsChartView } from './cards/income-expenses-trend/income-expenses-trend-view';
+import { netWorthChartView } from './cards/net-worth-trend/net-worth-trend-view';
 import { DashTop } from './cards/top-categories/top-view';
 import { DashPayments } from './cards/upcoming-payments/payments-view';
 import { MaxHeight, Widths } from './cards/card-model';
@@ -44,6 +49,7 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
   selector: 'ws-dash-card',
   imports: [
     Amount,
+    BarChart,
     Button,
     CdkDragHandle,
     CdkMenu,
@@ -54,8 +60,10 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     DashFlow,
     DashPayments,
     DashTop,
+    ChartUnpriced,
     Icon,
     IconButton,
+    LineChart,
     RouterLink,
   ],
   templateUrl: './card-frame.html',
@@ -109,6 +117,19 @@ export class CardFrame {
     const kind = this.kind();
     return kind ? kind.present(card.content, this.data) : { kind: 'unknown' };
   });
+
+  /** The table and the marked point of a chart belong to the card on the screen; they are not saved. */
+  protected readonly table = signal(false);
+  protected readonly marked = signal<number | null>(null);
+  protected readonly netWorthChart = computed(() => {
+    const r = this.result();
+    return r.kind === 'netWorthChart' ? netWorthChartView(r.series, r.unitOf) : null;
+  });
+  protected readonly flowsChart = computed(() => {
+    const r = this.result();
+    return r.kind === 'flowsChart' ? flowsChartView(r.series, r.show, r.unitOf) : null;
+  });
+  protected readonly unpricedLabel = $localize`:@@dash.unpriced:Not counted:`;
 
   protected readonly menuLabel = computed(() => {
     const name = this.name();

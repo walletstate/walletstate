@@ -1,3 +1,95 @@
+<ng-template #currencySelect>
+  <select wsSelect id="card-currency" (change)="pickCurrency($any($event.target).value)">
+    @if (shownCurrency() === '') {
+      <option value="" selected i18n="@@analytics.currency.choose">Choose a currency</option>
+    }
+    @if (unlistedCurrency(); as gone) {
+      <option [value]="gone.id" selected>{{ gone.label }}</option>
+    }
+    @for (option of currencyChoices(); track option.id) {
+      <option [value]="option.id" [selected]="shownCurrency() === option.id">
+        {{ option.label }}
+      </option>
+    }
+    @if (!isChartType()) {
+      <option value="own" [selected]="shownCurrency() === 'own'" i18n="@@analytics.currency.own">
+        Each on its own
+      </option>
+    }
+  </select>
+</ng-template>
+<ng-template #unreadableNote>
+  @if (model().unreadable) {
+    <p class="field-hint" role="status" i18n="@@dash.unreadable">
+      The saved filter could not be read and was replaced by «{{ defaultPeriodName() }}».
+    </p>
+  }
+</ng-template>
+<ng-template #stepAndCurrency>
+  <div class="field">
+    <div class="form-grid">
+      <ws-field i18n-label="@@analytics.step.label" label="Step" for="card-step">
+        <select wsSelect id="card-step" [formField]="form.step">
+          <option value="" i18n="@@analytics.step.auto">Automatic</option>
+          @for (option of stepChoices(); track option.step) {
+            <option [value]="option.step">{{ option.name }}</option>
+          }
+        </select>
+      </ws-field>
+      <ws-field i18n-label="@@dash.currency" label="Currency" for="card-currency">
+        <ng-container *ngTemplateOutlet="currencySelect" />
+      </ws-field>
+    </div>
+    <p class="form-note">
+      @if (isNetWorthTrend()) {
+        <ng-container i18n="@@analytics.netWorth.convertedNote"
+          >Each point is converted at the prices of that day</ng-container
+        >
+      } @else {
+        <ng-container i18n="@@dash.currencyHint"
+          >Sums are converted at the prices of the day of each entry</ng-container
+        >
+      }
+    </p>
+  </div>
+</ng-template>
+<ng-template #panelTemplate>
+  @if (ledgerReady()) {
+    @if (missing().length) {
+      <div class="field">
+        <span class="field-label" i18n="@@dash.missing">No longer in the wallet</span>
+        <ws-active-filters
+          [filters]="missing()"
+          (remove)="removeMissing($event)"
+          (resetAll)="removeMissing()"
+        />
+      </div>
+    }
+    @if (isNetWorthTrend()) {
+      <ws-ledger-filter
+        [filter]="panelFilter()"
+        [dimensions]="trendDimensions"
+        [trees]="trees()"
+        [quietPeriod]="quietPeriod()"
+        (filterChange)="setFilter($event)"
+      />
+    } @else {
+      <ws-ledger-filter
+        [filter]="panelFilter()"
+        [trees]="trees()"
+        [quietPeriod]="quietPeriod()"
+        (filterChange)="setFilter($event)"
+      />
+    }
+    @if (refused() && rangeInvalid()) {
+      <span class="field-error" role="alert" i18n="@@dash.rangeInvalid"
+        >Correct the dates or the amounts of the filter first.</span
+      >
+    }
+  } @else {
+    <div class="skeleton skeleton-sub"></div>
+  }
+</ng-template>
 <form (submit)="done($event)" novalidate>
   <ws-dialog editor [heading]="heading">
     <div class="dash-editor">
@@ -133,6 +225,10 @@
               Nothing chosen: every deposit and security of the wallet.
             </p>
           </div>
+        } @else if (isNetWorthTrend()) {
+          <ng-container *ngTemplateOutlet="unreadableNote" />
+          <ng-container *ngTemplateOutlet="stepAndCurrency" />
+          <ng-container *ngTemplateOutlet="panelTemplate" />
         } @else if (filtered()) {
           @if (isEntries()) {
             <ws-field i18n-label="@@dash.limit" label="Number of rows" for="card-rows">
@@ -178,36 +274,31 @@
               </select>
             </ws-field>
           }
-          @if (model().unreadable) {
-            <p class="field-hint" role="status" i18n="@@dash.unreadable">
-              The saved filter could not be read and was replaced by «This month».
-            </p>
+          @if (isFlow() || isTop()) {
+            <ws-field
+              i18n-label="@@dash.currency"
+              label="Currency"
+              for="card-currency"
+              i18n-hint="@@dash.currencyHint"
+              hint="Sums are converted at the prices of the day of each entry"
+            >
+              <ng-container *ngTemplateOutlet="currencySelect" />
+            </ws-field>
           }
-          @if (ledgerReady()) {
-            @if (missing().length) {
-              <div class="field">
-                <span class="field-label" i18n="@@dash.missing">No longer in the wallet</span>
-                <ws-active-filters
-                  [filters]="missing()"
-                  (remove)="removeMissing($event)"
-                  (resetAll)="removeMissing()"
-                />
-              </div>
-            }
-            <ws-ledger-filter
-              [filter]="model().filter"
-              [trees]="trees()"
-              [quietPeriod]="quietPeriod()"
-              (filterChange)="setFilter($event)"
-            />
-            @if (refused() && rangeInvalid()) {
-              <span class="field-error" role="alert" i18n="@@dash.rangeInvalid"
-                >Correct the dates or the amounts of the filter first.</span
-              >
-            }
-          } @else {
-            <div class="skeleton skeleton-sub"></div>
+          @if (isFlowsTrend()) {
+            <div class="field">
+              <span class="field-label">{{ showLabel }}</span>
+              <ws-segmented
+                [options]="shows"
+                [value]="model().show"
+                [label]="showLabel"
+                (valueChange)="setShow($event)"
+              />
+            </div>
+            <ng-container *ngTemplateOutlet="stepAndCurrency" />
           }
+          <ng-container *ngTemplateOutlet="unreadableNote" />
+          <ng-container *ngTemplateOutlet="panelTemplate" />
         }
 
         <ws-field

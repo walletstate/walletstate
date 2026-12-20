@@ -1,7 +1,7 @@
 import { HttpErrorResponse, type HttpEvent, HttpResponse } from '@angular/common/http';
 import { type Observable, of, throwError } from 'rxjs';
 
-import type { CardBody, DashboardId, DashboardView } from '../app/api/generated';
+import type { Card, CardBody, DashboardId, DashboardView } from '../app/api/generated';
 import type { FakeState } from './fake-api';
 
 let nextDashboard = 7000;
@@ -52,7 +52,10 @@ export function dashboardsApi(
       return fail(400, 'ValidationFailed', {
         fields: [{ field: 'name', rule: { kind: 'required' } }],
       });
-    const created = { ...dashboard(data.name.trim(), data.cards ?? []), idx: list.length };
+    const created = {
+      ...dashboard(data.name.trim(), (data.cards ?? []) as unknown as readonly Card[]),
+      idx: list.length,
+    };
     list.push(created);
     return ok(created, 201);
   }

@@ -41,6 +41,8 @@ function presetSpan(preset: string, today: string): DaySpan | null {
     }
     case 'last-30-days':
       return { from: addDays(today, -29), to: today };
+    case 'last-12-months':
+      return { from: shiftMonths(monthStart(today), -11), to: today };
     case 'this-year':
       return { from: `${today.slice(0, 4)}-01-01`, to: today };
     case 'last-year': {
@@ -64,6 +66,7 @@ function previousOf(preset: string | null, span: DaySpan, today: string): DaySpa
       };
     case 'last-month':
       return { from: shiftMonths(from, -1), to: monthEnd(shiftMonths(from, -1)) };
+    case 'last-12-months':
     case 'this-year':
       return { from: shiftMonths(from, -12), to: shiftMonths(to, -12) };
     case 'last-year':
@@ -108,6 +111,15 @@ export function analyticsApi(
         new HttpErrorResponse({
           status: 400,
           error: { error: 'ValidationFailed', message: 'ValidationFailed', details: {} },
+        }),
+    );
+  const asked = req.params.get('in');
+  if (asked && asked !== 'own' && !state.assets.some((a) => a.id === asked))
+    return throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 404,
+          error: { error: 'AssetNotFound', message: 'AssetNotFound', details: { id: asked } },
         }),
     );
   const today = dayKey(Date.now(), state.zone);

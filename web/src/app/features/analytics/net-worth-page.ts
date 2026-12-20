@@ -10,16 +10,16 @@ import {
 } from '@angular/core';
 
 import { AnalyticsApi, type AssetId, type SeriesStep } from '../../api/generated';
-import { dayBefore, stepsFor } from '../../core/analytics/series-points';
+import { currencyOptions } from '../../core/analytics/currency-options';
+import { stepsFor } from '../../core/analytics/series-points';
+import { type UnpricedItem, pointUnpriced } from '../../core/analytics/unpriced';
 import { spanText } from '../../core/analytics/span-text';
-import { percentText } from '../../core/analytics/totals-view';
 import {
   type CurrencyChoice,
   currencyDefault,
   currencyOf,
 } from '../../core/analytics/view-address';
 import { SessionStore } from '../../core/auth/session';
-import { addAmounts, negateAmount, percentChange } from '../../core/entries/decimal';
 import { EntriesStore } from '../../core/entries/entries-store';
 import { EntryLookups } from '../../core/entries/entry-lookups';
 import { dayKey } from '../../core/entries/entry-time';
@@ -33,7 +33,9 @@ import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store'
 import { Amount } from '../../ui/amount/amount';
 import { Button } from '../../ui/button/button';
 import { shortDate } from '../../ui/chart/chart-text';
+import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
 import { LineChart, type LinePoint } from '../../ui/chart/line-chart';
+import { lineSummary } from '../../ui/chart/line-summary';
 import { FiltersButton } from '../../ui/ledger-filter/filters-button';
 import { LedgerFilterPanel } from '../../ui/ledger-filter/ledger-filter';
 import {
@@ -44,13 +46,7 @@ import {
 import { ErrorState, SkeletonRows } from '../../ui/states/states';
 import { ActiveFilters } from '../../ui/tag-filter/active-filters';
 import { AnalyticsTabs } from './analytics-tabs';
-import {
-  ChartUnpriced,
-  CurrencySelect,
-  currencyOptions,
-  StepSelect,
-  type UnpricedItem,
-} from './chart-controls';
+import { CurrencySelect, StepSelect } from './chart-controls';
 import { SeriesLoader } from './series-loader';
 import { ViewRoute } from './view-route';
 
@@ -190,34 +186,14 @@ export class NetWorthPage {
   });
 
   /** The last value, and its change since the opening one as an amount and in whole percent. */
-  protected readonly summary = computed(() => {
-    const last = this.points().at(-1);
-    const series = this.series();
-    if (!last || !series) return null;
-    const opening = series.opening?.total ?? null;
-    const from = series.period?.from;
-    if (opening === null || !from) return { total: last.total, change: null };
-    const change = addAmounts(last.total, negateAmount(opening));
-    return {
-      total: last.total,
-      change: {
-        amount: change,
-        percent: percentText(percentChange(last.total, opening)),
-        since: shortDate(dayBefore(from)),
-      },
-    };
-  });
+  protected readonly summary = computed(() => lineSummary(this.series()));
 
   /** What has no price at the marked point, the last one at first. */
   protected readonly unpriced = computed<readonly UnpricedItem[]>(() => {
     const points = this.series()?.points ?? [];
-    const point = points[this.marked() ?? points.length - 1];
-    return (point?.unconverted ?? []).map((u) => ({
-      id: u.asset,
-      unit: this.lookups.assetOf(u.asset),
-      amount: u.amount,
-      note: null,
-    }));
+    return pointUnpriced(points[this.marked() ?? points.length - 1], (id) =>
+      this.lookups.assetOf(id),
+    );
   });
   protected readonly unpricedLabel = computed(() => {
     const points = this.series()?.points ?? [];

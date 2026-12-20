@@ -1,4 +1,5 @@
-import { editorModel, switchType } from './card-editor-model';
+import type { Card } from '../../api/generated';
+import { cardOf, editorModel, switchType, withFilter } from './card-editor-model';
 import { newFilter } from './cards/filter';
 
 const known = new Set(['1']);
@@ -25,5 +26,110 @@ describe('switchType', () => {
 
   it('keeps the whole filter between two types with one', () => {
     expect(switchType(income, 'TopCategories', isAccountFolder).filter).toBe(income.filter);
+  });
+});
+
+describe('the currency of sums through other types', () => {
+  const stored = (more: object = {}): Card => ({
+    width: 4,
+    height: 4,
+    content: {
+      type: 'TopCategories',
+      filter: {
+        period: 'this-month',
+        kind: [],
+        account: [],
+        category: [],
+        asset: [],
+        subject: [],
+        folder: [],
+        tag: [],
+      },
+      side: 'Expenses',
+      groupBy: 'Categories',
+      limit: 5,
+      ...more,
+    },
+  });
+
+  it.each(['Entries', 'NetWorthTrend', 'IncomeExpensesTrend', 'Unsorted', 'Balances'] as const)(
+    '«Кожна окремо» of a stored card is still there after %s and back',
+    (via) => {
+      const own = editorModel(stored(), 'TopCategories', 'R');
+      expect(own.own).toBe(true);
+      const there = switchType(own, via, isAccountFolder, 'R');
+      const back = switchType(there, 'TopCategories', isAccountFolder, 'R');
+      expect(back.sumsCurrency).toBe('');
+      expect(cardOf(back).content).not.toHaveProperty('currency');
+    },
+  );
+
+  it('a currency never chosen becomes the reporting one, and a chosen one stays', () => {
+    const fresh = editorModel(null, 'Entries', 'R');
+    expect(switchType(fresh, 'TopCategories', isAccountFolder, 'R').sumsCurrency).toBe('R');
+    const chosen = editorModel(stored({ currency: '5' }), 'TopCategories', 'R');
+    expect(
+      switchType(
+        switchType(chosen, 'Entries', isAccountFolder, 'R'),
+        'TopCategories',
+        isAccountFolder,
+        'R',
+      ).sumsCurrency,
+    ).toBe('5');
+  });
+});
+
+describe('an unreadable saved filter', () => {
+  const bad = {
+    period: 'nonsense',
+    kind: [],
+    account: [],
+    category: [],
+    asset: [],
+    subject: [],
+    folder: [],
+    tag: [],
+  };
+
+  it('becomes the default period of its type, counted as added', () => {
+    const flows = editorModel(
+      { width: 6, height: 4, content: { type: 'IncomeExpensesTrend', filter: bad, show: 'Both' } },
+      'IncomeExpensesTrend',
+    );
+    expect(flows).toMatchObject({ unreadable: true, periodAdded: true });
+    expect(flows.filter.period).toBe('last-12-months');
+    const worth = editorModel(
+      {
+        width: 6,
+        height: 4,
+        content: { type: 'NetWorthTrend', accounts: [], folders: [], period: 'nonsense' },
+      },
+      'NetWorthTrend',
+    );
+    expect(worth).toMatchObject({ unreadable: true, periodAdded: true });
+    expect(worth.filter.period).toBe('last-12-months');
+    const sums = editorModel(
+      {
+        width: 4,
+        height: 4,
+        content: { type: 'IncomeExpenses', filter: bad, compare: 'Previous' },
+      },
+      'IncomeExpenses',
+    );
+    expect(sums).toMatchObject({ unreadable: true, periodAdded: true });
+    expect(sums.filter.period).toBe('this-month');
+  });
+});
+
+describe('from sums to a chart', () => {
+  it('keeps the category and starts the chart with 12 months, not this month', () => {
+    const top = editorModel(null, 'TopCategories', 'R');
+    const chosen = withFilter(top, { ...top.filter, categories: ['77'] });
+    const chart = switchType(chosen, 'IncomeExpensesTrend', isAccountFolder, 'R');
+    const saved = cardOf(chart).content;
+    expect(saved).toMatchObject({
+      type: 'IncomeExpensesTrend',
+      filter: { period: 'last-12-months', category: ['77'] },
+    });
   });
 });

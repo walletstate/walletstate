@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
+  booleanAttribute,
   computed,
   effect,
   input,
@@ -14,9 +16,9 @@ import type { SeriesStep } from '../../api/generated';
 import { spanText } from '../../core/analytics/span-text';
 import type { AmountAsset } from '../../core/format/amount';
 import { Amount } from '../amount/amount';
-import { Button } from '../button/button';
+import { Button, IconButton } from '../button/button';
 import { Icon } from '../icon/icon';
-import { DefaultWidth, measuredWidth, movedMark, plotX } from './chart-support';
+import { DefaultCardHeight, DefaultWidth, measuredBox, movedMark, plotX } from './chart-support';
 import { axisText, byStep, manyYears, rowText, stepName, whenText } from './chart-text';
 import { lineLayout, position } from './scale';
 
@@ -27,18 +29,25 @@ export interface LinePoint {
   /** False while the step is cut by the period or not over yet. */
   readonly complete: boolean;
   readonly total: string;
+  /** A short text about the point that the readout and the table show beside its dates. */
+  readonly note?: string | null;
 }
 
 /**
  * A value over time as a line with its area: one point at the end of each step, standing at the step's label, and the
  * opening value (before the first step) at the start edge. Marking, keyboard, readout and table work as in
  * `ws-bar-chart`; a summary of the line goes into `chartValue`, controls into `chartControls`, a note into `chartFoot`.
+ * `framed` false is the chart of a card, as in `ws-bar-chart`.
  */
 @Component({
   selector: 'ws-line-chart',
-  imports: [Amount, Button, Icon],
+  imports: [Amount, Button, Icon, IconButton, NgTemplateOutlet],
   templateUrl: './line-chart.html',
-  host: { class: 'card chart-card' },
+  host: {
+    '[class.card]': 'framed()',
+    '[class.chart-card]': 'framed()',
+    '[class.dash-chart]': '!framed()',
+  },
 })
 export class LineChart {
   readonly heading = input.required<string>();
@@ -49,17 +58,21 @@ export class LineChart {
   readonly asset = input.required<AmountAsset>();
   /** The marked point's index; nothing is marked until the person points at one. */
   readonly marked = model<number | null>(null);
+  /** The chart draws its own heading and frame; a card gives it neither. */
+  readonly framed = input(true, { transform: booleanAttribute });
 
   private readonly plot = viewChild<ElementRef<HTMLElement>>('plot');
-  private readonly measured = measuredWidth(() => this.plot());
+  private readonly measured = measuredBox(() => this.plot());
   private readonly pinned = signal<number | null>(null);
   /** Shows the figures as a table; the screen may hold the choice, so it stays when the data is reloaded. */
   readonly table = model(false);
   /** Nothing to draw yet or any more: the projected `[chartBlank]` takes the place of the figures, the head stays. */
   readonly blank = input(false);
 
-  protected readonly width = computed(() => this.measured() || DefaultWidth);
-  protected readonly height = computed(() => (this.width() < 500 ? 240 : 320));
+  protected readonly width = computed(() => this.measured().width || DefaultWidth);
+  protected readonly height = computed(() =>
+    this.framed() ? (this.width() < 500 ? 240 : 320) : this.measured().height || DefaultCardHeight,
+  );
 
   private readonly spans = computed(() => this.points().map((p) => ({ from: p.from, to: p.to })));
   protected readonly layout = computed(() => {
@@ -91,6 +104,7 @@ export class LineChart {
       ? {
           when: whenText({ from: point.to, to: point.to }),
           partial: !point.complete,
+          note: point.note ?? null,
           total: point.total,
         }
       : null;
@@ -99,11 +113,17 @@ export class LineChart {
     this.points().map((p) => ({
       when: rowText(this.step(), p),
       partial: !p.complete,
+      note: p.note ?? null,
       total: p.total,
     })),
   );
   protected readonly hasPartial = computed(() => this.points().some((p) => !p.complete));
   protected readonly stepHeading = computed(() => stepName(this.step()));
+  protected readonly toggleLabel = computed(() =>
+    this.table()
+      ? $localize`:@@chart.showChart:Show as chart`
+      : $localize`:@@chart.showTable:Show as table`,
+  );
 
   constructor() {
     effect(() => {

@@ -132,6 +132,37 @@ export const topCategories = (
   ...card,
 });
 
+export const netWorthTrend = (
+  more: Partial<Extract<CardContent, { type: 'NetWorthTrend' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 6,
+  height: 4,
+  content: {
+    type: 'NetWorthTrend',
+    accounts: [],
+    folders: [],
+    period: 'last-12-months',
+    ...more,
+  },
+  ...card,
+});
+
+export const incomeExpensesTrend = (
+  more: Partial<Extract<CardContent, { type: 'IncomeExpensesTrend' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 6,
+  height: 4,
+  content: {
+    type: 'IncomeExpensesTrend',
+    filter: savedFilter({ period: 'last-12-months' }),
+    show: 'Both',
+    ...more,
+  },
+  ...card,
+});
+
 /** The saved filter of a card that has no period: the lists are sent, empty unless given. */
 export const entriesFilter = (more: Partial<LedgerFilterQuery> = {}): LedgerFilterQuery => {
   const { period: _period, ...rest } = savedFilter();

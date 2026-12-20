@@ -1,6 +1,14 @@
 import type { Params } from '@angular/router';
 
-import type { ApiError, AssetId, SubjectId } from '../../../api/generated';
+import type {
+  ApiError,
+  AssetId,
+  IncomeExpensesSeries,
+  NetWorthSeries,
+  SubjectId,
+  TrendShow,
+} from '../../../api/generated';
+import type { UnpricedItem } from '../../../core/analytics/unpriced';
 import type { AmountTone } from '../../../core/entries/entry-shape';
 import type { AmountAsset } from '../../../core/format/amount';
 import type { ApiFailure } from '../../../core/http/api-failure';
@@ -42,7 +50,12 @@ export interface FilterHead {
   readonly analytics: Params | null;
   /** «Операції» with the card's filter. */
   readonly entries: Params;
+  /** Where «Аналітика» opens, when not the first tab. */
+  readonly analyticsPath?: string;
 }
+
+/** The head of a chart card: as `FilterHead`, and a card whose figures «Операції» does not list has no link there. */
+export type ChartHead = Omit<FilterHead, 'entries'> & { readonly entries: Params | null };
 
 /** An entry as a row of «Операції»: its name, where it went and when, and what it did to the money. */
 export interface EntryRow {
@@ -144,6 +157,29 @@ export type CardResult =
   /** A part of the card's filter no longer exists, so it can match nothing. */
   | { readonly kind: 'filterGone' }
   | { readonly kind: 'noCurrency' }
+  /** The card's currency is not one the wallet can see any more. */
+  | { readonly kind: 'currencyGone' }
+  /** A chart needs one currency and neither the card nor the wallet has one. */
+  | { readonly kind: 'noChartCurrency' }
+  /** The card's step would give too many points for its period. */
+  | { readonly kind: 'stepTooSmall'; readonly step: string }
+  /** A chart asked for: its period is known, its points are not yet. */
+  | { readonly kind: 'chartLoading'; readonly head: ChartHead | null }
+  /** The chart has no points: nothing is there yet, or its period has not started. */
+  | { readonly kind: 'chartNothing'; readonly head: ChartHead; readonly started: boolean }
+  | {
+      readonly kind: 'netWorthChart';
+      readonly head: ChartHead;
+      readonly series: NetWorthSeries;
+      readonly unitOf: (id: AssetId) => AmountAsset;
+    }
+  | {
+      readonly kind: 'flowsChart';
+      readonly head: ChartHead;
+      readonly series: IncomeExpensesSeries;
+      readonly show: TrendShow;
+      readonly unitOf: (id: AssetId) => AmountAsset;
+    }
   | { readonly kind: 'empty' }
   | { readonly kind: 'unknown' }
   /** The wallet has no entries for the card's filter; without a head when it has none at all. */
@@ -191,10 +227,14 @@ export type CardResult =
       /** The comparison was asked for and the period has no previous one. */
       readonly noPrevious: boolean;
       readonly groups: readonly FlowGroup[];
+      /** What has no price in the card's currency. */
+      readonly unpriced: readonly UnpricedItem[];
     }
   | {
       readonly kind: 'top';
       readonly head: FilterHead;
       readonly side: 'Expenses' | 'Income';
       readonly groups: readonly TopGroup[];
+      /** What has no price in the card's currency. */
+      readonly unpriced: readonly UnpricedItem[];
     };

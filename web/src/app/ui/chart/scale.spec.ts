@@ -49,6 +49,50 @@ describe('chart scale', () => {
     expect(layout.at(5)).toBe(0);
   });
 
+  it('Bars of expenses alone: one bar per step in the middle of its band, the axis from that side only', () => {
+    const both = barsLayout(
+      426,
+      220,
+      ['a', 'b'],
+      [
+        [1000, 50],
+        [0, 25],
+      ],
+      null,
+    );
+    const alone = barsLayout(
+      426,
+      220,
+      ['a', 'b'],
+      [
+        [1000, 50],
+        [0, 25],
+      ],
+      null,
+      'Expenses',
+    );
+    expect(alone.ticks.at(-1)?.value).toBeLessThan(both.ticks.at(-1)?.value ?? 0);
+    expect(alone.bars.every((b) => b.income === '')).toBe(true);
+    expect(alone.bars.every((b) => b.expenses !== '')).toBe(true);
+    const income = barsLayout(
+      426,
+      220,
+      ['a', 'b'],
+      [
+        [1000, 50],
+        [0, 25],
+      ],
+      null,
+      'Income',
+    );
+    expect(income.bars[0]?.income).not.toBe('');
+    expect(income.bars.every((b) => b.expenses === '')).toBe(true);
+    const plain = barsLayout(426, 220, ['a'], [[10, 20]], null);
+    const stated = barsLayout(426, 220, ['a'], [[10, 20]], null, 'Both');
+    expect(stated.bars).toEqual(plain.bars);
+    expect(stated.ticks).toEqual(plain.ticks);
+  });
+
   it('puts a line point at its step and the opening value at the start edge', () => {
     const layout = lineLayout(300, 240, ['a', 'b', 'c'], 440_000, [452_000, 460_000, 476_000], 1);
     expect(layout.xs[0]).toBeCloseTo(layout.left + (300 - layout.left - 8) / 3, 5);

@@ -3,19 +3,28 @@ import { type ElementRef, type Signal, effect, signal } from '@angular/core';
 /** The width a chart draws at before its container is measured (and where nothing can be measured). */
 export const DefaultWidth = 640;
 
-/** The width of the element's content box, following its size; 0 until it is measured. */
-export function measuredWidth(target: () => ElementRef<HTMLElement> | undefined): Signal<number> {
-  const width = signal(0);
+/** The height a chart in a card draws at before its plot is measured: on a phone and elsewhere. */
+export const DefaultCardHeight = 200;
+
+/** The size of the element's content box, following it; 0 until it is measured. */
+export interface Measured {
+  readonly width: number;
+  readonly height: number;
+}
+
+export function measuredBox(target: () => ElementRef<HTMLElement> | undefined): Signal<Measured> {
+  const box = signal<Measured>({ width: 0, height: 0 });
   effect((onCleanup) => {
     const element = target()?.nativeElement;
     if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver((entries) => {
-      width.set(Math.round(entries[entries.length - 1]?.contentRect.width ?? 0));
+      const rect = entries[entries.length - 1]?.contentRect;
+      box.set({ width: Math.round(rect?.width ?? 0), height: Math.round(rect?.height ?? 0) });
     });
     observer.observe(element);
     onCleanup(() => observer.disconnect());
   });
-  return width;
+  return box;
 }
 
 /**

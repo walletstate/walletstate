@@ -1,5 +1,6 @@
 import type { AccountId, AssetId, TopCategories } from '../../../../api/generated';
 import { sumsQuery } from '../../../../core/analytics/sum-links';
+import { leftItems } from '../../../../core/analytics/unpriced';
 import type { Cell, Side, TreeRow } from '../../../../core/analytics/totals-view';
 import {
   addAmounts,
@@ -16,7 +17,7 @@ import { filterHead, readTotals, totalsNeeds } from '../filter';
 
 /** The totals «Топ категорій» asks for: the filter alone, without a comparison. */
 export function topCategoriesNeeds(content: TopCategories): readonly Need[] {
-  return totalsNeeds(content.filter, {});
+  return totalsNeeds(content.filter, {}, content.currency);
 }
 
 const shareText = (part: string, whole: string): string =>
@@ -99,16 +100,20 @@ export function topGroups(
 
 /** «Топ категорій» as it can be shown now. */
 export function presentTopCategories(content: TopCategories, data: CardData): CardResult {
-  const read = readTotals(content.filter, {}, data);
+  const currency = content.currency ?? null;
+  const read = readTotals(content.filter, {}, data, currency);
   if (read.kind === 'result') return read.result;
-  const head = filterHead(read.filter, data.ledger.names(), read.totals, 'None');
+  const head = filterHead(read.filter, data.ledger.names(), read.totals, 'None', currency);
   const side = content.side === 'Expenses' ? read.view.expenses : read.view.income;
   const groups = topGroups(side, content, data, (ids, asset) =>
     ids.length === 0 || ids.length > MaxIds
       ? null
-      : sumsQuery(read.filter, read.folderKind, ids, asset),
+      : sumsQuery(read.filter, read.folderKind, ids, asset, null, currency !== null),
   );
-  if (groups.length === 0)
+  const unpriced = leftItems(read.left, (id) => data.assetOf(id), [
+    content.side === 'Expenses' ? 'expenses' : 'income',
+  ]);
+  if (groups.length === 0 && unpriced.length === 0)
     return { kind: 'noSums', head, side: read.view.empty ? 'both' : content.side };
-  return { kind: 'top', head, side: content.side, groups };
+  return { kind: 'top', head, side: content.side, groups, unpriced };
 }
