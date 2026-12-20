@@ -909,6 +909,40 @@ export interface CategoryRow {
   readonly comparedAmount?: string | null;
 }
 
+export interface AccountTotals {
+  readonly period: DaySpan;
+  readonly compared?: DaySpan | null;
+  readonly rows: readonly AccountRow[];
+}
+
+export interface AccountRow {
+  readonly source: AccountSource;
+  readonly account?: AccountId | null;
+  readonly type: AccountType;
+  readonly asset: AssetId;
+  readonly amount: string;
+  readonly comparedAmount?: string | null;
+}
+
+export type AccountSource =
+  | 'Account'
+  | 'Several'
+  | 'None';
+
+export interface SubjectTotals {
+  readonly period: DaySpan;
+  readonly compared?: DaySpan | null;
+  readonly rows: readonly SubjectRow[];
+}
+
+export interface SubjectRow {
+  readonly subject?: SubjectId | null;
+  readonly type: AccountType;
+  readonly asset: AssetId;
+  readonly amount: string;
+  readonly comparedAmount?: string | null;
+}
+
 export interface IncomeExpensesSeries {
   readonly asset: AssetId;
   readonly step: SeriesStep;

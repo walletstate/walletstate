@@ -182,3 +182,32 @@ val CategoryTypes: Seq[String] = Seq(AccountType.Income.toString, AccountType.Ex
 
 /** The types of the accounts that hold value: their balances are the net worth. */
 val BalanceTypes: Seq[String] = Seq(AccountType.Asset.toString, AccountType.Liability.toString)
+
+/** A counted posting with the account of its sum: the result of the lateral query the totals by account are summed from. */
+final case class AccountedFact(
+    source: AccountSource,
+    accountId: Option[AccountId],
+    accountType: AccountType,
+    assetId: AssetId,
+    datetime: Instant,
+    amount: Amount
+)
+
+/** A sum of the counted postings of one account of a sum in one asset. */
+final case class AccountSumRow(source: AccountSource, accountId: Option[AccountId], accountType: AccountType, assetId: AssetId, amount: Amount)
+
+/** The same per local day. */
+final case class AccountDaySumRow(
+    source: AccountSource,
+    accountId: Option[AccountId],
+    accountType: AccountType,
+    assetId: AssetId,
+    day: LocalDate,
+    amount: Amount
+)
+
+/** A sum of the counted postings of one subject (or none) in one asset. */
+final case class SubjectSumRow(subjectId: Option[SubjectId], accountType: AccountType, assetId: AssetId, amount: Amount)
+
+/** The same per local day. */
+final case class SubjectDaySumRow(subjectId: Option[SubjectId], accountType: AccountType, assetId: AssetId, day: LocalDate, amount: Amount)

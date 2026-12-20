@@ -20,6 +20,7 @@ import online.walletstate.common.values.Zone
 import online.walletstate.wallets.subjects.service.SubjectsService
 import zio.*
 
+import java.sql.SQLException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -65,6 +66,29 @@ trait EntriesService {
    * inside the caller's wallet transaction.
    */
   def flowDayTotalsInTransaction(filter: LedgerFilter, range: TimeRange, zone: Zone): WalletIO[Nothing, List[FlowDayTotal]]
+
+  /**
+   * The sums of the counted postings per account of a sum, type of category and asset for each of `ranges`, in the same order, selected as
+   * `categoryTotalsInTransaction` does. Opens no transaction: it must run inside the caller's wallet transaction.
+   */
+  def accountTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[GroupTotal[AccountOfSum]]]]
+
+  /** The sums of `accountTotalsInTransaction` split by local day in `zone`. Opens no transaction. */
+  def accountDayTotalsInTransaction(
+      filter: LedgerFilter,
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[AccountOfSum]]]]
+
+  /** The sums of the counted postings per subject of the posting itself, type of category and asset for each of `ranges`. Opens no transaction. */
+  def subjectTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[GroupTotal[SubjectOfSum]]]]
+
+  /** The sums of `subjectTotalsInTransaction` split by local day in `zone`. Opens no transaction. */
+  def subjectDayTotalsInTransaction(
+      filter: LedgerFilter,
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[SubjectOfSum]]]]
 
   /**
    * The change of the balances of the `Asset` and `Liability` accounts per local day in `zone` and asset, up to `until`; of the given accounts only
@@ -179,6 +203,49 @@ final case class EntriesServiceLive(
         ))
       }
     }
+
+  private def perRange[A](
+      filter: LedgerFilter,
+      ranges: List[TimeRange]
+  )(read: LedgerFilterSql => IO[SQLException, List[A]]): WalletIO[Nothing, List[List[A]]] =
+    resolve(filter).flatMap { resolved =>
+      ZIO.foreach(ranges) { range =>
+        if (resolved.matchesNothing) ZIO.succeed(Nil)
+        else read(LedgerFilterSql.of(resolved.copy(range = range))).orDie
+      }
+    }
+
+  def accountTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[GroupTotal[AccountOfSum]]]] =
+    perRange(filter, ranges)(f =>
+      accountTotalRows(f).map(_.map(r => GroupTotal(AccountOfSum(r.source, r.accountId, r.accountType), r.assetId, Total.unchecked(r.amount.value))))
+    )
+
+  def accountDayTotalsInTransaction(
+      filter: LedgerFilter,
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[AccountOfSum]]]] =
+    perRange(filter, ranges)(f =>
+      accountDayRows(f, zone).map(
+        _.map(r => GroupDayTotal(AccountOfSum(r.source, r.accountId, r.accountType), r.assetId, r.day, Total.unchecked(r.amount.value)))
+      )
+    )
+
+  def subjectTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[GroupTotal[SubjectOfSum]]]] =
+    perRange(filter, ranges)(f =>
+      subjectTotalRows(f).map(_.map(r => GroupTotal(SubjectOfSum(r.subjectId, r.accountType), r.assetId, Total.unchecked(r.amount.value))))
+    )
+
+  def subjectDayTotalsInTransaction(
+      filter: LedgerFilter,
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[SubjectOfSum]]]] =
+    perRange(filter, ranges)(f =>
+      subjectDayRows(f, zone).map(
+        _.map(r => GroupDayTotal(SubjectOfSum(r.subjectId, r.accountType), r.assetId, r.day, Total.unchecked(r.amount.value)))
+      )
+    )
 
   def flowDayTotalsInTransaction(filter: LedgerFilter, range: TimeRange, zone: Zone): WalletIO[Nothing, List[FlowDayTotal]] =
     resolve(filter).flatMap { resolved =>

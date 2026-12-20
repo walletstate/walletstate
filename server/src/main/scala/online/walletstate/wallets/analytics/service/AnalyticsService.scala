@@ -6,7 +6,7 @@ import online.walletstate.common.time.WalletStateClock
 import online.walletstate.common.values.Zone
 import online.walletstate.wallets.analytics.domain.*
 import online.walletstate.wallets.api.*
-import online.walletstate.wallets.entries.domain.{CategoryTotal, FlowDayTotal}
+import online.walletstate.wallets.entries.domain.{CategoryTotal, FlowDayTotal, GroupDayTotal, GroupTotal}
 import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.accounts.service.AccountsService
 import online.walletstate.wallets.assets.service.AssetsService
@@ -26,6 +26,12 @@ trait AnalyticsService {
    * when it is given.
    */
   def categories(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, CategoryTotals]
+
+  /** The sums of the counted postings per account of a sum, type of category and asset, over the same periods as `categories`. */
+  def accounts(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, AccountTotals]
+
+  /** The sums of the counted postings per subject of the posting itself, type of category and asset, over the same periods as `categories`. */
+  def subjects(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, SubjectTotals]
 
   /** Income and expenses per step over the filter's period, in `in` or the reporting currency. */
   def incomeExpenses(
@@ -53,25 +59,63 @@ final case class AnalyticsServiceLive(
     folders: FoldersService
 ) extends AnalyticsService {
 
+  // The period, the compared one and the time ranges of both, with the clock and the zone every day of them is read in.
+  private final case class Periods(now: Instant, zone: Zone, period: DaySpan, compared: Option[(LocalDate, LocalDate)], ranges: List[TimeRange])
+
+  private def periods(filter: LedgerFilter, compare: Option[ComparePeriod]): WalletIO[Nothing, Periods] =
+    for {
+      now  <- WalletStateClock.now
+      zone <- zones.inTransaction
+      today      = now.atZone(zone.zoneId).toLocalDate
+      (from, to) = filter.period.fold((None, None))(_.days(today))
+      days       = compare.flatMap {
+        case ComparePeriod.Previous        => filter.period.flatMap(ComparePeriod.previous(_, today))
+        case ComparePeriod.Dates(from, to) => Some((from, to))
+      }
+      ranges = filter.timeRange(now, zone) :: days.map((f, t) => LedgerPeriod.Dates(Some(f), Some(t)).range(zone.zoneId, now)).toList
+    } yield Periods(now, zone, DaySpan(from, to), days, ranges)
+
+  private def compared(p: Periods): Option[DaySpan] = p.compared.map((f, t) => DaySpan(Some(f), Some(t)))
+
   def categories(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, CategoryTotals] =
     quill.inWallet[WalletContext, AssetNotFound, CategoryTotals](
       for {
-        now  <- WalletStateClock.now
-        zone <- zones.inTransaction
-        today      = now.atZone(zone.zoneId).toLocalDate
-        (from, to) = filter.period.fold((None, None))(_.days(today))
-        days       = compare.flatMap {
-          case ComparePeriod.Previous        => filter.period.flatMap(ComparePeriod.previous(_, today))
-          case ComparePeriod.Dates(from, to) => Some((from, to))
-        }
-        ranges = filter.timeRange(now, zone) :: days.map((f, t) => LedgerPeriod.Dates(Some(f), Some(t)).range(zone.zoneId, now)).toList
-        sums <- in.fold(entries.categoryTotalsInTransaction(filter, ranges))(converted(filter, ranges, zone, now, _))
-      } yield CategoryTotals(
-        DaySpan(from, to),
-        days.map((f, t) => DaySpan(Some(f), Some(t))),
-        CategoryRow.merge(sums.head, days.map(_ => sums(1)))
-      )
+        p    <- periods(filter, compare)
+        sums <- in.fold(entries.categoryTotalsInTransaction(filter, p.ranges))(converted(filter, p.ranges, p.zone, p.now, _))
+      } yield CategoryTotals(p.period, compared(p), CategoryRow.merge(sums.head, p.compared.map(_ => sums(1))))
     )
+
+  def accounts(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, AccountTotals] =
+    quill.inWallet[WalletContext, AssetNotFound, AccountTotals](
+      for {
+        p    <- periods(filter, compare)
+        sums <- in.fold(entries.accountTotalsInTransaction(filter, p.ranges))(into =>
+          convertedGroups(p, into)(entries.accountDayTotalsInTransaction(filter, p.ranges, p.zone))
+        )
+      } yield AccountTotals(p.period, compared(p), AccountRow.merge(sums.head, p.compared.map(_ => sums(1))))
+    )
+
+  def subjects(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, SubjectTotals] =
+    quill.inWallet[WalletContext, AssetNotFound, SubjectTotals](
+      for {
+        p    <- periods(filter, compare)
+        sums <- in.fold(entries.subjectTotalsInTransaction(filter, p.ranges))(into =>
+          convertedGroups(p, into)(entries.subjectDayTotalsInTransaction(filter, p.ranges, p.zone))
+        )
+      } yield SubjectTotals(p.period, compared(p), SubjectRow.merge(sums.head, p.compared.map(_ => sums(1))))
+    )
+
+  // The day sums of every range go through one conversion, as the categories' do.
+  private def convertedGroups[K](p: Periods, into: AssetId)(
+      read: WalletIO[Nothing, List[List[GroupDayTotal[K]]]]
+  ): WalletIO[AssetNotFound, List[List[GroupTotal[K]]]] =
+    for {
+      perRange <- read
+      result   <- prices.convertDays(p.now, p.zone, into, perRange.flatten.map(r => DayHolding(r.day, r.asset, r.amount.value)))
+    } yield {
+      val items = perRange.flatten.zip(result).map((r, c) => r.group -> Converted(r.day, r.asset, c.amount, c.value))
+      regroup(perRange.map(_.size), items).map(Series.grouped(into, _))
+    }
 
   // Every range's day sums go through one conversion, so the prices are read once for the whole span.
   private def converted(

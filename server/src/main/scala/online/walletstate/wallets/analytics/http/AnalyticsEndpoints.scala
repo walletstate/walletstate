@@ -5,7 +5,7 @@ import online.walletstate.common.http.ApiErrors.*
 import online.walletstate.common.http.{ApiLevel, ApiOperation}
 import online.walletstate.common.http.ApiOperation.*
 import online.walletstate.common.http.WalletStateEndpoints
-import online.walletstate.wallets.analytics.domain.{CategoryTotals, IncomeExpensesSeries, NetWorthSeries, SeriesTooLong}
+import online.walletstate.wallets.analytics.domain.{AccountTotals, CategoryTotals, IncomeExpensesSeries, NetWorthSeries, SeriesTooLong, SubjectTotals}
 import online.walletstate.wallets.prices.domain.ValuationAssetRequired
 import zio.http.*
 import zio.http.codec.HttpCodec
@@ -25,6 +25,34 @@ trait AnalyticsEndpoints extends WalletStateEndpoints {
       .query(HttpCodec.query[CompareQuery])
       .query(HttpCodec.query[CurrencyQuery])
       .out[CategoryTotals]
+      .errors[AssetNotFound]
+      .validates(AnalyticsValidation.categories)
+
+  val getAccountTotals =
+    Endpoint(RoutePattern.GET / "api" / "analytics" / "accounts")
+      .walletStateEndpoint(Tag)
+      .summary("Totals by account")
+      .description(
+        "Takes the sums of getCategoryTotals (same parameters, period, comparison and conversion) and assigns each counted posting to the account that paid it: the entry's own Asset, Liability or Equity account with the opposite sign, in the posting's asset first, then in any asset, then any of them. Rows have source Account (with the account), Several (more than one account paid) or None (no account of its own; account is null), the type Income or Expense, the asset and the amount in the ledger's sign. For the same parameters the rows add up to the totals by category."
+      )
+      .query(HttpCodec.query[LedgerFilterQuery])
+      .query(HttpCodec.query[CompareQuery])
+      .query(HttpCodec.query[CurrencyQuery])
+      .out[AccountTotals]
+      .errors[AssetNotFound]
+      .validates(AnalyticsValidation.categories)
+
+  val getSubjectTotals =
+    Endpoint(RoutePattern.GET / "api" / "analytics" / "subjects")
+      .walletStateEndpoint(Tag)
+      .summary("Totals by subject")
+      .description(
+        "Takes the sums of getCategoryTotals (same parameters, period, comparison and conversion) and groups them by the subject of the counted posting itself; subject is null for postings without one. Rows have the type Income or Expense, the asset and the amount in the ledger's sign. For the same parameters the rows add up to the totals by category."
+      )
+      .query(HttpCodec.query[LedgerFilterQuery])
+      .query(HttpCodec.query[CompareQuery])
+      .query(HttpCodec.query[CurrencyQuery])
+      .out[SubjectTotals]
       .errors[AssetNotFound]
       .validates(AnalyticsValidation.categories)
 
@@ -56,6 +84,8 @@ trait AnalyticsEndpoints extends WalletStateEndpoints {
 
   val endpoints: List[ApiOperation] = List(
     getCategoryTotals.operation("getCategoryTotals", ApiLevel.Wallet),
+    getAccountTotals.operation("getAccountTotals", ApiLevel.Wallet),
+    getSubjectTotals.operation("getSubjectTotals", ApiLevel.Wallet),
     getIncomeExpenses.operation("getIncomeExpenses", ApiLevel.Wallet),
     getNetWorth.operation("getNetWorth", ApiLevel.Wallet)
   )

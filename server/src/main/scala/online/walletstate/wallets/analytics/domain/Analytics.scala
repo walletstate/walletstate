@@ -1,8 +1,8 @@
 package online.walletstate.wallets.analytics.domain
 
 import online.walletstate.wallets.api.{LedgerPeriod, PeriodPreset}
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId}
-import online.walletstate.wallets.entries.domain.{CategoryTotal, Total}
+import online.walletstate.wallets.api.{AccountId, AccountType, AssetId, FolderId, SubjectId}
+import online.walletstate.wallets.entries.domain.{AccountOfSum, AccountSource, CategoryTotal, GroupTotal, SubjectOfSum, Total}
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.temporal.ChronoUnit
@@ -82,4 +82,75 @@ final case class CategoryTotals(period: DaySpan, compared: Option[DaySpan], rows
 
 object CategoryTotals {
   given Schema[CategoryTotals] = DeriveSchema.gen[CategoryTotals]
+}
+
+/** The sum of the counted postings of a group in an asset in the period and in the compared one (none when nothing is compared). */
+final case class GroupSum[K](group: K, asset: AssetId, amount: Total, comparedAmount: Option[Total])
+
+object GroupSum {
+
+  /** Both lists of sums as sums by group in `order`, then asset; a sum that is zero in both periods is left out. */
+  def merge[K, O](current: List[GroupTotal[K]], compared: Option[List[GroupTotal[K]]])(order: K => O)(using Ordering[O]): List[GroupSum[K]] = {
+    val byCurrent  = current.map(t => (t.group, t.asset) -> t.amount).toMap
+    val byCompared = compared.getOrElse(Nil).map(t => (t.group, t.asset) -> t.amount).toMap
+    (byCurrent.keySet ++ byCompared.keySet).toList
+      .sortBy((group, asset) => (order(group), asset.toLong))
+      .map(key => GroupSum(key._1, key._2, byCurrent.getOrElse(key, Total.Zero), compared.map(_ => byCompared.getOrElse(key, Total.Zero))))
+      .filterNot(r => r.amount.isZero && r.comparedAmount.forall(_.isZero))
+  }
+}
+
+/** The sum of the counted postings of an account of a sum, by type of category and asset, in the period and in the compared one. */
+final case class AccountRow(
+    source: AccountSource,
+    account: Option[AccountId],
+    `type`: AccountType,
+    asset: AssetId,
+    amount: Total,
+    comparedAmount: Option[Total]
+)
+
+object AccountRow {
+  given Schema[AccountRow] = DeriveSchema.gen[AccountRow]
+
+  /** Accounts first, then several accounts, then none; within a source by account, then `Income` before `Expense`. */
+  private def order(g: AccountOfSum): (Int, Long, Int) = (g.source.ordinal, g.account.fold(0L)(_.toLong), g.accountType.ordinal)
+
+  def merge(current: List[GroupTotal[AccountOfSum]], compared: Option[List[GroupTotal[AccountOfSum]]]): List[AccountRow] =
+    GroupSum.merge(current, compared)(order).map(s =>
+      AccountRow(s.group.source, s.group.account, s.group.accountType, s.asset, s.amount, s.comparedAmount)
+    )
+}
+
+/** The answer: the dates of both periods and the sums per account of a sum. */
+final case class AccountTotals(period: DaySpan, compared: Option[DaySpan], rows: List[AccountRow])
+
+object AccountTotals {
+  given Schema[AccountTotals] = DeriveSchema.gen[AccountTotals]
+}
+
+/** The sum of the counted postings of a subject (null: none), by type of category and asset, in the period and in the compared one. */
+final case class SubjectRow(
+    subject: Option[SubjectId],
+    `type`: AccountType,
+    asset: AssetId,
+    amount: Total,
+    comparedAmount: Option[Total]
+)
+
+object SubjectRow {
+  given Schema[SubjectRow] = DeriveSchema.gen[SubjectRow]
+
+  /** By subject with those without one last, then `Income` before `Expense`. */
+  private def order(g: SubjectOfSum): (Boolean, Long, Int) = (g.subject.isEmpty, g.subject.fold(0L)(_.toLong), g.accountType.ordinal)
+
+  def merge(current: List[GroupTotal[SubjectOfSum]], compared: Option[List[GroupTotal[SubjectOfSum]]]): List[SubjectRow] =
+    GroupSum.merge(current, compared)(order).map(s => SubjectRow(s.group.subject, s.group.accountType, s.asset, s.amount, s.comparedAmount))
+}
+
+/** The answer: the dates of both periods and the sums per subject. */
+final case class SubjectTotals(period: DaySpan, compared: Option[DaySpan], rows: List[SubjectRow])
+
+object SubjectTotals {
+  given Schema[SubjectTotals] = DeriveSchema.gen[SubjectTotals]
 }

@@ -323,6 +323,79 @@ trait EntriesQueries {
       )
     )
 
+  // The counted postings with the entry's own accounts (Asset, Liability and Equity without a system role) netted per asset from ALL postings of
+  // the entry, not only the counted ones. The lateral aggregate returns exactly one row per posting, so no posting is ever repeated. The account
+  // is looked for among the accounts whose net has the opposite sign in the posting's asset, else in any asset, else among all of them.
+  private inline def countedAccountFacts(inline f: LedgerFilterSql) =
+    countedPostings(f).map((p, a) => (p.walletId, p.entryId, p.assetId, p.datetime, p.amount, a.`type`))
+
+  private inline def accountedFacts(inline f: LedgerFilterSql) = quote(
+    sql"""SELECT l.source AS source, l.account_id AS account_id, c._6 AS account_type, c._3 AS asset_id, c._4 AS datetime, c._5 AS amount
+          FROM (${countedAccountFacts(f)}) c
+          CROSS JOIN LATERAL (
+            SELECT CASE WHEN n.ids IS NULL THEN 'None' WHEN cardinality(n.ids) = 1 THEN 'Account' ELSE 'Several' END AS source,
+                   CASE WHEN cardinality(n.ids) = 1 THEN n.ids[1] END AS account_id
+            FROM (
+              SELECT COALESCE(
+                       array_agg(DISTINCT s.account_id) FILTER (WHERE s.asset_id = c._3 AND s.net * c._5 < 0),
+                       array_agg(DISTINCT s.account_id) FILTER (WHERE s.net * c._5 < 0),
+                       array_agg(DISTINCT s.account_id)
+                     ) AS ids
+              FROM (
+                SELECT q.account_id, q.asset_id, sum(q.amount) AS net
+                FROM postings q
+                JOIN accounts x ON x.wallet_id = q.wallet_id AND x.id = q.account_id
+                WHERE q.wallet_id = c._1 AND q.entry_id = c._2
+                  AND x.type IN ('Asset', 'Liability', 'Equity') AND x.role IS NULL
+                GROUP BY q.account_id, q.asset_id
+              ) s
+            ) n
+          ) l""".as[Query[AccountedFact]]
+  )
+
+  /** The counted sums per account of a sum, type of category and asset. */
+  protected def accountTotalRows(f: LedgerFilterSql): IO[SQLException, List[AccountSumRow]] =
+    run(
+      quote(
+        sql"""SELECT c.source AS source, c.account_id AS account_id, c.account_type AS account_type, c.asset_id AS asset_id, sum(c.amount) AS amount
+              FROM (${accountedFacts(f)}) c
+              GROUP BY 1, 2, 3, 4""".as[Query[AccountSumRow]]
+      )
+    )
+
+  /** The sums of `accountTotalRows` per local day (in `zone`) as well. */
+  protected def accountDayRows(f: LedgerFilterSql, zone: Zone): IO[SQLException, List[AccountDaySumRow]] =
+    run(
+      quote(
+        sql"""SELECT c.source AS source, c.account_id AS account_id, c.account_type AS account_type, c.asset_id AS asset_id,
+                     (c.datetime AT TIME ZONE ${lift(zone.value)}::text)::date AS day, sum(c.amount) AS amount
+              FROM (${accountedFacts(f)}) c
+              GROUP BY 1, 2, 3, 4, 5""".as[Query[AccountDaySumRow]]
+      )
+    )
+
+  /** The counted sums per subject of the posting itself (or none), type of category and asset. */
+  protected def subjectTotalRows(f: LedgerFilterSql): IO[SQLException, List[SubjectSumRow]] =
+    run(
+      countedPostings(f)
+        .groupByMap((p, a) => (p.subjectId, a.`type`, p.assetId))((p, a) => (p.subjectId, a.`type`, p.assetId, p.amount.total))
+        .map(r => SubjectSumRow(r._1, r._2, r._3, r._4))
+    )
+
+  private inline def countedSubjectFacts(inline f: LedgerFilterSql) =
+    countedPostings(f).map((p, a) => (p.subjectId, a.`type`, p.assetId, p.datetime, p.amount))
+
+  /** The sums of `subjectTotalRows` per local day (in `zone`) as well. */
+  protected def subjectDayRows(f: LedgerFilterSql, zone: Zone): IO[SQLException, List[SubjectDaySumRow]] =
+    run(
+      quote(
+        sql"""SELECT c._1 AS subject_id, c._2 AS account_type, c._3 AS asset_id, (c._4 AT TIME ZONE ${lift(zone.value)}::text)::date AS day,
+                     sum(c._5) AS amount
+              FROM (${countedSubjectFacts(f)}) c
+              GROUP BY 1, 2, 3, 4""".as[Query[SubjectDaySumRow]]
+      )
+    )
+
   private inline def balancePostings(inline accounts: Seq[Long], inline hasAccounts: Boolean, inline until: Instant) =
     postingRows
       .join(accountTypeRows)
