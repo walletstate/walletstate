@@ -1,7 +1,7 @@
 package online.walletstate.wallets.analytics.domain
 
 import online.walletstate.wallets.api.{AccountId, AssetId, SeriesStep}
-import online.walletstate.wallets.entries.domain.CategoryTotal
+import online.walletstate.wallets.entries.domain.{CategoryTotal, GroupTotal}
 import online.walletstate.wallets.entries.domain.Total
 import online.walletstate.wallets.prices.domain.UnconvertedAmount
 import zio.schema.{DeriveSchema, Schema}
@@ -106,10 +106,14 @@ object Series {
    * The converted sums of categories added up per category: in `into` what has a price, in its own asset what has none. Zero sums are kept; the
    * caller drops what is zero on both sides.
    */
-  def categories(into: AssetId, items: List[(AccountId, Converted)]): List[CategoryTotal] = {
-    val priced = items.collect { case (category, c) if c.value.isDefined => (category, into) -> c.value.get }
-    val apart  = items.collect { case (category, c) if c.value.isEmpty => (category, c.asset) -> c.amount }
-    (priced ++ apart).groupMap(_._1)(_._2).toList.map { case ((category, asset), xs) => CategoryTotal(category, asset, Total.unchecked(sum(xs))) }
+  def categories(into: AssetId, items: List[(AccountId, Converted)]): List[CategoryTotal] =
+    grouped(into, items).map(g => CategoryTotal(g.group, g.asset, g.amount))
+
+  /** The same for any group: the converted sums added up per group and asset. */
+  def grouped[K](into: AssetId, items: List[(K, Converted)]): List[GroupTotal[K]] = {
+    val priced = items.collect { case (group, c) if c.value.isDefined => (group, into) -> c.value.get }
+    val apart  = items.collect { case (group, c) if c.value.isEmpty => (group, c.asset) -> c.amount }
+    (priced ++ apart).groupMap(_._1)(_._2).toList.map { case ((group, asset), xs) => GroupTotal(group, asset, Total.unchecked(sum(xs))) }
   }
 
   def value(items: List[Converted]): NetWorthValue = NetWorthValue(total(items), unconverted(items))

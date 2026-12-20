@@ -311,6 +311,9 @@ opens its entry and shows its date with the year when it is not the current one 
 14:32», «26.11 14:32» this year). The page of an `Income` category shows its balance, register
 amounts and running balances with the opposite sign, as «Доходи» does.
 
+The date of the balance SHALL be kept in the address as `date=YYYY-MM-DD`, nothing meaning today; an invalid one is dropped from it. It does
+not filter the register. The link back to «Рахунки» SHALL keep a past date, the links back to «Категорії» do not.
+
 #### Scenario: Balance at an earlier date
 - **WHEN** a member opens Mono Black and sets the date to 5 March
 - **THEN** the balances show the sums up to the end of 5 March in the wallet's zone
@@ -319,6 +322,10 @@ amounts and running balances with the opposite sign, as «Доходи» does.
 - **GIVEN** today is 3 December 2026 and Mono Black has entries on 26 November 2026 at 14:32 and 26 November 2025 at 09:10
 - **WHEN** a member opens Mono Black
 - **THEN** the rows read «26.11 14:32» and «26.11.2025 09:10»
+
+#### Scenario: Date of the balance survives a reload
+- **WHEN** a member opens Mono Black, sets the date to 5 March, adds a filter to the register and reloads
+- **THEN** the balances are still those of 5 March and the register is still filtered
 
 ### Requirement: Ledger filter on entries and the register
 On the entries list an entry SHALL be returned when it matches the ledger filter. On the register

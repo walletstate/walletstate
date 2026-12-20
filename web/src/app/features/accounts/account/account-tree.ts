@@ -13,9 +13,12 @@ const dot = ' · ';
 function accountOps(
   tickers: ReadonlyMap<AssetId, string>,
   balances: ReadonlyMap<AccountId, readonly TreeBalance[]>,
+  date: string | null,
+  shownRetired: ReadonlySet<AccountId>,
 ): LeafOps<AccountView> {
   return {
     ...accountOrder,
+    isHidden: (a) => !a.isActive && !shownRetired.has(a.id),
     node: (a): TreeNode => {
       const balance = balances.get(a.id);
       const shown = balance?.length
@@ -35,6 +38,7 @@ function accountOps(
         ...(a.icon ? { iconId: a.icon } : {}),
         account: true,
         link: ['/accounts', a.id],
+        ...(date ? { linkQuery: { date } } : {}),
         ...(balance?.length ? { balances: balance } : {}),
         ...(tone ? { iconTone: tone } : {}),
         ...(pills.length ? { pills } : {}),
@@ -49,13 +53,23 @@ function accountOps(
 /** One tab: the folders of its tree with the accounts inside. */
 export type TabTree = FolderLeaves<AccountView>;
 
-/** `accounts` are the tab's accounts, retired ones included, system accounts not. */
+/**
+ * `accounts` are the tab's accounts, retired ones included, system accounts not. With a `date` the links of the rows
+ * carry it; `shownRetired` are retired accounts that show also when retired ones are hidden (they held a balance then).
+ */
 export function tabTree(
   folders: FolderTree,
   accounts: readonly AccountView[],
   showRetired: boolean,
   tickers: ReadonlyMap<AssetId, string> = new Map(),
   balances: ReadonlyMap<AccountId, readonly TreeBalance[]> = new Map(),
+  date: string | null = null,
+  shownRetired: ReadonlySet<AccountId> = new Set(),
 ): TabTree {
-  return new FolderLeaves(folders, accounts, accountOps(tickers, balances), showRetired);
+  return new FolderLeaves(
+    folders,
+    accounts,
+    accountOps(tickers, balances, date, shownRetired),
+    showRetired,
+  );
 }

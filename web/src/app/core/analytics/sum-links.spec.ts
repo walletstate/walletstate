@@ -1,6 +1,6 @@
 import type { AccountId, AssetId, FolderKind } from '../../api/generated';
 import { type LedgerFilter, emptyLedgerFilter } from '../ledger-filter/ledger-filter';
-import { sumQuery } from './sum-links';
+import { groupSumQuery, sumQuery } from './sum-links';
 
 const category = '31' as AccountId;
 const uah = '41' as AssetId;
@@ -94,5 +94,61 @@ describe('sum links', () => {
       folder: ['11', '14'],
     });
     expect(sumQuery(filter(), kindOf, category, uah, null, true).asset).toBeUndefined();
+  });
+
+  it('Entries of an account: the account replaces the filter’s accounts and their folders, the categories stay', () => {
+    const query = groupSumQuery(
+      filter({
+        accounts: ['5'],
+        categories: ['7'],
+        subjects: ['6'],
+        assets: ['9'],
+        folders: ['11', '12', '14', '15'],
+      }),
+      kindOf,
+      'accounts',
+      '77',
+      uah,
+    );
+    expect(query).toEqual({
+      period: 'this-month',
+      account: ['77'],
+      category: ['7'],
+      subject: ['6'],
+      asset: ['41'],
+      folder: ['12', '15'],
+    });
+  });
+
+  it('puts a subject in place of the filter’s subjects and keeps accounts and their folders', () => {
+    const query = groupSumQuery(
+      filter({ accounts: ['5'], subjects: ['6'], folders: ['11', '15'] }),
+      kindOf,
+      'subjects',
+      '78',
+      uah,
+      { from: '2026-11-01', to: '2026-11-30' } as never,
+    );
+    expect(query).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      account: ['5'],
+      subject: ['78'],
+      asset: ['41'],
+      folder: ['11'],
+    });
+  });
+
+  it('keeps the filter’s assets and their folders for a converted sum', () => {
+    const query = groupSumQuery(
+      filter({ assets: ['9'], folders: ['14'] }),
+      kindOf,
+      'accounts',
+      '77',
+      uah,
+      null,
+      true,
+    );
+    expect(query).toMatchObject({ account: ['77'], asset: ['9'], folder: ['14'] });
   });
 });

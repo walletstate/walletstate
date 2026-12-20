@@ -10,10 +10,35 @@
     }
   }
   @case ('ready') {
+    @if (asOf(); as day) {
+      <div class="past-date" role="status">
+        <ws-icon name="clock" [size]="18" />
+        <p>
+          <b i18n="@@accounts.asOf">As of {{ asOfText() }}.</b>&ngsp;
+          <span i18n="@@accounts.asOfText"
+            >Balances and prices at the end of that day; names and folders are the current
+            ones.</span
+          >
+        </p>
+        <button type="button" wsButton="soft" size="sm" (click)="backToToday()">
+          <span i18n="@@accounts.backToToday">Back to today</span>
+        </button>
+      </div>
+    }
     @if (isAccounts && !filter()) {
-      @switch (valuation.status()) {
+      @switch (netWorthStatus()) {
+        @case ('loading') {
+          @if (asOf()) {
+            <section class="card card-pad balance-list" aria-busy="true">
+              <div class="balance-item">
+                <span class="stat-label" i18n="@@valuation.netWorth">Net worth</span>
+                <span class="skeleton" style="width: 200px; height: 28px"></span>
+              </div>
+            </section>
+          }
+        }
         @case ('ready') {
-          @if (valuation.valuation(); as v) {
+          @if (netWorth(); as v) {
             <section class="card card-pad balance-list" aria-labelledby="net-worth">
               <div class="balance-item">
                 <span class="stat-label" id="net-worth" i18n="@@valuation.netWorth">Net worth</span>
@@ -23,9 +48,16 @@
                   [asset]="reporting()"
                   [exact]="false"
                 />
-                <span class="form-note" i18n="@@valuation.netWorthNote">
-                  Now, in {{ reporting().ticker }}, by the latest prices
-                </span>
+                @if (asOf()) {
+                  <span class="form-note" i18n="@@valuation.netWorthNoteAt">
+                    At the end of {{ asOfText() }}, in {{ reporting().ticker }}, at the prices of
+                    that day
+                  </span>
+                } @else {
+                  <span class="form-note" i18n="@@valuation.netWorthNote">
+                    Now, in {{ reporting().ticker }}, by the latest prices
+                  </span>
+                }
               </div>
               @if (v.unconverted.length > 0) {
                 <div class="balance-item">
@@ -56,7 +88,7 @@
           </section>
         }
         @case ('failed') {
-          @if (valuation.failure(); as failure) {
+          @if (!asOf() && valuation.failure(); as failure) {
             <ws-error-state
               i18n-heading="@@valuation.loadFailed"
               heading="Could not load the net worth"
@@ -83,6 +115,21 @@
     } @else {
       <div class="toolbar">
         <div class="toolbar-filters">
+          @if (isAccounts) {
+            <label class="date-field">
+              <span i18n="@@accounts.asOfField">As of</span>
+              <input
+                #dateInput
+                wsInput
+                type="date"
+                [value]="asOf() ?? today()"
+                [max]="today()"
+                (keydown)="dateField.keydown($event)"
+                (change)="dateField.change($any($event.target))"
+                (blur)="dateField.blur($any($event.target))"
+              />
+            </label>
+          }
           <ws-tag-filter [kinds]="['Account']" [value]="filter()" (changed)="setFilter($event)" />
           <div class="row-check">
             <ws-switch
@@ -110,7 +157,28 @@
         (remove)="setFilter(null)"
         (resetAll)="setFilter(null)"
       />
-      @if (nodes().length === 0 && filter()) {
+      @if (datedLoading()) {
+        <div class="card" aria-busy="true" [attr.aria-label]="loadingLabel">
+          <div class="list">
+            @for (row of skeleton.slice(0, 3); track row.id) {
+              <div class="row">
+                <span class="skeleton skeleton-mark"></span>
+                <div class="row-main"><div class="skeleton skeleton-title"></div></div>
+                <span class="skeleton skeleton-amount"></span>
+              </div>
+            }
+          </div>
+        </div>
+      } @else if (datedFailed()) {
+        @if (dated.failure(); as failure) {
+          <ws-error-state
+            i18n-heading="@@accounts.datedFailed"
+            heading="Could not load the balances for {{ asOfText() }}"
+            [failure]="failure"
+            (retry)="retryDated()"
+          />
+        }
+      } @else if (nodes().length === 0 && filter()) {
         <ws-empty
           icon="folder"
           [heading]="noTaggedHeading"
@@ -136,6 +204,7 @@
           <ws-tree
             [label]="text.treeLabel"
             [nodes]="nodes()"
+            [(collapsedIds)]="folded"
             [draggable]="canDrag()"
             [canDrop]="canDrop"
             (move)="drop($event)"
@@ -255,16 +324,23 @@
           </ws-tree>
         </div>
       }
-      @if (!canDrag()) {
+      @if (!canDrag() && !datedLoading() && !datedFailed()) {
         <p class="page-note" i18n="@@accounts.moveHint">
           To change the order, choose “Move…” in the row menu.
         </p>
       }
-      @if (isAccounts && !filter() && valuation.status() === 'ready') {
-        <p class="page-note" i18n="@@valuation.note">
-          ≈ is the value in the reporting currency by the latest known price. Equity, income and
-          expenses are not part of net worth. The reporting currency is set on the Settings page.
-        </p>
+      @if (isAccounts && !filter() && netWorthStatus() === 'ready') {
+        @if (asOf()) {
+          <p class="page-note" i18n="@@valuation.noteAt">
+            ≈ is the value in the reporting currency at the prices of that day. Equity, income and
+            expenses are not part of net worth. The reporting currency is set on the Settings page.
+          </p>
+        } @else {
+          <p class="page-note" i18n="@@valuation.note">
+            ≈ is the value in the reporting currency by the latest known price. Equity, income and
+            expenses are not part of net worth. The reporting currency is set on the Settings page.
+          </p>
+        }
       }
     }
     @if (isAccounts && !filter()) {

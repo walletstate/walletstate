@@ -16,6 +16,7 @@ import {
   AnalyticsApi,
   type AccountId,
   type AssetId,
+  type DaySpan,
   type FolderKind,
   type SeriesStep,
 } from '../../api/generated';
@@ -59,17 +60,23 @@ import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
 import { SeriesLoader } from './series-loader';
 import { ViewRoute } from './view-route';
 import { stepsFor } from '../../core/analytics/series-points';
-import { type CurrencyChoice, currencyOf } from '../../core/analytics/view-address';
+import { type CurrencyChoice, type Grouping, currencyOf } from '../../core/analytics/view-address';
 import { errorText } from '../../core/errors/error-text';
 import { spanText, oneYear } from '../../core/analytics/span-text';
-import { sumQuery } from '../../core/analytics/sum-links';
+import { groupSumQuery, sumQuery } from '../../core/analytics/sum-links';
 import {
   type Cell,
+  type GroupedRow,
   type SummaryFigure,
   type TreeRow,
+  groupedView,
   percentText,
   totalsView,
 } from '../../core/analytics/totals-view';
+import { SubjectsStore } from '../../core/subjects/subjects-store';
+import { GroupedStore, type GroupedGrouping } from './grouped-store';
+import { Segmented, type SegmentOption } from '../../ui/segmented/segmented';
+import type { CheckNode } from '../../core/ledger-filter/check-nodes';
 
 type CompareMode = 'previous' | 'dates' | 'none';
 
@@ -92,10 +99,14 @@ export interface ShownCell extends Cell {
 
 export interface ShownRow extends Omit<TreeRow, 'cells'> {
   readonly cells: readonly ShownCell[];
+  /** A row of sums that belong to no account or subject: no links. */
+  readonly loose?: boolean;
 }
 
 interface ShownSide {
   readonly title: string;
+  /** The heading of the first column: category, account or subject. */
+  readonly nameHeading: string;
   readonly icon: IconName;
   readonly rows: readonly ShownRow[];
   readonly total: readonly ShownCell[];
@@ -138,6 +149,7 @@ interface ShownSummary {
     NgTemplateOutlet,
     Pill,
     RouterLink,
+    Segmented,
     Select,
     SkeletonRows,
     StepSelect,
@@ -162,6 +174,8 @@ export class AnalyticsPage {
   private readonly viewRoute = inject(ViewRoute);
   private readonly wallets = inject(Wallets);
   private readonly api = inject(AnalyticsApi);
+  private readonly grouped = inject(GroupedStore);
+  private readonly subjects = inject(SubjectsStore);
   protected readonly screen = inject(LedgerScreen);
   /** The filter the page works with: the address with «Цей місяць» where it holds no period. */
   protected readonly filter = this.screen.shown;
@@ -174,6 +188,18 @@ export class AnalyticsPage {
 
   protected readonly choice = this.viewRoute.currency;
   protected readonly stepChoice = this.viewRoute.step;
+  protected readonly grouping = this.viewRoute.grouping;
+  protected readonly groupings: readonly SegmentOption<Grouping>[] = [
+    { value: 'categories', label: $localize`:@@analytics.groupCategories:Categories` },
+    { value: 'accounts', label: $localize`:@@analytics.groupAccounts:Accounts` },
+    { value: 'subjects', label: $localize`:@@analytics.groupSubjects:Subjects` },
+  ];
+  protected readonly groupLabel = $localize`:@@analytics.groupBy:Group by`;
+  /** The grouping asked from the server besides the categories, which always load for the summary and the chart. */
+  private readonly groupedOf = computed<GroupedGrouping | null>(() => {
+    const grouping = this.grouping();
+    return grouping === 'categories' ? null : grouping;
+  });
   protected readonly reporting = this.wallets.displayAsset;
   /** The asset the sums are converted into; null shows each asset on its own. */
   protected readonly currency = computed(() => currencyOf(this.choice(), this.reporting()));
@@ -273,7 +299,74 @@ export class AnalyticsPage {
     });
   });
 
-  protected readonly empty = computed(() => this.view()?.empty ?? false);
+  /** The answer of the chosen grouping, when it is the one asked for and has arrived. */
+  private readonly groupedTotals = computed(() => {
+    const grouping = this.groupedOf();
+    const answer = this.grouped.totals();
+    return grouping !== null && answer?.grouping === grouping ? answer : null;
+  });
+
+  /** The state of the tables by account or by subject; the categories have the state of the page. */
+  protected readonly tablesStatus = computed<'loading' | 'ready' | 'failed'>(() => {
+    if (this.groupedOf() === null) return 'ready';
+    if (this.groupedTotals()) return 'ready';
+    return this.grouped.asked() === this.groupedOf() && this.grouped.status() === 'failed'
+      ? 'failed'
+      : 'loading';
+  });
+  protected readonly tablesFailure = computed(() => this.grouped.failure());
+
+  private readonly groupedItems = computed(() => {
+    const trees = this.ledgerLookups.trees();
+    if (this.groupedOf() === 'accounts') {
+      const nodes = (trees.accounts ?? []).flatMap((g) => g.nodes);
+      const icons = new Map(this.lookups.accounts().map((a) => [a.id as string, a.icon ?? null]));
+      return { nodes, icons };
+    }
+    const nodes = (trees.subjects ?? []).flatMap((g) => g.nodes);
+    const icons = new Map(
+      this.ledgerLookups.subjectList().map((x) => [x.id as string, x.icon ?? null]),
+    );
+    return { nodes, icons };
+  });
+
+  private readonly groupedView = computed(() => {
+    const answer = this.groupedTotals();
+    if (!answer) return null;
+    const rows: GroupedRow[] =
+      answer.grouping === 'accounts'
+        ? answer.value.rows.map((r) => ({
+            key: r.account ?? null,
+            source: r.source === 'Account' ? 'item' : r.source === 'Several' ? 'several' : 'none',
+            type: r.type === 'Income' ? 'Income' : 'Expense',
+            asset: r.asset,
+            amount: r.amount,
+            comparedAmount: r.comparedAmount,
+          }))
+        : answer.value.rows.map((r) => ({
+            key: r.subject ?? null,
+            source: r.subject ? 'item' : 'none',
+            type: r.type === 'Income' ? 'Income' : 'Expense',
+            asset: r.asset,
+            amount: r.amount,
+            comparedAmount: r.comparedAmount,
+          }));
+    const items = this.groupedItems();
+    return groupedView({
+      rows,
+      nodes: items.nodes as readonly CheckNode[],
+      icons: items.icons,
+      assetOrder: this.assetOrder(),
+      compared: !!answer.value.compared,
+    });
+  });
+
+  /** No rows to show in the chosen grouping: by account or subject the tables decide, even when the categories net to zero. */
+  protected readonly empty = computed(() =>
+    this.grouping() === 'categories'
+      ? (this.view()?.empty ?? false)
+      : (this.groupedView()?.empty ?? false),
+  );
 
   protected readonly summary = computed<readonly ShownSummary[]>(() => {
     const unit = (asset: AssetId) => this.lookups.assetOf(asset);
@@ -296,17 +389,21 @@ export class AnalyticsPage {
   });
 
   protected readonly sides = computed<readonly ShownSide[]>(() => {
+    const grouping = this.grouping();
     const view = this.view();
-    const totals = this.totals();
-    if (!view || !totals) return [];
+    const answer = this.groupedView();
+    const source =
+      grouping === 'categories' ? this.totals() : (this.groupedTotals()?.value ?? null);
+    if (!source) return [];
     const folderKind = (id: string): FolderKind | undefined =>
       this.ledgerLookups.names().folder(id)?.kind;
     const period = this.periodText();
-    const comparedSpan = totals.compared ?? null;
+    const comparedSpan: DaySpan | null = source.compared ?? null;
     const comparedText = this.comparedText();
     const filter = this.filter();
     const currency = this.currency();
-    const shownCell = (cell: Cell, category: string | null, name: string): ShownCell => {
+    type Link = (asset: AssetId, span: DaySpan | null, converted: boolean) => LedgerQuery;
+    const shownCell = (cell: Cell, link: Link | null, name: string): ShownCell => {
       const unit = this.lookups.assetOf(cell.asset);
       const text = (amount: string) => formatAmount(amount, unit).shown;
       const zero = signOf(cell.amount) === 0;
@@ -314,50 +411,99 @@ export class AnalyticsPage {
       const converted = currency !== null && cell.asset === currency;
       const unpriced = currency !== null && cell.asset !== currency;
       const linkName = (amount: string, span: string) =>
-        $localize`:@@analytics.sumLink:Entries of ${name}:category:: ${text(amount)}:amount:, ${span}:period:`;
+        grouping === 'accounts'
+          ? $localize`:@@analytics.sumLinkAccount:Entries of the account ${name}:account:: ${text(amount)}:amount:, ${span}:period:`
+          : grouping === 'subjects'
+            ? $localize`:@@analytics.sumLinkSubject:Entries of the subject ${name}:subject:: ${text(amount)}:amount:, ${span}:period:`
+            : $localize`:@@analytics.sumLink:Entries of ${name}:category:: ${text(amount)}:amount:, ${span}:period:`;
       return {
         ...cell,
         unit,
         zero,
         wasZero,
         change: percentText(cell.percent),
-        link:
-          category && !zero
-            ? sumQuery(filter, folderKind, category as AccountId, cell.asset, null, converted)
-            : null,
+        link: link && !zero ? link(cell.asset, null, converted) : null,
         linkName: linkName(cell.amount, period),
         wasLink:
-          category && !wasZero && comparedSpan
-            ? sumQuery(
-                filter,
-                folderKind,
-                category as AccountId,
-                cell.asset,
-                comparedSpan,
-                converted,
-              )
-            : null,
+          link && !wasZero && comparedSpan ? link(cell.asset, comparedSpan, converted) : null,
         wasLinkName: cell.was === null ? '' : linkName(cell.was, comparedText),
         unpriced,
       };
     };
+    const linkOf = (row: TreeRow): Link | null => {
+      if (row.folder) return null;
+      if (grouping === 'categories')
+        return (asset, span, converted) =>
+          sumQuery(filter, folderKind, row.id as AccountId, asset, span, converted);
+      return (asset, span, converted) =>
+        groupSumQuery(filter, folderKind, grouping, row.id, asset, span, converted);
+    };
     const side = (
       title: string,
       icon: IconName,
-      data: { rows: readonly TreeRow[]; total: readonly Cell[] },
+      data: {
+        rows: readonly TreeRow[];
+        total: readonly Cell[];
+        loose?: readonly { kind: 'several' | 'none'; cells: readonly Cell[] }[];
+      },
     ): ShownSide => ({
       title,
+      nameHeading:
+        grouping === 'accounts'
+          ? $localize`:@@analytics.account:Account`
+          : grouping === 'subjects'
+            ? $localize`:@@analytics.subject:Subject`
+            : $localize`:@@analytics.category:Category`,
       icon,
-      rows: data.rows.map((row) => ({
-        ...row,
-        cells: row.cells.map((c) => shownCell(c, row.folder ? null : row.id, row.label)),
-      })),
+      rows: [
+        ...data.rows.map((row) => {
+          const link = linkOf(row);
+          return { ...row, cells: row.cells.map((c) => shownCell(c, link, row.label)) };
+        }),
+        ...(data.loose ?? []).map((row): ShownRow => ({
+          id: `loose-${row.kind}`,
+          label: this.looseLabel(grouping, row.kind),
+          folder: false,
+          retired: false,
+          depth: 0,
+          icon: null,
+          ancestors: [],
+          loose: true,
+          cells: row.cells.map((c) => shownCell(c, null, '')),
+        })),
+      ],
       total: data.total.map((c) => shownCell(c, null, '')),
     });
-    return [
-      side($localize`:@@analytics.expenses:Expenses`, 'cart', view.expenses),
-      side($localize`:@@analytics.income:Income`, 'upload', view.income),
-    ].filter((s) => s.rows.length > 0);
+    const expenses = $localize`:@@analytics.expenses:Expenses`;
+    const income = $localize`:@@analytics.income:Income`;
+    const itemIcon: IconName = grouping === 'accounts' ? 'card' : 'target';
+    const sides =
+      grouping === 'categories'
+        ? view
+          ? [side(expenses, 'cart', view.expenses), side(income, 'upload', view.income)]
+          : []
+        : answer
+          ? [side(expenses, itemIcon, answer.expenses), side(income, itemIcon, answer.income)]
+          : [];
+    return sides.filter((s) => s.rows.length > 0);
+  });
+
+  private looseLabel(grouping: Grouping, kind: 'several' | 'none'): string {
+    if (kind === 'several') return $localize`:@@analytics.severalAccounts:Several accounts`;
+    return grouping === 'accounts'
+      ? $localize`:@@analytics.noAccount:No account`
+      : $localize`:@@analytics.noSubject:No subject`;
+  }
+
+  /** The folders of the tables: only with some can they be collapsed. */
+  private readonly folderIds = computed(() => [
+    ...new Set(this.sides().flatMap((side) => side.rows.filter((r) => r.folder).map((r) => r.id))),
+  ]);
+  protected readonly hasFolders = computed(() => this.folderIds().length > 0);
+  /** Every folder is collapsed: «Розгорнути все» is offered instead of «Згорнути все». */
+  protected readonly allCollapsed = computed(() => {
+    const collapsed = this.collapsed();
+    return this.folderIds().every((id) => collapsed.has(id));
   });
 
   /** The rows of a side that are not inside a collapsed folder. */
@@ -379,19 +525,24 @@ export class AnalyticsPage {
       if (!accounts.has(row.category)) missing.add(`c${row.category}`);
       if (!this.walletAssets.of(row.asset)) missing.add(`a${row.asset}`);
     }
+    for (const id of this.groupedView()?.unknown ?? []) missing.add(`g${id}`);
     return [...missing].sort().join(',');
   });
   /** The unknown set the lookups were last reloaded for: a reload happens once for each, never in a loop. */
   private reloadedFor = '';
 
-  private readonly query = computed<TotalsQuery>(() => {
-    const currency = this.currency();
-    return {
-      ...ledgerFilterQuery(this.filter()),
-      ...compareQuery(this.datesPicked() ? { kind: 'none' } : this.compare()),
-      ...(currency ? { in: currency } : {}),
-    };
-  });
+  /** Equal queries are one: changing only the grouping in the address must not ask the totals again. */
+  private readonly query = computed<TotalsQuery>(
+    () => {
+      const currency = this.currency();
+      return {
+        ...ledgerFilterQuery(this.filter()),
+        ...compareQuery(this.datesPicked() ? { kind: 'none' } : this.compare()),
+        ...(currency ? { in: currency } : {}),
+      };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
 
   private readonly flows = new SeriesLoader((query: FlowQuery) =>
     this.api.getIncomeExpenses(query),
@@ -447,6 +598,13 @@ export class AnalyticsPage {
     });
     effect(() => {
       const wallet = this.session.session()?.walletId ?? null;
+      const grouping = this.groupedOf();
+      const query = this.query();
+      this.entries.written();
+      untracked(() => this.grouped.enter(wallet, grouping, query));
+    });
+    effect(() => {
+      const wallet = this.session.session()?.walletId ?? null;
       const query = this.flowQuery();
       this.entries.written();
       untracked(() => this.flows.enter(wallet, query));
@@ -481,6 +639,7 @@ export class AnalyticsPage {
           void this.lookups.reload();
           void this.walletAssets.reload();
           void this.ledgerLookups.reload();
+          void this.subjects.reload();
         });
       }
     });
@@ -503,6 +662,20 @@ export class AnalyticsPage {
     return this.isCollapsed(row.id)
       ? $localize`:@@analytics.expand:Expand ${name}:name:`
       : $localize`:@@analytics.collapse:Collapse ${name}:name:`;
+  }
+
+  protected pickGrouping(grouping: Grouping): void {
+    if (grouping !== this.grouping()) this.viewRoute.setGrouping(grouping);
+  }
+
+  /** Only the folders of the tables on screen: what is collapsed in another grouping stays so. */
+  protected collapseAll(): void {
+    this.collapsed.update((set) => new Set([...set, ...this.folderIds()]));
+  }
+
+  protected expandAll(): void {
+    const shown = new Set(this.folderIds());
+    this.collapsed.update((set) => new Set([...set].filter((id) => !shown.has(id))));
   }
 
   protected pickMode(mode: string): void {
@@ -545,5 +718,9 @@ export class AnalyticsPage {
     void this.walletAssets.load();
     void this.ledgerLookups.reload();
     void this.store.retry();
+  }
+
+  protected retryTables(): void {
+    void this.grouped.retry();
   }
 }

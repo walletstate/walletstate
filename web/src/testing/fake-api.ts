@@ -157,6 +157,10 @@ export interface FakeState {
   valuation: Valuation | null;
   /** What `GET /api/valuation?in=` answers, by the asset asked for; one not listed here answers `valuation`. */
   valuations?: Record<string, Valuation>;
+  /** What `GET /api/valuation?at=` answers, by the instant asked for; one not listed here answers `valuation`. */
+  valuationsAt?: Record<string, Valuation>;
+  /** Milliseconds a balances or valuation request with `at` waits before it is answered (a test makes a late answer). */
+  atDelay?: (at: string) => number;
   /** The dashboards of the current wallet in order; the endpoints keep them numbered like the server. */
   dashboards?: DashboardView[];
   /** The most dashboards a wallet can have; the server's is 20. */

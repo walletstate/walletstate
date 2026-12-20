@@ -9,7 +9,8 @@ import {
   untracked,
 } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import type {
   AccountBalance,
@@ -20,6 +21,7 @@ import type {
 } from '../../../api/generated';
 import { EntityIcon } from '../../../ui/entity-icon/entity-icon';
 import { SessionStore } from '../../../core/auth/session';
+import { AsOfRoute, DateFieldCommit, isDay, pastDay } from '../../../core/entries/as-of-date';
 import { BalancesStore } from '../../../core/entries/balances-store';
 import { EntriesStore } from '../../../core/entries/entries-store';
 import { toAccountId } from '../../../core/entries/ids';
@@ -30,7 +32,7 @@ import { NewEntry } from '../../../core/entries/new-entry';
 import { shownAmount } from '../../../core/entries/shown-sign';
 import type { ApiFailure } from '../../../core/http/api-failure';
 import { LedgerFilterRoute } from '../../../core/ledger-filter/ledger-filter-route';
-import { ledgerFilterParams } from '../../../core/ledger-filter/ledger-filter';
+import { ledgerFilterParams, parseLedgerFilter } from '../../../core/ledger-filter/ledger-filter';
 import { LedgerLookups } from '../../../core/ledger-filter/ledger-lookups';
 import { TagRoute } from '../../../core/tags/tag-route';
 import { PageTitle } from '../../../core/page/page-title';
@@ -80,6 +82,8 @@ interface Figure {
 })
 export class AccountPage {
   readonly accountId = input.required({ transform: toAccountId });
+  /** `?date=` of the address: the day of the balance, nothing meaning today. */
+  readonly date = input<string>();
 
   protected readonly register = inject(RegisterStore);
   protected readonly actions = inject(AccountActions);
@@ -96,8 +100,22 @@ export class AccountPage {
 
   private readonly wallets = inject(Wallets);
   private readonly zone = this.wallets.zone;
-  protected readonly model = signal({ date: dayKey(Date.now(), this.zone()) });
+  private readonly asOfRoute = inject(AsOfRoute);
+  private readonly route = inject(ActivatedRoute);
+  private readonly query = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+  private readonly today = () => dayKey(Date.now(), this.zone());
+  protected readonly model = signal({ date: this.today() });
+  /** The day of the address when it is a valid one other than today. */
+  private readonly addressDate = computed(() => {
+    const d = this.date();
+    return isDay(d) && d !== this.today() ? d : null;
+  });
   protected readonly form = form(this.model);
+  /** The day of the balance: the address's, or today. The field may hold more while it is typed. */
+  private readonly balanceDay = computed(() => this.addressDate() ?? this.today());
+  protected readonly dateField = new DateFieldCommit((field) => this.setDate(field));
   /** The one asset the register is limited to (the pills); the panel's «Активи» can pick more. */
   protected readonly picked = computed(() => {
     const { assets } = this.screen.filter();
@@ -201,6 +219,18 @@ export class AccountPage {
       });
     });
     effect(() => {
+      const next = this.balanceDay();
+      untracked(() => {
+        if (this.model().date !== next) this.model.set({ date: next });
+      });
+    });
+    effect(() => {
+      // Invalid filter parameters are dropped by their own navigation; a second one now would cancel it.
+      if (parseLedgerFilter(this.query()).invalid.length > 0) return;
+      if (this.date() !== undefined && this.addressDate() === null)
+        untracked(() => this.asOfRoute.set(null, true));
+    });
+    effect(() => {
       const id = this.accountId();
       untracked(() => {
         this.newEntry.account.set(id);
@@ -222,7 +252,7 @@ export class AccountPage {
     });
     effect(() => {
       const id = this.accountId();
-      const date = this.model().date;
+      const date = this.balanceDay();
       this.entries.written();
       this.session.session();
       untracked(() => {
@@ -249,6 +279,7 @@ export class AccountPage {
       this.pageTitle.navigations();
       const name = this.name();
       const type = this.account()?.type;
+      const past = pastDay(this.date(), this.zone());
       untracked(() => {
         if (name) this.pageTitle.set(name);
         this.pageTitle.section.set(type === 'Income' || type === 'Expense' ? 'categories' : null);
@@ -261,6 +292,12 @@ export class AccountPage {
           this.pageTitle.back.set({
             label: $localize`:@@accounts.tabExpenses:Expenses`,
             link: '/categories/expenses',
+          });
+        else if (past)
+          this.pageTitle.back.set({
+            label: $localize`:@@nav.accounts:Accounts`,
+            link: '/accounts',
+            query: { date: past },
           });
       });
     });
@@ -277,7 +314,7 @@ export class AccountPage {
   private async loadFigures(quiet: boolean): Promise<void> {
     const turn = ++this.asked;
     const id: AccountId = this.accountId();
-    const date = this.model().date;
+    const date = this.balanceDay();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     if (!quiet) this.figures.set(null);
     this.figuresFailure.set(null);
@@ -285,6 +322,17 @@ export class AccountPage {
     if (turn !== this.asked) return;
     if (r.ok) this.figures.set(r.value);
     else this.figuresFailure.set(r.failure);
+  }
+
+  /** The date field commits (see `DateFieldCommit`): a valid day goes into the address; anything else is undone. */
+  private setDate(field: HTMLInputElement): void {
+    const day = field.value;
+    if (!isDay(day)) {
+      field.value = this.balanceDay();
+      this.model.set({ date: this.balanceDay() });
+      return;
+    }
+    if (day !== this.balanceDay()) this.asOfRoute.set(day === this.today() ? null : day);
   }
 
   protected applyTag(tag: TagValue): void {

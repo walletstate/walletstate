@@ -214,6 +214,9 @@
         }
         @case ('ready') {
           @if (empty()) {
+            @if (grouping() !== 'categories') {
+              <ng-container [ngTemplateOutlet]="groupRow" />
+            }
             <ws-empty
               icon="analytics"
               i18n-heading="@@analytics.empty"
@@ -324,112 +327,136 @@
               </section>
             }
 
-            @for (side of visible(); track side.title; let n = $index) {
-              <section class="card totals-card" [attr.aria-labelledby]="'analytics-side-' + n">
-                <h2 [id]="'analytics-side-' + n">{{ side.title }}</h2>
-                <table class="totals-table" [class.is-compared]="comparedOn()" role="table">
-                  <thead role="rowgroup">
-                    <tr role="row">
-                      <th scope="col" role="columnheader" i18n="@@analytics.category">Category</th>
-                      <th scope="col" role="columnheader" class="num">{{ periodHeading() }}</th>
-                      @if (comparedOn()) {
-                        <th scope="col" role="columnheader" class="num totals-before">
-                          {{ comparedHeading() }}
-                        </th>
-                        <th
-                          scope="col"
-                          role="columnheader"
-                          class="num totals-diff"
-                          i18n="@@analytics.difference"
-                        >
-                          Difference
-                        </th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody role="rowgroup">
-                    @for (row of side.rows; track row.id) {
-                      <tr role="row" [class.is-folder]="row.folder">
-                        <th scope="row" role="rowheader">
-                          <div class="totals-name" [style.--depth]="row.depth">
-                            @if (row.folder) {
-                              <button
-                                type="button"
-                                class="totals-caret"
-                                [attr.aria-expanded]="!isCollapsed(row.id)"
-                                [attr.aria-label]="caretLabel(row)"
-                                (click)="toggle(row.id)"
-                              >
-                                <ws-icon name="caret" [size]="14" />
-                              </button>
-                            } @else {
-                              <span class="totals-caret"></span>
+            <ng-container [ngTemplateOutlet]="groupRow" />
+
+            @switch (tablesStatus()) {
+              @case ('failed') {
+                @if (tablesFailure(); as failure) {
+                  <ws-error-state
+                    i18n-heading="@@analytics.loadFailed"
+                    heading="Could not load the totals"
+                    [failure]="failure"
+                    (retry)="retryTables()"
+                  />
+                }
+              }
+              @case ('loading') {
+                <ws-skeleton-rows [count]="4" />
+              }
+              @default {
+                @for (side of visible(); track side.title; let n = $index) {
+                  <section class="card totals-card" [attr.aria-labelledby]="'analytics-side-' + n">
+                    <h2 [id]="'analytics-side-' + n">{{ side.title }}</h2>
+                    <table class="totals-table" [class.is-compared]="comparedOn()" role="table">
+                      <thead role="rowgroup">
+                        <tr role="row">
+                          <th scope="col" role="columnheader">{{ side.nameHeading }}</th>
+                          <th scope="col" role="columnheader" class="num">{{ periodHeading() }}</th>
+                          @if (comparedOn()) {
+                            <th scope="col" role="columnheader" class="num totals-before">
+                              {{ comparedHeading() }}
+                            </th>
+                            <th
+                              scope="col"
+                              role="columnheader"
+                              class="num totals-diff"
+                              i18n="@@analytics.difference"
+                            >
+                              Difference
+                            </th>
+                          }
+                        </tr>
+                      </thead>
+                      <tbody role="rowgroup">
+                        @for (row of side.rows; track row.id) {
+                          <tr role="row" [class.is-folder]="row.folder">
+                            <th scope="row" role="rowheader">
+                              <div class="totals-name" [style.--depth]="row.depth">
+                                @if (row.folder) {
+                                  <button
+                                    type="button"
+                                    class="totals-caret"
+                                    [attr.aria-expanded]="!isCollapsed(row.id)"
+                                    [attr.aria-label]="caretLabel(row)"
+                                    (click)="toggle(row.id)"
+                                  >
+                                    <ws-icon name="caret" [size]="14" />
+                                  </button>
+                                } @else {
+                                  <span class="totals-caret"></span>
+                                }
+                                <span class="totals-icon" [class.is-folder]="row.folder">
+                                  @if (row.folder) {
+                                    <ws-icon name="folder" [size]="15" />
+                                  } @else if (row.loose) {
+                                    <ws-icon
+                                      [name]="row.id === 'loose-several' ? 'stack' : 'unassigned'"
+                                      [size]="15"
+                                    />
+                                  } @else {
+                                    <ws-entity-icon [iconId]="row.icon">
+                                      <ws-icon [name]="side.icon" [size]="15" />
+                                    </ws-entity-icon>
+                                  }
+                                </span>
+                                <span>{{ row.label }}</span>
+                                @if (row.retired) {
+                                  <ws-pill i18n="@@analytics.archived">archived</ws-pill>
+                                }
+                              </div>
+                            </th>
+                            <td class="num" role="cell">
+                              <ng-container
+                                [ngTemplateOutlet]="sums"
+                                [ngTemplateOutletContext]="{ cells: row.cells }"
+                              />
+                            </td>
+                            @if (comparedOn()) {
+                              <td class="num totals-before" role="cell">
+                                <ng-container
+                                  [ngTemplateOutlet]="wasSums"
+                                  [ngTemplateOutletContext]="{ cells: row.cells }"
+                                />
+                              </td>
+                              <td class="num totals-diff" role="cell">
+                                <ng-container
+                                  [ngTemplateOutlet]="changes"
+                                  [ngTemplateOutletContext]="{ cells: row.cells }"
+                                />
+                              </td>
                             }
-                            <span class="totals-icon" [class.is-folder]="row.folder">
-                              @if (row.folder) {
-                                <ws-icon name="folder" [size]="15" />
-                              } @else {
-                                <ws-entity-icon [iconId]="row.icon">
-                                  <ws-icon [name]="side.icon" [size]="15" />
-                                </ws-entity-icon>
-                              }
-                            </span>
-                            <span>{{ row.label }}</span>
-                            @if (row.retired) {
-                              <ws-pill i18n="@@analytics.archived">archived</ws-pill>
-                            }
-                          </div>
-                        </th>
-                        <td class="num" role="cell">
-                          <ng-container
-                            [ngTemplateOutlet]="sums"
-                            [ngTemplateOutletContext]="{ cells: row.cells }"
-                          />
-                        </td>
-                        @if (comparedOn()) {
-                          <td class="num totals-before" role="cell">
-                            <ng-container
-                              [ngTemplateOutlet]="wasSums"
-                              [ngTemplateOutletContext]="{ cells: row.cells }"
-                            />
-                          </td>
-                          <td class="num totals-diff" role="cell">
-                            <ng-container
-                              [ngTemplateOutlet]="changes"
-                              [ngTemplateOutletContext]="{ cells: row.cells }"
-                            />
-                          </td>
+                          </tr>
                         }
-                      </tr>
-                    }
-                  </tbody>
-                  <tfoot role="rowgroup">
-                    <tr role="row">
-                      <th scope="row" role="rowheader" i18n="@@analytics.total">Total</th>
-                      <td class="num" role="cell">
-                        <ng-container
-                          [ngTemplateOutlet]="sums"
-                          [ngTemplateOutletContext]="{ cells: side.total }"
-                        />
-                      </td>
-                      @if (comparedOn()) {
-                        <td class="num totals-before" role="cell">
-                          <ng-container
-                            [ngTemplateOutlet]="wasSums"
-                            [ngTemplateOutletContext]="{ cells: side.total }"
-                          />
-                        </td>
-                        <td class="num totals-diff" role="cell">
-                          <ng-container
-                            [ngTemplateOutlet]="changes"
-                            [ngTemplateOutletContext]="{ cells: side.total }"
-                          />
-                        </td>
-                      }
-                    </tr>
-                  </tfoot>
-                </table>
-              </section>
+                      </tbody>
+                      <tfoot role="rowgroup">
+                        <tr role="row">
+                          <th scope="row" role="rowheader" i18n="@@analytics.total">Total</th>
+                          <td class="num" role="cell">
+                            <ng-container
+                              [ngTemplateOutlet]="sums"
+                              [ngTemplateOutletContext]="{ cells: side.total }"
+                            />
+                          </td>
+                          @if (comparedOn()) {
+                            <td class="num totals-before" role="cell">
+                              <ng-container
+                                [ngTemplateOutlet]="wasSums"
+                                [ngTemplateOutletContext]="{ cells: side.total }"
+                              />
+                            </td>
+                            <td class="num totals-diff" role="cell">
+                              <ng-container
+                                [ngTemplateOutlet]="changes"
+                                [ngTemplateOutletContext]="{ cells: side.total }"
+                              />
+                            </td>
+                          }
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </section>
+                }
+              }
             }
           }
         }
@@ -440,6 +467,43 @@
     </div>
   </div>
 </div>
+
+<ng-template #groupRow>
+  <div class="totals-group">
+    <ws-segmented
+      [options]="groupings"
+      [value]="grouping()"
+      (valueChange)="pickGrouping($event)"
+      [label]="groupLabel"
+    />
+    @if (hasFolders() && tablesStatus() === 'ready') {
+      <button
+        type="button"
+        wsButton="ghost"
+        size="sm"
+        (click)="allCollapsed() ? expandAll() : collapseAll()"
+      >
+        @if (allCollapsed()) {
+          <ng-container i18n="@@analytics.expandAll">Expand all</ng-container>
+        } @else {
+          <ng-container i18n="@@analytics.collapseAll">Collapse all</ng-container>
+        }
+      </button>
+    }
+    @switch (grouping()) {
+      @case ('accounts') {
+        <p class="form-note" i18n="@@analytics.accountNote">
+          A sum belongs to the account it was paid from or arrived on.
+        </p>
+      }
+      @case ('subjects') {
+        <p class="form-note" i18n="@@analytics.subjectNote">
+          A sum belongs to the subject named on the entry line.
+        </p>
+      }
+    }
+  </div>
+</ng-template>
 
 <ng-template #money let-cell="cell" let-was="was">
   @let amount = was ? cell.was : cell.amount;

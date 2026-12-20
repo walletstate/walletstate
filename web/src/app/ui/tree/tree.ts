@@ -55,6 +55,8 @@ export interface TreeNode {
   readonly tickers?: string;
   /** Router commands of the page the label leads to: an account's page. */
   readonly link?: readonly string[];
+  /** Query parameters of that page (the date of the figures an account's page keeps). */
+  readonly linkQuery?: Readonly<Record<string, string>>;
   /** What the node holds, shown at the end of the row: an account's balances. */
   readonly balances?: readonly {
     readonly asset: string;
@@ -210,6 +212,7 @@ export class TreeAction {
                   [id]="labelId(item.node.id)"
                   [attr.title]="item.node.label"
                   [routerLink]="link"
+                  [queryParams]="item.node.linkQuery"
                   >{{ item.node.label }}</a
                 >
               } @else {
@@ -359,7 +362,8 @@ export class Tree {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly router = inject(Router);
   private readonly overflow = inject(TagOverflowScope);
-  private readonly collapsedIds = signal<ReadonlySet<string>>(new Set());
+  /** The folders that are folded; a page may bind it to keep them folded while the tree is away. */
+  readonly collapsedIds = model<ReadonlySet<string>>(new Set());
   private readonly focused = signal<string | null>(null);
   protected readonly dragId = signal<string | null>(null);
   private justDragged = false;
@@ -521,7 +525,11 @@ export class Tree {
 
   /** A leaf with a page opens it; folders only expand and collapse. */
   private open(node: TreeNode): void {
-    if (node.link && !node.children?.length) void this.router.navigate([...node.link]);
+    if (node.link && !node.children?.length)
+      void this.router.navigate(
+        [...node.link],
+        ...(node.linkQuery ? [{ queryParams: node.linkQuery }] : []),
+      );
   }
 
   protected hasDetails(node: TreeNode): boolean {

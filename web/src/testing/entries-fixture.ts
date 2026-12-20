@@ -132,6 +132,38 @@ export async function fill(selector: string, value: string): Promise<void> {
   await settle();
 }
 
+/** Picks a day in a date field the way the picker does: a value and a `change`, with no keystroke before it. */
+export async function pickDay(selector: string, value: string): Promise<void> {
+  const input = $<HTMLInputElement>(selector);
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  await settle();
+}
+
+/**
+ * Types a day the way a keyboard does: a keydown and a `change` for each value the field passes through
+ * (`0002-…`, `0020-…`), and `end` after them. Returns before `end`, so a test can look at what was held.
+ */
+export async function typeDay(
+  selector: string,
+  values: readonly string[],
+  end: 'Enter' | 'blur' | 'none' = 'Enter',
+): Promise<void> {
+  const input = $<HTMLInputElement>(selector);
+  input.focus();
+  for (const value of values) {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (end === 'Enter')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  if (end === 'blur') input.dispatchEvent(new Event('blur'));
+  await settle();
+}
+
 export async function pickTab(label: string): Promise<void> {
   must(
     all<HTMLButtonElement>('.cdk-dialog-container [role="tab"]').find(

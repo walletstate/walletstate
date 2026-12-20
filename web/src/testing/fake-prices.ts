@@ -4,7 +4,7 @@ import {
   HttpResponse,
   type HttpRequest,
 } from '@angular/common/http';
-import { type Observable, of, throwError } from 'rxjs';
+import { type Observable, delay, of, throwError } from 'rxjs';
 
 import type {
   AssetId,
@@ -58,10 +58,15 @@ export function pricesApi(
     const asked = req.params.get('in');
     if (asked && !state.assets.some((a) => a.id === asked))
       return fail(404, 'AssetNotFound', { id: asked });
-    const answer = (asked ? state.valuations?.[asked] : undefined) ?? state.valuation;
-    return answer && (asked || state.displayAsset)
-      ? ok(answer)
-      : fail(409, 'ValuationAssetRequired');
+    const at = req.params.get('at');
+    const answer =
+      (at ? state.valuationsAt?.[at] : undefined) ??
+      (asked ? state.valuations?.[asked] : undefined) ??
+      state.valuation;
+    const reply =
+      answer && (asked || state.displayAsset) ? ok(answer) : fail(409, 'ValuationAssetRequired');
+    const wait = at ? (state.atDelay?.(at) ?? 0) : 0;
+    return wait > 0 ? reply.pipe(delay(wait)) : reply;
   }
   const m = list ?? one;
   if (!m) return undefined;

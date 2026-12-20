@@ -19,7 +19,12 @@
   <header class="topbar">
     <div class="topbar-wallet popover-anchor">
       @if (back(); as b) {
-        <a class="icon-btn" [routerLink]="b.link" [attr.aria-label]="backLabel(b.label)">
+        <a
+          class="icon-btn"
+          [routerLink]="b.link"
+          [queryParams]="b.query"
+          [attr.aria-label]="backLabel(b.label)"
+        >
           <ws-icon name="back" />
         </a>
       } @else {
@@ -28,7 +33,7 @@
     </div>
     <div class="topbar-title" [class.has-back]="back()" [class.is-shown]="back()">
       @if (back(); as b) {
-        <a class="topbar-back" [routerLink]="b.link">{{ b.label }}</a>
+        <a class="topbar-back" [routerLink]="b.link" [queryParams]="b.query">{{ b.label }}</a>
       }
       <h1>{{ title() }}</h1>
     </div>
