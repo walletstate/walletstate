@@ -97,7 +97,7 @@ common ◄── auth ◄── every bounded context
 
 wallets    ──► users.api, icons.api   (members are users; icon ids)
 imports    ──► wallets.api            (ledger references, entry drafts, transfer pairs)
-dashboards ──► wallets.api            (ids and the ledger filter in cards)
+dashboards ──► wallets.api            (ids, the ledger filter and the step of a chart in cards)
 marketdata ──► wallets.api            (reads global assets and bond terms, writes market prices)
 icons      ──► (none)
 admin      ──► wallets.api, icons.api, users.api, marketdata.api (global assets and prices, global icons, users, price jobs)

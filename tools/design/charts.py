@@ -62,21 +62,24 @@ def column(x, w, y0, y1, cls):
             f'H{x + w - r:.1f}Q{x + w:.1f} {y1:.1f} {x + w:.1f} {y1 + s * r:.1f}V{y0:.1f}Z"/>')
 
 
-def bars(width, height, labels, points, partial=(), marked=None, name="Доходи й витрати", left=58):
-    """points: (income, expenses) per step."""
-    flat = [v for p in points for v in p] + [0]
+def bars(width, height, labels, points, partial=(), marked=None, name="Доходи й витрати", left=58, sides=("income", "expenses")):
+    """points: (income, expenses) per step; `sides` is what is drawn of them, a pair or one."""
+    shown = [tuple(v for side, v in zip(("income", "expenses"), p) if side in sides) for p in points]
+    flat = [v for p in shown for v in p] + [0]
     values = ticks(min(flat), max(flat))
     band = (width - left) / len(points)
     centers = [left + band * (i + 0.5) for i in range(len(points))]
     y, axis = frame(width, height, values, labels, centers, marked, left)
-    w = min(24, max(3, (band * 0.64 - 2) / 2))
+    gaps = 2 * (len(sides) - 1)
+    w = min(24, max(3, (band * 0.64 - gaps) / len(sides)))
     back = (f'<rect class="chart-band" x="{left + band * marked:.1f}" y="4" width="{band:.1f}" height="{height - 28}" rx="6"/>'
             if marked is not None else "")
     marks = []
-    for i, (income, expenses) in enumerate(points):
+    for i, values_ in enumerate(shown):
         state = " is-partial" if i in partial else ""
-        marks.append(column(centers[i] - 1 - w, w, y(0), y(income), "is-income" + state)
-                     + column(centers[i] + 1, w, y(0), y(expenses), "is-expenses" + state))
+        x = centers[i] - (w * len(sides) + gaps) / 2
+        for k, (side, v) in enumerate(zip(sides, values_)):
+            marks.append(column(x + k * (w + 2), w, y(0), y(v), f"is-{side}{state}"))
     return svg(width, height, name, back + axis + "".join(marks))
 
 

@@ -34,11 +34,16 @@ malformed body (`InvalidRequest`, 400).
 | --- | --- |
 | `NetWorth` | `accounts`, `folders`; `currencies`: 0–3 distinct asset ids, none meaning the wallet's reporting currency |
 | `Balances` | `accounts`, `folders`; `currency`: an optional asset id to value the lines in |
-| `IncomeExpenses` | `filter` (**Saved ledger filter of a card**); `compare`: `Previous` or `None` |
-| `TopCategories` | `filter`; `side`: `Expenses` or `Income`; `groupBy`: `Categories` or `Folders`; `limit`: 3–10 |
+| `IncomeExpenses` | `filter` (**Saved ledger filter of a card**); `compare`: `Previous` or `None`; `currency`: an optional asset id, none meaning each asset on its own |
+| `TopCategories` | `filter`; `side`: `Expenses` or `Income`; `groupBy`: `Categories` or `Folders`; `limit`: 3–10; `currency`: as of `IncomeExpenses` |
 | `Entries` | `filter`, whose period is optional; `limit`: 3–20 |
 | `Unsorted` | none |
 | `UpcomingPayments` | `subjects`, `folders`; `days`: `30`, `90`, `180` or `365`; `limit`: 3–20 |
+| `NetWorthTrend` | `accounts`, `folders`; `period`, or `from` and `to`, by the rules of the ledger filter, one of them required; `step`; `currency` |
+| `IncomeExpensesTrend` | `filter`; `show`: `Both`, `Expenses` or `Income`; `step`; `currency` |
+
+In the two types of charts `step` is optional: `day`, `week`, `month`, `quarter` or `year`, none meaning the
+one the server picks; `currency` is an optional asset id, none meaning the wallet's reporting currency.
 
 `accounts` and `folders` are the accounts dimension of the ledger filter
 (`wallets-ledger-filter`): each at most 50 distinct ids, a folder standing for every account in
@@ -80,6 +85,19 @@ stored cards.
 - **GIVEN** a dashboard saved before these types existed
 - **WHEN** a member lists dashboards
 - **THEN** its cards are returned as they were saved
+
+#### Scenario: Sums stored without a currency
+- **GIVEN** an `IncomeExpenses` and a `TopCategories` card stored before they had the setting `currency`
+- **WHEN** a member lists dashboards and opens «Головна»
+- **THEN** both are returned without a currency and show each asset on its own, as before
+
+#### Scenario: Chart without a period
+- **WHEN** a member saves a `NetWorthTrend` card without `period`, `from` and `to` and with `step` `decade`
+- **THEN** the response is `400` with `ValidationFailed` naming `cards[0].content.period` as required and `cards[0].content.step`
+
+#### Scenario: Currency outside the wallet
+- **WHEN** a member of W saves a chart card whose `currency` is a custom asset of wallet X
+- **THEN** the dashboard is saved, and the card says that its currency is not available and reveals nothing of X
 
 ### Requirement: List dashboards
 `GET /api/dashboards` (wallet route) SHALL return every dashboard of the current wallet with its
@@ -249,7 +267,9 @@ its type.
 
 For a card with a filter the editor SHALL offer the filter panel of `wallets-ledger-filter` with
 all its dimensions. A new card of sums has the period «Цей місяць», compares with the previous period,
-and ranks 5 expense categories. Removing the period or choosing «Скинути» returns to «Цей місяць». A
+ranks 5 expense categories and is in the reporting currency when the wallet has one. A new chart has the period «12 місяців», the step
+«Автоматично», the reporting currency, and shows both income and expenses. Removing the period or choosing «Скинути» returns to
+the period a new card of the type has. A
 new «Операції» card has an empty filter and 5 rows; its period can be removed, and «Скинути» empties
 the filter.
 
@@ -257,15 +277,20 @@ For «Найближчі виплати» the editor SHALL offer the tree of the
 their folders, and those chosen before that are neither any more; a new card covers all of them, 90
 days ahead, with 5 rows. «Нерозібране» has no settings besides the title and the size.
 
+A card of sums SHALL offer the wallet's currencies and «Кожна окремо»; a chart the wallet's currencies and the
+steps that give at most 400 points for its period, the chosen one always among them. «Чиста вартість у часі» offers only the period
+and the accounts with their folders.
+
 Changing the type SHALL keep the title, the size and what the types share: the whole filter
 between two types with a filter, otherwise the chosen accounts and folders of accounts, those that
-no longer exist included. A filter without a period gets «Цей місяць» when the new type requires one.
+no longer exist included. Types with a period share it, the two charts their step, and cards of sums and charts their currency. A period
+that the member did not choose becomes the one a new card of the new type has, and so does a missing one when the new type requires it.
 Settings the new type does not have SHALL be kept until the editor closes, so that returning to the
 former type shows them again. A new card takes the usual size of its type until a member chooses a width or
 height.
 
 Values of the filter that no longer exist SHALL be named in the editor and can be removed one by
-one. A saved filter that cannot be read any more SHALL be said to be replaced by «Цей місяць» before the card is
+one. A saved filter that cannot be read any more SHALL be said to be replaced by the period of a new card before the card is
 saved. The card SHALL NOT be saved while a date or an amount range of the filter is not valid.
 
 #### Scenario: Adding a card
@@ -297,6 +322,16 @@ saved. The card SHALL NOT be saved while a date or an amount range of the filter
 - **GIVEN** the editor of an «Операції» card filtered by the account «Mono Black»
 - **WHEN** a member changes the type to «Нерозібране», and then to «Витрати й доходи»
 - **THEN** the filter has the account «Mono Black» and the period «Цей місяць»
+
+#### Scenario: Adding a chart
+- **GIVEN** «Огляд» in edit mode and the reporting currency UAH
+- **WHEN** a member adds «Чиста вартість у часі» and picks the folder «Банки»
+- **THEN** the preview draws the last 12 months of «Банки» by months in UAH, and after «Готово», «Зберегти» and a reload the card shows the same
+
+#### Scenario: From sums to a chart
+- **GIVEN** the editor of a new «Витрати й доходи» card where only the category «Кафе» was chosen
+- **WHEN** a member changes the type to «Витрати й доходи в часі»
+- **THEN** the chart is of «Кафе» over the last 12 months, not of this month
 
 ### Requirement: Net worth card
 «Чиста вартість» SHALL show, for each chosen currency in the chosen order, the sum of the valuation
@@ -358,7 +393,12 @@ no income or expenses; «Операції» says that there are no entries for i
 empty, that the wallet has none yet.
 
 When folders or subjects of «Найближчі виплати» were chosen and none of them exists any more, the card
-SHALL say so and offer to set it up. A card that reads several sources SHALL show the failure when any
+SHALL say so and offer to set it up. A card whose currency the wallet cannot see any more SHALL say so and offer to set it up. A chart without a
+currency in a wallet without a reporting one SHALL offer to choose one. A chart whose step gives more than
+400 points for its period SHALL say so and offer to set it up. «Чиста вартість у часі» without points SHALL say
+that there is nothing to show yet, and for a period that has not started, that it has not.
+
+A card that reads several sources SHALL show the failure when any
 of them fails, never a part as if it were all.
 
 #### Scenario: One card fails
@@ -391,6 +431,11 @@ of them fails, never a part as if it were all.
 - **WHEN** a member opens the dashboard
 - **THEN** the card shows the failure with «Спробувати ще раз» and no payments
 
+#### Scenario: Step too small for the period
+- **GIVEN** a chart from 1 November 2025 without an end and with the step `day`
+- **WHEN** a member opens the dashboard on 13 December 2026, when it would have 408 points
+- **THEN** the card says that the step is too small for its period and offers to set it up
+
 ### Requirement: Saved ledger filter of a card
 A card's `filter` SHALL hold the parameters of the ledger filter (`wallets-ledger-filter`) under
 their names and with their rules: `q`, `period`, `from`, `to`, `amountMin` and `amountMax` are
@@ -398,7 +443,7 @@ optional; `kind`, `account`, `category`, `asset`, `subject`, `folder` and `tag` 
 SHALL be sent, an empty list meaning a dimension that is not set. A missing list SHALL be refused
 as required, never read as an empty one. Repeated values are stored once.
 
-The filter of `IncomeExpenses` and `TopCategories` SHALL have a period: `period`, or `from`, or `to`;
+The filter of `IncomeExpenses`, `TopCategories` and `IncomeExpensesTrend` SHALL have a period: `period`, or `from`, or `to`;
 without any, `filter.period` is reported as required. The filter of `Entries` MAY have none, which
 means all dates. A relative `period` is stored as such and resolved each time the card is
 shown, in the wallet's zone.
@@ -432,6 +477,10 @@ under the parameter's path, for example `cards[1].content.filter.amountMax`.
 income, the expenses and the result (income minus expenses) of the period per asset, in the
 wallet's asset order and with the signs of «Аналітика». Amounts in different assets SHALL NOT be added.
 
+With a `currency` the sums SHALL be those of the query with `in` (**Sums in one currency** of `wallets-analytics`): one
+group in that currency. What has no price SHALL be listed as «не враховано», the income and the expenses of an
+asset told apart, and never counted as zero.
+
 With `compare` `Previous` each figure also has the sum of the previous period as
 `wallets-analytics` defines it, and income and expenses the difference in whole percent by the
 rules of «Аналітика» («—» when there is none). When the period has no previous one the card SHALL
@@ -453,6 +502,11 @@ colour alone.
 - **WHEN** a member opens the dashboard
 - **THEN** the sums are shown without a comparison and the card says that there is no previous period
 
+#### Scenario: In one currency
+- **GIVEN** expenses of 3 000 UAH and, on days when 1 EUR is 50 UAH, 120 EUR, and 2 units of a custom asset without a price
+- **WHEN** a member opens the dashboard with a card in UAH
+- **THEN** expenses are 9 000 ₴, and the card lists the 2 units as not counted
+
 ### Requirement: Top categories card
 «Топ категорій» SHALL rank the expense or the income categories (`side`) of the card's filter by
 their sum of the period, for each asset on its own, largest first; equal sums keep the wallet's
@@ -465,6 +519,9 @@ for a smaller one). A row whose sum is negative (refunds above spending) is not 
 share; the card names it and its sum apart. The asset's heading shows the total of all its rows,
 the negative ones included, as «Аналітика» does. Rows with a sum of zero are left out. A retired
 category is marked «архів».
+
+With a `currency` the sums SHALL be those of the query with `in`: one ranking in that currency, whose total and shares cover only
+what has a price. What has none SHALL be listed per asset as «не враховано».
 
 #### Scenario: Top of expenses
 - **GIVEN** this month Продукти 5 000 UAH, Житло 3 000 UAH, Кафе 1 500 UAH and Таксі 500 UAH
@@ -486,6 +543,11 @@ category is marked «архів».
 - **WHEN** a member opens a card with `groupBy` `Folders`
 - **THEN** it lists Їжа 1 500 ₴ with 75 % and Таксі 500 ₴ with 25 %
 
+#### Scenario: One ranking in one currency
+- **GIVEN** Подорожі with 3 000 UAH and 120 EUR at 50 UAH, and Продукти with 3 000 UAH
+- **WHEN** a member opens the card in UAH
+- **THEN** it lists Подорожі 9 000 ₴ with 75 % and Продукти 3 000 ₴ with 25 %
+
 ### Requirement: Filter of a card on the dashboard
 A card with a filter SHALL name its period (the name of a preset, or the dates) with the dates it
 covers. When the filter sets anything else, the card SHALL say by what it is narrowed: the first
@@ -494,9 +556,12 @@ two values as the filter chips name them and the number of the others.
 «Операції» names its period without the dates of a preset, and «За весь час» when it has none.
 
 A card SHALL link to «Операції» with its filter, and a card of sums also to «Аналітика» with its
-filter and comparison and with each asset on its own (`in=own`), as the card shows them.
+filter and comparison, and with the card's currency (`in=<assetId>`) or each asset on its own (`in=own`), as the card shows them.
+«Витрати й доходи в часі» links to «Аналітика» with its step too and without a comparison. «Чиста вартість у часі» names its period and the
+chosen accounts in the same way, and links only to the tab «Чиста вартість», with its period, accounts, folders, currency and step.
 In «Топ категорій» a category's row links to «Операції» as its sum in «Аналітика» does, and a
-folder's row to the entries of the categories it sums, in that asset. Both screens then show the
+folder's row to the entries of the categories it sums, in that asset; a row converted into the card's currency keeps the filter's
+assets instead. Both screens then show the
 same figures or the entries behind them. A preview has no links.
 
 #### Scenario: Narrowed card
@@ -512,6 +577,11 @@ same figures or the entries behind them. A preview has no links.
 - **GIVEN** a card by folders whose filter has only the category «Кафе» of the folder «Їжа»
 - **WHEN** a member follows the row «Їжа»
 - **THEN** «Операції» lists entries of «Кафе», not of the other categories of «Їжа»
+
+#### Scenario: From a chart to the analytics
+- **GIVEN** a «Чиста вартість у часі» card of the folder «Банки» in USD by quarters
+- **WHEN** a member follows «Аналітика» on it
+- **THEN** the tab «Чиста вартість» opens with the same period, folder, currency and step, and the same line
 
 ### Requirement: Entries card
 «Операції» SHALL list the newest entries that match the card's filter, at most `limit`, in the order of
@@ -617,3 +687,57 @@ cards SHALL read their data again, keeping the former figures until the answer c
 - **GIVEN** a «Найближчі виплати» card with a due accrual
 - **WHEN** a member follows it, records it and returns to «Головна»
 - **THEN** the accrual is no longer in «До запису»
+
+### Requirement: Net worth over time card
+«Чиста вартість у часі» SHALL draw the answer of `GET /api/analytics/net-worth` for the card's accounts, period,
+step and currency as the line of **Charts** (`wallets-analytics`). Above the line are the last value and its change since the
+opening one, by the rules of the tab «Чиста вартість» in «Аналітика». What has no price at the last point SHALL be listed as
+«не враховано» with its date; a marked point that lacks something SHALL say in the readout that not everything is counted.
+
+#### Scenario: A year of net worth
+- **GIVEN** the net worth was 200 000 UAH at the end of 2025 and is 250 000 UAH now, and a card with the period «Цей рік»
+- **WHEN** a member opens the dashboard
+- **THEN** it shows 250 000 ₴, +50 000 ₴ and +25 % since 31.12.2025, and the line by months
+
+#### Scenario: The same as the figure beside it
+- **GIVEN** a «Чиста вартість» and a «Чиста вартість у часі» card of the same accounts in UAH
+- **WHEN** a member opens the dashboard
+- **THEN** the figure of the first equals the last value of the second
+
+#### Scenario: Chosen folder of a chart was deleted
+- **GIVEN** a «Чиста вартість у часі» card of only the folder «Старі картки», which was deleted
+- **WHEN** a member opens the dashboard
+- **THEN** the card says that its accounts no longer exist and draws no line
+
+### Requirement: Income and expenses over time card
+«Витрати й доходи в часі» SHALL draw the answer of `GET /api/analytics/income-expenses` for the card's filter, step and
+currency as the bars of **Charts**: pairs with `show` `Both`, one bar per step with `Expenses` or `Income`. What has no
+price on the shown side SHALL be listed as «не враховано» for the whole period. When every point of the shown side is zero and nothing is left without a price,
+the card SHALL say that there are none in the period.
+
+#### Scenario: Expenses of a category by months
+- **GIVEN** «Кафе» with 500 UAH in October, 700 UAH in November and 300 UAH by 13 December
+- **WHEN** a member opens a card filtered by «Кафе» from 1 October to 31 December with `show` `Expenses` and `step` `month`
+- **THEN** it draws 500, 700 and 300, December marked as unfinished, and no income
+
+#### Scenario: Equal to the sums beside it
+- **GIVEN** a «Витрати й доходи» and a «Витрати й доходи в часі» card with the same filter in UAH
+- **WHEN** a member opens the dashboard
+- **THEN** the income and the expenses of all bars add up to the sums of the first
+
+### Requirement: Charts in cards
+A chart in a card SHALL fill the height the card leaves it, and keep a readable least height below which the card
+scrolls; on a phone it has a height of its own. It SHALL keep the keyboard, the readout and the table of **Charts**; where the result
+does not fit the readout, the table still has it. Marking a point SHALL NOT change the size of the drawing. The readout, the table and the
+mark belong to the card on the screen and are not saved. A refresh after a write SHALL keep the former drawing until the answer comes.
+
+Cards that ask the same question SHALL share one request.
+
+#### Scenario: Making a chart taller
+- **GIVEN** a dashboard in edit mode with a chart card 3 rows high
+- **WHEN** a member makes it 5 rows high
+- **THEN** the chart is drawn taller in the new space, without a gap under it and without scrolling
+
+#### Scenario: Narrow card
+- **WHEN** a chart of 12 months is in a card of width 3
+- **THEN** it is drawn without scrolling sideways, some labels of the months are left out, and every month can still be marked

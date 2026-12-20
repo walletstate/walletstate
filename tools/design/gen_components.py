@@ -9,6 +9,7 @@ OUT = os.path.join(REPO, "design", "components")
 P = {
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "search": '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    "table": '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.5h16M10 10v9"/>',
     "more": '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     "check": '<path d="m5 12 5 5 9-10"/>',
     "x": '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -929,13 +930,23 @@ def chart_parts():
     message = ('<section class="card chart-card"><div class="chart-message"><h3>Для графіка потрібна одна валюта</h3><p>Виберіть валюту, і суми всіх активів складуться разом.</p>'
                '<button class="btn btn-soft" type="button">Показати в UAH</button></div></section>')
     wide = lambda title, body: group(title, f'<div style="max-width: 480px">{body}</div>', "")
+    toggle = f'<button class="icon-btn" type="button" aria-label="Показати таблицею">{icon("table", 18)}</button>'
+    in_card = lambda title, value, keys, plot: (
+        f'<section class="card dash-card dash-w-12" style="--dash-h:4; height:384px" aria-label="{title}"><div class="dash-card-head"><h3>{title}</h3></div><div class="dash-card-body">'
+        f'<div class="dash-chart">{value}<div class="dash-chart-bar">{keys}{toggle}</div>{plot}</div></div></section>')
+    in_cards = ('<div style="display:grid;gap:var(--sp-4)">'
+                + in_card("Чиста вартість у часі", f'<div class="dash-chart-value"><div class="dash-figure">{amt("476 580,00 ₴")}</div><p>{amt("+13 680,00 ₴")} · +3 % з 30.06.2026</p></div>',
+                          worth, charts.line(438, 225, months, 462900, [447300, 441850, 452480, 461200, 470050, 476580], {5}, 2))
+                + in_card("Витрати на кафе", "", f'<p class="chart-readout is-legend">{key("is-expenses", "Витрати")}{key("is-partial", "Неповний період")}</p>',
+                          charts.bars(438, 270, months, flows, {5}, sides=("expenses",))) + "</div>")
     return (wide("Пари стовпців; нічого не позначено", card("Доходи й витрати", legend + charts.bars(430, 220, months, flows, {5})))
             + wide("Позначена точка: дати й точні суми над графіком", card("Доходи й витрати", readout + charts.bars(430, 220, months, flows, {5}, 5)))
             + wide("Лінія з площею; позначена точка, остання неповна", card("Чиста вартість", worth
                    + charts.line(430, 220, months, 462900, [447300, 441850, 452480, 461200, 470050, 476580], {5}, 2) + left))
             + wide("Ті самі числа таблицею", card("Доходи й витрати", table))
             + wide("Графіка немає: причина й дія", message)
-            + wide("Завантаження", card("Доходи й витрати", '<div class="chart-plot" aria-busy="true" aria-label="Завантаження"><div class="skeleton"></div></div>')))
+            + wide("Завантаження", card("Доходи й витрати", '<div class="chart-plot" aria-busy="true" aria-label="Завантаження"><div class="skeleton"></div></div>'))
+            + wide("У картці дашборда: без власної рамки, на всю висоту, що лишилась", in_cards))
 
 
 PAGES = [

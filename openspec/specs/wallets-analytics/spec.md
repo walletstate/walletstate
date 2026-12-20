@@ -108,6 +108,7 @@ filter with the compared period in place of its own, in the wallet's zone.
 | `today` | yesterday |
 | `this-week` | the same weekdays of the week before |
 | `this-month`, `this-year` | the same days of the month or year before, from its first day; a day that month lacks is its last day |
+| `last-12-months` | the same days a year before; a day that month lacks is its last day |
 | `last-month`, `last-year` | the month or year before it |
 | `last-30-days` | the 30 days before them |
 | `from`–`to` of whole calendar months | as many whole months before them |
@@ -138,6 +139,11 @@ return `compared` null, not an error.
 #### Scenario: Invalid comparison
 - **WHEN** a member reads the totals with `compare=previous&compareFrom=2026-11-01` and `amountMin=-5`
 - **THEN** the response is `400` with `ValidationFailed` naming `compareFrom`, `compareTo` and `amountMin`
+
+#### Scenario: Last 12 months against the year before
+- **GIVEN** it is 2026-12-13
+- **WHEN** a member reads the totals with `period=last-12-months&compare=previous`
+- **THEN** `period` is 2026-01-01 – 2026-12-13 and `compared` 2025-01-01 – 2025-12-13
 
 ### Requirement: Analytics screen
 «Аналітика» SHALL have the tabs «Доходи й витрати» (`/analytics`) and «Чиста вартість»
@@ -377,8 +383,8 @@ Authorization: any member of the current wallet. Declared errors: `ValidationFai
 - **THEN** there are no points, and `period` and `opening` are null
 
 ### Requirement: Charts
-Charts SHALL be components of the design system, usable by any screen, in two forms: pairs of bars (income and
-expenses) and a line with its area (a value over time). Each SHALL:
+Charts SHALL be components of the design system, usable by any screen, in two forms: bars (income and
+expenses in pairs, or one of them alone) and a line with its area (a value over time). Each SHALL:
 - draw its values on an axis with round amounts that all read differently, zero included for bars, and dates of the step under it;
 - mark a point with `complete` false apart from the others, not by colour alone;
 - show the dates and exact amounts of a point on hover, tap, and the arrow keys, `Home` and `End` when focused,
@@ -397,6 +403,11 @@ Amounts in the readout and the table SHALL be formatted from the exact decimals,
 #### Scenario: The same figures as a table
 - **WHEN** a member chooses «Показати таблицею»
 - **THEN** every point is a row with its dates and amounts, and the unfinished one is marked «неповний»
+
+#### Scenario: Bars of expenses alone
+- **GIVEN** a chart of only the expenses of a year by months
+- **WHEN** a member marks a month and then chooses «Показати таблицею»
+- **THEN** both show the dates and the expenses, without income and without a result
 
 ### Requirement: Income and expenses chart
 «Доходи й витрати» SHALL show the income and expenses of the screen's filter and currency as pairs of bars, with
