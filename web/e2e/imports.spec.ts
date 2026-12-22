@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { registerWithWallet, seedBooks } from './helpers';
+import { fitsWindow, registerWithWallet, seedBooks, textFits } from './helpers';
 
 const sample = JSON.stringify({
   account: 'abc',
@@ -105,4 +105,48 @@ test('member sets up lookups and a Monobank mapper, tries it on a webhook body a
   await page.getByRole('dialog').getByRole('button', { name: 'Видалити', exact: true }).click();
   await expect(page.getByText(/Довідник використовують мапери «Monobank — вебхук»/)).toBeVisible();
   await expect(page).toHaveURL(/\/imports\/lookups\/\d+$/);
+});
+
+test('a new mapper shows its fields and chosen options whole at every width', async ({
+  page,
+  browserName: _browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'wide', 'sets its own viewports');
+  await registerWithWallet(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/imports/mappers/new');
+  const fields: [string, string][] = [
+    ['description', 'Текст'],
+    ['time', 'Дата й час'],
+    ['amount', 'Число'],
+  ];
+  for (const [i, [name, type]] of fields.entries()) {
+    if (i > 0) await page.getByRole('button', { name: 'Додати поле', exact: true }).click();
+    await page.getByLabel(`Назва поля, рядок ${i + 1}`).fill(name);
+    await page.getByLabel(`Тип, поле ${i + 1}`).selectOption({ label: type });
+  }
+  await page.getByLabel('Поле опису').selectOption('description');
+  const sample = page.getByLabel('Зразок даних');
+  for (const width of [1440, 1280, 1100, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    // the check is beside the form only where both fit
+    if (width >= 1280) await expect(sample).toBeVisible();
+    else await expect(sample).toBeHidden();
+    const selects = page.locator('#mapper-form select').filter({ visible: true });
+    expect(await selects.count()).toBeGreaterThan(fields.length);
+    for (const select of await selects.all())
+      expect(await textFits(select), `${await select.getAttribute('aria-label')} at ${width}`).toBe(
+        true,
+      );
+    for (const i of fields.keys()) {
+      const name = page.getByLabel(`Назва поля, рядок ${i + 1}`);
+      const fits = await name.evaluate((e) => e.scrollWidth <= e.clientWidth);
+      expect(fits, `field ${i + 1} at ${width}`).toBe(true);
+      const source = (await page.getByLabel(`Звідки, поле ${i + 1}`).boundingBox())!;
+      expect(source.width, `source ${i + 1} at ${width}`).toBeGreaterThanOrEqual(120);
+    }
+    expect(await fitsWindow(page), `at ${width}`).toBe(true);
+  }
+  await page.getByRole('tab', { name: 'Перевірка', exact: true }).click();
+  await expect(sample).toBeVisible();
 });

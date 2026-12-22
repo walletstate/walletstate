@@ -6,7 +6,9 @@ import {
   createAsset,
   createIncome,
   createSubject,
+  cutNames,
   enableAsset,
+  fitsWindow,
   registerWithWallet,
   treeRow,
 } from './helpers';
@@ -216,6 +218,47 @@ test('the actions of a due part stay inside its card on a phone', async ({ page 
       const button = (await skip.boundingBox())!;
       expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width);
     }
+});
+
+test('the payments to record keep their names and actions readable at every width', async ({
+  page,
+  browserName: _browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'wide', 'sets its own viewports');
+  await registerWithWallet(page);
+  const one = await bondWithDueCoupon(page);
+  const reserve = 'Резервний рахунок у цінних паперах';
+  const accounts = [
+    await broker(page, one, 'Брокер «Приклад»', '30'),
+    await broker(page, one, reserve, '20'),
+  ];
+  const b = await linkSubject(page, one);
+  await setSettings(
+    page,
+    b,
+    accounts.map((account) => ({ account, payoutAccount: b.savings })),
+  );
+  for (const width of [1440, 1100, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/subjects/instruments');
+    const due = page.locator('section', { has: page.getByRole('heading', { name: 'До запису' }) });
+    const part = due.locator('.pay-part, .pay-card-part').filter({ hasText: reserve });
+    await expect(part).toBeVisible();
+    await expect(due).toContainText(b.name);
+    expect(await cutNames(due.locator('.row-title, .pay-part-name')), `at ${width}`).toEqual([]);
+    expect(await fitsWindow(page), `at ${width}`).toBe(true);
+    if (width === 390) continue;
+    // the name has a column of its own, and the three actions stay on one line beside or under the sum
+    const name = (await part.locator('.pay-part-name').boundingBox())!;
+    expect(name.width, `at ${width}`).toBeGreaterThan(200);
+    const actions = part.locator('.pay-acts').locator('button');
+    await expect(actions).toHaveCount(3);
+    const boxes = await actions.evaluateAll((all) => all.map((e) => e.getBoundingClientRect()));
+    expect(Math.max(...boxes.map((x) => x.top))).toBeLessThan(
+      Math.min(...boxes.map((x) => x.bottom)),
+    );
+    expect(Math.min(...boxes.map((x) => x.left))).toBeGreaterThanOrEqual(name.x + name.width);
+  }
 });
 
 test('member links an existing inflow entry to a due part, sees it rewritten, and unlinks it', async ({

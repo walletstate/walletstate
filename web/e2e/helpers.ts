@@ -461,3 +461,39 @@ export async function monthStarts(page: Page) {
     lastFrom: `${last.year}-${pad(last.month)}-01`,
   };
 }
+
+/** The text of a select's chosen option is as wide as the select allows: nothing is cut. */
+export async function textFits(select: Locator): Promise<boolean> {
+  return select.evaluate((e) => {
+    const element = e as HTMLSelectElement;
+    const style = getComputedStyle(element);
+    const text = element.selectedOptions[0]?.textContent?.trim() ?? '';
+    const probe = document.createElement('span');
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${style.font};letter-spacing:${style.letterSpacing}`;
+    probe.textContent = text;
+    document.body.append(probe);
+    const wide = probe.getBoundingClientRect().width;
+    probe.remove();
+    const pad =
+      (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+    return element.scrollWidth <= element.clientWidth && wide <= element.clientWidth - pad + 1;
+  });
+}
+
+/** The names among `names` whose text is cut by their box; the test expects none. */
+export async function cutNames(names: Locator): Promise<string[]> {
+  return names.evaluateAll((all) =>
+    all
+      .filter((e) => e.scrollWidth > e.clientWidth && getComputedStyle(e).display !== 'inline')
+      .map((e) => e.textContent.trim()),
+  );
+}
+
+/** Whether the page fits its window: neither the page nor its content scrolls sideways. */
+export async function fitsWindow(page: Page): Promise<boolean> {
+  return page.evaluate(() =>
+    [document.documentElement, document.querySelector('main')].every(
+      (e) => e !== null && e.scrollWidth <= e.clientWidth,
+    ),
+  );
+}

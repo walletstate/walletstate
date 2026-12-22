@@ -4,6 +4,8 @@ import {
   choose,
   createIncome,
   createSubject,
+  cutNames,
+  fitsWindow,
   registerWithWallet,
   seedBooks,
   treeRow,
@@ -136,6 +138,29 @@ test('a due accrual on a phone keeps its sum clear of its dates, and the subject
   expect(apart).toBe(true);
   await row.getByRole('link', { name: 'Депозит Mono' }).click();
   await expect(page).toHaveURL(new RegExp(`/subjects/${subject}$`));
+});
+
+test('a due accrual reads whole at every width', async ({
+  page,
+  browserName: _browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'wide', 'sets its own viewports');
+  await registerWithWallet(page);
+  await openedDeposit(page, '260000');
+  for (const width of [1440, 1100, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/subjects/instruments');
+    const due = page.locator('section', { has: page.getByRole('heading', { name: 'До запису' }) });
+    const name = due.getByRole('link', { name: 'Депозит Mono' }).first();
+    await expect(name).toBeVisible();
+    expect(await cutNames(due.locator('.row-title, .pay-part-name')), `at ${width}`).toEqual([]);
+    expect(await fitsWindow(page), `at ${width}`).toBe(true);
+    // one line of the name; its details take a few lines, not one word each
+    if (width > 390) {
+      const cell = due.locator('.pay-row.pay .pay-part-name').first();
+      expect((await cell.boundingBox())!.height, `at ${width}`).toBeLessThan(90);
+    }
+  }
 });
 
 test('the names in the tables of «Інструменти» have the colour of the design, not of the browser', async ({
