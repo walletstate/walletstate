@@ -21,16 +21,15 @@ before implementation.
 - `main` only moves through pull requests; nothing is committed or pushed to it directly.
 - One branch per OpenSpec change, named after it (`add-assets`), from current
   `main`. The PR carries the whole vertical slice, including the archive of the change.
-- Before opening or updating a PR: `node tools/check-migrations.mjs`, `sbt "scalafmtCheckAll; scalafmtSbtCheck; test"`, `npm run check` and
-  `npm run e2e` in `web/` pass.
+- Before opening or updating a PR: `node tools/check-migrations.mjs`,
+  `sbt "scalafmtCheckAll; scalafmtSbtCheck; test"` and `npm run check` in `web/` pass.
+  `npm run e2e` runs locally when the change touches screens or e2e tests; CI runs it on every PR.
 - PRs are squash-merged; the PR title follows the commit format.
 - CI: every pull request runs `checks.yml` (migration files, formatting, server and codegen tests, web
-  check). The full checks (plus e2e and multi-arch images) run on CI only on the release
-  pull request. Feature and fix PRs never get the `full-checks` label or a manual run of
-  `full-checks.yml` (the free runner minutes are scarce): run the full checks locally
-  and report them in the PR body.
+  check) and `full-checks.yml` (e2e and multi-arch images). Merge only when both are green.
+  Actions are pinned to commit SHAs with the version in a comment; Dependabot updates them.
 - Releases: release-please keeps a release pull request open (version and `CHANGELOG.md`
-  from the squash titles), labelled `full-checks`. Its runs wait until the owner clicks
+  from the squash titles). Its runs wait until the owner clicks
   "Approve and run" on it; merge it only after its checks and full checks are green.
   Merging it is the release: the `vX.Y.Z` tag, the GitHub Release and both images in
   `ghcr.io/walletstate` (`X.Y.Z`, `latest`). Only the owner merges it.
@@ -117,10 +116,13 @@ Modules are created when their first capability is implemented.
   planned release (`V0.1.0__name.sql`), editable until it ships and frozen after it; a new
   file takes the next number after the highest one of that release on `main` (`V0.2.0` → `V0.2.1`).
 - **Invented data only**: every person, username, amount, balance, account or card
-  number, IBAN, bank account id and owner tag in mockups, specs, tests, fixtures, seeds,
-  commit messages and PR texts is made up; nothing is copied from a real wallet, database,
-  bank export or screenshot. Public reference data (currency codes, tickers, ISINs of
-  public securities, bank names) may be real.
+  number, IBAN, bank account id and owner tag in mockups, OpenSpec changes and specs, tests,
+  fixtures, seeds, commit messages and PR texts is made up; nothing is copied from a real
+  wallet, database, bank export or screenshot. The owner's descriptions, screenshots and data
+  read through the wallet's MCP server may be real: take only the shape of the problem from
+  them and invent the names, amounts, quantities, dates and sets of assets. Public reference
+  data (currency codes, tickers, ISINs of public securities, bank names) may be real, but not
+  in a combination that repeats a real portfolio.
 
 ## Skills
 

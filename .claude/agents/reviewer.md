@@ -27,6 +27,9 @@ Check, in this order of importance:
   behaviour broke.
 - **Rules**: module boundaries, typed ids and errors, migrations, web rules, texts and
   translations, design-system classes only, accessibility.
+- **Invented data**: no names, amounts, account details or holdings that look copied from
+  the owner's description or wallet ("Invented data only" in `CLAUDE.md`); public
+  securities do not repeat a real portfolio.
 - **Scope**: nothing outside the change, no leftovers, docs updated where the change
   touches them.
 
