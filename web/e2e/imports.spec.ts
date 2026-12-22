@@ -126,26 +126,39 @@ test('a new mapper shows its fields and chosen options whole at every width', as
     await page.getByLabel(`Тип, поле ${i + 1}`).selectOption({ label: type });
   }
   await page.getByLabel('Поле опису').selectOption('description');
+  const format = page.getByLabel('Формат дати, поле 2');
+  await format.fill('dd.MM.yyyy HH:mm');
   const sample = page.getByLabel('Зразок даних');
   for (const width of [1440, 1280, 1100, 900, 390]) {
     await page.setViewportSize({ width, height: 900 });
     // the check is beside the form only where both fit
     if (width >= 1280) await expect(sample).toBeVisible();
     else await expect(sample).toBeHidden();
-    const selects = page.locator('#mapper-form select').filter({ visible: true });
-    expect(await selects.count()).toBeGreaterThan(fields.length);
-    for (const select of await selects.all())
-      expect(await textFits(select), `${await select.getAttribute('aria-label')} at ${width}`).toBe(
-        true,
-      );
-    for (const i of fields.keys()) {
-      const name = page.getByLabel(`Назва поля, рядок ${i + 1}`);
-      const fits = await name.evaluate((e) => e.scrollWidth <= e.clientWidth);
-      expect(fits, `field ${i + 1} at ${width}`).toBe(true);
-      const source = (await page.getByLabel(`Звідки, поле ${i + 1}`).boundingBox())!;
-      expect(source.width, `source ${i + 1} at ${width}`).toBeGreaterThanOrEqual(120);
-    }
-    expect(await fitsWindow(page), `at ${width}`).toBe(true);
+    // measured until the page has settled at its new width
+    await expect(async () => {
+      const selects = page.locator('#mapper-form select').filter({ visible: true });
+      expect(await selects.count()).toBeGreaterThan(fields.length);
+      for (const select of await selects.all())
+        expect(
+          await textFits(select),
+          `${await select.getAttribute('aria-label')} at ${width}`,
+        ).toBe(true);
+      for (const i of fields.keys()) {
+        const name = page.getByLabel(`Назва поля, рядок ${i + 1}`);
+        const fits = await name.evaluate((e) => e.scrollWidth <= e.clientWidth);
+        expect(fits, `field ${i + 1} at ${width}`).toBe(true);
+        const source = (await page.getByLabel(`Звідки, поле ${i + 1}`).boundingBox())!;
+        expect(source.width, `source ${i + 1} at ${width}`).toBeGreaterThanOrEqual(120);
+      }
+      const hidden = await format.evaluate((e) => {
+        e.scrollLeft = 999;
+        const left = e.scrollLeft;
+        e.scrollLeft = 0;
+        return left;
+      });
+      expect(hidden, `date format at ${width}`).toBe(0);
+      expect(await fitsWindow(page), `at ${width}`).toBe(true);
+    }).toPass({ timeout: 5000 });
   }
   await page.getByRole('tab', { name: 'Перевірка', exact: true }).click();
   await expect(sample).toBeVisible();

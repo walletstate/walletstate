@@ -245,19 +245,22 @@ test('the payments to record keep their names and actions readable at every widt
     const part = due.locator('.pay-part, .pay-card-part').filter({ hasText: reserve });
     await expect(part).toBeVisible();
     await expect(due).toContainText(b.name);
-    expect(await cutNames(due.locator('.row-title, .pay-part-name')), `at ${width}`).toEqual([]);
-    expect(await fitsWindow(page), `at ${width}`).toBe(true);
-    if (width === 390) continue;
-    // the name has a column of its own, and the three actions stay on one line beside or under the sum
-    const name = (await part.locator('.pay-part-name').boundingBox())!;
-    expect(name.width, `at ${width}`).toBeGreaterThan(200);
-    const actions = part.locator('.pay-acts').locator('button');
-    await expect(actions).toHaveCount(3);
-    const boxes = await actions.evaluateAll((all) => all.map((e) => e.getBoundingClientRect()));
-    expect(Math.max(...boxes.map((x) => x.top))).toBeLessThan(
-      Math.min(...boxes.map((x) => x.bottom)),
-    );
-    expect(Math.min(...boxes.map((x) => x.left))).toBeGreaterThanOrEqual(name.x + name.width);
+    // measured until the page has settled at its new width
+    await expect(async () => {
+      expect(await cutNames(due.locator('.row-title, .pay-part-name')), `at ${width}`).toEqual([]);
+      expect(await fitsWindow(page), `at ${width}`).toBe(true);
+      if (width === 390) return;
+      // the name has a column of its own, and the three actions stay on one line beside or under the sum
+      const name = (await part.locator('.pay-part-name').boundingBox())!;
+      expect(name.width, `at ${width}`).toBeGreaterThan(200);
+      const actions = part.locator('.pay-acts').locator('button');
+      await expect(actions).toHaveCount(3);
+      const boxes = await actions.evaluateAll((all) => all.map((e) => e.getBoundingClientRect()));
+      expect(Math.max(...boxes.map((x) => x.top))).toBeLessThan(
+        Math.min(...boxes.map((x) => x.bottom)),
+      );
+      expect(Math.min(...boxes.map((x) => x.left))).toBeGreaterThanOrEqual(name.x + name.width);
+    }).toPass({ timeout: 5000 });
   }
 });
 

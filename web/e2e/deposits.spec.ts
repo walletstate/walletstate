@@ -153,13 +153,16 @@ test('a due accrual reads whole at every width', async ({
     const due = page.locator('section', { has: page.getByRole('heading', { name: 'До запису' }) });
     const name = due.getByRole('link', { name: 'Депозит Mono' }).first();
     await expect(name).toBeVisible();
-    expect(await cutNames(due.locator('.row-title, .pay-part-name')), `at ${width}`).toEqual([]);
-    expect(await fitsWindow(page), `at ${width}`).toBe(true);
-    // one line of the name; its details take a few lines, not one word each
-    if (width > 390) {
-      const cell = due.locator('.pay-row.pay .pay-part-name').first();
-      expect((await cell.boundingBox())!.height, `at ${width}`).toBeLessThan(90);
-    }
+    // measured until the page has settled at its new width
+    await expect(async () => {
+      expect(await cutNames(due.locator('.row-title, .pay-part-name')), `at ${width}`).toEqual([]);
+      expect(await fitsWindow(page), `at ${width}`).toBe(true);
+      // one line of the name; its details take a few lines, not one word each
+      if (width > 390) {
+        const cell = due.locator('.pay-row.pay .pay-part-name').first();
+        expect((await cell.boundingBox())!.height, `at ${width}`).toBeLessThan(90);
+      }
+    }).toPass({ timeout: 5000 });
   }
 });
 

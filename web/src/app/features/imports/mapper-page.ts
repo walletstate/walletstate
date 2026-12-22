@@ -149,6 +149,10 @@ type PaneId = 'form' | 'preview';
       flex: none;
       width: 4rem;
     }
+    /* the browser keeps room for the arrow of the list of formats inside the input */
+    .mp-change .input[list] {
+      padding-right: 0;
+    }
     .mp-bind {
       display: grid;
       grid-template-columns: 150px minmax(0, 1fr);
