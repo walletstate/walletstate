@@ -117,10 +117,13 @@ Modules are created when their first capability is implemented.
   planned release (`V0.1.0__name.sql`), editable until it ships and frozen after it; a new
   file takes the next number after the highest one of that release on `main` (`V0.2.0` → `V0.2.1`).
 - **Invented data only**: every person, username, amount, balance, account or card
-  number, IBAN, bank account id and owner tag in mockups, specs, tests, fixtures, seeds,
-  commit messages and PR texts is made up; nothing is copied from a real wallet, database,
-  bank export or screenshot. Public reference data (currency codes, tickers, ISINs of
-  public securities, bank names) may be real.
+  number, IBAN, bank account id and owner tag in mockups, OpenSpec changes and specs, tests,
+  fixtures, seeds, commit messages and PR texts is made up; nothing is copied from a real
+  wallet, database, bank export or screenshot. The owner's descriptions, screenshots and data
+  read through the wallet's MCP server may be real: take only the shape of the problem from
+  them and invent the names, amounts, quantities, dates and sets of assets. Public reference
+  data (currency codes, tickers, ISINs of public securities, bank names) may be real, but not
+  in a combination that repeats a real portfolio.
 
 ## Skills
 
