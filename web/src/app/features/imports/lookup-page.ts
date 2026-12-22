@@ -69,7 +69,7 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
       width: 8rem;
     }
     .col-value {
-      width: 9.5rem;
+      width: 10rem;
     }
     .col-acts {
       width: 7.75rem;
