@@ -596,8 +596,8 @@
 }
 
 /* ---- Holding payments: a payment split into parts per holding account, the link dialog (feature per-account-holding-payments) ---- */
-.pay-grid { padding: 0 var(--sp-6) var(--sp-4); font-size: 13.5px; }
-.pay-row { display: grid; grid-template-columns: minmax(160px, 1fr) 56px 112px minmax(0, 236px); gap: 0 var(--sp-4); align-items: center; }
+.pay-grid { padding: 0 var(--sp-6) var(--sp-4); font-size: 13.5px; container: payments / inline-size; }
+.pay-row { display: grid; grid-template-columns: minmax(160px, 1fr) 56px 112px 236px; gap: 0 var(--sp-4); align-items: center; }
 .pay-row-due { grid-template-columns: 110px minmax(0, 1fr) 64px 130px 300px; }
 .pay-head { padding: 8px 0; }
 .pay-head > .num, .pay-row > .num { text-align: right; }
@@ -612,6 +612,19 @@
 .pay-disc[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .pay-acts { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .pay-end { text-align: right; }
+.pay-row > .btn { grid-column: 1 / -1; justify-self: start; }
+/* The schedule of a holding in a card without room for the status beside the names. It stands in the main column of a
+   detail page, so its own width decides, not the page's: the status goes under the sum, the buttons under the row. */
+@container payments (max-width: 639.98px) {
+  .pay-row:not(.pay-row-due) { grid-template: auto 1fr / minmax(0, 1fr) 56px 128px; align-items: baseline; }
+  .pay-row:not(.pay-row-due) > :is(.pay-part-name, .pay-disc) { grid-area: 1 / 1 / span 2; }
+  .pay-row:not(.pay-row-due) > .pay-acts { grid-area: 2 / 2 / auto / -1; }
+  .pay-row:not(.pay-row-due) > .pay-acts:has(> .btn) { grid-area: 3 / 1 / auto / -1; margin-top: 6px; }
+  .pay-head:not(.pay-row-due) > .pay-end { display: none; }
+  .pay-row:not(.pay-row-due) .row-title { white-space: normal; overflow-wrap: anywhere; }
+  .pay-row:not(.pay-row-due) > .pay-disc { align-items: baseline; }
+  .pay-row:not(.pay-row-due) > .pay-disc svg { position: relative; top: 3px; }
+}
 /* «До запису» on a page too narrow for its columns beside the names (1330 px of window with the side bar open): the
    actions go under the sum, the names take the freed width and wrap instead of being cut. */
 @container page (max-width: 1019.98px) {

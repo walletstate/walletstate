@@ -258,8 +258,9 @@ type PaneId = 'form' | 'preview';
       .mp-tabs {
         padding: var(--sp-3) var(--sp-3) 0;
       }
+      /* the end of the scroll clears the floating button, as on every .page */
       .mp-grid {
-        padding: var(--sp-3);
+        padding: var(--sp-3) var(--sp-3) calc(var(--sp-9) + 40px);
       }
       .mp-bind {
         grid-template-columns: minmax(0, 1fr);

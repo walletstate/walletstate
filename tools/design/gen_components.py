@@ -766,12 +766,11 @@ def access_parts():
 
 def payment_parts():
     caret = icon("caret", 16)
-    right = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
     head = '<div class="pay-row pay-head"><span class="grid-head">Виплата · рахунок</span><span class="grid-head num">Шт.</span><span class="grid-head num">Нетто</span><span class="grid-head pay-end">Статус</span></div>'
     pay = lambda open_, title, note, units, net, status, muted="": (
-        f'<div class="pay-row pay"><button class="pay-disc" type="button" aria-expanded="{"true" if open_ else "false"}">{caret if open_ else right}'
-        f'<span style="font-weight:600">{title}</span><span class="form-note">{note}</span></button>'
-        f'<span class="amount num{muted}">{units}</span><span class="amount amt-pos num">{net}</span><span class="pay-end">{status}</span></div>')
+        f'<div class="pay-row pay"><button class="pay-disc" type="button" aria-expanded="{"true" if open_ else "false"}">{caret}'
+        f'<span class="pay-part-name"><span class="row-title">{title}</span><span class="row-sub">{note}</span></span></button>'
+        f'<span class="amount num{muted}">{units}</span><span class="amount amt-pos num">{net}</span><span class="pay-acts">{status}</span></div>')
     part = lambda name, sub, units, net, acts, warn=False, struck=False: (
         f'<div class="pay-row pay-part"><span class="pay-part-name"><span>{name}</span><span class="row-sub{" text-warn" if warn else ""}">{sub}</span></span>'
         f'<span class="amount num">{units}</span><span class="amount num{" amt-muted amt-struck" if struck else ""}">{net}</span><span class="pay-acts">{acts}</span></div>')
@@ -811,6 +810,8 @@ def payment_parts():
         f'<div class="field">{sel(["той самий рахунок", "Mono Black"])}</div><span></span></div>')
     return (group("Виплата з частинами по рахунках: до запису, записано, без рахунку виплати, очікується, прив'язано, пропущено",
                   f'<div class="card"><div class="pay-grid">{rows}</div></div>', "ref-scroll")
+            + group("Та сама виплата у вузькій картці: стан під сумою, кнопки під рядком",
+                    f'<div class="card" style="max-width:466px"><div class="pay-grid">{rows}</div></div>', "ref-scroll")
             + group("Виплата на телефоні: картка з частинами", f'<div style="max-width:380px">{phone}</div>', "ref-stack")
             + group("Діалог «Прив'язати операцію»: кандидати й попередній перегляд", f'<div style="max-width:760px">{link}</div>', "ref-stack")
             + group("Діалог налаштувань виплат: куди надходять виплати рахунків", f'<div style="max-width:620px">{payout}</div>', "ref-stack"))

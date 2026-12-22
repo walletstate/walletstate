@@ -497,3 +497,27 @@ export async function fitsWindow(page: Page): Promise<boolean> {
     ),
   );
 }
+
+/** The sums of `rows` with a status, a link or a button of their row drawn over them; the test expects none. */
+export async function coveredSums(rows: Locator): Promise<string[]> {
+  return rows.evaluateAll((all) =>
+    all.flatMap((row) => {
+      const others = [...row.querySelectorAll('button, a, .pill, .sched-status')].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      return [...row.querySelectorAll('.amount')]
+        .filter((sum) => {
+          // the drawn text, which may be wider than its column
+          const text = document.createRange();
+          text.selectNodeContents(sum);
+          const s = text.getBoundingClientRect();
+          return others.some(
+            (o) =>
+              Math.min(s.right, o.right) - Math.max(s.left, o.left) > 1 &&
+              Math.min(s.bottom, o.bottom) - Math.max(s.top, o.top) > 1,
+          );
+        })
+        .map((sum) => sum.textContent.trim());
+    }),
+  );
+}

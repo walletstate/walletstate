@@ -2,6 +2,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
   choose,
+  coveredSums,
   createAccount,
   createAsset,
   createIncome,
@@ -261,6 +262,38 @@ test('the payments to record keep their names and actions readable at every widt
       );
       expect(Math.min(...boxes.map((x) => x.left))).toBeGreaterThanOrEqual(name.x + name.width);
     }).toPass({ timeout: 5000 });
+  }
+});
+
+test('the schedule of a bond keeps its sums clear of the statuses and actions at every width', async ({
+  page,
+  browserName: _browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'wide', 'sets its own viewports');
+  await registerWithWallet(page);
+  const one = await bondWithDueCoupon(page);
+  const accounts = [
+    await broker(page, one, 'Брокер «Приклад»', '30'),
+    await broker(page, one, 'Резервний рахунок у цінних паперах', '1250'),
+  ];
+  // the last part has no payout account, so it offers «Налаштувати виплату»
+  await broker(page, one, 'Брокер без виплат', '5');
+  const b = await linkSubject(page, one);
+  await setSettings(
+    page,
+    b,
+    accounts.map((account) => ({ account, payoutAccount: b.savings })),
+  );
+  // both layouts of the page in both widths of the side bar, and the phone
+  for (const width of [1440, 1280, 1200, 1100, 1024, 1000, 940, 900, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/subjects/${b.subject}`);
+    await expect(page.getByRole('main')).toContainText('до запису 3 з 3');
+    await expect(partRow(page, 'Брокер без виплат')).toContainText('Налаштувати виплату');
+    const rows = page.locator('.pay-row, .pay-card-part, .row');
+    expect(await coveredSums(rows), `at ${width}`).toEqual([]);
+    expect(await cutNames(page.locator('.pay-grid .row-title')), `at ${width}`).toEqual([]);
+    expect(await fitsWindow(page), `at ${width}`).toBe(true);
   }
 });
 
