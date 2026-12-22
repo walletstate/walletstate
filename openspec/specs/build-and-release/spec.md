@@ -2,8 +2,8 @@
 
 ## Purpose
 
-How changes are checked and shipped: the fast checks on every pull request, the full checks
-(end-to-end tests and multi-arch images) before a release, versions and release notes from
+How changes are checked and shipped: the fast checks and the full checks (end-to-end tests
+and multi-arch images) on every pull request, versions and release notes from
 the Conventional Commits history, and the private server and web images a release publishes.
 
 ## Requirements
@@ -27,20 +27,24 @@ request. Pushes to `main` alone SHALL NOT run them again.
 - **WHEN** a pull request changes a migration file of the latest release
 - **THEN** the pull request shows the failed check before anyone merges it
 
-### Requirement: Full checks before a release
-The full checks — the fast checks, both images, the end-to-end tests against the compose stack
-and the build of the server image for `linux/amd64` and `linux/arm64` — SHALL run on the
-release pull request whenever it is created or updated, once the owner approves the runs of
-the release bot's pull request, and on demand for any pull request (a `full-checks` label or a
-manual run). Their result SHALL show on the pull request. They SHALL NOT run on every update
-of `main`.
+### Requirement: Full checks on every pull request
+Beside the fast checks, every pull request into `main` SHALL run the full checks: the
+end-to-end tests against the compose stack built from both images, and the build of the
+server and web images for `linux/amd64` and `linux/arm64`. Their result SHALL show on the
+pull request. On the release pull request they run once the owner approves the runs of the
+release bot. They can also be started by hand for a branch. They SHALL NOT run on every
+update of `main`.
+
+#### Scenario: A pull request gets the full checks
+- **WHEN** a pull request into `main` is opened or updated
+- **THEN** the end-to-end tests and the image builds run on its head commit and their result is shown on it
 
 #### Scenario: Release pull request gets the full checks
 - **WHEN** the release pull request is created or updated and the owner approves its runs
 - **THEN** the full checks run on its head commit and their result is shown on it
 
 #### Scenario: Full checks on demand
-- **WHEN** a pull request gets the `full-checks` label, or the owner starts the full checks by hand for a branch
+- **WHEN** the owner starts the full checks by hand for a branch
 - **THEN** the full checks run on that branch's head commit
 
 ### Requirement: Versions and release notes
@@ -81,3 +85,11 @@ read-only token. The server reports the same version at `/version`.
 #### Scenario: Private packages
 - **WHEN** someone pulls a release image without logging in
 - **THEN** the pull is refused
+
+### Requirement: Pinned actions
+Every third-party action a workflow uses SHALL be pinned to a full commit SHA with its
+version in a comment, and updates of the pins SHALL come as pull requests.
+
+#### Scenario: An action's tag moves
+- **WHEN** the tag of a used action is moved to another commit
+- **THEN** the workflows keep running the pinned commit until a pull request changes the pin

@@ -152,9 +152,9 @@ and 5.
 - CI is GitHub Actions (`.github/workflows/`):
   - `checks.yml` — every pull request into `main`: migration files against the latest release
     (`tools/check-migrations.mjs`), formatting, server and codegen tests, `npm run check`;
-  - `full-checks.yml` — a pull request labelled `full-checks` (only the release pull
-    request is; feature and fix PRs run the full checks locally), or a manual run: the
-    checks plus e2e and the multi-arch images (`tools/check-image.sh`);
+  - `full-checks.yml` — every pull request into `main`, or a manual run: e2e and the
+    multi-arch images (`tools/check-image.sh`);
+  - actions are pinned to commit SHAs; `.github/dependabot.yml` keeps the pins current;
   - `release.yml` — on every push to `main`, release-please keeps a release pull request
     (next version and `CHANGELOG.md` from the Conventional Commits titles). Runs for the
     bot's pull request wait until the owner approves them ("Approve and run"). Merging it
