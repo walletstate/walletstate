@@ -8,7 +8,8 @@ designed and approved here. Everything opens from a clone, without a build or an
 | --- | --- |
 | `styles.css` | Entry point — imports every token file and component style. |
 | `tokens/colors.css` | Colour tokens, one `light-dark()` definition each; the theme follows the system until `data-theme` is set. Raw colours live only here. |
-| `tokens/typography.css`, `spacing.css`, `layout.css` | Fonts and tracking; spacing, radii, shadows; layering, motion, breakpoints, touch target. |
+| `fonts/`, `tokens/fonts.css` | IBM Plex Sans (UI) and IBM Plex Mono (figures): the font files, with their sources, and their `@font-face` rules. |
+| `tokens/typography.css`, `spacing.css`, `layout.css` | Font families and tracking; spacing, radii, shadows; layering, motion, breakpoints, touch target. |
 | `tokens/base.css`, `components.css`, `app-shell.css` | Reset and focus ring; component classes; the app shell with its three layouts. |
 | `brand/` | The brand mark and the app icon as SVG; `web/public/` icons are generated from them. |
 | `components/` | Reference page per component (every variant and state, light and dark) and `amount.js`, the reference amount formatter. Start at `components/index.html`. |
