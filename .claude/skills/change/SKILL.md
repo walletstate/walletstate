@@ -61,7 +61,8 @@ Decide the type from the argument and confirm it at gate 1.
 1. Read the proposal, the current specs it touches and the reference modules (`users`, `wallets`).
 2. Ask the owner the open questions that change the scope or the model (AskUserQuestion,
    at most four at a time). Settle the rest yourself and say what you chose.
-3. Write the change with `/openspec-propose` (proposal, delta specs, design, tasks).
+3. Write the change with `/openspec-propose` (proposal, delta specs, design, tasks). The
+   owner's description may hold real data: keep its shape, invent the names and numbers.
    A new idea first gets only its proposal.
 4. `openspec validate <name>`.
 
@@ -126,7 +127,10 @@ or a question only the owner can answer, ask the owner; do not guess.
 1. Sync and archive the change with `/openspec-archive-change`.
 2. Update the durable docs the change affects; use `/project-docs` for the constitution,
    product overview, domain model, coding rules and structure docs.
-3. Commit with `/commit` in logical commits on the branch.
+3. Check the whole diff for real data: names, amounts, account details or holdings that look
+   copied from the owner's description or wallet ("Invented data only" in `CLAUDE.md`).
+   The repository is public, so replace them before the first commit that is pushed.
+4. Commit with `/commit` in logical commits on the branch.
 
 **→ Gate 3.** Report what changed, the commits, what the checks ran and anything not
 verified. Offer to start the stack (`docker compose up -d --build` after
