@@ -163,3 +163,26 @@ test('a new mapper shows its fields and chosen options whole at every width', as
   await page.getByRole('tab', { name: 'Перевірка', exact: true }).click();
   await expect(sample).toBeVisible();
 });
+
+test('«Зберегти» of a mapper is clear of the floating button at the end of the scroll', async ({
+  page,
+  browserName: _browser,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'wide', 'sets its own viewports');
+  await registerWithWallet(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/imports/mappers/new');
+  const floating = page.locator('.fab');
+  const save = page.getByRole('button', { name: 'Зберегти', exact: true });
+  for (const tab of ['Мапер', 'Перевірка']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click();
+    await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(save).toHaveCount(1);
+    await page.getByRole('main').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    const button = (await save.boundingBox())!;
+    expect(button.y + button.height, tab).toBeLessThanOrEqual((await floating.boundingBox())!.y);
+  }
+});
