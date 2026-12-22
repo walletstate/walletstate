@@ -9,6 +9,7 @@ import {
   openUserMenu,
   registerWithWallet,
   seedBooks,
+  textFits,
 } from './helpers';
 
 // Playwright hides scroll bars in headless Chromium; the scroll bar scenario needs the classic ones.
@@ -24,24 +25,6 @@ test.beforeEach(({ browserName: _browser }, testInfo) => {
 });
 
 const px = (value: string): number => Number.parseFloat(value);
-
-/** The text of a select's chosen option is as wide as the select allows: nothing is cut. */
-async function textFits(select: Locator): Promise<boolean> {
-  return select.evaluate((e) => {
-    const element = e as HTMLSelectElement;
-    const style = getComputedStyle(element);
-    const text = element.selectedOptions[0]?.textContent?.trim() ?? '';
-    const probe = document.createElement('span');
-    probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${style.font};letter-spacing:${style.letterSpacing}`;
-    probe.textContent = text;
-    document.body.append(probe);
-    const wide = probe.getBoundingClientRect().width;
-    probe.remove();
-    const pad =
-      (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
-    return element.scrollWidth <= element.clientWidth && wide <= element.clientWidth - pad + 1;
-  });
-}
 
 const fitsItself = (field: Locator): Promise<boolean> =>
   field.evaluate((e) => e.scrollWidth <= e.clientWidth);

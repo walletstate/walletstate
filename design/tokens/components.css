@@ -604,14 +604,25 @@
 .pay { border-top: 1px solid var(--border); padding: 10px 0; }
 .pay-head + .pay { border-top: 0; }
 .pay-part { padding: 8px 0 8px 28px; border-top: 1px dashed var(--border); }
-.pay-row-due .pay-part { padding-left: 0; }
+.pay-row-due.pay-part { padding-left: 0; }
 .pay-part-name { display: flex; flex-direction: column; min-width: 0; }
-.pay-row-due .pay-part-name { padding-left: 22px; }
+.pay-row-due.pay-part > .pay-part-name { padding-left: 22px; }
 .pay-disc { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-.pay-disc svg { transition: transform 0.12s ease; }
+.pay-disc svg { flex: none; transition: transform 0.12s ease; }
 .pay-disc[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .pay-acts { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 .pay-end { text-align: right; }
+/* «До запису» on a page too narrow for its columns beside the names (1330 px of window with the side bar open): the
+   actions go under the sum, the names take the freed width and wrap instead of being cut. */
+@container page (max-width: 1019.98px) {
+  .pay-row-due { grid-template: auto 1fr / 88px minmax(0, 1fr) 56px 224px; align-items: baseline; }
+  .pay-row-due > .pay-part-name { grid-area: 1 / 2 / span 2; }
+  .pay-row-due > .pay-acts { grid-column: 3 / -1; margin-top: 6px; }
+  .pay-row-due > .pay-end { display: none; }
+  .pay-row-due .row-title { white-space: normal; overflow-wrap: anywhere; }
+  .pay-row-due .pay-disc { align-items: baseline; }
+  .pay-row-due .pay-disc svg { position: relative; top: 3px; }
+}
 .btn-quiet { background: none; border: 0; padding: 4px 6px; font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; border-radius: 6px; }
 .btn-quiet:hover { background: var(--surface-2); color: var(--text); }
 .text-warn { color: var(--warn); }
@@ -622,6 +633,7 @@
 .pay-card-part .pay-acts { justify-content: stretch; }
 .pay-card-part .pay-acts .btn { flex: 1; justify-content: center; min-height: var(--hit-min); }
 .pay-card-line { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
+.pay-card-line > .row-title { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .link-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--sp-5); }
 .link-col { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
 .card-soft { background: var(--surface-2); }

@@ -82,9 +82,13 @@ type PaneId = 'form' | 'preview';
   ],
   templateUrl: './mapper-page.html',
   styles: `
+    :host {
+      display: block;
+      container: mapper / inline-size;
+    }
     .mp-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 440px;
+      grid-template-columns: minmax(0, 1fr) clamp(380px, 38.5%, 440px);
       gap: var(--sp-5);
       align-items: start;
       padding: var(--sp-5);
@@ -96,6 +100,7 @@ type PaneId = 'form' | 'preview';
       flex-direction: column;
       gap: var(--sp-4);
       min-width: 0;
+      container: mapper-form / inline-size;
     }
     .mp-side {
       position: sticky;
@@ -106,6 +111,17 @@ type PaneId = 'form' | 'preview';
       width: 100%;
       border-collapse: collapse;
       font-size: 13.5px;
+      table-layout: fixed;
+      --select-pad-end: 28px;
+    }
+    .col-type {
+      width: 8.5rem;
+    }
+    .col-change {
+      width: 12rem;
+    }
+    .col-remove {
+      width: 46px;
     }
     .mp-t th {
       font-size: 12px;
@@ -128,6 +144,14 @@ type PaneId = 'form' | 'preview';
       flex-wrap: wrap;
       gap: var(--sp-2);
       align-items: center;
+    }
+    .mp-transform .input {
+      flex: none;
+      width: 4rem;
+    }
+    /* the browser keeps room for the arrow of the list of formats inside the input */
+    .mp-change .input[list] {
+      padding-right: 0;
     }
     .mp-bind {
       display: grid;
@@ -154,20 +178,88 @@ type PaneId = 'form' | 'preview';
       min-width: 0;
       flex: 1 1 140px;
     }
-    .mp-tabs {
+    .mp-cap,
+    .mp-tabs,
+    .mp-tab-save {
       display: none;
     }
-    @media (max-width: 767px) {
+    /* A field is a block where its row does not fit: its name and source, then its type and transform. */
+    @container mapper-form (max-width: 659.98px) {
+      .mp-t,
+      .mp-t tbody {
+        display: block;
+      }
+      .mp-t colgroup,
+      .mp-t thead,
+      .mp-t .mp-none {
+        display: none;
+      }
+      .mp-t tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: var(--sp-2);
+        padding: var(--sp-3) 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .mp-t tr:first-child {
+        padding-top: 0;
+      }
+      .mp-t tr:last-child {
+        border-bottom: 0;
+      }
+      .mp-t td {
+        border: 0;
+        padding: 0;
+      }
+      .mp-t td.mp-type {
+        grid-area: 2 / 1;
+      }
+      .mp-t td.mp-change {
+        grid-area: 2 / 2 / auto / -1;
+      }
+      /* level with the inputs, under the line of captions */
+      .mp-t td.mp-remove {
+        grid-area: 1 / 3;
+        padding-top: 23px;
+      }
+      .mp-cap {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--text-3);
+      }
+    }
+    /* The form and the check side by side need 980 px; below it they are two tabs. */
+    @container mapper (max-width: 979.98px) {
       .mp-tabs {
         display: block;
-        padding: var(--sp-3) var(--sp-3) 0;
+        padding: var(--sp-5) var(--sp-5) 0;
       }
       .mp-grid {
         grid-template-columns: minmax(0, 1fr);
-        padding: var(--sp-3);
       }
       .mp-off {
         display: none;
+      }
+      .mp-side {
+        position: static;
+      }
+      .mp-tab-save {
+        display: flex;
+        margin: var(--sp-4) 0 0 auto;
+      }
+    }
+    @media (max-width: 767px) {
+      .mp-tab-save {
+        width: 100%;
+        justify-content: center;
+      }
+      .mp-tabs {
+        padding: var(--sp-3) var(--sp-3) 0;
+      }
+      .mp-grid {
+        padding: var(--sp-3);
       }
       .mp-bind {
         grid-template-columns: minmax(0, 1fr);
@@ -176,18 +268,6 @@ type PaneId = 'form' | 'preview';
       .mp-bind > .mp-label {
         padding-top: 0;
       }
-      .mp-side {
-        position: static;
-      }
-    }
-    @media (min-width: 768px) {
-      .mp-phone-save {
-        display: none;
-      }
-    }
-    .mp-phone-save {
-      width: 100%;
-      justify-content: center;
     }
   `,
 })

@@ -128,6 +128,13 @@
           </div>
           <div class="card-pad page-stack">
             <table class="mp-t">
+              <colgroup>
+                <col />
+                <col />
+                <col class="col-type" />
+                <col class="col-change" />
+                <col class="col-remove" />
+              </colgroup>
               <thead>
                 <tr>
                   <th i18n="@@mapper.colField">Field</th>
@@ -141,6 +148,7 @@
                 @for (f of form.fields; track f; let i = $index) {
                   <tr>
                     <td>
+                      <span class="mp-cap" aria-hidden="true" i18n="@@mapper.colField">Field</span>
                       <input
                         wsInput
                         class="mono"
@@ -154,6 +162,9 @@
                       }
                     </td>
                     <td>
+                      <span class="mp-cap" aria-hidden="true" i18n="@@mapper.colSource"
+                        >Source</span
+                      >
                       <input
                         wsInput
                         [class.mono]="isJson()"
@@ -166,7 +177,8 @@
                         <span class="field-error" role="alert">{{ e.message }}</span>
                       }
                     </td>
-                    <td>
+                    <td class="mp-type">
+                      <span class="mp-cap" aria-hidden="true" i18n="@@mapper.colType">Type</span>
                       <select
                         wsSelect
                         [attr.aria-label]="rowLabel('type', i + 1)"
@@ -177,7 +189,10 @@
                         }
                       </select>
                     </td>
-                    <td>
+                    <td class="mp-change" [class.mp-none]="f.type().value() === 'Text'">
+                      <span class="mp-cap" aria-hidden="true" i18n="@@mapper.colTransform"
+                        >Transform</span
+                      >
                       @switch (f.type().value()) {
                         @case ('Number') {
                           <div class="mp-transform">
@@ -220,7 +235,7 @@
                         }
                       }
                     </td>
-                    <td>
+                    <td class="mp-remove">
                       <button
                         type="button"
                         wsIconButton
@@ -631,7 +646,7 @@
           form="mapper-form"
           wsButton="primary"
           size="lg"
-          class="mp-phone-save"
+          class="mp-tab-save"
           [disabled]="form().submitting()"
           i18n="@@mapper.save"
         >
