@@ -11,6 +11,9 @@ The icons seeded into the database (`server/src/main/resources/db/migration/icon
 - **Noto Sans** and **Noto Sans SC** — currency symbols and tickers, outlined as paths.
   Copyright The Noto Project Authors (Noto Sans) and Adobe (Noto Sans SC). SIL Open Font License 1.1, text below.
 
+The fonts of the web application (`design/fonts/`) are **IBM Plex Sans** and **IBM Plex Mono**.
+Copyright 2017, 2019 IBM Corp., with Reserved Font Name "Plex". SIL Open Font License 1.1, text below.
+
 Logos of cryptocurrencies are trademarks of their projects and are used only to identify the coins.
 
 The libraries the server and the web application are built with keep their own licences, published with
@@ -56,10 +59,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Noto Sans, Noto Sans SC
+## Noto Sans, Noto Sans SC, IBM Plex Sans, IBM Plex Mono
 
 ```text
 Copyright The Noto Project Authors (https://github.com/notofonts) and Adobe (Noto Sans SC)
+Copyright 2017, 2019 IBM Corp. with Reserved Font Name "Plex" (IBM Plex Sans, IBM Plex Mono)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 

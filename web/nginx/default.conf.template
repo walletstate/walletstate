@@ -35,6 +35,12 @@ server {
     add_header Cache-Control "public, max-age=31536000, immutable";
   }
 
+  # Fonts and other files the build names by their content; a missing one is a 404, not the page.
+  location ^~ /media/ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
   # nginx's own type list does not know web manifests.
   location = /manifest.webmanifest {
     default_type application/manifest+json;

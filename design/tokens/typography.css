@@ -1,10 +1,10 @@
 /* ============================================================
    WalletState — typography tokens
-   Two families: Hanken Grotesk for UI/headings, IBM Plex Mono for
+   Two families: IBM Plex Sans for UI/headings, IBM Plex Mono for
    numerals, tickers and codes. All figures use tabular-nums.
    ============================================================ */
 :root {
-  --font-ui: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   /* tracking */

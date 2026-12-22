@@ -62,14 +62,14 @@ export const toLookupId = (value: string | undefined): LookupId | undefined =>
       border-collapse: collapse;
       font-size: 14px;
       table-layout: fixed;
-      /* Ukrainian text is drawn in the system font, wider on some systems: the selects give it their spare room */
+      /* «Діапазон» only just fits its column: the selects give the text their spare room */
       --select-pad-end: 28px;
     }
     .col-kind {
       width: 8rem;
     }
     .col-value {
-      width: 9.5rem;
+      width: 10rem;
     }
     .col-acts {
       width: 7.75rem;
