@@ -37,11 +37,17 @@ test('a list page on a wide screen is 1440 px wide and centred, and its toolbar 
   page,
 }) => {
   await setUp(page);
-  for (const path of ['/accounts', '/entries']) {
+  // The loading skeleton of «Операції» is a `.card.list` too, and the filter column beside the list narrows it.
+  const cards = page.locator('main .card:has(ws-tree), main .card.list:not([aria-busy])');
+  for (const { path, last } of [
+    { path: '/accounts', last: 'ws-tree' },
+    { path: '/entries', last: 'ws-ledger-filter' },
+  ]) {
     await open(page, 2000, path);
     const list = page.locator('main .page-list');
     await expect(list).toBeVisible();
-    await expect(page.locator('main .card.list, main ws-tree').first()).toBeVisible();
+    await expect(page.locator('main').locator(last)).toBeVisible();
+    await expect(cards.first()).toBeVisible();
     const area = await box(page.locator('.scroll-area'));
     const b = await box(list);
     expect(Math.round(b.width)).toBe(1440);
@@ -49,7 +55,7 @@ test('a list page on a wide screen is 1440 px wide and centred, and its toolbar 
     const right = area.x + area.width - (b.x + b.width);
     expect(Math.abs(left - right)).toBeLessThanOrEqual(10);
     const toolbar = await box(page.locator('main .toolbar').first());
-    const card = await box(page.locator('main .card:has(ws-tree), main .card.list').first());
+    const card = await box(cards.first());
     expect(Math.abs(toolbar.width - card.width)).toBeLessThanOrEqual(1);
     expect(Math.abs(toolbar.x - card.x)).toBeLessThanOrEqual(1);
   }
