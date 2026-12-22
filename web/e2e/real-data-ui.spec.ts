@@ -181,7 +181,7 @@ test('the reporting-currency select on «Налаштування» keeps clear 
   await registerWithWallet(page);
   await crowded(page);
   const select = page.locator('#settings-reporting');
-  const description = page.getByText('У ній рахуються вартість рахунків і чисті активи.');
+  const description = page.getByText('У ній рахуються вартість рахунків і чиста вартість.');
   for (const width of widths) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/settings');

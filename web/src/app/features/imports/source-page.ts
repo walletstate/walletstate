@@ -128,11 +128,6 @@ type PaneId = 'items' | 'deliveries';
     .sp-tabs {
       display: none;
     }
-    @media (min-width: 1100px) {
-      .page-detail {
-        grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
-      }
-    }
     @media (max-width: 767px) {
       .sp-summary {
         display: flex;

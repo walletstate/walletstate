@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
   choose,
@@ -16,13 +16,13 @@ const iso = (daysAgo: number): string => {
 };
 
 /** The deposit account (Bank UAH, in UAH only) funded 70 days ago, a subject linked to it and terms opened that day. */
-async function openedDeposit(page: Page) {
+async function openedDeposit(page: Page, amount = '12000') {
   const books = await seedBooks(page);
   await createIncome(page, {
     account: books.bankUah,
     category: books.salary,
     asset: books.uah,
-    amount: '12000',
+    amount,
     datetime: iso(71),
   });
   const subject = await createSubject(page, {
@@ -105,6 +105,50 @@ test('member records due accruals from the «Інструменти» tab and th
   await page.reload();
   await expect(page).toHaveURL(/\/subjects\/instruments$/);
   await expect(page.getByRole('tab', { name: /Інструменти/ })).toContainText('1');
+});
+
+test('a due accrual on a phone keeps its sum clear of its dates, and the subject opens by its name', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  const { subject } = await openedDeposit(page, '260000');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/subjects/instruments');
+  const row = page
+    .locator('section', { has: page.getByRole('heading', { name: 'До запису' }) })
+    .locator('.row-line')
+    .first();
+  await expect(row).toContainText('депозит');
+  // The drawn text, not its element: the text of a squeezed element runs out of its box.
+  const drawn = (l: Locator) =>
+    l.evaluate((e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+  const details = await drawn(row.locator('.row-sub'));
+  const sum = await drawn(row.locator('ws-amount'));
+  const apart =
+    sum.x >= details.x + details.width ||
+    sum.y >= details.y + details.height ||
+    details.y >= sum.y + sum.height;
+  expect(apart).toBe(true);
+  await row.getByRole('link', { name: 'Депозит Mono' }).click();
+  await expect(page).toHaveURL(new RegExp(`/subjects/${subject}$`));
+});
+
+test('the names in the tables of «Інструменти» have the colour of the design, not of the browser', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await openedDeposit(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/subjects/instruments');
+  const name = page.locator('.report-table').getByRole('link', { name: 'Депозит Mono' });
+  await expect(name).toBeVisible();
+  const text = await page.locator('body').evaluate((e) => getComputedStyle(e).color);
+  await expect(name).toHaveCSS('color', text);
 });
 
 test('deleting the entry of a recorded accrual makes the accrual due again', async ({ page }) => {

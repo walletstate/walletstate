@@ -330,6 +330,7 @@ export interface RealBooks {
   readonly monoUsd: string;
   readonly savings: string;
   readonly subject: string;
+  readonly bond: string;
 }
 
 export const monoBlackName = 'Mono Black (A)';
@@ -433,7 +434,9 @@ export async function seedRealBooks(page: Page): Promise<RealBooks> {
       amount: '50',
       subject,
     });
-  return { uah, usd, monoBlack, monoUsd, savings, subject };
+  const [bond] = bonds;
+  if (!bond) throw new Error('no bond is seeded');
+  return { uah, usd, monoBlack, monoUsd, savings, subject, bond };
 }
 
 /** The instant of local noon of a date in a zone. */

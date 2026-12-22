@@ -24,6 +24,7 @@ import { HoldingsStore } from '../../../../core/holdings/holdings-store';
 import { type Payout, payoutOf } from '../../../../core/holdings/payout-rules';
 import type { ApiFailure } from '../../../../core/http/api-failure';
 import { Amount } from '../../../../ui/amount/amount';
+import { Button } from '../../../../ui/button/button';
 import { ErrorState, SkeletonRows } from '../../../../ui/states/states';
 import { PaymentRows } from './payment-rows';
 
@@ -39,7 +40,7 @@ interface Stat {
 /** The summary and the payment schedule of a holding subject; renders nothing for other subjects. */
 @Component({
   selector: 'ws-holding-section',
-  imports: [Amount, ErrorState, PaymentRows, RouterLink, SkeletonRows],
+  imports: [Amount, Button, ErrorState, PaymentRows, RouterLink, SkeletonRows],
   templateUrl: './holding-section.html',
   host: { class: 'page-stack' },
 })

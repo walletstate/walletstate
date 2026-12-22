@@ -92,12 +92,13 @@
 .page-detail { max-width: 1180px; }
 .page-form { max-width: 760px; }
 /* Detail: the aside (facts, actions) comes first in the DOM, so below a 788 px page (1100 px of window with the side bar
-   open) it stays on top of the main column. One track while narrow; the two tracks exist only in the container query. */
-.page-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4) var(--sp-5); align-content: start; }
+   open) it stays on top of the main column. The tracks are always there, because `.page` is the query's container and
+   cannot be styled by it: while narrow every part spans them. 38.1 % of 788 px is the 300 px, so the side track never outgrows a
+   narrow page. */
+.page-detail { display: grid; grid-template-columns: minmax(0, 2fr) minmax(min(300px, 38.1%), 1fr); gap: var(--sp-4) var(--sp-5); align-content: start; }
 .page-detail > * { grid-column: 1 / -1; min-width: 0; }
 .detail-aside, .detail-main { display: flex; flex-direction: column; gap: var(--sp-4); }
 @container page (min-width: 788px) {
-  .page-detail { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
   .page-detail > .detail-aside { grid-column: 2; grid-row: 1; align-self: start; }
   .page-detail > .detail-main { grid-column: 1; grid-row: 1; }
 }
