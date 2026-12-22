@@ -28,6 +28,7 @@ node tools/check-contrast.mjs     # WCAG AA for text/icon tokens in both themes;
 node tools/check-amount.mjs       # amount formatting rules
 node tools/check-design-refs.mjs components patterns   # every page renders both themes and is indexed
 node tools/check-mockups.mjs      # every feature mockup is complete and self-contained
+node tools/check-design-generators.mjs   # component and pattern pages match tools/design/, and gen_ds.py runs; CI runs it too
 ```
 
 ## In the web app
@@ -67,7 +68,7 @@ READMEs are history, open only to the owner, and nothing depends on them.
 
 ## Generators
 
-In `tools/design/` (Python 3, no dependencies):
+In `tools/design/` (Python 3.12 or later, no dependencies):
 
 | Script | Writes |
 | --- | --- |
@@ -77,7 +78,9 @@ In `tools/design/` (Python 3, no dependencies):
 | `gen_ds.py <out>` | the Design System Artifact files under `<out>/project/` (`tokens.json` from `tokens/*.css`, component previews, `bundle.css`, README, glossary) and prints the `files` map for publishing |
 
 After a token or component change, edit `tokens/` and the definitions in `gen_components.py`,
-regenerate the pages and run the checks above.
+regenerate the pages and run the checks above. Never edit a generated page by hand: the next run
+drops the edit. A new colour token also needs a usage text in `USAGE`, and a new component page a
+card in `CARD`, both in `gen_ds.py`.
 
 ## Design System Artifact (optional)
 

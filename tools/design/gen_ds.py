@@ -35,6 +35,13 @@ def write(rel, text):
 
 read = lambda rel: open(os.path.join(REPO, rel)).read()
 
+
+def require(names, known, what, where):
+    missing = [n for n in names if n not in known]
+    if missing:
+        sys.exit(f"gen_ds.py: no {what} for {', '.join(missing)}. Add it to {where} in tools/design/gen_ds.py.")
+
+
 # ---------- tokens.json ----------
 USAGE = {
     "bg": "Page background.", "bg-sunken": "Sidebar, bottom bar and sunken areas.",
@@ -48,9 +55,13 @@ USAGE = {
     "knob": "Switch knob.", "pos": "Incoming amounts, gains.", "pos-soft": "Positive pill background.",
     "neg": "Outgoing amounts where direction matters, errors, danger buttons.", "neg-soft": "Negative pill background.",
     "warn": "Warnings, expense category icons.", "warn-soft": "Warning backgrounds.", "crypto": "Crypto asset marks.",
+    "chart-income": "Income series in charts; never for text.", "chart-expenses": "Expense series in charts; never for text.",
+    "chart-line": "Line and area of a single series in charts; never for text.",
 }
+color_tokens = re.findall(r"--([\w-]+):\s*light-dark\(([^;]+)\);", read("design/tokens/colors.css"))
+require([name for name, _ in color_tokens], USAGE, "usage text", "USAGE")
 colors = []
-for name, value in re.findall(r"--([\w-]+):\s*light-dark\(([^;]+)\);", read("design/tokens/colors.css")):
+for name, value in color_tokens:
     light, dark = re.findall(r"oklch\([^)]*\)", value)
     colors.append({"name": name, "value": {"light": light, "dark": dark}, "usage": USAGE[name]})
 
@@ -138,8 +149,11 @@ CARD = {  # slug -> (Component, group, height)
     "catalogue-parts": ("CatalogueParts", "Screens", 720), "entry-parts": ("EntryParts", "Screens", 720),
     "report-parts": ("ReportParts", "Screens", 620), "deposit-parts": ("DepositParts", "Screens", 900),
     "payment-parts": ("PaymentParts", "Screens", 900), "share-parts": ("ShareParts", "Screens", 620), "totals-parts": ("TotalsParts", "Screens", 980),
-    "unsorted-parts": ("UnsortedParts", "Screens", 980),
+    "unsorted-parts": ("UnsortedParts", "Screens", 980), "access-parts": ("AccessParts", "Screens", 900),
+    "price-job-parts": ("PriceJobParts", "Screens", 900), "chart-parts": ("ChartParts", "Screens", 980),
+    "dashboard-parts": ("DashboardParts", "Screens", 980),
 }
+require([slug for slug, *_ in comp.PAGES], CARD, "card (component, group, height)", "CARD")
 for slug, title, note, fn in comp.PAGES:
     name, group, height = CARD[slug]
     body = fn()
