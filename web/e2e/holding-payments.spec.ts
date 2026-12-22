@@ -199,6 +199,25 @@ test('member records one part of a bond held on two accounts, skips the other an
   await expect(partRow(page, 'BCS Broker').getByRole('button', { name: 'Записати' })).toBeVisible();
 });
 
+test('the actions of a due part stay inside its card on a phone', async ({ page }) => {
+  await registerWithWallet(page);
+  const base = await bondWithDueCoupon(page);
+  const icu = await broker(page, base, 'ICU Broker', '30');
+  const b = await linkSubject(page, base);
+  await setSettings(page, b, [{ account: icu, payoutAccount: b.savings }]);
+  for (const width of [390, 360])
+    for (const path of ['/subjects/instruments', `/subjects/${b.subject}`]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(path);
+      const part = page.locator('.pay-card-part').first();
+      const skip = part.getByRole('button', { name: 'Пропустити' });
+      await expect(skip).toBeVisible();
+      const card = (await part.boundingBox())!;
+      const button = (await skip.boundingBox())!;
+      expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width);
+    }
+});
+
 test('member links an existing inflow entry to a due part, sees it rewritten, and unlinks it', async ({
   page,
 }) => {

@@ -36,14 +36,10 @@
               @for (item of dues(); track item.kind + item.date + $index) {
                 @if (item.kind === 'deposit') {
                   <div class="row-line">
-                    <span class="pill" i18n="@@instruments.pillDeposit">deposit</span>
-                    <div class="row-main">
+                    <div class="pay-card-line">
                       <a class="row-title" [routerLink]="['/subjects', item.deposit.subject.id]">{{
                         item.deposit.subject.name
                       }}</a>
-                      <div class="row-sub">{{ depositDetails(item) }}</div>
-                    </div>
-                    <div class="row-amt-stack">
                       @if (item.period.net) {
                         <ws-amount
                           plus
@@ -55,9 +51,15 @@
                         <span class="row-sub">{{ notComputed }}</span>
                       }
                     </div>
-                    <button type="button" wsButton="soft" (click)="record(item)">
-                      <span i18n="@@deposit.record">Record</span>
-                    </button>
+                    <div class="pay-card-line">
+                      <span class="row-sub"
+                        ><span class="pill" i18n="@@instruments.pillDeposit">deposit</span
+                        >{{ depositDetails(item) }}</span
+                      >
+                      <button type="button" wsButton="soft" (click)="record(item)">
+                        <span i18n="@@deposit.record">Record</span>
+                      </button>
+                    </div>
                   </div>
                 } @else {
                   <ws-payment-rows [payment]="item.payment" [holding]="item.holding" phone />
@@ -135,13 +137,13 @@
               <div class="row-line">
                 <span class="chip chip-sm chip-date">{{ day(m.date) }}</span>
                 @if (m.kind === 'deposit') {
-                  <a class="row-main" [routerLink]="['/subjects', m.deposit.subject.id]">{{
+                  <a class="row-title" [routerLink]="['/subjects', m.deposit.subject.id]">{{
                     m.deposit.subject.name
                   }}</a>
                   <span class="row-sub">{{ maturityNote(m) }}</span>
                   <ws-amount [value]="balanceOf(m.deposit)" [asset]="unit(m.deposit)" />
                 } @else {
-                  <a class="row-main" [routerLink]="['/subjects', m.holding.subject.id]">{{
+                  <a class="row-title" [routerLink]="['/subjects', m.holding.subject.id]">{{
                     m.holding.subject.name
                   }}</a>
                   <span class="row-sub">{{ maturityNote(m) }}</span>
@@ -209,7 +211,9 @@
                   @for (d of all(); track d.subject.id) {
                     <tr>
                       <th scope="row">
-                        <a [routerLink]="['/subjects', d.subject.id]">{{ d.subject.name }}</a>
+                        <a class="row-title" [routerLink]="['/subjects', d.subject.id]">{{
+                          d.subject.name
+                        }}</a>
                       </th>
                       <td class="num">
                         @if (d.currentRate; as rate) {
@@ -297,7 +301,9 @@
                   @for (h of bonds(); track h.subject.id) {
                     <tr>
                       <th scope="row">
-                        <a [routerLink]="['/subjects', h.subject.id]">{{ h.subject.name }}</a>
+                        <a class="row-title" [routerLink]="['/subjects', h.subject.id]">{{
+                          h.subject.name
+                        }}</a>
                       </th>
                       <td class="num">{{ unitsText(h.units) }}</td>
                       <td class="num">
@@ -392,7 +398,9 @@
                   @for (h of funds(); track h.subject.id) {
                     <tr>
                       <th scope="row">
-                        <a [routerLink]="['/subjects', h.subject.id]">{{ h.subject.name }}</a>
+                        <a class="row-title" [routerLink]="['/subjects', h.subject.id]">{{
+                          h.subject.name
+                        }}</a>
                       </th>
                       <td class="num">{{ unitsText(h.units) }}</td>
                       <td>

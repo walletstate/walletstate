@@ -1,4 +1,12 @@
-import { Component, input, model } from '@angular/core';
+import {
+  Component,
+  type ElementRef,
+  afterRenderEffect,
+  input,
+  model,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 
 export interface TabOption<T extends string> {
   readonly value: T;
@@ -10,9 +18,10 @@ export interface TabOption<T extends string> {
 @Component({
   selector: 'ws-tabs',
   template: `
-    <div class="tabs" role="tablist" [attr.aria-label]="label()">
+    <div #strip class="tabs" role="tablist" [attr.aria-label]="label()">
       @for (tab of tabs(); track tab.value) {
         <button
+          #button
           type="button"
           role="tab"
           class="tab"
@@ -36,6 +45,20 @@ export class Tabs<T extends string> {
   readonly tabs = input.required<readonly TabOption<T>[]>();
   readonly value = model.required<T>();
   readonly label = input.required<string>();
+  private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
+  private readonly buttons = viewChildren<ElementRef<HTMLElement>>('button');
+
+  constructor() {
+    // Moves only the strip: scrollIntoView would also move the page.
+    afterRenderEffect(() => {
+      const index = this.tabs().findIndex((t) => t.value === this.value());
+      const strip = this.strip().nativeElement;
+      const tab = this.buttons()[index]?.nativeElement.getBoundingClientRect();
+      if (!tab) return;
+      const room = strip.getBoundingClientRect();
+      strip.scrollLeft += Math.min(0, tab.left - room.left) + Math.max(0, tab.right - room.right);
+    });
+  }
 
   protected move(step: number): void {
     const tabs = this.tabs();

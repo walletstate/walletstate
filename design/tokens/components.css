@@ -46,7 +46,7 @@
   display: flex; align-items: center; gap: var(--sp-3);
   padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--border);
 }
-.card-head h3 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.card-head h2, .card-head h3, .card-head-main > h3, .toolbar h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .card-head .topbar-spacer { flex: 1; }
 
 /* ---- Pill ---- */
@@ -96,6 +96,13 @@
   transition: color 0.13s, border-color 0.13s;
 }
 .tab:hover { color: var(--text); }
+/* Tabs wider than a phone or its dialog scroll in their own strip, not the page. */
+@media (max-width: 767px) {
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; margin-bottom: 0; }
+  .tab:focus-visible { outline-offset: -2px; }
+}
 .tab.active { color: var(--accent-2); border-bottom-color: var(--accent); }
 
 .segmented {
@@ -537,6 +544,7 @@
 .report-table-records th.num, .report-table-records td.num { text-align: right; }
 .report-table-records tbody th, .report-table-records tbody td { padding-top: 9px; padding-bottom: 9px; border-bottom: 1px solid var(--border); font-weight: 400; }
 .report-table-records tbody tr:last-child th, .report-table-records tbody tr:last-child td { border-bottom: 0; }
+.report-table .row-title { font-size: inherit; }
 .report-empty { margin: 0; padding: var(--sp-5) var(--sp-6); }
 @media (max-width: 767px) {
   .report-stats { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
@@ -570,6 +578,8 @@
 .row-line { display: flex; align-items: center; gap: var(--sp-3); padding: 10px 0; border-bottom: 1px solid var(--border); }
 .row-line:last-child { border-bottom: 0; }
 .row-line-pad { padding: 0 var(--sp-6) var(--sp-3); }
+.row-line > .row-title { flex: 1; min-width: 0; }
+.row-line > .pay-card-line { flex: 1 1 100%; align-items: center; min-width: 0; }
 @media (max-width: 767px) {
   .detail-grid-4 { grid-template-columns: minmax(0, 1fr); }
   .form-grid-3 { grid-template-columns: minmax(0, 1fr); }
@@ -609,7 +619,7 @@
 .kv { display: flex; justify-content: space-between; gap: var(--sp-3); }
 .pay-card { display: flex; flex-direction: column; gap: var(--sp-3); }
 .pay-card-part { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
-.pay-card-part .pay-acts { justify-content: stretch; flex-wrap: nowrap; }
+.pay-card-part .pay-acts { justify-content: stretch; }
 .pay-card-part .pay-acts .btn { flex: 1; justify-content: center; min-height: var(--hit-min); }
 .pay-card-line { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-3); }
 .link-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--sp-5); }

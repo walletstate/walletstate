@@ -204,6 +204,67 @@ test('a detail page has two columns on a wide screen, and one with the facts fir
   expect(facts.y + facts.height).toBeLessThanOrEqual(movements.y + 1);
 });
 
+test('the main column of a detail page takes about two thirds, whatever the facts and tables beside it need', async ({
+  page,
+}) => {
+  const books = await setUp(page);
+  const paths = [
+    `/accounts/${books.monoBlack}`,
+    `/assets/${books.usd}`,
+    `/assets/${books.bond}`,
+    `/subjects/${books.subject}`,
+  ];
+  for (const path of paths)
+    for (const width of [1440, 1100]) {
+      await open(page, width, path);
+      await expect(page.locator('main .detail-main .card').first()).toBeVisible();
+      await expect(async () => {
+        const main = await box(page.locator('main .detail-main'));
+        const aside = await box(page.locator('main .detail-aside'));
+        expect(main.width / aside.width).toBeGreaterThan(1.5);
+        expect(main.width / aside.width).toBeLessThan(2.1);
+        expect(aside.width).toBeGreaterThanOrEqual(299);
+      }).toPass({ timeout: 5000 });
+    }
+});
+
+test('the headings of cards are one size on every page', async ({ page }) => {
+  const books = await setUp(page);
+  for (const path of ['/profile', `/subjects/${books.subject}`, `/assets/${books.usd}`]) {
+    await open(page, 1440, path);
+    const headings = page.locator('main .card-head').locator('h2, h3');
+    await expect(headings.first()).toBeVisible();
+    const sizes = await headings.evaluateAll((all) => all.map((h) => getComputedStyle(h).fontSize));
+    expect(new Set(sizes)).toEqual(new Set(['15px']));
+  }
+});
+
+test('the entry dialog on a phone moves only its tabs sideways, and shows the chosen one', async ({
+  page,
+}) => {
+  await setUp(page);
+  for (const width of [390, 320]) {
+    await open(page, width, '/entries', 844);
+    await page.locator('.fab').click();
+    const dialog = page.getByRole('dialog');
+    const body = dialog.locator('.modal-body');
+    for (const kind of ['Витрата', 'Дохід', 'Переказ', 'Обмін', 'Розширена']) {
+      const tab = dialog.getByRole('tab', { name: kind });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      const sizes = await body.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+      expect(sizes.scroll, `${kind} at ${width}`).toBeLessThanOrEqual(sizes.client);
+      await expect(async () => {
+        const t = await box(tab);
+        const b = await box(body);
+        expect(t.x).toBeGreaterThanOrEqual(b.x);
+        expect(t.x + t.width).toBeLessThanOrEqual(b.x + b.width);
+      }).toPass({ timeout: 2000 });
+    }
+    await dialog.getByRole('button', { name: 'Закрити' }).click();
+  }
+});
+
 test('a form page is at most 760 px wide', async ({ page }) => {
   await setUp(page);
   await open(page, 1440, '/profile');
