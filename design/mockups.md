@@ -48,7 +48,7 @@ is missing here or a link is broken.
 | Screen | Start from | Also |
 | --- | --- | --- |
 | Об'єкти | [subjects/main](subjects/mockup/main.html) | rows follow «Рахунки»; tabs «Об'єкти» and «Інструменти»: [bonds/main](bonds/mockup/main.html); dialog: [subjects/subject-dialog](subjects/mockup/subject-dialog.html); phone: [subjects/subjects-phone-dark](subjects/mockup/subjects-phone-dark.html) |
-| Інструменти | [holding-payments/instruments](holding-payments/mockup/instruments.html) | blocks: [bonds/instruments-tab](bonds/mockup/instruments-tab.html), [distributions/main](distributions/mockup/main.html); deposits: [deposits/deposits-tab](deposits/mockup/deposits-tab.html); phone: [bonds/instruments-phone](bonds/mockup/instruments-phone.html) |
+| Інструменти | [holding-payments/instruments](holding-payments/mockup/instruments.html) | blocks: [bonds/instruments-tab](bonds/mockup/instruments-tab.html), [distributions/main](distributions/mockup/main.html); deposits: [deposits/deposits-tab](deposits/mockup/deposits-tab.html); phone: [bonds/instruments-phone](bonds/mockup/instruments-phone.html); narrower than 1020 px the actions of «До запису» are under the sum |
 | Subject page, report | [subjects/subject-page](subjects/mockup/subject-page.html) | two columns as [holding-payments/main](holding-payments/mockup/main.html); all time: [subjects/subject-page-all](subjects/mockup/subject-page-all.html); phone: [subjects/subject-page-phone](subjects/mockup/subject-page-phone.html) |
 | Deposit | [deposits/deposit-page](deposits/mockup/deposit-page.html) | two columns as [holding-payments/main](holding-payments/mockup/main.html); dialogs: [deposits/terms-dialog](deposits/mockup/terms-dialog.html), [deposits/record-dialog](deposits/mockup/record-dialog.html) |
 | Bond, fund or stock holding | [holding-payments/main](holding-payments/mockup/main.html) | forecast: [distributions/fund-holding-page](distributions/mockup/fund-holding-page.html); dialogs: [holding-payments/record-part](holding-payments/mockup/record-part.html), [holding-payments/link-dialog](holding-payments/mockup/link-dialog.html), [holding-payments/payout-dialog](holding-payments/mockup/payout-dialog.html), [distributions/record-dialog](distributions/mockup/record-dialog.html) |
@@ -65,7 +65,7 @@ is missing here or a link is broken.
 | Screen | Start from | Also |
 | --- | --- | --- |
 | Sources and source page | [imports-webhook/main](imports-webhook/mockup/main.html), [imports-webhook/source](imports-webhook/mockup/source.html) | all of [imports-webhook](imports-webhook/README.md) |
-| Mappers and lookups | [imports-mappers/main](imports-mappers/mockup/main.html), [imports-mappers/mapper-editor](imports-mappers/mockup/mapper-editor.html) | all of [imports-mappers](imports-mappers/README.md); «Джерела» is now the first tab; lookup records table: [fix-qa-visual-polish/lookup-1440](fix-qa-visual-polish/mockup/lookup-1440.html), [fix-qa-visual-polish/lookup-phone](fix-qa-visual-polish/mockup/lookup-phone.html) |
+| Mappers and lookups | [imports-mappers/main](imports-mappers/mockup/main.html), [imports-mappers/mapper-editor](imports-mappers/mockup/mapper-editor.html) | all of [imports-mappers](imports-mappers/README.md); «Джерела» is now the first tab; a narrow mapper page has the tabs «Мапер» and «Перевірка» and fields as blocks: spec `imports-mappers`; lookup records table: [fix-qa-visual-polish/lookup-1440](fix-qa-visual-polish/mockup/lookup-1440.html), [fix-qa-visual-polish/lookup-phone](fix-qa-visual-polish/mockup/lookup-phone.html) |
 
 ## Administration
 

@@ -18,5 +18,5 @@ No server, contract or migration change.
 
 ## 4. Docs sync
 
-- [ ] 4.1 The owner approves the screens
-- [ ] 4.2 Archive the change
+- [x] 4.1 The owner approves the screens
+- [x] 4.2 Archive the change
