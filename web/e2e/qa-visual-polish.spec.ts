@@ -158,8 +158,12 @@ test('the records table reads at a glance at 1440 px: nothing is cut, the header
     expect(await head.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(40);
   }
   await expect(page.getByLabel('Від, запис 2')).toHaveValue('5811');
-  expect(await fitsItself(page.getByLabel('Від, запис 2'))).toBe(true);
-  expect(await fitsItself(page.getByLabel('До, запис 2'))).toBe(true);
+  for (const label of ['Від, запис 2', 'До, запис 2']) {
+    const field = page.getByLabel(label);
+    // Linux draws digits a whole pixel wide; without the tight spacing other systems need as much room.
+    await field.evaluate((e) => (e.style.letterSpacing = '0'));
+    expect(await fitsItself(field)).toBe(true);
+  }
 });
 
 test('a page that grows a scroll bar does not move the tabs', async ({ page }) => {

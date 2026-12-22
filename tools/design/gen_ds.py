@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sys
 
 import datetime
@@ -35,6 +36,13 @@ def write(rel, text):
 
 read = lambda rel: open(os.path.join(REPO, rel)).read()
 
+
+def require(names, known, what, where):
+    missing = [n for n in names if n not in known]
+    if missing:
+        sys.exit(f"gen_ds.py: no {what} for {', '.join(missing)}. Add it to {where} in tools/design/gen_ds.py.")
+
+
 # ---------- tokens.json ----------
 USAGE = {
     "bg": "Page background.", "bg-sunken": "Sidebar, bottom bar and sunken areas.",
@@ -48,9 +56,13 @@ USAGE = {
     "knob": "Switch knob.", "pos": "Incoming amounts, gains.", "pos-soft": "Positive pill background.",
     "neg": "Outgoing amounts where direction matters, errors, danger buttons.", "neg-soft": "Negative pill background.",
     "warn": "Warnings, expense category icons.", "warn-soft": "Warning backgrounds.", "crypto": "Crypto asset marks.",
+    "chart-income": "Income series in charts; never for text.", "chart-expenses": "Expense series in charts; never for text.",
+    "chart-line": "Line and area of a single series in charts; never for text.",
 }
+color_tokens = re.findall(r"--([\w-]+):\s*light-dark\(([^;]+)\);", read("design/tokens/colors.css"))
+require([name for name, _ in color_tokens], USAGE, "usage text", "USAGE")
 colors = []
-for name, value in re.findall(r"--([\w-]+):\s*light-dark\(([^;]+)\);", read("design/tokens/colors.css")):
+for name, value in color_tokens:
     light, dark = re.findall(r"oklch\([^)]*\)", value)
     colors.append({"name": name, "value": {"light": light, "dark": dark}, "usage": USAGE[name]})
 
@@ -74,7 +86,7 @@ tokens = {
     "color": {"themes": [{"id": "light", "name": "Світла"}, {"id": "dark", "name": "Темна"}], "tokens": colors},
     "type": {
         "fonts": [],
-        "families": {"ui": "\"Hanken Grotesk\", ui-sans-serif, system-ui, sans-serif",
+        "families": {"ui": "\"IBM Plex Sans\", ui-sans-serif, system-ui, sans-serif",
                      "mono": "\"IBM Plex Mono\", ui-monospace, \"SF Mono\", Menlo, monospace"},
         "groups": [
             {"name": "Інтерфейс", "family": "ui", "styles": [
@@ -96,9 +108,11 @@ tokens = {
 write("tokens.json", json.dumps(tokens, ensure_ascii=False, indent=2) + "\n")
 
 # ---------- bundle.css: product styles + tokens the generated tokens.css does not carry ----------
-extra = """/* WalletState components — mirrored from design/tokens/{components,app-shell,base}.css. */
-@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
-:root {
+# fonts.css points to ../fonts/, which from components/ is project/fonts/.
+shutil.copytree(os.path.join(REPO, "design/fonts"), os.path.join(P, "fonts"), dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns("README.md"))
+extra = "/* WalletState components — mirrored from design/tokens/{fonts,components,app-shell,base}.css. */\n" + \
+    read("design/tokens/fonts.css") + """:root {
   --ring: 0 0 0 3px var(--accent-ghost);
   --track-tight: -0.03em; --track-snug: -0.02em; --track-body: -0.006em; --track-caps: 0.08em;
 """
@@ -138,8 +152,11 @@ CARD = {  # slug -> (Component, group, height)
     "catalogue-parts": ("CatalogueParts", "Screens", 720), "entry-parts": ("EntryParts", "Screens", 720),
     "report-parts": ("ReportParts", "Screens", 620), "deposit-parts": ("DepositParts", "Screens", 900),
     "payment-parts": ("PaymentParts", "Screens", 900), "share-parts": ("ShareParts", "Screens", 620), "totals-parts": ("TotalsParts", "Screens", 980),
-    "unsorted-parts": ("UnsortedParts", "Screens", 980),
+    "unsorted-parts": ("UnsortedParts", "Screens", 980), "access-parts": ("AccessParts", "Screens", 900),
+    "price-job-parts": ("PriceJobParts", "Screens", 900), "chart-parts": ("ChartParts", "Screens", 980),
+    "dashboard-parts": ("DashboardParts", "Screens", 980),
 }
+require([slug for slug, *_ in comp.PAGES], CARD, "card (component, group, height)", "CARD")
 for slug, title, note, fn in comp.PAGES:
     name, group, height = CARD[slug]
     body = fn()
@@ -171,7 +188,7 @@ readme = f"""# WalletState
 ## Принципи
 
 - **Спокійно й точно.** Нейтральні поверхні, один акцентний синій, колір несе зміст (дохід, витрата, помилка), а не прикрасу.
-- **Цифри — головні.** Суми й підсумки моноширинним IBM Plex Mono з табличними цифрами; текст — Hanken Grotesk.
+- **Цифри — головні.** Суми й підсумки моноширинним IBM Plex Mono з табличними цифрами; текст — IBM Plex Sans.
 - **Одна дія на екран.** Основна кнопка одна; решта — ghost або soft.
 - **Українською, просто.** Терміни зі словника, регістр як у реченні, кнопки — дієслова до трьох слів.
 - **Доступно.** Текст ≥ 4,5:1 в обох темах, видиме кільце фокусу, ціль натиску ≥ 40px.
@@ -194,7 +211,7 @@ readme = f"""# WalletState
 
 ## Типографіка
 
-Hanken Grotesk (інтерфейс) і IBM Plex Mono (цифри, тікери, коди), з Google Fonts. Стилі — у розділі Typography:
+IBM Plex Sans (інтерфейс) і IBM Plex Mono (цифри, тікери, коди), файли в `fonts/`. Стилі — у розділі Typography:
 `page-title` 21px, `section-title` 15px, `body` 15px/1.5, `row-title` 14.5px, `caption` 12.5px, `overline` 12px великими літерами;
 цифри — `stat` 30px, `amount` 14.5px, `code` 12px.
 
@@ -266,7 +283,7 @@ cover = """<!-- @dsCard height=288 -->
   .r-md { rx: var(--r-md); } .r-lg { rx: var(--r-lg); } .r-xl { rx: var(--r-xl); }
   .dots circle { fill: var(--border-hi); }
   .ws-name { position: absolute; left: 40px; bottom: 36px; max-width: 440px; }
-  .ws-name h1 { margin: 0; font-size: 72px; line-height: .95; font-weight: 800; letter-spacing: -0.04em; color: var(--text); }
+  .ws-name h1 { margin: 0; font-size: 72px; line-height: .95; font-weight: 700; letter-spacing: -0.04em; color: var(--text); }
   .ws-name p { margin: 12px 0 0; font-size: 14px; color: var(--text-2); }
 </style>
 """

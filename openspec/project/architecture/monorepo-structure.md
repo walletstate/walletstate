@@ -36,6 +36,7 @@ walletstate/
 │           └── <module>/
 ├── design/
 │   ├── tokens/               # design tokens — the single source, imported by web/
+│   ├── fonts/                # webfont files, served by the web app itself
 │   ├── components/           # component reference pages, amount.js
 │   ├── brand/                # brand mark and app icon (SVG)
 │   ├── shell/, patterns/     # app shell and UI pattern references
