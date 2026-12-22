@@ -114,9 +114,9 @@ After each one, read its report and settle its open questions before going on; t
    Ukrainian translations, unit tests, e2e.
 3. **`reviewer`** — reads the diff against the specs, the coding rules and the
    snapshot and lists findings. You decide which are real; whoever wrote the code fixes them.
-4. **`verifier`** — after the review fixes, so the full checks run on the finished code:
-   every check listed in `.claude/agents/verifier.md`, images and e2e included (ask for them
-   explicitly). Failures go back to whoever wrote the code, then `verifier` runs again; if
+4. **`verifier`** — after the review fixes, so the checks run on the finished code:
+   every check listed in `.claude/agents/verifier.md`; ask for images and e2e explicitly when
+   the change touches screens or e2e tests (CI runs them on every PR). Failures go back to whoever wrote the code, then `verifier` runs again; if
    the checks still fail after two rounds of fixes, stop and show the owner what fails.
 
 Mark tasks done in `tasks.md` as they really are done. When an agent reports a blocker
@@ -140,11 +140,9 @@ verified. Offer to start the stack (`docker compose up -d --build` after
 
 After the owner approves gate 3: push the branch, open the PR against `main` with
 `gh pr create` (title in the commit format; body: summary, decisions, checks), bind it
-in the app and report the link. CI runs the fast checks on the PR by itself. Never add
-the `full-checks` label or run `full-checks.yml` (the free runner minutes are scarce):
-the `verifier` runs the full checks locally (stage 3) and their results go in the PR
-body. Releases are not part of this flow: the full checks run on CI on the release pull
-request, which only the owner merges. Stop there.
+in the app and report the link. CI runs every check on the PR by itself, e2e and the
+multi-arch images included. Releases are not part of this flow: only the owner merges the
+release pull request. Stop there.
 
 ## Models
 
