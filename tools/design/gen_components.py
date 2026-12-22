@@ -35,6 +35,9 @@ P = {
     "people": '<circle cx="9" cy="8" r="3.5"/><path d="M3 20a6 6 0 0 1 12 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4a6 6 0 0 1 3 5.6"/>',
     "grip": '<path d="M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01"/>',
     "inbox": '<path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z"/>',
+    "forward": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    "incoming": '<path d="M12 16V5M7 10l5-5 5 5M5 19h14"/>',
+    "exchange": '<path d="M7 4v14M7 18l-3-3M7 18l3-3M17 20V6M17 6l-3 3M17 6l3 3"/>',
 }
 
 
@@ -911,9 +914,27 @@ def dashboard_parts():
         + f'{amt(v)}<span class="dash-share">{share} %</span><span class="dash-bar-track{" is-rest" if rest else ""}" aria-hidden="true"><span style="--share:{share}"></span></span></li>')
     ranked = ('<p class="dash-asset"><span>Витрати</span>' + amt("26 900,00 ₴") + '</p><ol class="dash-top">' + top("Продукти", "9 800,00 ₴", 36) + top("Житло", "8 200,00 ₴", 30)
               + top("Транспорт", "3 100,00 ₴", 12) + top("Решта: 5 категорій", "5 800,00 ₴", 22, True) + '</ol>')
+    span = lambda text, to: f'<div class="dash-sub"><p class="dash-period"><b>{text}</b></p><p class="dash-links"><a href="#">{to}</a></p></div>'
+    row = lambda name, sub, sums, ic="", value="": (
+        '<li class="dash-line">' + (f'<span class="dash-line-icon">{icon(ic, 18)}</span>' if ic else "")
+        + f'<span class="dash-line-text"><a class="dash-line-name" href="#">{name}</a><span class="dash-line-sub">{sub}</span></span>'
+        + f'<span class="dash-line-sums">{sums}' + (f'<span class="dash-line-value">{value}</span>' if value else "") + '</span></li>')
+    entries = (span("За весь час", "Операції") + '<ul class="dash-lines">'
+               + row("Сільпо", "Mono Black → Продукти · 19 грудня", amt("−842,50 ₴"), "cart")
+               + row("Переказ на спільну картку", "Mono Black → Privat Універсальна · 18 грудня", amt("3 000,00 ₴", " amt-muted"), "forward")
+               + row("Зарплата", "Зарплата → Mono Black · 17 грудня", amt("+26 000,00 ₴", " amt-pos"), "incoming")
+               + row("Купівля євро", "Mono Black → Mono EUR · 16 грудня", amt("−9 740,00 ₴") + amt("+200,00 €", " amt-pos"), "exchange")
+               + row("Кав’ярня на розі", "Готівка → Кафе · 15 грудня", amt("−165,00 ₴"), "cart")
+               + '</ul><p class="dash-more">Є ще операції · <a href="#">показати всі</a></p>')
+    payments = (span("Найближчі 90 днів", "Інструменти") + '<p class="dash-group">До запису<span class="pill pill-accent">1</span></p><ul class="dash-lines">'
+                + row("Депозит Mono", "нарахування · 6 грудня, 13 днів тому", amt("109,87 ₴")) + '</ul><p class="dash-group">Попереду</p><ul class="dash-lines">'
+                + row("ОВДП 238968", "купон · 10 січня 2027", amt("2 485,50 ₴")) + row("Inzhur REIT", "виплата · 20 січня 2027", amt("946,00 ₴"), value="прогноз")
+                + row("Депозит Privat", "завершення строку, пролонгується · 2 лютого 2027", "") + row("ОВДП 231010", "погашення · 10 лютого 2027", amt("15 000,00 ₴")) + '</ul>')
+    unsorted = f'<div class="dash-figure">7 операцій</div><div class="dash-figures">{amt("+1 200,00 ₴")}{amt("−50,00 $")}</div><p class="dash-more"><a href="#">Розібрати</a></p>'
     return (group("Вкладки дашбордів з меню", tabs_, "ref-stack")
             + group("Картки «Чиста вартість» і «Баланси»", frame(card("Чиста вартість", worth, 12, 2) + card("Усі рахунки", lines, 12, 3)), "ref-stack")
             + group("Картки з фільтром: період, звуження, суми з порівнянням, топ із частками", frame(card("Витрати й доходи", period + narrowed + flow, 12, 3) + card("Топ категорій", period + ranked, 12, 4)), "ref-stack")
+            + group("Рядки операцій і виплат, черга «Нерозібране»", frame(card("Операції", entries, 12, 5) + card("Найближчі виплати", payments, 12, 5) + card("Нерозібране", unsorted, 12, 2)), "ref-stack")
             + group("Стани картки: завантаження, помилка, вибраного більше немає", frame(card("Чиста вартість", load, 12, 2) + card("Чиста вартість", fail, 12, 2) + card("Старі картки", gone, 12, 2)), "ref-stack")
             + group("Режим редагування: картка, місце для перетягнутої, додавання", frame(card("Чиста вартість", worth, 12, 2, True) + '<div class="dash-slot" style="grid-column: 1 / -1"></div>'
                     + f'<button class="dash-add" type="button" style="grid-column: 1 / -1">{icon("plus", 16)}Додати картку</button>', " is-editing"), "ref-stack")
