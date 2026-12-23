@@ -1,4 +1,4 @@
-"""Static SVG of the two chart forms, for the reference page and for mockups. The web draws the same in `ui/chart/`."""
+"""Static SVG of the chart forms, for the reference page and for mockups. The web draws the same in `ui/chart/`."""
 import math
 
 
@@ -100,3 +100,41 @@ def line(width, height, labels, opening, points, partial=(), marked=None, name="
     for i in sorted({len(points) - 1} | ({marked} if marked is not None else set())):
         body += f'<circle class="chart-dot{" is-partial" if i in partial else ""}" cx="{xs[i]:.1f}" cy="{y(points[i]):.1f}" r="5"/>'
     return svg(width, height, name, body)
+
+
+def ring(shares, middle, marked=None, rest=False, link=True):
+    """A ring of slices in percent, clockwise from the top; `rest` makes the last one neutral. `marked` is a slice's index."""
+    total, at, body = sum(shares), 0.0, ""
+    least = 3 / 360
+    parts = [max(s / total, least) for s in shares]
+    parts = [p / sum(parts) for p in parts]
+    outer, inner, c = 98, 68, 100
+    point = lambda r, t: f"{c + r * math.sin(2 * math.pi * t):.2f} {c - r * math.cos(2 * math.pi * t):.2f}"
+    for i, p in enumerate(parts):
+        kind = "rest" if rest and i == len(parts) - 1 else i + 1
+        if len(parts) == 1:
+            d = "".join(f"M{point(r, 0)}A{r} {r} 0 1 {s} {point(r, 0.5)}A{r} {r} 0 1 {s} {point(r, 0)}Z" for r, s in ((outer, 1), (inner, 0)))
+        else:
+            big = int(p > 0.5)
+            d = (f"M{point(outer, at)}A{outer} {outer} 0 {big} 1 {point(outer, at + p)}"
+                 f"L{point(inner, at + p)}A{inner} {inner} 0 {big} 0 {point(inner, at)}Z")
+        at += p
+        cls = f"ring-slice is-part-{kind}" + (" is-link" if link and kind != "rest" else "") + (" is-marked" if i == marked else "")
+        body += f'<path class="{cls}" d="{d}"/>'
+    mark = " is-marked" if marked is not None else ""
+    return f'<div class="ring{mark}" aria-hidden="true"><svg viewBox="0 0 200 200">{body}</svg><p class="ring-middle">{middle}</p></div>'
+
+
+def ring_view(rows, total, label="Витрати", marked=None, link=True):
+    """The ring with its rows; a row is (name, amount, share, percent[, extra]) and «Решта» is a row whose name starts so."""
+    has_rest = rows[-1][0].startswith("Решта")
+    middle = (f"<b>{rows[marked][2]}</b><span>{rows[marked][0]}</span>" if marked is not None
+              else f'<b class="amount" style="--chars:{len(total)}">{total}</b><span>{label}</span>')
+    lines = ""
+    for i, (name, amount, share, _, *extra) in enumerate(rows):
+        rest = has_rest and i == len(rows) - 1
+        tag, attrs = ("a", ' href="#"') if link and not rest else ("span", "")
+        lines += (f'<li{" class=\"is-marked\"" if i == marked else ""}><i class="ring-key is-part-{"rest" if rest else i + 1}" aria-hidden="true"></i>'
+                  f'<{tag} class="dash-top-name{" is-rest" if rest else ""}"{attrs}>{extra[0] if extra else ""}{name}</{tag}>'
+                  f'<span class="amount">{amount}</span><span class="dash-share">{share}</span></li>')
+    return f'<div class="dash-ring">{ring([r[3] for r in rows], middle, marked, has_rest, link)}<ol class="dash-top">{lines}</ol></div>'

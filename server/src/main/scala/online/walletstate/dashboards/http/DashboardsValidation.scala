@@ -137,13 +137,22 @@ object DashboardsValidation {
       passThrough[IncomeExpensesBody, Option[AssetId]](_.currency)
     )(CardContent.IncomeExpenses(_, _, _))
 
+  private val topLimit: Validator[TopCategoriesBody, Int] = {
+    def upTo(max: Int) = Validator.field("limit", (b: TopCategoriesBody) => b.limit, Constraint.range(Dashboard.MinTop, max))
+    val bars           = upTo(Dashboard.MaxTop)
+    val pie            = upTo(Dashboard.MaxSlices)
+    Validator((bars.fields ++ pie.fields).distinct, b => if (b.view.contains(TopView.Pie)) pie.run(b) else bars.run(b))
+  }
+
   private val topCategories: Validator[TopCategoriesBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: TopCategoriesBody) => b.filter, filterWithPeriod),
       Validator(passThrough[TopCategoriesBody, CardSide](_.side), passThrough[TopCategoriesBody, CardGrouping](_.groupBy))((_, _)),
-      Validator.field("limit", (b: TopCategoriesBody) => b.limit, Constraint.range(Dashboard.MinTop, Dashboard.MaxTop)),
-      passThrough[TopCategoriesBody, Option[AssetId]](_.currency)
-    ) { case (filter, (side, groupBy), limit, currency) => CardContent.TopCategories(filter, side, groupBy, limit, currency) }
+      topLimit,
+      Validator(passThrough[TopCategoriesBody, Option[AssetId]](_.currency), passThrough[TopCategoriesBody, Option[TopView]](_.view))((_, _))
+    ) { case (filter, (side, groupBy), limit, (currency, view)) =>
+      CardContent.TopCategories(filter, side, groupBy, limit, currency, view)
+    }
 
   private val step: Constraint[String, SeriesStep] = SeriesStep.constraint
 

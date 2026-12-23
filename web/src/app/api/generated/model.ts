@@ -2174,6 +2174,7 @@ export interface TopCategories {
   readonly groupBy: CardGrouping;
   readonly limit: number;
   readonly currency?: AssetId | null;
+  readonly view?: TopView | null;
 }
 
 export type CardSide =
@@ -2183,6 +2184,10 @@ export type CardSide =
 export type CardGrouping =
   | 'Categories'
   | 'Folders';
+
+export type TopView =
+  | 'Bars'
+  | 'Pie';
 
 export interface Entries {
   readonly filter: LedgerFilterQuery;
@@ -2281,6 +2286,7 @@ export interface TopCategoriesBody {
   readonly groupBy: CardGrouping;
   readonly limit: number;
   readonly currency?: AssetId | null;
+  readonly view?: TopView | null;
 }
 
 export interface EntriesBody {

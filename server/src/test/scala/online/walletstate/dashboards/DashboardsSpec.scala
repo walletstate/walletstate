@@ -48,8 +48,8 @@ object DashboardsSpec extends ZIOSpecDefault {
   private def incomeExpenses(title: String, filter: String = filterJson()) =
     s"""{"title":"$title","width":4,"height":3,"content":{"type":"IncomeExpenses","filter":$filter,"compare":"Previous"}}"""
 
-  private def topCategories(title: String, filter: String = filterJson(), limit: Int = 5) =
-    s"""{"title":"$title","width":4,"height":4,"content":{"type":"TopCategories","filter":$filter,"side":"Expenses","groupBy":"Categories","limit":$limit}}"""
+  private def topCategories(title: String, filter: String = filterJson(), limit: Int = 5, more: String = "") =
+    s"""{"title":"$title","width":4,"height":4,"content":{"type":"TopCategories","filter":$filter,"side":"Expenses","groupBy":"Categories","limit":$limit$more}}"""
 
   private def entries(title: String, filter: String) =
     s"""{"title":"$title","width":4,"height":5,"content":{"type":"Entries","filter":$filter,"limit":5}}"""
@@ -203,6 +203,22 @@ object DashboardsSpec extends ZIOSpecDefault {
             content(read, 1, "type").contains(Json.Str("TopCategories")),
             content(read, 1, "limit").contains(Json.Num(10)),
             content(read, 1, "groupBy").contains(Json.Str("Categories"))
+          )
+        },
+        test("top categories as a pie are saved and listed with their view; without one none is returned") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", topCategories("Кільце", limit = 8, more = ",\"view\":\"Pie\""), topCategories("Список"))
+            read   <- list(c)
+            many   <- create(c, "Огляд", topCategories("Кільце", limit = 9, more = ",\"view\":\"Pie\""))
+          } yield assertTrue(
+            r.status == Status.Created,
+            content(read, 0, "view").contains(Json.Str("Pie")),
+            content(read, 0, "limit").contains(Json.Num(8)),
+            !content(read, 1, "view").exists(_ != Json.Null),
+            many.status == Status.BadRequest,
+            violated(many) == List("cards[0].content.limit")
           )
         },
         test("Invalid filter") {

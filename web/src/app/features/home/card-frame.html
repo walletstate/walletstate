@@ -173,7 +173,7 @@
     <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
   } @else if (r.kind === 'top') {
     <ws-dash-filter [head]="r.head" [links]="!previewing()" />
-    <ws-dash-top [groups]="r.groups" [side]="r.side" [links]="!previewing()" />
+    <ws-dash-top [groups]="r.groups" [side]="r.side" [view]="r.view" [links]="!previewing()" />
     <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
   } @else if (r.kind === 'chartLoading') {
     @if (r.head; as head) {

@@ -58,6 +58,7 @@ USAGE = {
     "warn": "Warnings, expense category icons.", "warn-soft": "Warning backgrounds.", "crypto": "Crypto asset marks.",
     "chart-income": "Income series in charts; never for text.", "chart-expenses": "Expense series in charts; never for text.",
     "chart-line": "Line and area of a single series in charts; never for text.",
+    **{f"chart-part-{n}": f"Slice {n} of a ring, by rank; never for text." for n in range(1, 9)},
 }
 color_tokens = re.findall(r"--([\w-]+):\s*light-dark\(([^;]+)\);", read("design/tokens/colors.css"))
 require([name for name, _ in color_tokens], USAGE, "usage text", "USAGE")

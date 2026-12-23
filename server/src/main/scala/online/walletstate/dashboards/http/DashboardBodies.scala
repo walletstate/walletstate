@@ -1,6 +1,6 @@
 package online.walletstate.dashboards.http
 
-import online.walletstate.dashboards.domain.{CardGrouping, CardSide, Comparison, TrendShow}
+import online.walletstate.dashboards.domain.{CardGrouping, CardSide, Comparison, TopView, TrendShow}
 import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, SubjectId}
 import zio.schema.annotation.{caseName, discriminatorName, optionalField}
 import zio.schema.{DeriveSchema, Schema}
@@ -65,7 +65,8 @@ object CardContentBody {
       side: CardSide,
       groupBy: CardGrouping,
       limit: Int,
-      currency: Option[AssetId]
+      currency: Option[AssetId],
+      view: Option[TopView]
   ) extends CardContentBody
 
   @caseName("Entries") final case class EntriesBody(filter: LedgerFilterBody, limit: Int) extends CardContentBody

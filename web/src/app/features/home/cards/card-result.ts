@@ -6,6 +6,7 @@ import type {
   IncomeExpensesSeries,
   NetWorthSeries,
   SubjectId,
+  TopView,
   TrendShow,
 } from '../../../api/generated';
 import type { UnpricedItem } from '../../../core/analytics/unpriced';
@@ -234,6 +235,7 @@ export type CardResult =
       readonly kind: 'top';
       readonly head: FilterHead;
       readonly side: 'Expenses' | 'Income';
+      readonly view: TopView;
       readonly groups: readonly TopGroup[];
       /** What has no price in the card's currency. */
       readonly unpriced: readonly UnpricedItem[];

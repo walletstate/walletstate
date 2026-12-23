@@ -69,6 +69,15 @@ object CardGrouping extends EnumCompanion[CardGrouping] {
   given Schema[CardGrouping] = DeriveSchema.gen[CardGrouping]
 }
 
+/** How the ranked rows are drawn: a list with bars, or a pie of their shares. */
+enum TopView {
+  case Bars, Pie
+}
+
+object TopView extends EnumCompanion[TopView] {
+  given Schema[TopView] = DeriveSchema.gen[TopView]
+}
+
 /** Which sides of the flows a chart draws. */
 enum TrendShow {
   case Both, Expenses, Income
@@ -95,9 +104,18 @@ object CardContent {
    */
   final case class IncomeExpenses(filter: LedgerFilterQuery, compare: Comparison, currency: Option[AssetId]) extends CardContent
 
-  /** The largest expense or income categories (or top-level folders) of the filter's period, `limit` rows per asset or in `currency`. */
-  final case class TopCategories(filter: LedgerFilterQuery, side: CardSide, groupBy: CardGrouping, limit: Int, currency: Option[AssetId])
-      extends CardContent
+  /**
+   * The largest expense or income categories (or top-level folders) of the filter's period, `limit` rows per asset or in `currency`; no view means
+   * bars.
+   */
+  final case class TopCategories(
+      filter: LedgerFilterQuery,
+      side: CardSide,
+      groupBy: CardGrouping,
+      limit: Int,
+      currency: Option[AssetId],
+      view: Option[TopView]
+  ) extends CardContent
 
   /** The `limit` newest entries that match the filter; without a period, of all dates. */
   final case class Entries(filter: LedgerFilterQuery, limit: Int) extends CardContent
@@ -145,6 +163,7 @@ object Dashboard {
   val MaxCurrencies: Int = 3
   val MinTop: Int        = 3
   val MaxTop: Int        = 10
+  val MaxSlices: Int     = 8
   val MinRows: Int       = 3
   val MaxRows: Int       = 20
   val FirstVersion: Int  = 1

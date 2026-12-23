@@ -115,5 +115,12 @@ export function presentTopCategories(content: TopCategories, data: CardData): Ca
   ]);
   if (groups.length === 0 && unpriced.length === 0)
     return { kind: 'noSums', head, side: read.view.empty ? 'both' : content.side };
-  return { kind: 'top', head, side: content.side, groups, unpriced };
+  return {
+    kind: 'top',
+    head,
+    side: content.side,
+    view: content.view ?? 'Bars',
+    groups,
+    unpriced,
+  };
 }
