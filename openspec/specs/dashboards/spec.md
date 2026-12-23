@@ -32,18 +32,19 @@ malformed body (`InvalidRequest`, 400).
 
 | `type` | Settings |
 | --- | --- |
-| `NetWorth` | `accounts`, `folders`; `currencies`: 0–3 distinct asset ids, none meaning the wallet's reporting currency |
+| `NetWorth` | `accounts`, `folders`; `currencies`: 0–3 distinct asset ids, none meaning the wallet's reporting currency; `prices` |
 | `Balances` | `accounts`, `folders`; `currency`: an optional asset id to value the lines in |
 | `IncomeExpenses` | `filter` (**Saved ledger filter of a card**); `compare`: `Previous` or `None`; `currency`: an optional asset id, none meaning each asset on its own |
 | `TopCategories` | `filter`; `side`: `Expenses` or `Income`; `groupBy`: `Categories` or `Folders`; `limit`: 3–10; `currency`: as of `IncomeExpenses`; `view`: optional, `Bars` or `Pie`, none meaning `Bars`; with `Pie` the `limit` is 3–8 |
 | `Entries` | `filter`, whose period is optional; `limit`: 3–20 |
 | `Unsorted` | none |
 | `UpcomingPayments` | `subjects`, `folders`; `days`: `30`, `90`, `180` or `365`; `limit`: 3–20 |
-| `NetWorthTrend` | `accounts`, `folders`; `period`, or `from` and `to`, by the rules of the ledger filter, one of them required; `step`; `currency` |
+| `NetWorthTrend` | `accounts`, `folders`; `period`, or `from` and `to`, by the rules of the ledger filter, one of them required; `step`; `currency`; `prices` |
 | `IncomeExpensesTrend` | `filter`; `show`: `Both`, `Expenses` or `Income`; `step`; `currency` |
 
 In the two types of charts `step` is optional: `day`, `week`, `month`, `quarter` or `year`, none meaning the
-one the server picks; `currency` is an optional asset id, none meaning the wallet's reporting currency.
+one the server picks; `currency` is an optional asset id, none meaning the wallet's reporting currency. `prices` of the
+two types of net worth is optional: `All` or `Market`, none meaning `All`.
 
 `accounts` and `folders` are the accounts dimension of the ledger filter
 (`wallets-ledger-filter`): each at most 50 distinct ids, a folder standing for every account in
@@ -107,6 +108,15 @@ stored cards.
 #### Scenario: Currency outside the wallet
 - **WHEN** a member of W saves a chart card whose `currency` is a custom asset of wallet X
 - **THEN** the dashboard is saved, and the card says that its currency is not available and reveals nothing of X
+
+#### Scenario: Unknown price source
+- **WHEN** a member saves a `NetWorthTrend` card with `prices` `Manual`
+- **THEN** the response is `400` with `ValidationFailed` naming `cards[0].content.prices`
+
+#### Scenario: Net worth cards stored without a price source
+- **GIVEN** a `NetWorth` and a `NetWorthTrend` card stored before they had the setting `prices`
+- **WHEN** a member lists dashboards and opens «Головна»
+- **THEN** both are returned without it and show the same figures as before
 
 ### Requirement: List dashboards
 `GET /api/dashboards` (wallet route) SHALL return every dashboard of the current wallet with its
@@ -295,11 +305,11 @@ it offers 3–8 rows, and a card that had more takes 8; a new card whose size th
 
 A card of sums SHALL offer the wallet's currencies and «Кожна окремо»; a chart the wallet's currencies and the
 steps that give at most 400 points for its period, the chosen one always among them. «Чиста вартість у часі» offers only the period
-and the accounts with their folders.
+and the accounts with their folders. «Чиста вартість» and «Чиста вартість у часі» SHALL offer «Усі ціни» or «Ринкові ціни»; a new card has «Усі ціни».
 
 Changing the type SHALL keep the title, the size and what the types share: the whole filter
 between two types with a filter, otherwise the chosen accounts and folders of accounts, those that
-no longer exist included. Types with a period share it, the two charts their step, and cards of sums and charts their currency. A period
+no longer exist included. Types with a period share it, the two charts their step, cards of sums and charts their currency, and the two of net worth their prices. A period
 that the member did not choose becomes the one a new card of the new type has, and so does a missing one when the new type requires it.
 Settings the new type does not have SHALL be kept until the editor closes, so that returning to the
 former type shows them again. A new card takes the usual size of its type until a member chooses a width or
@@ -359,11 +369,17 @@ saved. The card SHALL NOT be saved while a date or an amount range of the filter
 - **WHEN** a member chooses «Кругова діаграма», then «Готово» and «Зберегти», and reloads the page
 - **THEN** the card shows the ring of the same folders, period and filter with at most 8 of them and «Решта»
 
+#### Scenario: Price source kept between types
+- **GIVEN** the editor of a «Чиста вартість» card with «Ринкові ціни»
+- **WHEN** a member changes the type to «Чиста вартість у часі»
+- **THEN** the chart is by market prices
+
 ### Requirement: Net worth card
 «Чиста вартість» SHALL show, for each chosen currency in the chosen order, the sum of the valuation
-(`GET /api/valuation`) of the card's accounts now; the first currency is the main figure. What has
+(`GET /api/valuation`) of the card's accounts now, by the prices of the card; the first currency is the main figure. What has
 no price is listed beside the figures and is never counted as zero; what lacks a price in only some
-of the currencies is listed with the sums that miss it. With no currency chosen and no
+of the currencies is listed with the sums that miss it. A card by market prices SHALL say so, and name the assets of its accounts valued by own
+prices as «За власними цінами». With no currency chosen and no
 reporting currency, the card SHALL offer to choose one in «Налаштування».
 
 #### Scenario: Net worth in three currencies
@@ -385,6 +401,11 @@ reporting currency, the card SHALL offer to choose one in «Налаштуван
 - **GIVEN** a card in UAH and EUR, an account of it with 100 $, and a price of USD in UAH but none that leads to EUR
 - **WHEN** a member opens the dashboard
 - **THEN** the sum in UAH counts the 100 $, and the card lists them as missing from the sum in €
+
+#### Scenario: Own prices of a figure
+- **GIVEN** a card with «Ринкові ціни» of a brokerage account with a fund that has market prices and a bond that has only own ones
+- **WHEN** a member opens the dashboard
+- **THEN** the sum counts both, and «За власними цінами» names the bond alone
 
 ### Requirement: Balances card
 «Баланси» SHALL show a line per chosen folder and per chosen account, in the order of the accounts
@@ -729,9 +750,10 @@ cards SHALL read their data again, keeping the former figures until the answer c
 
 ### Requirement: Net worth over time card
 «Чиста вартість у часі» SHALL draw the answer of `GET /api/analytics/net-worth` for the card's accounts, period,
-step and currency as the line of **Charts** (`wallets-analytics`). Above the line are the last value and its change since the
+step, currency and prices as the line of **Charts** (`wallets-analytics`). Above the line are the last value and its change since the
 opening one, by the rules of the tab «Чиста вартість» in «Аналітика». What has no price at the last point SHALL be listed as
-«не враховано» with its date; a marked point that lacks something SHALL say in the readout that not everything is counted.
+«не враховано» with its date; a marked point that lacks something SHALL say in the readout that not everything is counted. A card by market prices SHALL say so and name the assets valued by own prices at the
+last point as «За власними цінами», and a marked point that has such assets SHALL say so in the readout; its link to «Аналітика» SHALL open the same line.
 
 #### Scenario: A year of net worth
 - **GIVEN** the net worth was 200 000 UAH at the end of 2025 and is 250 000 UAH now, and a card with the period «Цей рік»
@@ -739,7 +761,7 @@ opening one, by the rules of the tab «Чиста вартість» in «Ана
 - **THEN** it shows 250 000 ₴, +50 000 ₴ and +25 % since 31.12.2025, and the line by months
 
 #### Scenario: The same as the figure beside it
-- **GIVEN** a «Чиста вартість» and a «Чиста вартість у часі» card of the same accounts in UAH
+- **GIVEN** a «Чиста вартість» and a «Чиста вартість у часі» card of the same accounts in UAH with the same prices, «Усі ціни» or «Ринкові ціни»
 - **WHEN** a member opens the dashboard
 - **THEN** the figure of the first equals the last value of the second
 
@@ -747,6 +769,11 @@ opening one, by the rules of the tab «Чиста вартість» in «Ана
 - **GIVEN** a «Чиста вартість у часі» card of only the folder «Старі картки», which was deleted
 - **WHEN** a member opens the dashboard
 - **THEN** the card says that its accounts no longer exist and draws no line
+
+#### Scenario: Line by market prices
+- **GIVEN** a card with «Ринкові ціни» of a fund with daily market prices, a part of which was bought today above the market price
+- **WHEN** a member opens the dashboard and follows the link of the card
+- **THEN** the last value is by the market price, and «Чиста вартість» in «Аналітика» shows the same line with «Ринкові ціни» chosen
 
 ### Requirement: Income and expenses over time card
 «Витрати й доходи в часі» SHALL draw the answer of `GET /api/analytics/income-expenses` for the card's filter, step and

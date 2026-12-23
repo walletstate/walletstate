@@ -32,8 +32,8 @@
 
 ## 5. E2E
 
-- [ ] 5.1 «Market prices in a link» on the wide and the phone layout
-- [ ] 5.2 Both cards by market prices: added in the editor, saved, reloaded, equal figures
+- [x] 5.1 «Market prices in a link» on the wide and the phone layout
+- [x] 5.2 Both cards by market prices: added in the editor, saved, reloaded, equal figures
 
 ## 6. Docs sync
 

@@ -337,10 +337,12 @@ without `in` and a reporting currency.
 
 ### Requirement: Net worth over time
 `GET /api/analytics/net-worth` (wallet route) SHALL take `period` or `from` and `to` with the rules of the
-ledger filter, `account` and `folder` (repeated, at most 50 each), `step` and `in` (the reporting currency by
-default), and return `{ asset, step, period, opening, points }`. A point is
-`{ from, to, complete, total, unconverted }`: the balances of the covered accounts at the end of its last
+ledger filter, `account` and `folder` (repeated, at most 50 each), `step`, `in` (the reporting currency by
+default) and `prices` (`all` by default, or `market`), and return `{ asset, step, period, opening, points }`. A point is
+`{ from, to, complete, total, unconverted, ownPriced }`: the balances of the covered accounts at the end of its last
 day, for today at the time of the request, converted at that instant; `unconverted` lists `{ asset, amount }`.
+With `prices=market` the conversion is **Conversion by market prices** (`wallets-prices`), and `ownPriced` lists the ids of the assets of the point that fell back to all
+prices; with `all` it is empty.
 `opening` is the same at the end of the day before the period, or null when the period has an open start or there are no points.
 `period` is the dates used, or null without points.
 
@@ -361,8 +363,8 @@ Authorization: any member of the current wallet. Declared errors: `ValidationFai
 - **THEN** `opening` is 0 and the points are 41 000 and 42 000
 
 #### Scenario: The last point is the valuation
-- **WHEN** a member reads the net worth of `period=this-month` and `GET /api/valuation` at the same time
-- **THEN** the last point's `total` and `unconverted` equal those of the valuation
+- **WHEN** a member reads the net worth of `period=this-month` and `GET /api/valuation` at the same time, both with the same `prices`
+- **THEN** the last point's `total`, `unconverted` and `ownPriced` equal those of the valuation
 
 #### Scenario: Transfer between own accounts
 - **GIVEN** 5 000 UAH are moved from Mono Black to «Готівка»
@@ -381,6 +383,21 @@ Authorization: any member of the current wallet. Declared errors: `ValidationFai
 #### Scenario: Wallet without entries
 - **WHEN** a member reads the net worth of `period=this-year` in a wallet without entries
 - **THEN** there are no points, and `period` and `opening` are null
+
+#### Scenario: A price that grows between trades
+- **GIVEN** 10 units of a global bond held since 31 October, with market prices of 1 000 UAH on 31 October, 1 005 on 10 November and 1 010 on 20 November
+- **WHEN** a member reads November by days, with `prices` `all` and with `market`
+- **THEN** both rise from 10 000 through 10 050 to 10 100 UAH without any entry in November
+
+#### Scenario: Own trade does not move the line
+- **GIVEN** the same bond and an exchange of 1 more unit on 15 November at 1 040 UAH
+- **WHEN** a member reads 15 November
+- **THEN** with `all` the bonds are worth 11 440 UAH, and with `market` 11 055 UAH
+
+#### Scenario: Market prices start inside the period
+- **GIVEN** 10 units of a global bond bought in September at 1 020 UAH each, whose first market price is 1 050 UAH on 5 November
+- **WHEN** a member reads September to November by months with `prices=market`
+- **THEN** September and October are 10 200 UAH with the bond in `ownPriced`, and November is 10 500 UAH without it
 
 ### Requirement: Charts
 Charts SHALL be components of the design system, usable by any screen, in two forms: bars (income and
@@ -432,9 +449,10 @@ The chart SHALL load and fail on its own, with a retry, without hiding the total
 
 ### Requirement: Net worth tab
 «Чиста вартість» SHALL show the net worth over time as a line, with a choice of the period, the accounts and folders,
-the currency and the step, kept in the address. With no period it SHALL show «Цей рік». Above the chart are
+the currency, the step and the prices, «Усі ціни» or «Ринкові ціни», kept in the address (`prices=market`; nothing means all, and another value is dropped). With no period it SHALL show «Цей рік». Above the chart are
 the last value and its change since the opening one, as an amount and in whole percent of the opening one («—» when that is zero
 or negative). What has no price SHALL be listed under the chart as «не враховано» for the marked point, the last one at first.
+With «Ринкові ціни» the assets of that point valued by own prices SHALL be named in the same place as «За власними цінами».
 
 Without a chosen and a reporting currency the tab SHALL offer to choose one. With accounts or folders chosen of which none exists
 any more it SHALL say so instead of showing zeros; with no points it SHALL say that there is nothing to show yet, and for
@@ -453,6 +471,15 @@ a period that has not started, that it has not.
 - **GIVEN** «Доходи й витрати» filtered by «Минулий рік», the account «Mono Black» and the category «Кафе»
 - **WHEN** a member opens «Чиста вартість» and returns
 - **THEN** the net worth is of Mono Black for the last year, and after returning the category «Кафе» is still in the filter
+
+#### Scenario: Market prices in a link
+- **WHEN** a member chooses «Ринкові ціни», reloads the page, opens «Доходи й витрати» and returns
+- **THEN** the line is still by market prices
+
+#### Scenario: Own prices of the marked point
+- **GIVEN** «Ринкові ціни» and a bond with own prices since September and market prices since November
+- **WHEN** a member opens the year by months, and then marks October
+- **THEN** at first no asset is named, and for October «За власними цінами» names the bond
 
 ### Requirement: Account of a sum
 In the totals by account every counted posting SHALL belong to exactly one of: an account, «several accounts» or
