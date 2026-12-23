@@ -15,7 +15,8 @@ import java.time.Instant
 final case class AccessTokenRow(
     id: AccessTokenId,
     userId: UserId,
-    walletId: WalletId,
+    target: AccessTargetKind,
+    walletId: Option[WalletId],
     name: AccessTokenName,
     scope: AccessScope,
     secretHash: Array[Byte],
@@ -24,7 +25,14 @@ final case class AccessTokenRow(
     expiresAt: Option[Instant],
     lastUsedAt: Option[Instant]
 ) {
-  def token: AccessToken = AccessToken(id, userId, walletId, name, scope, hint, createdAt, expiresAt, lastUsedAt)
+  def token: AccessToken = {
+    val opens = (target, walletId) match {
+      case (AccessTargetKind.Wallet, Some(wallet)) => AccessTarget.WalletTarget(wallet)
+      case (AccessTargetKind.Admin, None)          => AccessTarget.AdminTarget
+      case _                                       => throw new IllegalStateException(s"Invalid stored target of token ${id}")
+    }
+    AccessToken(id, userId, opens, name, scope, hint, createdAt, expiresAt, lastUsedAt)
+  }
 }
 
 trait AccessTokensQueries {

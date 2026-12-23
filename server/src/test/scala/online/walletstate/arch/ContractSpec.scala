@@ -3,6 +3,7 @@ package online.walletstate.arch
 import online.walletstate.{ApiContract, WalletStateServer}
 import online.walletstate.common.http.{ApiLevel, ApiOperation, EndpointDocs, WalletStateRoutes}
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.mcp.ToolCatalog
 import online.walletstate.testkit.{Snapshot, TestApp, TestPostgres}
 import online.walletstate.common.http.ApiErrors.*
 import online.walletstate.common.http.ApiOperation.*
@@ -20,7 +21,68 @@ object ContractSpec extends ZIOSpecDefault {
   def openApiJson(endpoints: List[ApiOperation]) =
     WalletStateServer.openApi(endpoints, version = "snapshot").toJsonPretty + "\n"
 
+  private val AdminTools = Set(
+    "listGlobalAssets",
+    "createGlobalAsset",
+    "updateGlobalAsset",
+    "listMarketPrices",
+    "createMarketPrice",
+    "updateMarketPrice",
+    "deleteMarketPrice",
+    "listPriceJobs",
+    "listPriceRuns",
+    "getPriceRun",
+    "startPriceRun",
+    "listPriceJobAssets",
+    "addPriceJobAsset",
+    "changePriceJobAsset",
+    "removePriceJobAsset",
+    "getGlobalBondTerms",
+    "setGlobalBondTerms",
+    "removeGlobalBondTerms",
+    "getGlobalDistributions",
+    "setGlobalDistributions",
+    "removeGlobalDistributions",
+    "listGlobalIcons",
+    "uploadGlobalIcon",
+    "editGlobalIcon"
+  )
+
+  private val AdminKeptOut = Set("listUsers", "setUserRole", "setUserPassword", "getGlobalIconContent")
+
+  private def adminTools(endpoints: List[ApiOperation]): Set[String] =
+    ToolCatalog.build(endpoints, ApiLevel.Admin).tools.map(_.name).toSet
+
+  /** The admin operations of `endpoints` that do not stand where the two lists put them, each named. */
+  private def undecided(endpoints: List[ApiOperation]): List[String] = {
+    val tools                                   = adminTools(endpoints)
+    val keptOut                                 = endpoints.filter(_.level == ApiLevel.Admin).map(_.name).toSet -- tools
+    def wrong(names: Set[String], what: String) = names.toList.sorted.map(name => s"$name: $what")
+    wrong(tools -- AdminTools, "a tool that AdminTools does not name") ++
+      wrong(AdminTools -- tools, "named in AdminTools and not a tool") ++
+      wrong(keptOut -- AdminKeptOut, "not a tool and not named in AdminKeptOut") ++
+      wrong(AdminKeptOut -- keptOut, "named in AdminKeptOut and not kept out")
+  }
+
   def spec = suite("Contract")(
+    test("Every admin operation is a tool or is kept out by name") {
+      assertTrue(
+        undecided(ApiContract.endpoints) == Nil,
+        AdminTools.size == 24,
+        ToolCatalog.build(ApiContract.endpoints, ApiLevel.Admin).visible(online.walletstate.auth.AccessScope.Read).size == 9
+      )
+    },
+    test("A new admin operation needs a decision") {
+      val added = Endpoint(RoutePattern.DELETE / "api" / "admin" / "probe").out[Unit](Status.NoContent).operation("dropProbe", ApiLevel.Admin)
+      assertTrue(undecided(added :: ApiContract.endpoints) == List("dropProbe: a tool that AdminTools does not name"))
+    },
+    test("Every admin tool is documented") {
+      val tools   = adminTools(ApiContract.endpoints)
+      val missing = ApiContract.endpoints.filter(op => tools.contains(op.name)).filter { op =>
+        EndpointDocs.summaryOf(op.endpoint).isEmpty || EndpointDocs.descriptionOf(op.endpoint).isEmpty
+      }.map(_.name)
+      assertTrue(tools.nonEmpty, missing.isEmpty)
+    },
     test("the probe OpenAPI document matches the committed snapshot") {
       val result = Snapshot.check(ProbeOpenApiFile, openApiJson(ProbeEndpoints.endpoints))
       assertTrue(result.isEmpty)

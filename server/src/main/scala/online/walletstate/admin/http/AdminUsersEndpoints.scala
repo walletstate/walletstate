@@ -39,9 +39,9 @@ trait AdminUsersEndpoints extends WalletStateEndpoints {
       .validates(AdminUsersValidation.setPassword)
 
   val endpoints: List[ApiOperation] = List(
-    listUsers.operation("listUsers", ApiLevel.Admin),
-    setUserRole.operation("setUserRole", ApiLevel.Admin),
-    setUserPassword.operation("setUserPassword", ApiLevel.Admin)
+    listUsers.operation("listUsers", ApiLevel.Admin, tool = false),
+    setUserRole.operation("setUserRole", ApiLevel.Admin, tool = false),
+    setUserPassword.operation("setUserPassword", ApiLevel.Admin, tool = false)
   )
 }
 

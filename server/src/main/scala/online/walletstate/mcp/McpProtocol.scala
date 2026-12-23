@@ -12,6 +12,8 @@ object McpProtocol {
 
   val ServerName = "walletstate"
 
+  val AdminServerName = "walletstate-admin"
+
   /** The requested version when supported, the latest otherwise. */
   def negotiate(requested: Option[String]): String = requested.filter(Versions.contains).getOrElse(Latest)
 
@@ -20,6 +22,11 @@ object McpProtocol {
       |Categories are accounts of kind Income or Expense; a spending is an entry from a money account to an Expense account. Entries that are not sorted yet wait in the Unsorted queue.
       |Amounts are decimal strings in the units of their asset (never numbers). Dates and times follow the wallet's time zone. Ids are strings and come from the list operations.
       |Updating an entry needs its current version: read the entry first, send that version back, and read it again if the update is refused as outdated.""".stripMargin
+
+  val AdminInstructions: String =
+    """The global reference data of a WalletState server: assets (currencies, crypto, stocks, bonds, funds), their market prices, the price jobs that load them, bond terms, distributions and icons.
+      |This data belongs to no wallet and every wallet reads it, so a change reaches every wallet: read the current value before you replace or delete it.
+      |Prices and amounts are decimal strings (never numbers). Ids are strings and come from the list operations.""".stripMargin
 
   /** What a request asks the server to do. */
   enum Call {
@@ -52,11 +59,16 @@ object McpProtocol {
     }
   }
 
-  def initializeResult(requested: Option[String], serverVersion: String): Json =
+  def initializeResult(
+      requested: Option[String],
+      serverVersion: String,
+      serverName: String = ServerName,
+      instructions: String = Instructions
+  ): Json =
     Json.Obj(
       "protocolVersion" -> Json.Str(negotiate(requested)),
       "capabilities"    -> Json.Obj("tools" -> Json.Obj("listChanged" -> Json.Bool(false))),
-      "serverInfo"      -> Json.Obj("name" -> Json.Str(ServerName), "version" -> Json.Str(serverVersion)),
-      "instructions"    -> Json.Str(Instructions)
+      "serverInfo"      -> Json.Obj("name" -> Json.Str(serverName), "version" -> Json.Str(serverVersion)),
+      "instructions"    -> Json.Str(instructions)
     )
 }

@@ -76,13 +76,13 @@ final case class AuthMiddleware(tokens: TokenService, access: WalletAccess, admi
 
   val user: HandlerAspect[Any, UserContext] =
     HandlerAspect.customAuthProvidingZIO { request =>
-      resolve(request).flatMap(notMcp).map(ctx => Some(userOf(ctx)))
+      resolve(request).flatMap(only(AuthMiddleware.Session)).map(ctx => Some(userOf(ctx)))
     }
 
   /** The user level plus the caller's current role, read on every request. */
   val admin: HandlerAspect[Any, UserContext] =
     HandlerAspect.customAuthProvidingZIO { request =>
-      resolve(request).flatMap(notMcp).flatMap { ctx =>
+      resolve(request).flatMap(only(AuthMiddleware.Session + TokenType.McpAdmin)).flatMap { ctx =>
         admins.isAdmin(ctx.user).flatMap {
           case true  => ZIO.some(userOf(ctx))
           case false => ZIO.fail(AuthMiddleware.response(AuthError.AdminRequired))
@@ -115,9 +115,8 @@ final case class AuthMiddleware(tokens: TokenService, access: WalletAccess, admi
       .flatMap(notRevoked)
       .mapError(AuthMiddleware.response)
 
-  /** The loopback token of an MCP tool call reaches wallet routes only. */
-  private def notMcp(ctx: AuthContext): IO[Response, AuthContext] =
-    if (ctx.tokenType == TokenType.Mcp) ZIO.fail(AuthMiddleware.response(AuthError.InvalidToken)) else ZIO.succeed(ctx)
+  private def only(types: Set[TokenType])(ctx: AuthContext): IO[Response, AuthContext] =
+    if (types.contains(ctx.tokenType)) ZIO.succeed(ctx) else ZIO.fail(AuthMiddleware.response(AuthError.InvalidToken))
 
   private def notRevoked(ctx: AuthContext): IO[AuthError, AuthContext] =
     revocation.validFrom(ctx.user).flatMap {
@@ -128,6 +127,8 @@ final case class AuthMiddleware(tokens: TokenService, access: WalletAccess, admi
 }
 
 object AuthMiddleware {
+  private val Session: Set[TokenType] = Set(TokenType.Cookie, TokenType.Bearer)
+
   private final case class NoDetails()
 
   private val bodyCodec = JsonCodec.jsonCodec(DeriveSchema.gen[ErrorBody[NoDetails]])

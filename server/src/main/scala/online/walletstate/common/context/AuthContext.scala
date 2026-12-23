@@ -7,8 +7,11 @@ import java.time.Instant
 
 enum TokenType {
 
-  /** `Mcp`: the 60-second loopback token of an MCP tool call; wallet routes accept it, `user` and `admin` routes refuse it. */
-  case Cookie, Bearer, Mcp
+  /**
+   * `Mcp` and `McpAdmin` are the 60-second loopback tokens of an MCP tool call: `Mcp` carries a wallet and `user` and `admin` routes refuse it,
+   * `McpAdmin` carries none and only `admin` routes accept it.
+   */
+  case Cookie, Bearer, Mcp, McpAdmin
 }
 
 sealed trait AuthContext {

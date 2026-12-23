@@ -1,6 +1,6 @@
 package online.walletstate.wallets
 
-import online.walletstate.auth.{AccessTokenResolver, TokenService, WalletAccess}
+import online.walletstate.auth.{AccessTokenResolver, AdminAccess, TokenService, WalletAccess}
 import online.walletstate.common.WalletStateModule
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.http.WalletStateRoutes
@@ -94,7 +94,7 @@ object WalletsModule {
   /** The module and its management service as the auth middleware's `WalletAccess` (membership check). */
   val layer
       : ZLayer[
-        WalletStateQuill & IdGenerator & TokenService & Icons,
+        WalletStateQuill & IdGenerator & TokenService & Icons & AdminAccess,
         Config.Error,
         WalletsModule & WalletAccess & GlobalAssets & GlobalBondTerms & GlobalDistributions & MarketPrices & Prices & LedgerRefs & EntryDrafts &
           TransferPairs & AccessTokenResolver
@@ -136,7 +136,8 @@ object WalletsModule {
           refs          <- ZIO.service[LedgerRefsLive]
           drafts        <- ZIO.service[EntryDraftsLive]
           transfers     <- ZIO.service[TransferPairsLive]
-          accessTokens        = AccessTokensServiceLive(quill, ids, wallets, wallets)
+          admins        <- ZIO.service[AdminAccess]
+          accessTokens        = AccessTokensServiceLive(quill, ids, wallets, wallets, admins)
           global              = GlobalAssetsLive(assets)
           globalBonds         = GlobalBondTermsLive(quill, assets)
           globalDistributions = GlobalDistributionsLive(quill, assets)

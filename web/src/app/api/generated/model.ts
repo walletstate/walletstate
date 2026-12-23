@@ -252,8 +252,7 @@ export type InviteNotFound = Record<string, never>;
 export interface AccessTokenView {
   readonly id: AccessTokenId;
   readonly name: string;
-  readonly walletId: WalletId;
-  readonly walletName: string;
+  readonly target: AccessTargetView;
   readonly scope: AccessScope;
   readonly hint: string;
   readonly createdAt: string;
@@ -262,21 +261,40 @@ export interface AccessTokenView {
   readonly expired: boolean;
 }
 
+export type AccessTargetView =
+  | ({ readonly kind: 'Wallet' } & WalletTargetView)
+  | { readonly kind: 'Admin' };
+
+export interface WalletTargetView {
+  readonly walletId: WalletId;
+  readonly walletName: string;
+}
+
 export type AccessScope =
   | 'Read'
   | 'ReadWrite';
 
 export interface CreateAccessToken {
   readonly name: string;
-  readonly walletId: WalletId;
+  readonly target: AccessTarget;
   readonly scope: AccessScope;
   readonly expiresInDays?: number | null;
+}
+
+export type AccessTarget =
+  | ({ readonly kind: 'Wallet' } & WalletTarget)
+  | { readonly kind: 'Admin' };
+
+export interface WalletTarget {
+  readonly walletId: WalletId;
 }
 
 export interface CreatedAccessToken {
   readonly token: AccessTokenView;
   readonly secret: string;
 }
+
+export type AccessTokenAdminRequired = Record<string, never>;
 
 export interface AccessTokenLimitReached {
   readonly limit: number;

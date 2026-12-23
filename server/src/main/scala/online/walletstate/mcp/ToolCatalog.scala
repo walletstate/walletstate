@@ -87,7 +87,7 @@ final case class Tool(
   }
 }
 
-/** The tools of the wallet operations, built once from the endpoint declarations. */
+/** The tools of the operations of one level, built once from the endpoint declarations. */
 final case class ToolCatalog(tools: List[Tool]) {
   private val byName = tools.map(t => t.name -> t).toMap
 
@@ -102,8 +102,8 @@ final case class ToolCatalog(tools: List[Tool]) {
 
 object ToolCatalog {
 
-  def build(operations: List[ApiOperation]): ToolCatalog =
-    ToolCatalog(operations.filter(_.level == ApiLevel.Wallet).flatMap(tool))
+  def build(operations: List[ApiOperation], level: ApiLevel = ApiLevel.Wallet): ToolCatalog =
+    ToolCatalog(operations.filter(op => op.level == level && op.tool).flatMap(tool))
 
   private def obj(json: Json, keys: String*): Option[Json] =
     keys.foldLeft(Option(json)) {

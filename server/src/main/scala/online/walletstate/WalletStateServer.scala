@@ -79,7 +79,7 @@ object WalletStateServer {
 
   def endpoints(modules: List[WalletStateModule]): List[ApiOperation] = modules.flatMap(_.routes).flatMap(_.endpoints)
 
-  /** The API plus `POST /api/mcp`, which is outside the contract and calls the API's own routes for every tool. */
+  /** The API plus `POST /api/mcp` and `POST /api/admin/mcp`, which are outside the contract and call the API's own routes for every tool. */
   def withMcp(modules: List[WalletStateModule], auth: AuthMiddleware, mcp: McpModule): Routes[Any, Nothing] = {
     val api   = app(modules, auth)
     val tools = mcp.routes(endpoints(modules), api, BuildVersion.value)
