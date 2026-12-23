@@ -56,6 +56,7 @@ const pairs = [
   ["chart-income", "surface", large],
   ["chart-expenses", "surface", large],
   ["chart-line", "surface", large],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`chart-part-${n}`, "surface", large]),
 ];
 
 for (const [fg, bg, min] of pairs) {

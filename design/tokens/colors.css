@@ -46,4 +46,14 @@
   --chart-income:   light-dark(oklch(0.55 0.17 258),  oklch(0.66 0.15 258));
   --chart-expenses: light-dark(oklch(0.65 0.17 48),   oklch(0.68 0.16 48));
   --chart-line:     light-dark(oklch(0.55 0.17 264),  oklch(0.7 0.15 264));
+
+  /* slices of a ring by rank; neighbours, the last and the first among them, are told apart under colour blindness */
+  --chart-part-1: light-dark(oklch(0.46 0.19 261), oklch(0.57 0.2 263));
+  --chart-part-2: light-dark(oklch(0.59 0.19 38), oklch(0.55 0.15 47));
+  --chart-part-3: light-dark(oklch(0.64 0.11 184), oklch(0.8 0.14 184));
+  --chart-part-4: light-dark(oklch(0.67 0.14 71), oklch(0.8 0.15 72));
+  --chart-part-5: light-dark(oklch(0.68 0.19 346), oklch(0.55 0.2 353));
+  --chart-part-6: light-dark(oklch(0.57 0.16 134), oklch(0.73 0.19 145));
+  --chart-part-7: light-dark(oklch(0.67 0.16 302), oklch(0.78 0.14 305));
+  --chart-part-8: light-dark(oklch(0.46 0.18 25), oklch(0.67 0.19 31));
 }
