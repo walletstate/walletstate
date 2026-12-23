@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.1](https://github.com/walletstate/walletstate/compare/v0.3.0...v0.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** draw Ukrainian text in IBM Plex Sans, serve fonts locally ([#30](https://github.com/walletstate/walletstate/issues/30)) ([80033d0](https://github.com/walletstate/walletstate/commit/80033d006d74bb0d90f9e22c50cf44f24d991a34f5ecf78626bf4ac880626775))
+* **web:** keep names and options readable in two narrow tables ([#32](https://github.com/walletstate/walletstate/issues/32)) ([e9c1fb8](https://github.com/walletstate/walletstate/commit/e9c1fb84c238db890e59e3555dc8710c2adfed3a9e34d912ca5680530b38d204))
+* **web:** keep the payment schedule and the mapper's save button clear ([#33](https://github.com/walletstate/walletstate/issues/33)) ([56bf8ed](https://github.com/walletstate/walletstate/commit/56bf8ed0bcc97aaee54254358d669873b3257c6425c0535201ab837238e8202e))
+* **web:** restore the two columns of detail pages and phone layouts ([#27](https://github.com/walletstate/walletstate/issues/27)) ([0a2f7a3](https://github.com/walletstate/walletstate/commit/0a2f7a375d5a30548382e9386c84699ea30eb3bb64198d1346e2e93a89f6f57c))
+
 ## [0.3.0](https://github.com/walletstate/walletstate/compare/v0.2.0...v0.3.0) (2026-12-20)
 
 
