@@ -1,8 +1,14 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { FormField, form, maxLength, required, submit } from '@angular/forms/signals';
+import { FormField, form, hidden, maxLength, required, submit } from '@angular/forms/signals';
 
-import type { CreateAccessToken, WalletId } from '../../api/generated';
+import type {
+  AccessTarget,
+  AccessTargetView,
+  CreateAccessToken,
+  WalletId,
+} from '../../api/generated';
+import { SessionStore } from '../../core/auth/session';
 import { dateOf } from '../../core/entries/entry-time';
 import { serverErrors } from '../../core/errors/server-errors';
 import { Wallets } from '../../core/wallet/wallets';
@@ -13,7 +19,7 @@ import { Icon } from '../../ui/icon/icon';
 import { type SegmentOption, Segmented } from '../../ui/segmented/segmented';
 import { type TabOption, Tabs } from '../../ui/tabs/tabs';
 import { Toasts } from '../../ui/toast/toast';
-import { claudeCodeCommand, mcpConfig, mcpUrl } from './access-snippets';
+import { claudeCodeCommand, mcpConfig, mcpServer } from './access-snippets';
 import type { AccessTokensStore } from './access-tokens-store';
 
 export interface CreateTokenData {
@@ -22,11 +28,21 @@ export interface CreateTokenData {
 
 type Scope = CreateAccessToken['scope'];
 type Client = 'claude-code' | 'other';
+type Target = AccessTarget['kind'];
 
-/** What was just created: the secret (shown once, dropped when the dialog is destroyed) and the wallet's name. */
+/** The request's fields, flat: the chosen wallet stays while «Адміністрування» is chosen. */
+interface TokenForm {
+  name: string;
+  target: Target;
+  walletId: WalletId;
+  scope: Scope;
+  expiresInDays: number | null;
+}
+
+/** What was just created: the secret (shown once, dropped when the dialog is destroyed) and what it opens. */
 interface Created {
   readonly name: string;
-  readonly walletName: string;
+  readonly target: AccessTargetView;
   secret: string;
 }
 
@@ -47,10 +63,13 @@ export class CreateTokenDialog {
   private readonly wallets = inject(Wallets);
   private readonly clipboard = inject(Clipboard);
   private readonly toasts = inject(Toasts);
+  /** Read once: the choice must not leave the open dialog, whatever happens to the role meanwhile. */
+  protected readonly admin = inject(SessionStore).isAdmin();
 
   protected readonly walletList = computed(() => this.wallets.list() ?? []);
-  protected readonly model = signal<CreateAccessToken>({
+  protected readonly model = signal<TokenForm>({
     name: '',
+    target: 'Wallet',
     walletId: (this.wallets.current()?.id ?? this.wallets.list()?.[0]?.id ?? '') as WalletId,
     scope: 'Read',
     expiresInDays: 90,
@@ -59,6 +78,8 @@ export class CreateTokenDialog {
     required(t.name, {
       message: $localize`:@@accessToken.nameRequired:Enter a name for the token.`,
     });
+    // Hidden, not only optional: a server error left on the field would keep an admin token from being submitted.
+    hidden(t.walletId, { when: ({ valueOf }) => valueOf(t.target) === 'Admin' });
     required(t.walletId, {
       message: $localize`:@@accessToken.walletRequired:Choose a wallet.`,
     });
@@ -71,12 +92,25 @@ export class CreateTokenDialog {
   protected readonly created = signal<Created | null>(null);
   protected readonly client = signal<Client>('claude-code');
 
-  protected readonly url = mcpUrl(location.origin);
-  protected readonly command = computed(() =>
-    claudeCodeCommand(this.url, this.created()?.secret ?? ''),
+  protected readonly server = computed(() =>
+    mcpServer(location.origin, this.created()?.target.kind ?? 'Wallet'),
   );
-  protected readonly config = computed(() => mcpConfig(this.url, this.created()?.secret ?? ''));
+  protected readonly command = computed(() =>
+    claudeCodeCommand(this.server(), this.created()?.secret ?? ''),
+  );
+  protected readonly config = computed(() =>
+    mcpConfig(this.server(), this.created()?.secret ?? ''),
+  );
+  /** «Гаманець» is chosen and there is no wallet to choose. */
+  protected readonly noWallet = computed(
+    () => this.model().target === 'Wallet' && this.walletList().length === 0,
+  );
 
+  protected readonly targetLabel = $localize`:@@accessToken.target:Opens`;
+  protected readonly targets: readonly SegmentOption<Target>[] = [
+    { value: 'Wallet', label: $localize`:@@accessToken.wallet:Wallet` },
+    { value: 'Admin', label: $localize`:@@accessToken.targetAdmin:Administration` },
+  ];
   protected readonly accessLabel = $localize`:@@accessToken.access:Access`;
   protected readonly expiryLabel = $localize`:@@accessToken.expiry:Validity`;
   protected readonly clientLabel = $localize`:@@accessToken.client:Client`;
@@ -95,11 +129,16 @@ export class CreateTokenDialog {
     { value: 'other', label: $localize`:@@accessToken.clientOther:Other clients` },
   ];
 
-  protected readonly scopeHint = computed(() =>
-    this.model().scope === 'Read'
+  protected readonly scopeHint = computed(() => {
+    const { target, scope } = this.model();
+    if (target === 'Admin')
+      return scope === 'Read'
+        ? $localize`:@@accessToken.scopeReadAdminHint:The assistant sees the global data, but changes nothing.`
+        : $localize`:@@accessToken.scopeReadWriteAdminHint:The assistant can also create, edit and delete global data. Every wallet will see the changes.`;
+    return scope === 'Read'
       ? $localize`:@@accessToken.scopeReadHint:The assistant sees accounts, entries, balances and analytics, but changes nothing.`
-      : $localize`:@@accessToken.scopeReadWriteHint:The assistant can also record, edit and delete entries and change accounts, as you can.`,
-  );
+      : $localize`:@@accessToken.scopeReadWriteHint:The assistant can also record, edit and delete entries and change accounts, as you can.`;
+  });
   protected readonly expiryChoice = computed(() => String(this.model().expiresInDays ?? 'none'));
   protected readonly expiryHint = computed(() => {
     const days = this.model().expiresInDays;
@@ -112,7 +151,10 @@ export class CreateTokenDialog {
     return $localize`:@@accessToken.expiryHint:Valid until ${until}:until:.`;
   });
   protected readonly warning = computed(() => {
-    const walletName = this.created()?.walletName ?? '';
+    const target = this.created()?.target;
+    if (target?.kind === 'Admin')
+      return $localize`:@@accessToken.secretWarningAdmin:Copy the token now: it is not shown after the window closes. Whoever has the token acts in administration on your behalf.`;
+    const walletName = target?.walletName ?? '';
     return $localize`:@@accessToken.secretWarning:Copy the token now: it is not shown after the window closes. Whoever has the token acts in “${walletName}:wallet:” on your behalf.`;
   });
   protected readonly createdHeading = computed(() => {
@@ -139,6 +181,10 @@ export class CreateTokenDialog {
     return this.form().errors()[0]?.message ?? null;
   }
 
+  protected setTarget(target: Target): void {
+    this.model.update((m) => ({ ...m, target }));
+  }
+
   protected setScope(scope: Scope): void {
     this.model.update((m) => ({ ...m, scope }));
   }
@@ -150,11 +196,17 @@ export class CreateTokenDialog {
   protected async create(event: Event): Promise<void> {
     event.preventDefault();
     await submit(this.form, async () => {
-      const body = { ...this.model(), name: this.model().name.trim() };
+      const { name, target, walletId, scope, expiresInDays } = this.model();
+      const body: CreateAccessToken = {
+        name: name.trim(),
+        target: target === 'Admin' ? { kind: 'Admin' } : { kind: 'Wallet', walletId },
+        scope,
+        expiresInDays,
+      };
       const r = await this.data.store.create(body);
       if (r.ok) {
-        const walletName = r.value.token.walletName;
-        this.created.set({ name: r.value.token.name, walletName, secret: r.value.secret });
+        const { token, secret } = r.value;
+        this.created.set({ name: token.name, target: token.target, secret });
         return undefined;
       }
       if (r.failure.kind === 'api' && r.failure.body.error === 'AccessTokenLimitReached') {
@@ -163,10 +215,7 @@ export class CreateTokenDialog {
       }
       return serverErrors(r.failure, {
         codes: { AccessTokenWalletNotFound: this.form.walletId },
-        fields: {
-          name: this.form.name,
-          walletId: this.form.walletId,
-        },
+        fields: { name: this.form.name },
       });
     });
   }
@@ -186,7 +235,7 @@ export class CreateTokenDialog {
   }
 
   protected copyUrl(): void {
-    this.copy(this.url, $localize`:@@accessToken.urlCopied:Address copied`);
+    this.copy(this.server().url, $localize`:@@accessToken.urlCopied:Address copied`);
   }
 
   protected copyCommand(): void {

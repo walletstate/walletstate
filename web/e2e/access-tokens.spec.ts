@@ -1,6 +1,6 @@
 import { type APIRequestContext, type Page, expect, test } from '@playwright/test';
 
-import { registerWithWallet, seedBooks } from './helpers';
+import { createGlobalAsset, makeAdmin, registerWithWallet, seedBooks } from './helpers';
 
 /** One JSON-RPC request to the MCP endpoint with an access token, from the test as a client would. */
 async function mcp(
@@ -8,8 +8,9 @@ async function mcp(
   secret: string,
   method: string,
   params: object = {},
+  endpoint = '/api/mcp',
 ) {
-  return request.post('/api/mcp', {
+  return request.post(endpoint, {
     headers: {
       Authorization: `Bearer ${secret}`,
       Accept: 'application/json, text/event-stream',
@@ -28,6 +29,8 @@ async function createToken(page: Page, name: string, readWrite: boolean): Promis
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Новий токен доступу' })).toBeVisible();
   await expect(dialog.getByLabel('Гаманець')).toHaveValue(/\d+/);
+  // Only an administrator is asked what the token opens.
+  await expect(dialog.getByRole('radiogroup', { name: 'Призначення' })).toHaveCount(0);
   await dialog.getByLabel('Назва').fill(name);
   if (readWrite) await dialog.getByRole('radio', { name: 'Читання і зміни' }).click();
   await dialog.getByRole('button', { name: 'Створити токен' }).click();
@@ -165,7 +168,12 @@ test('at the limit of 20 tokens the dialog says so and offers only «Закри�
   try {
     for (let i = 1; i <= 20; i++) {
       const made = await page.request.post('/api/access-tokens', {
-        data: { name: `Токен ${i}`, walletId, scope: 'Read', expiresInDays: 30 },
+        data: {
+          name: `Токен ${i}`,
+          target: { kind: 'Wallet', walletId },
+          scope: 'Read',
+          expiresInDays: 30,
+        },
       });
       expect(made.ok()).toBe(true);
     }
@@ -189,4 +197,117 @@ test('at the limit of 20 tokens the dialog says so and offers only «Закри�
     const tokens = listed.ok() ? ((await listed.json()) as { id: string }[]) : [];
     for (const token of tokens) await page.request.delete(`/api/access-tokens/${token.id}`);
   }
+});
+
+/** The result of a tool call on the admin endpoint; the call must have succeeded. */
+async function adminTool(
+  request: APIRequestContext,
+  secret: string,
+  name: string,
+  args: object,
+): Promise<string> {
+  const response = await mcp(
+    request,
+    secret,
+    'tools/call',
+    { name, arguments: args },
+    '/api/admin/mcp',
+  );
+  expect(response.status()).toBe(200);
+  const { result } = (await response.json()) as {
+    result: { isError?: boolean; content: { text: string }[] };
+  };
+  expect(result.isError).toBeFalsy();
+  return result.content[0]?.text ?? '';
+}
+
+test('an administrator connects an assistant to administration, which corrects a market price until revoked', async ({
+  page,
+  request,
+}) => {
+  makeAdmin(await registerWithWallet(page));
+  await page.reload();
+  // Assets and a price of this test's own: global data is shared with the other tests.
+  const u = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const base = await createGlobalAsset(page, {
+    type: 'Crypto',
+    ticker: `BTC-${u}`,
+    name: `Біткоїн ${u}`,
+  });
+  const quote = await createGlobalAsset(page, {
+    type: 'Fiat',
+    ticker: `USD-${u}`,
+    name: `Долар ${u}`,
+  });
+  const price = { base, quote, at: '2026-11-24T12:00:00Z' };
+  const made = await page.request.post('/api/admin/prices', {
+    data: { ...price, value: '91000' },
+  });
+  expect(made.status()).toBe(201);
+
+  await page.goto('/profile');
+  await createButton(page).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Назва').fill('Довідник цін');
+  await expect(dialog.getByRole('combobox', { name: 'Гаманець' })).toBeVisible();
+  await dialog.getByRole('radio', { name: 'Адміністрування' }).click();
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await dialog.getByRole('radio', { name: 'Читання і зміни' }).click();
+  await expect(dialog).toContainText('Зміни побачать усі гаманці.');
+  await dialog.getByRole('button', { name: 'Створити токен' }).click();
+  await expect(
+    dialog.getByRole('heading', { name: 'Токен «Довідник цін» створено' }),
+  ).toBeVisible();
+  const secret = await dialog.getByLabel('Токен', { exact: true }).inputValue();
+  const url = `${new URL(page.url()).origin}/api/admin/mcp`;
+  await expect(dialog.getByRole('note')).toContainText('той діє в адмініструванні');
+  await expect(dialog.getByLabel('Адреса MCP-сервера')).toHaveValue(url);
+  await expect(dialog.locator('.code-snippet')).toHaveText(
+    `claude mcp add --transport http walletstate-admin ${url} --header "Authorization: Bearer ${secret}"`,
+  );
+  await dialog.getByRole('button', { name: 'Готово' }).click();
+  const row = page.locator('.token-row').filter({ hasText: 'Довідник цін' });
+  await expect(row).toContainText(`Адміністрування · wsat_…${secret.slice(-4)}`);
+
+  const initialized = await mcp(
+    request,
+    secret,
+    'initialize',
+    { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } },
+    '/api/admin/mcp',
+  );
+  expect(initialized.status()).toBe(200);
+  const handshake = (await initialized.json()) as { result: { serverInfo: { name: string } } };
+  expect(handshake.result.serverInfo.name).toBe('walletstate-admin');
+
+  const listed = await mcp(request, secret, 'tools/list', {}, '/api/admin/mcp');
+  const tools = (
+    (await listed.json()) as { result: { tools: { name: string }[] } }
+  ).result.tools.map((t) => t.name);
+  expect(tools).toContain('updateMarketPrice');
+  expect(tools).not.toContain('createEntry');
+
+  const found = JSON.parse(
+    await adminTool(request, secret, 'listMarketPrices', { base: [base], quote: [quote] }),
+  ) as { items: { id: string }[] };
+  expect(found.items).toHaveLength(1);
+  await adminTool(request, secret, 'updateMarketPrice', {
+    priceId: found.items[0]!.id,
+    body: { ...price, value: '92500' },
+  });
+
+  await page.goto(`/admin/prices?base=${base}&quote=${quote}`);
+  await expect(page.locator('main .report-table tbody tr, main .list .row').first()).toContainText(
+    `92 500,00 USD-${u}`,
+  );
+
+  await page.goto('/profile');
+  await row.getByRole('button', { name: 'Відкликати' }).click();
+  const confirm = page.getByRole('dialog');
+  await expect(confirm).toContainText('втратять доступ до адміністрування');
+  await confirm.getByRole('button', { name: 'Відкликати' }).click();
+  await expect(page.locator('.token-row')).toHaveCount(0);
+
+  const refused = await mcp(request, secret, 'tools/list', {}, '/api/admin/mcp');
+  expect(refused.status()).toBe(401);
 });

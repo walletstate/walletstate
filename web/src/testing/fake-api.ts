@@ -200,6 +200,8 @@ export interface FakeState {
   accessTokenLimit?: number;
   /** Makes creating a token fail with `ValidationFailed` on this request field. */
   accessTokenInvalidField?: string;
+  /** The bodies of the accepted create requests, in order. */
+  accessTokenBodies?: unknown[];
   accessSecrets?: string[];
   /** The price jobs (default: the four of the server), their runs newest first by job key, and their mapping by job key. */
   priceJobs?: PriceJobView[];

@@ -1,9 +1,11 @@
 package online.walletstate.wallets
 
 import online.walletstate.auth.{AccessScope, AuthError}
+import online.walletstate.common.db.DbConfig
 import online.walletstate.common.ids.Snowflake
 import online.walletstate.testkit.{TestApp, TestPostgres, TestSql}
 import online.walletstate.wallets.AccessFixtures.*
+import org.flywaydb.core.Flyway
 import zio.*
 import zio.http.*
 import zio.json.ast.Json
@@ -30,6 +32,26 @@ object AccessTokensSpec extends ZIOSpecDefault {
 
   private def text(o: Json.Obj, key: String): Option[String] = o.get(key).collect { case Json.Str(s) => s }
 
+  private def target(o: Json.Obj): Option[Json.Obj] = o.get("target").collect { case t: Json.Obj => t }
+
+  private val UpgradeSchema = "upgrade_probe"
+
+  // The released files of the module applied to a schema of their own, up to `version` or all of them.
+  private def migrateWallets(version: Option[String]) =
+    ZIO.serviceWithZIO[DbConfig] { db =>
+      ZIO.attemptBlocking {
+        val flyway = Flyway
+          .configure()
+          .dataSource(db.jdbcUrl, db.user, db.password.stringValue)
+          .locations("classpath:db/migration/wallets")
+          .schemas(UpgradeSchema)
+          .table("schema_history_wallets")
+        version.fold(flyway)(flyway.target(_)).load().migrate()
+      }.unit
+    }.provideLayer(TestPostgres.appConfig)
+
+  private val dropUpgradeSchema = TestSql.execute(s"DROP SCHEMA IF EXISTS $UpgradeSchema CASCADE").orDie
+
   def spec =
     (suite("Wallet access tokens")(
       suite("Create an access token")(
@@ -50,7 +72,9 @@ object AccessTokensSpec extends ZIOSpecDefault {
             !list.head.toString.contains(secretOf(r)),
             list.head.get("secret").isEmpty,
             text(list.head, "hint").contains(secretOf(r).takeRight(4)),
-            text(list.head, "walletName").contains("Гаманець john"),
+            target(list.head).flatMap(text(_, "kind")).contains("Wallet"),
+            target(list.head).flatMap(text(_, "walletId")).contains(m.wallet),
+            target(list.head).flatMap(text(_, "walletName")).contains("Гаманець john"),
             list.head.get("expired").contains(Json.Bool(false))
           )
         },
@@ -140,6 +164,65 @@ object AccessTokensSpec extends ZIOSpecDefault {
             count == 0
           )
         },
+        test("The target is a wallet or the global data") {
+          for {
+            server  <- TestApp.server()
+            m       <- member(server, "john")
+            _       <- promote("john")
+            wallet  <- create(m.c, m.wallet)
+            admin   <- createAdmin(m.c)
+            unknown <- m.c.post("/api/access-tokens", targetBody("x", """{"kind":"Server"}""", "Read", None))
+            nothing <- m.c.post("/api/access-tokens", targetBody("x", """{"kind":"Wallet"}""", "Read", None))
+            count   <- TestSql.count("access_tokens")
+          } yield assertTrue(
+            wallet.str("token", "target", "kind").contains("Wallet"),
+            admin.str("token", "target", "kind").contains("Admin"),
+            admin.at("token", "target", "walletId").isEmpty,
+            unknown.status == Status.BadRequest,
+            unknown.str("error").contains("InvalidRequest"),
+            nothing.status == Status.BadRequest,
+            nothing.str("error").contains("InvalidRequest"),
+            count == 2
+          )
+        },
+        test("An administrator creates an admin token") {
+          for {
+            server <- TestApp.server()
+            c      <- administrator(server)
+            r      <- createAdmin(c)
+            list   <- listed(c)
+          } yield assertTrue(
+            r.status == Status.Created,
+            r.str("secret").exists(_.startsWith("wsat_")),
+            r.at("token", "target").contains(Json.Obj("kind" -> Json.Str("Admin"))),
+            list.flatMap(target(_)) == List(Json.Obj("kind" -> Json.Str("Admin")))
+          )
+        },
+        test("Only administrators create admin tokens") {
+          for {
+            server <- TestApp.server()
+            m      <- member(server, "john")
+            r      <- createAdmin(m.c)
+            count  <- TestSql.count("access_tokens")
+          } yield assertTrue(r.status == Status.Forbidden, r.str("error").contains("AccessTokenAdminRequired"), count == 0)
+        },
+        test("Limit of tokens of both targets") {
+          for {
+            server <- TestApp.server()
+            m      <- member(server, "john")
+            _      <- promote("john")
+            _      <- ZIO.foreachDiscard(1 to 10)(i => create(m.c, m.wallet, name = s"W$i"))
+            _      <- ZIO.foreachDiscard(1 to 10)(i => createAdmin(m.c, name = s"A$i"))
+            wallet <- create(m.c, m.wallet, name = "T21")
+            admin  <- createAdmin(m.c, name = "T21")
+            count  <- TestSql.count("access_tokens")
+          } yield assertTrue(
+            wallet.str("error").contains("AccessTokenLimitReached"),
+            admin.status == Status.Conflict,
+            admin.str("error").contains("AccessTokenLimitReached"),
+            count == 20
+          )
+        },
         test("Another user's tokens do not count towards the limit") {
           for {
             server <- TestApp.server()
@@ -194,9 +277,9 @@ object AccessTokensSpec extends ZIOSpecDefault {
             m      <- member(server, "john")
             r      <- create(m.c, m.wallet)
             id = r.str("token", "id").get
-            before  <- server.mcp.resolver.resolve(secretOf(r)).either
+            before  <- server.mcp.resolver.resolveWallet(secretOf(r)).either
             revoked <- m.c.delete(s"/api/access-tokens/$id")
-            after   <- server.mcp.resolver.resolve(secretOf(r)).either
+            after   <- server.mcp.resolver.resolveWallet(secretOf(r)).either
             list    <- listed(m.c)
           } yield assertTrue(before.isRight, revoked.status == Status.NoContent, after == Left(AuthError.InvalidToken), list.isEmpty)
         },
@@ -209,7 +292,7 @@ object AccessTokensSpec extends ZIOSpecDefault {
             id = r.str("token", "id").get
             revoked <- other.c.delete(s"/api/access-tokens/$id")
             unknown <- other.c.delete("/api/access-tokens/42")
-            still   <- server.mcp.resolver.resolve(secretOf(r)).either
+            still   <- server.mcp.resolver.resolveWallet(secretOf(r)).either
           } yield assertTrue(
             revoked.status == Status.NotFound,
             revoked.str("error").contains("AccessTokenNotFound"),
@@ -218,12 +301,112 @@ object AccessTokensSpec extends ZIOSpecDefault {
           )
         }
       ),
+      suite("Admin tokens")(
+        test("Admin tokens after a demotion") {
+          for {
+            server  <- TestApp.server()
+            c       <- administrator(server)
+            r       <- createAdmin(c)
+            _       <- demote("root")
+            list    <- listed(c)
+            revoked <- c.delete(s"/api/access-tokens/${r.str("token", "id").get}")
+            after   <- listed(c)
+          } yield assertTrue(
+            list.flatMap(target(_)).flatMap(text(_, "kind")) == List("Admin"),
+            revoked.status == Status.NoContent,
+            after.isEmpty
+          )
+        },
+        test("An administrator who lost the role") {
+          for {
+            server <- TestApp.server()
+            c      <- administrator(server)
+            r      <- createAdmin(c)
+            before <- server.mcp.resolver.resolveAdmin(secretOf(r)).either
+            _      <- demote("root")
+            _      <- TestClock.adjust(2.minutes)
+            after  <- server.mcp.resolver.resolveAdmin(secretOf(r)).either
+            used   <- TestSql.strings("SELECT extract(epoch FROM last_used_at)::bigint::text FROM access_tokens")
+            _      <- promote("root")
+            back   <- server.mcp.resolver.resolveAdmin(secretOf(r)).either
+          } yield assertTrue(
+            before.isRight,
+            after == Left(AuthError.AdminRequired),
+            used == List(TestApp.Now.getEpochSecond.toString),
+            back.isRight
+          )
+        },
+        test("Expired admin token") {
+          for {
+            server <- TestApp.server()
+            c      <- administrator(server)
+            r      <- createAdmin(c, days = Some(30))
+            _      <- TestClock.adjust(31.days)
+            after  <- server.mcp.resolver.resolveAdmin(secretOf(r)).either
+          } yield assertTrue(after == Left(AuthError.TokenExpired))
+        },
+        test("Revoked admin token") {
+          for {
+            server <- TestApp.server()
+            c      <- administrator(server)
+            r      <- createAdmin(c, scope = "ReadWrite")
+            before <- server.mcp.resolver.resolveAdmin(secretOf(r))
+            _      <- c.delete(s"/api/access-tokens/${r.str("token", "id").get}")
+            after  <- server.mcp.resolver.resolveAdmin(secretOf(r)).either
+          } yield assertTrue(before.scope == AccessScope.ReadWrite, after == Left(AuthError.InvalidToken))
+        },
+        test("A secret of the other target is unknown and its use is not recorded") {
+          for {
+            server <- TestApp.server()
+            m      <- member(server, "john")
+            _      <- promote("john")
+            wallet <- create(m.c, m.wallet)
+            admin  <- createAdmin(m.c)
+            asA    <- server.mcp.resolver.resolveAdmin(secretOf(wallet)).either
+            asW    <- server.mcp.resolver.resolveWallet(secretOf(admin)).either
+            used   <- TestSql.strings("SELECT count(*)::text FROM access_tokens WHERE last_used_at IS NOT NULL")
+          } yield assertTrue(asA == Left(AuthError.InvalidToken), asW == Left(AuthError.InvalidToken), used == List("0"))
+        }
+      ),
+      suite("Upgrade")(
+        test("Tokens from before the targets") {
+          val secret = "wsat_" + "B" * 43
+          (for {
+            server <- TestApp.server()
+            m      <- member(server, "john")
+            userId <- TestSql.strings("SELECT id::text FROM users").map(_.head)
+            _      <- dropUpgradeSchema
+            _      <- migrateWallets(Some("0.2.0"))
+            _      <- TestSql.execute(
+              s"""INSERT INTO $UpgradeSchema.wallets (id, name, zone, created_by, created_at)
+                 |VALUES (${m.wallet}, 'Старий', 'Europe/Kyiv', $userId, now());
+                 |INSERT INTO $UpgradeSchema.access_tokens (id, user_id, wallet_id, name, scope, secret_hash, hint, created_at)
+                 |VALUES (501, $userId, ${m.wallet}, 'Old token', 'Read', decode('${sha256Hex(
+                  secret
+                )}', 'hex'), 'BBBB', '2026-11-01T00:00:00Z')""".stripMargin
+            )
+            _        <- migrateWallets(None)
+            _        <- TestSql.execute(s"INSERT INTO public.access_tokens SELECT * FROM $UpgradeSchema.access_tokens")
+            list     <- listed(m.c)
+            grant    <- server.mcp.resolver.resolveWallet(secret)
+            noWallet <- TestSql.execute(s"UPDATE $UpgradeSchema.access_tokens SET wallet_id = NULL").either
+            asAdmin  <- TestSql.execute(s"UPDATE $UpgradeSchema.access_tokens SET target = 'Admin'").either
+          } yield assertTrue(
+            list.flatMap(text(_, "name")) == List("Old token"),
+            list.flatMap(target(_)).flatMap(text(_, "kind")) == List("Wallet"),
+            list.flatMap(target(_)).flatMap(text(_, "walletId")) == List(m.wallet),
+            grant.wallet == walletId(m.wallet),
+            noWallet.isLeft,
+            asAdmin.isLeft
+          )).ensuring(dropUpgradeSchema)
+        }
+      ),
       suite("Token verification")(
         test("An unknown secret is invalid") {
           for {
             server  <- TestApp.server()
-            unknown <- server.mcp.resolver.resolve("wsat_" + "A" * 43).either
-            garbage <- server.mcp.resolver.resolve("not a token").either
+            unknown <- server.mcp.resolver.resolveWallet("wsat_" + "A" * 43).either
+            garbage <- server.mcp.resolver.resolveWallet("not a token").either
           } yield assertTrue(unknown == Left(AuthError.InvalidToken), garbage == Left(AuthError.InvalidToken))
         },
         test("A valid secret acts as its user in its wallet with its scope") {
@@ -231,7 +414,7 @@ object AccessTokensSpec extends ZIOSpecDefault {
             server <- TestApp.server()
             m      <- member(server, "john")
             r      <- create(m.c, m.wallet, scope = "Read")
-            grant  <- server.mcp.resolver.resolve(secretOf(r))
+            grant  <- server.mcp.resolver.resolveWallet(secretOf(r))
           } yield assertTrue(grant.wallet == walletId(m.wallet), grant.scope == AccessScope.Read)
         },
         test("Expired token") {
@@ -240,9 +423,9 @@ object AccessTokensSpec extends ZIOSpecDefault {
             m      <- member(server, "john")
             r      <- create(m.c, m.wallet, days = Some(30))
             _      <- TestClock.adjust(29.days)
-            before <- server.mcp.resolver.resolve(secretOf(r)).either
+            before <- server.mcp.resolver.resolveWallet(secretOf(r)).either
             _      <- TestClock.adjust(2.days)
-            after  <- server.mcp.resolver.resolve(secretOf(r)).either
+            after  <- server.mcp.resolver.resolveWallet(secretOf(r)).either
           } yield assertTrue(before.isRight, after == Left(AuthError.TokenExpired))
         },
         test("A member who left") {
@@ -251,7 +434,7 @@ object AccessTokensSpec extends ZIOSpecDefault {
             m      <- member(server, "john")
             r      <- create(m.c, m.wallet)
             _      <- TestSql.execute(s"DELETE FROM wallet_users WHERE wallet_id = ${m.wallet}")
-            after  <- server.mcp.resolver.resolve(secretOf(r)).either
+            after  <- server.mcp.resolver.resolveWallet(secretOf(r)).either
           } yield assertTrue(after == Left(AuthError.NotWalletMember))
         },
         test("Last use is recorded at most once a minute") {
@@ -261,13 +444,13 @@ object AccessTokensSpec extends ZIOSpecDefault {
             m      <- member(server, "john")
             r      <- create(m.c, m.wallet)
             never  <- lastUsed(m)
-            _      <- server.mcp.resolver.resolve(secretOf(r))
+            _      <- server.mcp.resolver.resolveWallet(secretOf(r))
             first  <- lastUsed(m)
             _      <- TestClock.adjust(30.seconds)
-            _      <- server.mcp.resolver.resolve(secretOf(r))
+            _      <- server.mcp.resolver.resolveWallet(secretOf(r))
             within <- lastUsed(m)
             _      <- TestClock.adjust(31.seconds)
-            _      <- server.mcp.resolver.resolve(secretOf(r))
+            _      <- server.mcp.resolver.resolveWallet(secretOf(r))
             later  <- lastUsed(m)
           } yield assertTrue(
             never.isEmpty,
@@ -283,7 +466,7 @@ object AccessTokensSpec extends ZIOSpecDefault {
             r      <- create(m.c, m.wallet)
             _      <- TestClock.adjust(5.seconds)
             change <- m.c.post("/api/users/me/password", """{"currentPassword":"correct horse","newPassword":"another battery staple"}""")
-            after  <- server.mcp.resolver.resolve(secretOf(r)).either
+            after  <- server.mcp.resolver.resolveWallet(secretOf(r)).either
           } yield assertTrue(change.status == Status.NoContent, after.isRight)
         }
       )

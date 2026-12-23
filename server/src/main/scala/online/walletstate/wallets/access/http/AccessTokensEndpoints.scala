@@ -15,7 +15,7 @@ trait AccessTokensEndpoints extends WalletStateEndpoints {
       .walletStateEndpoint(Tag)
       .summary("List the caller's access tokens")
       .description(
-        "Returns the personal access tokens of the signed-in user for all their wallets, newest first. A secret is never part of the list."
+        "Returns the personal access tokens of the signed-in user for all their wallets and for the global data, newest first. A secret is never part of the list."
       )
       .out[List[AccessTokenView]]
 
@@ -24,11 +24,11 @@ trait AccessTokensEndpoints extends WalletStateEndpoints {
       .walletStateEndpoint(Tag)
       .summary("Create an access token")
       .description(
-        "Creates a token for AI assistants (MCP) bound to one wallet of the caller, read-only or read-write, with an optional expiry in days (30, 90 or 365). The secret is returned only in this response."
+        "Creates a token for AI assistants (MCP), bound to one wallet of the caller or, for an administrator, to the global data, read-only or read-write, with an optional expiry in days (30, 90 or 365). The secret is returned only in this response."
       )
       .in[CreateAccessToken]
       .out[CreatedAccessToken](Status.Created)
-      .errors[AccessTokenWalletNotFound | AccessTokenLimitReached]
+      .errors[AccessTokenWalletNotFound | AccessTokenAdminRequired | AccessTokenLimitReached]
       .validates(AccessTokensValidation.create)
 
   val revokeAccessToken =

@@ -156,7 +156,7 @@ object TestApp {
       entries       = EntriesServiceLive(quill, ids, accounts, walletAssets, subjects, folders, zones)
       unsorted      = UnsortedServiceLive(quill, accounts, entries)
       wallets       = WalletsServiceLive(quill, ids, WalletEntry(tokens), accounts, walletAssets, displayAssets)
-      accessTokens  = AccessTokensServiceLive(quill, ids, wallets, wallets)
+      accessTokens  = AccessTokensServiceLive(quill, ids, wallets, wallets, users)
       invites       = InvitesServiceLive(quill, ids, WalletEntry(tokens))
       pivot         = PivotAssets(PricesConfig(List("USD", "UAH")), assets, found)
       conversion    = ConversionServiceLive(quill, assets, accounts, pivot)

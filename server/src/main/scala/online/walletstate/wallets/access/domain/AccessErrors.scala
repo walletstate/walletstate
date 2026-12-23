@@ -9,6 +9,10 @@ final case class AccessTokenWalletNotFound(id: WalletId) extends AccessError, No
   def message: String = s"Wallet ${id.toLong} not found"
 }
 
+final case class AccessTokenAdminRequired() extends AccessError, Forbidden {
+  def message: String = "Only an administrator can create an admin token"
+}
+
 final case class AccessTokenNotFound(id: AccessTokenId) extends AccessError, NotFound {
   def message: String = s"Access token ${id.toLong} not found"
 }

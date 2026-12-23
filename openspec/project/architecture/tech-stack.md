@@ -20,8 +20,8 @@ What WalletState uses and why. How the code is shaped on top of it is in
 | Migrations | **Flyway** | Forward-only, auto-applied on startup, one folder per module. |
 | Ids | **Snowflake** (in-app) | 42-bit ms time / 10-bit node / 11-bit sequence, opaque `Long` types. |
 | Auth tokens | **JWT** (jwt-scala, HS512) | Stateless; HTTP-only cookies for the web app, bearer for API clients. |
-| Access tokens | **Random secrets, SHA-256** | `wsat_` + 32 random bytes per user and wallet, stored as a hash, for MCP clients only. |
-| AI assistants | **MCP** over Streamable HTTP | `POST /api/mcp`, stateless JSON-RPC 2.0, protocol versions `2025-06-18` and `2025-11-25`; implemented directly on zio-http (no Scala MCP SDK fits zio-http); tools generated from the endpoint declarations. |
+| Access tokens | **Random secrets, SHA-256** | `wsat_` + 32 random bytes for one wallet of a user or for administration, stored as a hash, for MCP clients only. |
+| AI assistants | **MCP** over Streamable HTTP | `POST /api/mcp` for a wallet and `POST /api/admin/mcp` for the global data, stateless JSON-RPC 2.0, protocol versions `2025-06-18` and `2025-11-25`; implemented directly on zio-http (no Scala MCP SDK fits zio-http); tools generated from the endpoint declarations. |
 | Password hashing | **argon2id** (`argon2-jvm`) | Self-describing encoded hash, configurable cost. |
 | Config | **zio-config** (HOCON + env) | Everything overridable by environment variable. |
 | Logging | **zio-logging** + SLF4J/logback | Structured, request id / user / wallet ids as annotations; logback's built-in `JsonEncoder` when `LOG_FORMAT=json` (set in the image). |

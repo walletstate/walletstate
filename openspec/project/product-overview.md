@@ -37,7 +37,9 @@ typing, a provably balanced ledger, tenant isolation — is a goal in itself.
 - **AI assistant (machine).** An MCP client such as Claude Code or Claude Desktop
   that a member connects with a personal access token to one wallet: it asks about
   spending and balances, sorts the unsorted queue and records entries through the
-  same operations, rules and isolation as the API.
+  same operations, rules and isolation as the API. The self-hoster can connect one with
+  an admin token instead: it keeps the global assets, market prices, price jobs, bond
+  terms, distributions and icons, and sees no wallet and no user administration.
 
 ## Core use cases
 

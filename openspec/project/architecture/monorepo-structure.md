@@ -17,7 +17,7 @@ walletstate/
 │       │   ├── *.scala       # bootstrap (root package): Main, WalletStateServer, ApiContract
 │       │   ├── common/       # kernel: ids, contexts, IdGenerator, AppError, endpoint helpers, db (Quill and its transaction helpers, migrations)
 │       │   ├── auth/         # infrastructure: auth contexts, tokens, middleware, cookies, access hooks
-│       │   ├── mcp/          # infrastructure: the MCP endpoint and its tools generated from the contract
+│       │   ├── mcp/          # infrastructure: the MCP endpoints and their tools generated from the contract
 │       │   ├── users/        # bounded contexts — each: domain/ db/ service/ http/ api/
 │       │   ├── wallets/      # the wallet core: <area>/{domain,db,service,http} + api/
 │       │   │   ├── management/   # wallets, membership, invites
@@ -63,7 +63,7 @@ Modules are created when their first capability is implemented, not up front.
 | --- | --- | --- |
 | `common` | kernel | Typed id primitives and kernel ids, auth context types, `IdGenerator` (Snowflake), `AppError` and categories, `.errors[...]` and base endpoint helpers, `WalletStateRoutes`, `WalletStateModule`, persistence primitives (Quill context with its transaction helpers, migrations, role check). No tables. Depends on nothing. |
 | `auth` | infrastructure | Token service, cookie/bearer extraction, middleware, the `WalletAccess` and `AccessTokenResolver` hooks (implemented by `wallets`). No tables. Depends on `common`. |
-| `mcp` | infrastructure | The Model Context Protocol endpoint `POST /api/mcp` (Streamable HTTP, stateless, JSON): authenticates an access token through `AccessTokenResolver`, lists one tool per wallet-level operation of the contract and runs a tool call through the server's own API routes in-process with a 60-second bearer token. No tables. Depends on `common` and `auth` only; built in `WalletStateServer` over the composed routes, not a `WalletStateModule`. |
+| `mcp` | infrastructure | The Model Context Protocol endpoints `POST /api/mcp` and `POST /api/admin/mcp` (Streamable HTTP, stateless, JSON), one implementation with a profile each: authenticates an access token of the endpoint's target through `AccessTokenResolver`, lists one tool per wallet-level or admin-level operation of the contract (those declared `tool = false` excepted) and runs a tool call through the server's own API routes in-process with a 60-second bearer token. No tables. Depends on `common` and `auth` only; built in `WalletStateServer` over the composed routes, not a `WalletStateModule`. |
 | `system` | infrastructure | Health (`/health/live`, `/health/ready`) and build version (`/version`) routes, outside the API contract. No tables. Depends on `common`. |
 | `users` | bounded context | Users, credentials, system role, registration, login, bootstrap admin. |
 | `wallets` | bounded context | The wallet core, one area sub-package each: `management` (wallets, membership, invites, settings), `access` (personal access tokens for MCP clients), `assets` (global catalogue and custom assets), later folders, accounts (incl. system accounts), wallet assets, subjects, deposits (deposit terms on subjects, accrual schedule), tags, entries and postings with versions, the queue of `Unsorted` with transfer pairs and merges (`unsorted`), balance assertions, prices (market, derived, manual) and conversion, and the analytics queries over these tables. |
@@ -116,9 +116,10 @@ OpenAPI is generated at startup from the server's routes and served at
 `WebClientGen` in the `codegen` sbt project (a dev tool, not shipped): Angular services,
 TypeScript types, branded ids and each endpoint's error union, written to
 `web/src/app/api/generated/` by `sbt updateContract` and checked by codegen's tests.
-API paths start with `/api`. The MCP endpoint `/api/mcp` is not part of the contract: its tools are
-derived at start-up from the wallet-level operations (`ApiOperation.level`, `readOnly`, summary and
-description), so a new wallet endpoint is a new tool without MCP code. A separate `shared` Scala
+API paths start with `/api`. The MCP endpoints `/api/mcp` and `/api/admin/mcp` are not part of the
+contract: their tools are derived at start-up from the wallet-level and the admin-level operations
+(`ApiOperation.level`, `readOnly`, `tool`, summary and description), so a new endpoint is a new tool
+without MCP code. `ContractSpec` pins the list of admin tools. A separate `shared` Scala
 module is extracted only if a second Scala consumer (e.g. a standalone importer
 service) needs the contract.
 

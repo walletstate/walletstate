@@ -13,8 +13,16 @@ import zio.test.*
 
 object McpSpec extends ZIOSpecDefault {
 
-  private def rpc(routes: Routes[Any, Response], secret: Option[String], body: String, headers: Headers = Headers.empty): Task[TestResponse] = {
-    val request = Request.post(TestHttp.url("/api/mcp"), Body.fromString(body)).addHeaders(headers)
+  private val AdminPath = "/api/admin/mcp"
+
+  private def rpc(
+      routes: Routes[Any, Response],
+      secret: Option[String],
+      body: String,
+      headers: Headers = Headers.empty,
+      path: String = "/api/mcp"
+  ): Task[TestResponse] = {
+    val request = Request.post(TestHttp.url(path), Body.fromString(body)).addHeaders(headers)
     TestHttp.run(routes, secret.fold(request)(s => request.addHeader(Header.Authorization.Bearer(s))))
   }
 
@@ -23,6 +31,12 @@ object McpSpec extends ZIOSpecDefault {
 
   private def tool(routes: Routes[Any, Response], secret: String, name: String, arguments: String = "{}"): Task[TestResponse] =
     call(routes, secret, 1, "tools/call", s"""{"name":"$name","arguments":$arguments}""")
+
+  private def adminCall(routes: Routes[Any, Response], secret: String, method: String, params: String = "{}"): Task[TestResponse] =
+    rpc(routes, Some(secret), s"""{"jsonrpc":"2.0","id":1,"method":"$method","params":$params}""", path = AdminPath)
+
+  private def adminTool(routes: Routes[Any, Response], secret: String, name: String, arguments: String = "{}"): Task[TestResponse] =
+    adminCall(routes, secret, "tools/call", s"""{"name":"$name","arguments":$arguments}""")
 
   private def toolNames(r: TestResponse): List[String] =
     r.at("result", "tools").toList.flatMap {
@@ -56,6 +70,28 @@ object McpSpec extends ZIOSpecDefault {
       readWrite <- create(c, w.wallet, scope = "ReadWrite", name = "rw").map(secretOf)
       readOnly  <- create(c, w.wallet, scope = "Read", name = "ro").map(secretOf)
     } yield (server, c, w, readWrite, readOnly)
+
+  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
+
+  private def asset(c: TestApp.Caller, tpe: String, ticker: String, iso: Option[String] = None): Task[String] = {
+    val ids = iso.fold("")(code => s"""{"key":"iso4217","value":"$code"}""")
+    c.post("/api/admin/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[$ids]}""").map(id)
+  }
+
+  private def priceBody(base: String, quote: String, value: String) =
+    s"""{"base":"$base","quote":"$quote","at":"2026-11-20T00:00:00Z","value":"$value"}"""
+
+  /** An administrator with no wallet, a read-write and a read-only admin token, two global assets and a market price of one in the other. */
+  private def adminSetup =
+    for {
+      server    <- TestApp.server()
+      root      <- administrator(server)
+      readWrite <- createAdmin(root, scope = "ReadWrite", name = "rw").map(secretOf)
+      readOnly  <- createAdmin(root, scope = "Read", name = "ro").map(secretOf)
+      btc       <- asset(root, "Crypto", "BTC")
+      usd       <- asset(root, "Fiat", "USD", Some("USD"))
+      price     <- root.post("/api/admin/prices", priceBody(btc, usd, "90000")).map(id)
+    } yield (server, root, readWrite, readOnly, (btc, usd, price))
 
   private val Spending =
     (w: UF.World) =>
@@ -246,6 +282,189 @@ object McpSpec extends ZIOSpecDefault {
               Headers(Header.Origin.Value("http", "walletstate.local", Some(8080)), Header.Host("walletstate.local", 8080))
             )
           } yield assertTrue(r.status == Status.Ok)
+        }
+      ),
+      suite("Admin endpoint")(
+        test("Admin handshake") {
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            r                         <- adminCall(server.app, secret, "initialize", """{"protocolVersion":"2025-06-18"}""")
+          } yield assertTrue(
+            r.status == Status.Ok,
+            r.str("result", "serverInfo", "name").contains("walletstate-admin"),
+            r.at("result", "capabilities", "tools").isDefined,
+            r.str("result", "instructions").exists(_.contains("a change reaches every wallet"))
+          )
+        },
+        test("A wallet token on the admin endpoint") {
+          for {
+            (server, _, _, secret, _) <- setup()
+            _                         <- promote("john")
+            r                         <- adminCall(server.app, secret, "ping")
+            used                      <- TestSql.strings("SELECT count(*)::text FROM access_tokens WHERE last_used_at IS NOT NULL")
+          } yield assertTrue(r.status == Status.Unauthorized, r.str("error").contains("InvalidToken"), used == List("0"))
+        },
+        test("An admin token on the wallet endpoint") {
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            r                         <- call(server.app, secret, 1, "ping")
+          } yield assertTrue(r.status == Status.Unauthorized, r.str("error").contains("InvalidToken"))
+        },
+        test("Foreign origin on the admin endpoint") {
+          for {
+            (server, root, secret, _, (_, _, price)) <- adminSetup
+            r                                        <- rpc(
+              server.app,
+              Some(secret),
+              s"""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"deleteMarketPrice","arguments":{"priceId":"$price"}}}""",
+              Headers(Header.Origin.Value("https", "evil.example", None), Header.Host("walletstate.local", 8080)),
+              AdminPath
+            )
+            left <- root.get("/api/admin/prices")
+          } yield assertTrue(r.status == Status.Forbidden, r.str("error").contains("ForeignOrigin"), left.body.contains(price))
+        },
+        test("Admin token: not a REST credential") {
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            r <- TestHttp.run(server.app, Request.get(TestHttp.url("/api/admin/assets")).addHeader(Header.Authorization.Bearer(secret)))
+          } yield assertTrue(r.status == Status.Unauthorized, r.str("error").contains("InvalidToken"))
+        },
+        test("An administrator's session token is not accepted") {
+          for {
+            (server, root, _, _, _) <- adminSetup
+            jwt                     <- root.cookie.get.map(_.getOrElse(""))
+            r                       <- adminCall(server.app, jwt, "ping")
+          } yield assertTrue(jwt.nonEmpty, r.status == Status.Unauthorized, r.str("error").contains("InvalidToken"))
+        },
+        test("GET and DELETE are not allowed on the admin endpoint") {
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            answers                   <- ZIO.foreach(List(Method.GET, Method.DELETE)) { method =>
+              TestHttp.run(server.app, Request(method = method, url = TestHttp.url(AdminPath)).addHeader(Header.Authorization.Bearer(secret)))
+            }
+          } yield assertTrue(answers.map(_.status) == List(Status.MethodNotAllowed, Status.MethodNotAllowed))
+        },
+        test("An administrator who lost the role is refused by the endpoint") {
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            _                         <- demote("root")
+            r                         <- adminCall(server.app, secret, "ping")
+          } yield assertTrue(r.status == Status.Forbidden, r.str("error").contains("AdminRequired"))
+        }
+      ),
+      suite("Tools from the admin operations")(
+        test("Read-write token lists the admin tools") {
+          val expected =
+            ApiContract.endpoints.filter(_.level == ApiLevel.Admin).map(_.name).toSet --
+              Set("listUsers", "setUserRole", "setUserPassword", "getGlobalIconContent")
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            r                         <- adminCall(server.app, secret, "tools/list")
+            names = toolNames(r)
+          } yield assertTrue(
+            names.toSet == expected,
+            names.size == 24,
+            names.contains("createGlobalAsset"),
+            names.contains("startPriceRun"),
+            !names.contains("createEntry"),
+            !names.contains("createAsset")
+          )
+        },
+        test("Read-only admin token lists only reads") {
+          for {
+            (server, _, _, secret, _) <- adminSetup
+            r                         <- adminCall(server.app, secret, "tools/list")
+            names = toolNames(r)
+          } yield assertTrue(
+            names.size == 9,
+            names.contains("listGlobalAssets"),
+            toolOf(r, "listMarketPrices").flatMap(_.get("annotations")).exists(_.toString.contains("\"readOnlyHint\":true")),
+            !names.contains("createMarketPrice"),
+            !names.contains("deleteMarketPrice")
+          )
+        },
+        test("User administration is not a tool") {
+          for {
+            (server, root, secret, _, _) <- adminSetup
+            uid                          <- userId(root)
+            listed                       <- adminCall(server.app, secret, "tools/list")
+            role                         <- adminTool(server.app, secret, "setUserRole", s"""{"userId":"$uid","body":{"role":"User"}}""")
+            password                     <- adminTool(
+              server.app,
+              secret,
+              "setUserPassword",
+              s"""{"userId":"$uid","body":{"newPassword":"another battery staple"}}"""
+            )
+            users  <- TestSql.strings("SELECT role FROM users")
+            signed <- root.signIn("root")
+          } yield assertTrue(
+            !toolNames(listed).exists(Set("listUsers", "setUserRole", "setUserPassword")),
+            role.at("error", "code").contains(Json.Num(-32602)),
+            password.at("error", "code").contains(Json.Num(-32602)),
+            users == List("Admin"),
+            signed.status.isSuccess
+          )
+        }
+      ),
+      suite("Calling an admin tool")(
+        test("Correcting a market price") {
+          for {
+            (server, root, secret, _, (btc, usd, price)) <- adminSetup
+            member                                       <- TestApp.caller(server.app)
+            _                                            <- member.register("alice")
+            _                                            <- member.createWallet("Гаманець alice")
+            _                                            <- member.post("/api/wallet-assets", s"""{"asset":"$btc"}""")
+            r                                            <- adminTool(
+              server.app,
+              secret,
+              "updateMarketPrice",
+              s"""{"priceId":"$price","body":${priceBody(btc, usd, "91500.5")}}"""
+            )
+            viaApi <- root.get("/api/admin/prices")
+            seen   <- member.get(s"/api/prices?asset=$btc")
+          } yield assertTrue(
+            !isError(r),
+            r.at("result", "structuredContent", "value").contains(Json.Str("91500.5")),
+            viaApi.body.contains("91500.5"),
+            seen.status == Status.Ok,
+            seen.body.contains("91500.5"),
+            !seen.body.contains("90000")
+          )
+        },
+        test("A typed error of an admin tool") {
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            r                         <- adminTool(
+              server.app,
+              secret,
+              "createGlobalAsset",
+              """{"body":{"type":"Fiat","ticker":"USD2","name":"Dollar","identifiers":[{"key":"iso4217","value":"USD"}]}}"""
+            )
+          } yield assertTrue(r.status == Status.Ok, isError(r), errorCode(r).contains("AssetIdentifierTaken"))
+        },
+        test("Read-only admin token cannot write") {
+          for {
+            (server, root, _, secret, (_, _, price)) <- adminSetup
+            r                                        <- adminTool(server.app, secret, "deleteMarketPrice", s"""{"priceId":"$price"}""")
+            left                                     <- root.get("/api/admin/prices")
+          } yield assertTrue(
+            r.at("error", "code").contains(Json.Num(-32602)),
+            r.str("error", "message").exists(_.contains("deleteMarketPrice")),
+            left.body.contains(price)
+          )
+        },
+        test("Admin secrets stay out of logs") {
+          for {
+            (server, _, secret, _, _) <- adminSetup
+            r                         <- adminTool(server.app, secret, "listGlobalAssets")
+            logs                      <- ZTestLogger.logOutput
+            leaked = logs.exists(e => s"${e.message()} ${e.annotations} ${e.cause}".contains(secret))
+            outer  = logs.exists(e => e.annotations.get("url").contains(AdminPath))
+            inner  = logs.exists(e =>
+              e.annotations.get("url").exists(_.startsWith("/api/admin/assets")) && e.annotations.get("tool").contains("listGlobalAssets") &&
+                e.annotations.get("status_code").exists(_.startsWith("200"))
+            )
+          } yield assertTrue(!isError(r), !leaked, outer, inner)
         }
       ),
       suite("Tools from the wallet operations")(

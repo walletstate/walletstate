@@ -13,7 +13,7 @@ isolated tenant shared by its members.
 🚧 **Pre-1.0.** `main` has the double-entry ledger with versioned entries, accounts,
 assets and prices loaded daily from public sources, deposits, bonds and funds with payment schedules,
 categories analytics, imports through webhooks with an Unsorted queue that merges own transfers,
-wallets shared by invitation, and an MCP server for AI assistants with access tokens. Releases are listed in `CHANGELOG.md` and on
+wallets shared by invitation, and MCP servers for AI assistants, one for a wallet and one for the global data, with access tokens. Releases are listed in `CHANGELOG.md` and on
 GitHub; what is planned is a set of OpenSpec proposals (`openspec list`). Migrations of a released
 version never change, so a deployment upgrades in place.
 

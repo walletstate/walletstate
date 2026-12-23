@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The MCP endpoint in the `mcp` module: `POST /api/mcp` speaks the Model Context Protocol over stateless Streamable HTTP (JSON-RPC 2.0, protocol versions 2025-06-18 and 2025-11-25) for personal access tokens; every wallet-level operation of the API is one tool generated from its endpoint declaration, with its input schema, description and read/write hints, and a call runs the API's own route in-process for the token's wallet; read-only tokens see and call only the read tools; Origin and authentication checks.
+The MCP endpoints in the `mcp` module: `POST /api/mcp` for one wallet and `POST /api/admin/mcp` for the global data speak the Model Context Protocol over stateless Streamable HTTP (JSON-RPC 2.0, protocol versions 2025-06-18 and 2025-11-25) for personal access tokens; every wallet-level operation of the API is one tool of the first and every admin-level operation, user administration excepted, one tool of the second, generated from its endpoint declaration, with its input schema, description and read/write hints, and a call runs the API's own route in-process as the token's user; read-only tokens see and call only the read tools; Origin and authentication checks.
 
 ## Requirements
 
@@ -42,9 +42,9 @@ update needs the current `version` of the entry.
 - **THEN** the response is `403` and nothing is executed
 
 ### Requirement: Tools from the wallet operations
-`tools/list` SHALL list one tool per wallet-level operation of the API contract, and only those:
-user-level, admin and public operations are never tools, nor is an operation whose success
-response is not JSON (an icon's content). A tool's name is the operation's name;
+On `/api/mcp`, `tools/list` SHALL list one tool per wallet-level operation of the API contract, and
+only those: user-level, admin and public operations are never tools of this endpoint, nor is an operation
+whose success response is not JSON (an icon's content). A tool's name is the operation's name;
 its description is the endpoint's summary and description; its `inputSchema` is a JSON Schema
 object with the path parameters and query parameters as top-level properties and the request
 body, when there is one, as the property `body`, all with the schemas of the contract, required
@@ -55,7 +55,7 @@ operation SHALL have a non-empty summary and description.
 
 #### Scenario: Read-write token lists every wallet operation
 - **WHEN** a client with a read-write token lists tools
-- **THEN** the list has exactly the wallet-level operations of the contract, `createEntry` among them with `body` required, and no `listUsers`, `signIn`, `enterWallet` or `getIconContent`
+- **THEN** the list has exactly the wallet-level operations of the contract, `createEntry` among them with `body` required, and no `listUsers`, `createGlobalAsset`, `signIn`, `enterWallet` or `getIconContent`
 
 #### Scenario: Read-only token lists only reads
 - **WHEN** a client with a read-only token lists tools
@@ -70,7 +70,7 @@ operation SHALL have a non-empty summary and description.
 - **THEN** each wallet operation has a summary and a description (a test fails otherwise)
 
 ### Requirement: Calling a tool
-`tools/call` SHALL run the operation through the API's own route, in-process, as the token's
+On `/api/mcp`, `tools/call` SHALL run the operation through the API's own route, in-process, as the token's
 user in the token's wallet: the arguments become the path, query and JSON body of the request,
 which passes the same validation, wallet middleware, services and RLS as an API request. A
 successful call SHALL return the response JSON as text content and, when it is a JSON object, as
@@ -103,4 +103,84 @@ naming the tool. Arguments that do not match the input schema produce the API's 
 
 #### Scenario: Secrets stay out of logs
 - **WHEN** a tool is called
+- **THEN** the access log records the MCP request and the internal operation with the tool's name and status, and no line contains the token's secret
+
+### Requirement: Admin MCP endpoint
+The server SHALL serve the same protocol at `POST /api/admin/mcp` for access tokens with the target `Admin`: the
+same versions, methods, statuses, `Origin` check and stateless JSON as `/api/mcp`, and outside the OpenAPI
+contract too. `initialize` SHALL return the server name `walletstate-admin` and instructions about the global data:
+it belongs to no wallet and every wallet reads it, prices and amounts are decimal strings, ids come from the list
+operations.
+
+#### Scenario: Admin handshake
+- **WHEN** a client sends `initialize` with an administrator's `Admin` token to `/api/admin/mcp`
+- **THEN** the result has the server name `walletstate-admin`, the `tools` capability and instructions that say a change reaches every wallet
+
+#### Scenario: A wallet token on the admin endpoint
+- **WHEN** a client calls `/api/admin/mcp` with a `Wallet` token, even one of an administrator
+- **THEN** the response is `401` with `InvalidToken`, and the token's `lastUsedAt` does not change
+
+#### Scenario: An admin token on the wallet endpoint
+- **WHEN** a client calls `/api/mcp` with an `Admin` token
+- **THEN** the response is `401` with `InvalidToken`
+
+#### Scenario: Foreign origin on the admin endpoint
+- **WHEN** a request to `/api/admin/mcp` carries `Origin: https://evil.example` to a server on another host
+- **THEN** the response is `403` and nothing is executed
+
+### Requirement: Tools from the admin operations
+On `/api/admin/mcp`, `tools/list` SHALL list one tool per admin operation of the API contract that answers with JSON
+and is not declared as kept out of MCP, and no operation of another level. Names, descriptions, input schemas and
+annotations follow the rules of the wallet tools, and a read-only token SHALL list only the read tools. Every admin
+tool SHALL have a non-empty summary and description.
+
+#### Scenario: Read-write token lists the admin tools
+- **WHEN** a client with a read-write `Admin` token lists tools
+- **THEN** the list has exactly the operations on global assets, market prices, price jobs, global bond terms, global distributions and global icons, `createGlobalAsset` and `startPriceRun` among them, and no `createEntry` or `createAsset`
+
+#### Scenario: Read-only admin token lists only reads
+- **WHEN** a client with a read-only `Admin` token lists tools
+- **THEN** `listGlobalAssets` and `listMarketPrices` are listed with `readOnlyHint` true, and `createMarketPrice` and `deleteMarketPrice` are not listed
+
+#### Scenario: Every admin tool is documented
+- **WHEN** the contract is checked
+- **THEN** each admin tool has a summary and a description (a test fails otherwise)
+
+### Requirement: Operations kept out of MCP
+An operation SHALL be able to declare in the contract that it is never an MCP tool. `listUsers`, `setUserRole` and
+`setUserPassword` SHALL declare it. A check of the contract SHALL name every admin tool and every operation kept out, so
+that a new admin operation becomes a tool only by a decision.
+
+#### Scenario: User administration is not a tool
+- **WHEN** a client with a read-write `Admin` token lists tools, or calls `setUserRole` or `setUserPassword`
+- **THEN** none of the three is listed, the call is JSON-RPC error `-32602`, and no user changes
+
+#### Scenario: A new admin operation needs a decision
+- **WHEN** an admin operation is added to the contract and named neither among the tools nor among those kept out
+- **THEN** the check of the contract fails and names it
+
+### Requirement: Calling an admin tool
+On `/api/admin/mcp`, `tools/call` SHALL run the operation through the API's own admin route, in-process, as the
+token's user and in no wallet, with the same validation, services, results and errors as an API request and the same
+form of results and errors as a wallet tool. The credential of this internal call SHALL be accepted by admin routes only,
+and the one of a wallet tool SHALL still be refused by them.
+
+#### Scenario: Correcting a market price
+- **WHEN** a client with a read-write `Admin` token calls `updateMarketPrice` with a valid price
+- **THEN** the price changes as by the API, its view is the `structuredContent`, and a wallet that uses the asset sees the new price
+
+#### Scenario: A typed error of an admin tool
+- **WHEN** a client calls `createGlobalAsset` with an identifier that is taken
+- **THEN** the result has `isError` true and the body of `AssetIdentifierTaken`
+
+#### Scenario: Read-only admin token cannot write
+- **WHEN** a client with a read-only `Admin` token calls `deleteMarketPrice`
+- **THEN** the response is JSON-RPC error `-32602` and the price stays
+
+#### Scenario: The internal credential stays on its level
+- **WHEN** the credential of an admin tool call is presented to a wallet or user route, or the one of a wallet tool call to an admin route
+- **THEN** the request is refused with `401`
+
+#### Scenario: Admin secrets stay out of logs
+- **WHEN** an admin tool is called
 - **THEN** the access log records the MCP request and the internal operation with the tool's name and status, and no line contains the token's secret

@@ -44,6 +44,16 @@ object AuthSpec extends ZIOSpecDefault {
   private val userCtx                               = UserContext(user, TokenType.Cookie, expires, expires)
   private val walletCtx                             = WalletContext(user, wallet, TokenType.Cookie, expires, expires)
 
+  private def layers(admins: ULayer[AdminAccess]) =
+    ZLayer.make[AuthMiddleware & TokenService](
+      AuthConfig.layer.orDie,
+      TokenService.layer,
+      WalletAccess.allowAll,
+      admins,
+      TokenRevocation.allowAll,
+      AuthMiddleware.layer
+    )
+
   private val otherSecret =
     TokenService.Live(AuthConfig(Config.Secret("other-secret"), 8.hours, 90.days))
 
@@ -85,19 +95,33 @@ object AuthSpec extends ZIOSpecDefault {
         asU <- call("/me", cookie(t))
       } yield assertTrue(asW.body == "\"11:22\"", asU.body == "\"11:Cookie\"")
     },
-    test("the MCP loopback token reaches wallet routes only") {
-      for {
-        t     <- token(WalletContext(user, wallet, TokenType.Mcp, expires, expires))
-        asW   <- call("/wallet", bearer(t))
-        asU   <- call("/me", bearer(t))
-        asAdm <- call("/admin", bearer(t))
+    test("every token type reaches only its own levels") {
+      val wallets                 = List(TokenType.Cookie, TokenType.Bearer, TokenType.Mcp).map(t => WalletContext(user, wallet, t, expires, expires))
+      val users                   = List(TokenType.Cookie, TokenType.Bearer, TokenType.McpAdmin).map(t => UserContext(user, t, expires, expires))
+      def reach(ctx: AuthContext) =
+        for {
+          t   <- token(ctx)
+          all <- ZIO.foreach(List("/me", "/admin", "/wallet"))(path => call(path, bearer(t)))
+        } yield all.map(r => r.status.code -> r.str("error").getOrElse(""))
+      val ok      = 200 -> ""
+      val invalid = 401 -> "InvalidToken"
+      val noAdmin = 403 -> "AdminRequired"
+      val asAdmin = ZLayer.succeed(new AdminAccess {
+        def isAdmin(user: UserId): UIO[Boolean] = ZIO.succeed(true)
+      })
+      (for {
+        inWallet <- ZIO.foreach(wallets)(reach)
+        noWallet <- ZIO.foreach(users)(reach)
+        plain    <- ZIO.foreach(users)(reach).provide(layers(AdminAccess.denyAll))
       } yield assertTrue(
-        asW.status == Status.Ok,
-        asU.status == Status.Unauthorized,
-        asU.str("error").contains("InvalidToken"),
-        asAdm.status == Status.Unauthorized,
-        asAdm.str("error").contains("InvalidToken")
-      )
+        inWallet == List(List(ok, ok, ok), List(ok, ok, ok), List(invalid, invalid, ok)),
+        noWallet == List(
+          List(ok, ok, 401      -> "WalletContextRequired"),
+          List(ok, ok, 401      -> "WalletContextRequired"),
+          List(invalid, ok, 401 -> "WalletContextRequired")
+        ),
+        plain.map(_(1)) == List(noAdmin, noAdmin, noAdmin)
+      )).provide(layers(asAdmin))
     },
     test("cookie and bearer resolve the same context") {
       for {

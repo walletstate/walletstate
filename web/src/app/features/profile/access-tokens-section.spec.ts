@@ -1,8 +1,8 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { TestBed } from '@angular/core/testing';
 
-import { fakeState, wallet } from '../../../testing/fake-api';
-import { accessToken } from '../../../testing/fake-access-tokens';
+import { fakeState, john, johnAdmin, wallet } from '../../../testing/fake-api';
+import { accessToken, walletTarget } from '../../../testing/fake-access-tokens';
 import { cleanUp, settle, startApp, type } from '../../../testing/test-app';
 import { Toasts } from '../../ui/toast/toast';
 
@@ -18,6 +18,9 @@ const toasts = () =>
     .messages()
     .map((m) => m.title);
 const dialog = () => document.body.querySelector('.cdk-overlay-container .modal');
+const footButtons = () => all('.modal-foot button').map((b) => b.textContent?.trim());
+const chosen = () => all('.segmented button.on').map((b) => b.textContent?.trim());
+const hints = () => all('.modal-body .field-hint').map((h) => h.textContent!.trim());
 
 function signedIn(tokens = [accessToken('t0', 'Claude Desktop')]) {
   const state = fakeState({
@@ -25,6 +28,12 @@ function signedIn(tokens = [accessToken('t0', 'Claude Desktop')]) {
     accessTokens: tokens,
   });
   state.session = { ...state.session!, walletId: wallet('10', '').id };
+  return state;
+}
+
+function signedInAdmin(tokens = [] as ReturnType<typeof accessToken>[]) {
+  const state = signedIn(tokens);
+  state.session = { ...state.session!, user: johnAdmin };
   return state;
 }
 
@@ -55,7 +64,7 @@ describe('access tokens on the profile', () => {
       }),
       accessToken('t2', 'Claude Desktop'),
       accessToken('t3', 'Звіти за місяць', {
-        walletName: 'Особисті витрати',
+        target: walletTarget('11', 'Особисті витрати'),
         hint: 'Lw9d',
         createdAt: '2026-09-01T09:00:00Z',
         lastUsedAt: '2026-11-28T09:00:00Z',
@@ -144,7 +153,7 @@ describe('access tokens on the profile', () => {
     expect(state.accessTokens![0]).toMatchObject({
       name: 'Claude Code',
       scope: 'ReadWrite',
-      walletName: 'Домашній',
+      target: { kind: 'Wallet', walletId: '10', walletName: 'Домашній' },
     });
     const url = `${location.origin}/api/mcp`;
     const secret = state.accessSecrets![0]!;
@@ -281,5 +290,169 @@ describe('access tokens on the profile', () => {
     await click(submitButton());
     expect(dialog()!.querySelector('.form-error[role="alert"]')).not.toBeNull();
     expect($('#token-name').getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('has no choice of what the token opens for a user who is not an administrator', async () => {
+    const state = signedIn([]);
+    await startApp(state, '/profile');
+    await openCreate();
+    expect($('#token-target')).toBeNull();
+    expect(buttons('Адміністрування').length).toBe(0);
+    type($<HTMLInputElement>('#token-name'), 'A');
+    await click(submitButton());
+    expect(state.accessTokenBodies).toEqual([
+      { name: 'A', target: { kind: 'Wallet', walletId: '10' }, scope: 'Read', expiresInDays: 90 },
+    ]);
+    expect($('.callout-warn').textContent).toContain('«Домашній»');
+  });
+
+  it('gives an administrator the choice, «Гаманець» first, and keeps the values when it is switched', async () => {
+    const state = signedInAdmin();
+    await startApp(state, '/profile');
+    await openCreate();
+    expect($('#token-target').textContent).toBe('Призначення');
+    expect(chosen()).toEqual(['Гаманець', 'Лише читання', '90 днів']);
+    type($<HTMLInputElement>('#token-name'), 'Довідник цін');
+    const select = $<HTMLSelectElement>('#token-wallet');
+    select.value = '11';
+    select.dispatchEvent(new Event('input'));
+    select.dispatchEvent(new Event('change'));
+    await click(buttons('Читання і зміни')[0]!);
+    await click(buttons('Рік')[0]!);
+    expect(hints().join(' ')).not.toContain('глобальні');
+
+    await click(buttons('Адміністрування')[0]!);
+    expect($('#token-wallet')).toBeNull();
+    expect(hints()).toContain(
+      'Токен бачить глобальні активи, ринкові ціни, завдання цін та іконки, але не гаманці. Підключайте його лише на час такої роботи.',
+    );
+    expect(hints()).toContain(
+      'Асистент може ще й створювати, змінювати та видаляти глобальні дані. Зміни побачать усі гаманці.',
+    );
+    await click(buttons('Лише читання')[0]!);
+    expect(hints()).toContain('Асистент бачить глобальні дані, але нічого не змінює.');
+    await click(buttons('Читання і зміни')[0]!);
+
+    await click(buttons('Гаманець')[0]!);
+    expect($<HTMLSelectElement>('#token-wallet').value).toBe('11');
+    expect($<HTMLInputElement>('#token-name').value).toBe('Довідник цін');
+    expect(chosen()).toEqual(['Гаманець', 'Читання і зміни', 'Рік']);
+  });
+
+  it('creates an admin token with the admin address and snippets and lists it as «Адміністрування»', async () => {
+    const state = signedInAdmin();
+    await startApp(state, '/profile');
+    await openCreate();
+    type($<HTMLInputElement>('#token-name'), 'Довідник цін');
+    await click(buttons('Адміністрування')[0]!);
+    await click(submitButton());
+
+    expect(state.accessTokenBodies).toEqual([
+      { name: 'Довідник цін', target: { kind: 'Admin' }, scope: 'Read', expiresInDays: 90 },
+    ]);
+    const url = `${location.origin}/api/admin/mcp`;
+    const secret = state.accessSecrets![0]!;
+    expect($('.callout-warn').textContent).toContain(
+      'Хто має токен, той діє в адмініструванні від вашого імені.',
+    );
+    expect($<HTMLInputElement>('#token-url').value).toBe(url);
+    expect($('.code-snippet').textContent).toBe(
+      `claude mcp add --transport http walletstate-admin ${url} --header "Authorization: Bearer ${secret}"`,
+    );
+    await click(button('Інші клієнти'));
+    expect(JSON.parse($('.code-snippet').textContent!)).toEqual({
+      mcpServers: {
+        'walletstate-admin': {
+          type: 'http',
+          url,
+          headers: { Authorization: `Bearer ${secret}` },
+        },
+      },
+    });
+    await click(button('Готово'));
+    expect(rows()[0]!.textContent).toContain('Адміністрування · wsat_');
+  });
+
+  it('lets an administrator without a wallet create an admin token only', async () => {
+    const state = signedInAdmin();
+    state.wallets = [];
+    await startApp(state, '/profile');
+    await openCreate();
+    expect($('.form-error').textContent).toContain('У вас немає гаманців');
+    expect(submitButton().disabled).toBe(true);
+
+    await click(buttons('Адміністрування')[0]!);
+    expect($('.form-error')).toBeNull();
+    expect(submitButton().disabled).toBe(false);
+    type($<HTMLInputElement>('#token-name'), 'A');
+    await click(submitButton());
+    expect(state.accessTokenBodies).toEqual([
+      { name: 'A', target: { kind: 'Admin' }, scope: 'Read', expiresInDays: 90 },
+    ]);
+    expect(dialog()!.textContent).toContain('Токен «A» створено');
+  });
+
+  it('creates an admin token after the server did not find the chosen wallet', async () => {
+    const state = signedInAdmin();
+    await startApp(state, '/profile');
+    await openCreate();
+    type($<HTMLInputElement>('#token-name'), 'A');
+    state.wallets = [];
+    await click(submitButton());
+    expect($('#token-wallet-error').textContent).toContain('Гаманець не знайдено.');
+
+    await click(buttons('Адміністрування')[0]!);
+    await click(submitButton());
+    expect(dialog()!.textContent).toContain('Токен «A» створено');
+  });
+
+  it('says only an administrator can create it when the role is gone, and keeps the values', async () => {
+    const state = signedInAdmin();
+    await startApp(state, '/profile');
+    await openCreate();
+    type($<HTMLInputElement>('#token-name'), 'Довідник цін');
+    await click(buttons('Адміністрування')[0]!);
+    await click(buttons('Читання і зміни')[0]!);
+    state.session = { ...state.session!, user: john };
+    await click(submitButton());
+
+    expect($('.form-error').textContent).toContain('Створити такий токен може лише адміністратор.');
+    expect($<HTMLInputElement>('#token-name').value).toBe('Довідник цін');
+    expect(chosen()).toEqual(['Адміністрування', 'Читання і зміни', '90 днів']);
+    expect(footButtons()).toEqual(['Скасувати', 'Створити токен']);
+    expect(rows().length).toBe(0);
+  });
+
+  it('speaks of administration in the card to administrators only', async () => {
+    const tokens = [accessToken('t1', 'Довідник цін', { target: { kind: 'Admin' } })];
+    await startApp(signedInAdmin(tokens), '/profile');
+    expect($('.card-head .token-wide').textContent).toContain(
+      'Кожен діє в одному гаманці або в адмініструванні.',
+    );
+    expect($('.card-head .token-phone').textContent?.trim()).toBe(
+      'Кожен токен діє в одному гаманці або в адмініструванні.',
+    );
+  });
+
+  it('keeps the admin token of a former administrator listed, with the usual card text', async () => {
+    const tokens = [accessToken('t1', 'Довідник цін', { target: { kind: 'Admin' } })];
+    await startApp(signedIn(tokens), '/profile');
+    expect(rows()[0]!.textContent).toContain('Адміністрування · wsat_…ipfE');
+    expect($('.card-head .token-phone').textContent?.trim()).toBe(
+      'Кожен токен діє в одному гаманці.',
+    );
+  });
+
+  it('asks before revoking an admin token, speaking of the access to administration', async () => {
+    const state = signedIn([accessToken('t1', 'Довідник цін', { target: { kind: 'Admin' } })]);
+    await startApp(state, '/profile');
+    await click(buttons('Відкликати')[0]!);
+    expect($('.modal-head h2').textContent).toBe('Відкликати токен «Довідник цін»?');
+    expect($('.modal-body').textContent).toContain(
+      'Клієнти з цим токеном одразу втратять доступ до адміністрування.',
+    );
+    await click($('.modal-foot .btn-danger'));
+    expect(state.calls).toContain('DELETE /api/access-tokens/t1');
+    expect(rows().length).toBe(0);
   });
 });

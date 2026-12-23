@@ -1,37 +1,46 @@
 package online.walletstate.mcp
 
-import online.walletstate.auth.{AccessGrant, AccessTokenResolver, AuthError, AuthMiddleware, TokenService}
-import online.walletstate.common.context.{TokenType, WalletContext}
+import online.walletstate.auth.{AccessScope, AuthError, AuthMiddleware, TokenService}
+import online.walletstate.common.context.AuthContext
 import online.walletstate.common.errors.{Forbidden, InvalidRequest}
 import online.walletstate.common.http.{ApiErrors, ErrorBody, RequestId}
 import zio.*
 import zio.http.*
+import zio.http.codec.PathCodec
 import zio.json.*
 import zio.json.ast.Json
 import zio.schema.codec.JsonCodec
+
+import java.time.Instant
 
 /** The request's `Origin` is another host than the one asked: a page of another site is talking to this server. */
 final case class ForeignOrigin(origin: String) extends Forbidden {
   def message: String = s"Origin $origin is not allowed"
 }
 
-/**
- * `POST /api/mcp`: the Model Context Protocol over Streamable HTTP, stateless, answered with JSON. The caller is the holder of an access token; each
- * tool call runs the real API route in this process as that token's user in its wallet, with a bearer token that lives 60 seconds.
- */
-final case class McpRoutes(
-    resolver: AccessTokenResolver,
-    tokens: TokenService,
+/** A caller whose secret was accepted: what it may do and the context of an internal call made for it, given when it expires and is issued. */
+final case class McpSession(scope: AccessScope, context: (Instant, Instant) => AuthContext)
+
+/** What tells one MCP endpoint from the other. */
+final case class McpProfile(
+    path: PathCodec[Unit],
+    serverName: String,
+    instructions: String,
     catalog: ToolCatalog,
-    api: Routes[Any, Nothing],
-    serverVersion: String
-) {
+    authenticate: String => IO[AuthError, McpSession]
+)
+
+/**
+ * The Model Context Protocol over Streamable HTTP, stateless, answered with JSON, at the path of its profile. The caller is the holder of an access
+ * token; each tool call runs the real API route in this process as that token's user, with a bearer token that lives 60 seconds.
+ */
+final case class McpRoutes(profile: McpProfile, tokens: TokenService, api: Routes[Any, Nothing], serverVersion: String) {
   import McpRoutes.*
 
   val routes: Routes[Any, Nothing] = Routes(
-    Method.POST / "api" / "mcp"   -> handler((request: Request) => post(request)),
-    Method.GET / "api" / "mcp"    -> handler(notAllowed),
-    Method.DELETE / "api" / "mcp" -> handler(notAllowed)
+    Method.POST / profile.path   -> handler((request: Request) => post(request)),
+    Method.GET / profile.path    -> handler(notAllowed),
+    Method.DELETE / profile.path -> handler(notAllowed)
   )
 
   private val notAllowed: UIO[Response] =
@@ -39,12 +48,12 @@ final case class McpRoutes(
 
   private def post(request: Request): UIO[Response] =
     (for {
-      _     <- checkOrigin(request)
-      grant <- authenticate(request)
-      _     <- checkVersion(request)
-      body  <- request.body.asString.orElseFail(rpcFailure(JsonRpc.Failure(Json.Null, JsonRpc.InvalidRequest, "The body cannot be read")))
-      in    <- ZIO.fromEither(JsonRpc.parse(body)).mapError(rpcFailure)
-      out   <- handle(request, grant, in)
+      _       <- checkOrigin(request)
+      session <- authenticate(request)
+      _       <- checkVersion(request)
+      body    <- request.body.asString.orElseFail(rpcFailure(JsonRpc.Failure(Json.Null, JsonRpc.InvalidRequest, "The body cannot be read")))
+      in      <- ZIO.fromEither(JsonRpc.parse(body)).mapError(rpcFailure)
+      out     <- handle(request, session, in)
     } yield out).merge
 
   /** An `Origin` that is `null`, does not parse or names another host than the one asked is refused; a request without one is not from a page. */
@@ -63,11 +72,11 @@ final case class McpRoutes(
     asked.exists(_.equalsIgnoreCase(origin))
   }
 
-  private def authenticate(request: Request): IO[Response, AccessGrant] =
+  private def authenticate(request: Request): IO[Response, McpSession] =
     request.header(Header.Authorization).collect { case Header.Authorization.Bearer(secret) => secret.stringValue } match {
       case None         => ZIO.fail(unauthorized(AuthError.NoToken))
       case Some(secret) =>
-        resolver.resolve(secret).mapError(e => if (ApiErrors.status(e) == Status.Unauthorized) unauthorized(e) else AuthMiddleware.response(e))
+        profile.authenticate(secret).mapError(e => if (ApiErrors.status(e) == Status.Unauthorized) unauthorized(e) else AuthMiddleware.response(e))
     }
 
   private def checkVersion(request: Request): IO[Response, Unit] =
@@ -77,38 +86,40 @@ final case class McpRoutes(
       case _ => ZIO.unit
     }
 
-  private def handle(request: Request, grant: AccessGrant, in: JsonRpc.Incoming): UIO[Response] =
+  private def handle(request: Request, session: McpSession, in: JsonRpc.Incoming): UIO[Response] =
     in match {
       case _: JsonRpc.Incoming.Notification | JsonRpc.Incoming.ClientResponse => ZIO.succeed(Response(Status.Accepted, Headers.empty, Body.empty))
       case JsonRpc.Incoming.Request(id, method, params)                       =>
         McpProtocol.classify(method, params) match {
-          case McpProtocol.Call.Initialize(version) => ok(JsonRpc.result(id, McpProtocol.initializeResult(version, serverVersion)))
-          case McpProtocol.Call.Ping                => ok(JsonRpc.result(id, Json.Obj()))
-          case McpProtocol.Call.ListTools        => ok(JsonRpc.result(id, Json.Obj("tools" -> Json.Arr(catalog.visible(grant.scope).map(_.json)*))))
-          case McpProtocol.Call.Unknown(m)       => ok(JsonRpc.error(id, JsonRpc.MethodNotFound, s"Method not found: $m"))
-          case McpProtocol.Call.Invalid(message) => ok(JsonRpc.error(id, JsonRpc.InvalidParams, message))
+          case McpProtocol.Call.Initialize(version) =>
+            ok(JsonRpc.result(id, McpProtocol.initializeResult(version, serverVersion, profile.serverName, profile.instructions)))
+          case McpProtocol.Call.Ping      => ok(JsonRpc.result(id, Json.Obj()))
+          case McpProtocol.Call.ListTools =>
+            ok(JsonRpc.result(id, Json.Obj("tools" -> Json.Arr(profile.catalog.visible(session.scope).map(_.json)*))))
+          case McpProtocol.Call.Unknown(m)                => ok(JsonRpc.error(id, JsonRpc.MethodNotFound, s"Method not found: $m"))
+          case McpProtocol.Call.Invalid(message)          => ok(JsonRpc.error(id, JsonRpc.InvalidParams, message))
           case McpProtocol.Call.CallTool(name, arguments) =>
-            catalog.find(name, grant.scope) match {
+            profile.catalog.find(name, session.scope) match {
               case None       => ok(JsonRpc.error(id, JsonRpc.InvalidParams, s"Unknown tool: $name"))
-              case Some(tool) => callTool(request, grant, tool, arguments).flatMap(result => ok(JsonRpc.result(id, result)))
+              case Some(tool) => callTool(request, session, tool, arguments).flatMap(result => ok(JsonRpc.result(id, result)))
             }
         }
     }
 
-  private def callTool(request: Request, grant: AccessGrant, tool: Tool, arguments: Json.Obj): UIO[Json] =
+  private def callTool(request: Request, session: McpSession, tool: Tool, arguments: Json.Obj): UIO[Json] =
     tool.request(arguments) match {
       case Left(reason) => ZIO.succeed(toolResult(invalidRequest(reason), isError = true))
       case Right(call)  =>
         URL.decode(call.url) match {
           case Left(_)    => ZIO.succeed(toolResult(invalidRequest("The arguments make no valid URL"), isError = true))
-          case Right(url) => run(request, grant, tool, call, url)
+          case Right(url) => run(request, session, tool, call, url)
         }
     }
 
-  private def run(request: Request, grant: AccessGrant, tool: Tool, call: ToolCall, url: URL): UIO[Json] =
+  private def run(request: Request, session: McpSession, tool: Tool, call: ToolCall, url: URL): UIO[Json] =
     (for {
       now    <- Clock.instant
-      bearer <- tokens.encode(WalletContext(grant.user, grant.wallet, TokenType.Mcp, now.plusSeconds(LoopbackSeconds), now))
+      bearer <- tokens.encode(session.context(now.plusSeconds(LoopbackSeconds), now))
       internal = Request(
         method = tool.method,
         url = url,

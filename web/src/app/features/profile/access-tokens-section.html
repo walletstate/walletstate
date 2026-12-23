@@ -4,13 +4,23 @@
       <h2 id="access-tokens-heading" i18n="@@accessToken.heading">Access for AI</h2>
       @if (store.status() === 'ready' && store.list().length) {
         <span class="field-hint">
-          <span class="token-wide" i18n="@@accessToken.intro"
-            >Tokens for MCP clients: Claude Code, Claude Desktop and others. Each works in one
-            wallet.</span
-          >
-          <span class="token-phone" i18n="@@accessToken.introShort"
-            >Each token works in one wallet.</span
-          >
+          @if (isAdmin()) {
+            <span class="token-wide" i18n="@@accessToken.introAdmin"
+              >Tokens for MCP clients: Claude Code, Claude Desktop and others. Each works in one
+              wallet or in administration.</span
+            >
+            <span class="token-phone" i18n="@@accessToken.introShortAdmin"
+              >Each token works in one wallet or in administration.</span
+            >
+          } @else {
+            <span class="token-wide" i18n="@@accessToken.intro"
+              >Tokens for MCP clients: Claude Code, Claude Desktop and others. Each works in one
+              wallet.</span
+            >
+            <span class="token-phone" i18n="@@accessToken.introShort"
+              >Each token works in one wallet.</span
+            >
+          }
         </span>
       }
     </div>
@@ -60,7 +70,7 @@
                   }
                 </div>
                 <div class="token-meta">
-                  {{ walletPart(token) }}<span class="mono">{{ hintText(token) }}</span>
+                  {{ targetPart(token) }}<span class="mono">{{ hintText(token) }}</span>
                 </div>
                 <div class="token-meta">
                   <span class="token-wide">{{ createdPart(token) }}</span>{{ usagePart(token) }}
