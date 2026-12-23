@@ -29,8 +29,8 @@
         @if (now.partial) {
           <span class="pill" i18n="@@chart.partial">incomplete</span>
         }
-        @if (now.note) {
-          <span class="pill">{{ now.note }}</span>
+        @for (note of now.notes; track note) {
+          <span class="pill">{{ note }}</span>
         }
       </span>
       <span><ws-amount [value]="now.total" [asset]="asset()" [exact]="false" /></span>
@@ -75,8 +75,8 @@
               @if (row.partial) {
                 <span class="pill" i18n="@@chart.partial">incomplete</span>
               }
-              @if (row.note) {
-                <span class="pill">{{ row.note }}</span>
+              @for (note of row.notes; track note) {
+                <span class="pill">{{ note }}</span>
               }
             </th>
             <td><ws-amount [value]="row.total" [asset]="asset()" [exact]="false" /></td>

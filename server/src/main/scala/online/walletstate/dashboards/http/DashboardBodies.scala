@@ -48,7 +48,8 @@ object CardContentBody {
   @caseName("NetWorth") final case class NetWorthBody(
       @optionalField accounts: RequiredList[AccountId] = RequiredList.omitted,
       @optionalField folders: RequiredList[FolderId] = RequiredList.omitted,
-      @optionalField currencies: RequiredList[AssetId] = RequiredList.omitted
+      @optionalField currencies: RequiredList[AssetId] = RequiredList.omitted,
+      prices: Option[String]
   ) extends CardContentBody
 
   @caseName("Balances") final case class BalancesBody(
@@ -87,7 +88,8 @@ object CardContentBody {
       from: Option[String],
       to: Option[String],
       step: Option[String],
-      currency: Option[AssetId]
+      currency: Option[AssetId],
+      prices: Option[String]
   ) extends CardContentBody
 
   @caseName("IncomeExpensesTrend") final case class IncomeExpensesTrendBody(

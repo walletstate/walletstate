@@ -15,6 +15,7 @@ import online.walletstate.wallets.api.{
   LedgerPeriod,
   LedgerSearch,
   EntryKind,
+  PriceScope,
   SeriesStep,
   SubjectId
 }
@@ -41,12 +42,15 @@ object DashboardsValidation {
     )((_, list, _) => list)
   }
 
+  private val priceScope: Constraint[Option[String], Option[PriceScope]] = Constraint.optional(PriceScope.constraint)
+
   private val netWorth: Validator[NetWorthBody, CardContent] =
     Validator(
       distinct[NetWorthBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
       distinct[NetWorthBody, FolderId]("folders", _.folders, Dashboard.MaxIds),
-      distinct[NetWorthBody, AssetId]("currencies", _.currencies, Dashboard.MaxCurrencies)
-    )(CardContent.NetWorth(_, _, _))
+      distinct[NetWorthBody, AssetId]("currencies", _.currencies, Dashboard.MaxCurrencies),
+      Validator.field("prices", (b: NetWorthBody) => b.prices, priceScope)
+    )(CardContent.NetWorth(_, _, _, _))
 
   private val balances: Validator[BalancesBody, CardContent] =
     Validator(
@@ -183,9 +187,12 @@ object DashboardsValidation {
       )((_, _)),
       Validator(trendPeriodSent, LedgerFilterValidation.filter.contramap(trendPeriod))((_, f) => stored(f)),
       Validator.field("step", (b: NetWorthTrendBody) => b.step, Constraint.optional(step)),
-      passThrough[NetWorthTrendBody, Option[AssetId]](_.currency)
-    ) { case ((accounts, folders), period, chosen, currency) =>
-      CardContent.NetWorthTrend(accounts, folders, period.period, period.from, period.to, chosen, currency)
+      Validator(
+        passThrough[NetWorthTrendBody, Option[AssetId]](_.currency),
+        Validator.field("prices", (b: NetWorthTrendBody) => b.prices, priceScope)
+      )((_, _))
+    ) { case ((accounts, folders), period, chosen, (currency, prices)) =>
+      CardContent.NetWorthTrend(accounts, folders, period.period, period.from, period.to, chosen, currency, prices)
     }
 
   private val entries: Validator[EntriesBody, CardContent] =

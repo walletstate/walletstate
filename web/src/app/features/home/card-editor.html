@@ -53,6 +53,19 @@
     </p>
   </div>
 </ng-template>
+<ng-template #pricesField>
+  <ws-field
+    i18n-label="@@analytics.prices.label"
+    label="Prices"
+    for="card-prices"
+    [hint]="model().prices === 'Market' ? pricesHint : undefined"
+  >
+    <select wsSelect id="card-prices" [formField]="form.prices">
+      <option value="All" i18n="@@analytics.prices.all">All prices</option>
+      <option value="Market" i18n="@@analytics.prices.market">Market prices</option>
+    </select>
+  </ws-field>
+</ng-template>
 <ng-template #panelTemplate>
   @if (ledgerReady()) {
     @if (missing().length) {
@@ -177,6 +190,7 @@
                 Up to three. The first is the main sum. Without any, the reporting currency.
               </p>
             </div>
+            <ng-container *ngTemplateOutlet="pricesField" />
           } @else {
             <ws-field
               i18n-label="@@dash.valueIn"
@@ -228,6 +242,7 @@
         } @else if (isNetWorthTrend()) {
           <ng-container *ngTemplateOutlet="unreadableNote" />
           <ng-container *ngTemplateOutlet="stepAndCurrency" />
+          <ng-container *ngTemplateOutlet="pricesField" />
           <ng-container *ngTemplateOutlet="panelTemplate" />
         } @else if (filtered()) {
           @if (isEntries()) {

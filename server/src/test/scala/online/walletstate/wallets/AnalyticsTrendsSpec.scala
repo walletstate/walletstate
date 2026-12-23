@@ -1,7 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
-import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse}
+import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
 import zio.json.ast.Json
@@ -139,6 +139,39 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
       s"${names(field(o, "category").get)}:${assets(field(o, "asset").get)}:${plain(field(o, "amount").get)}$compared"
     }.toSet
   }
+
+  // A global bond and UAH, which the wallet has enabled beside its own assets.
+  private final case class Market(admin: TestApp.Caller, c: TestApp.Caller, w: W, uah: String, bond: String)
+
+  private def marketWorld(routes: Routes[Any, Response]): Task[Market] =
+    for {
+      a <- TestApp.caller(routes)
+      _ <- a.register("root")
+      _ <- TestSql.execute("UPDATE users SET role = 'Admin' WHERE username = 'root'")
+      global = (tpe: String, ticker: String) =>
+        post(a, "/api/admin/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[]}""")
+      uah  <- global("Fiat", "UAH")
+      bond <- global("Bond", "BOND")
+      c    <- member(routes, "alice")
+      w    <- world(c)
+      _    <- ZIO.foreachDiscard(List(uah, bond))(x => c.post("/api/wallet-assets", s"""{"asset":"$x"}"""))
+    } yield Market(a, c, w, uah, bond)
+
+  private def marketPrice(m: Market, at: String, value: String) =
+    m.admin.post("/api/admin/prices", s"""{"base":"${m.bond}","quote":"${m.uah}","at":"$at","value":"$value"}""")
+
+  // Bonds bought on Mono Black with UAH deposited the same day, so only the bonds stay.
+  private def buy(m: Market, units: String, paid: String, at: String) =
+    deposit(m.c, m.w, m.uah, paid, at) *> m.c.post(
+      "/api/entries/simple",
+      s"""{"datetime":"$at","tags":[],"form":{"kind":"Exchange","from":{"account":"${m.w.mono}","asset":"${m.uah}","amount":"$paid"},"to":{"account":"${m.w.mono}","asset":"${m.bond}","amount":"$units"}}}"""
+    )
+
+  private def owned(o: Json.Obj): List[String] =
+    o.get("ownPriced").collect { case Json.Arr(xs) => xs.toList.collect { case Json.Str(s) => s } }.getOrElse(List("missing"))
+
+  private def totalOn(r: TestResponse, day: String): Option[BigDecimal] =
+    objects(r.at("points")).find(field(_, "from").contains(day)).map(number(_, "total"))
 
   def spec =
     (suite("Analytics trends")(
@@ -464,6 +497,80 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
             v.str("total").map(BigDecimal(_)).contains(number(last, "total")),
             unconvertedOf(last, "amount") == objects(v.at("unconverted")).map(u => field(u, "asset").get -> number(u, "amount")).toMap,
             number(last, "total") == BigDecimal(42500)
+          )
+        },
+        test("A price that grows between trades") {
+          for {
+            routes <- TestApp.routes()
+            m      <- marketWorld(routes)
+            _      <- deposit(m.c, m.w, m.bond, "10", "2026-10-31T06:00:00Z")
+            _      <- marketPrice(m, "2026-10-31T08:00:00Z", "1000")
+            _      <- marketPrice(m, "2026-11-10T08:00:00Z", "1005")
+            _      <- marketPrice(m, "2026-11-20T08:00:00Z", "1010")
+            query = s"from=2026-11-01&to=2026-11-30&step=day&in=${m.uah}"
+            all    <- worth(m.c, query)
+            market <- worth(m.c, s"$query&prices=market")
+            read = (r: TestResponse) => List("2026-11-01", "2026-11-10", "2026-11-20").flatMap(totalOn(r, _))
+          } yield assertTrue(
+            read(all) == List(10000, 10050, 10100).map(BigDecimal(_)),
+            read(market) == read(all),
+            objects(market.at("points")).forall(owned(_).isEmpty)
+          )
+        },
+        test("Own trade does not move the line") {
+          for {
+            routes <- TestApp.routes()
+            m      <- marketWorld(routes)
+            _      <- deposit(m.c, m.w, m.bond, "10", "2026-10-31T06:00:00Z")
+            _      <- marketPrice(m, "2026-11-10T08:00:00Z", "1005")
+            _      <- buy(m, "1", "1040", "2026-11-15T08:00:00Z")
+            query = s"from=2026-11-15&to=2026-11-15&step=day&in=${m.uah}"
+            all    <- worth(m.c, query)
+            market <- worth(m.c, s"$query&prices=market")
+          } yield assertTrue(
+            totalOn(all, "2026-11-15").contains(BigDecimal(11440)),
+            totalOn(market, "2026-11-15").contains(BigDecimal(11055))
+          )
+        },
+        test("Market prices start inside the period") {
+          for {
+            routes <- TestApp.routes()
+            m      <- marketWorld(routes)
+            _      <- buy(m, "10", "10200", "2026-09-10T08:00:00Z")
+            _      <- marketPrice(m, "2026-11-05T08:00:00Z", "1050")
+            r      <- worth(m.c, s"from=2026-09-01&to=2026-11-30&step=month&in=${m.uah}&prices=market")
+            points = objects(r.at("points"))
+          } yield assertTrue(
+            points.map(number(_, "total")) == List(10200, 10200, 10500).map(BigDecimal(_)),
+            points.map(owned) == List(List(m.bond), List(m.bond), Nil),
+            r.at("opening", "ownPriced").contains(Json.Arr())
+          )
+        },
+        test("The last point is the valuation by market prices") {
+          for {
+            routes <- TestApp.routes()
+            m      <- marketWorld(routes)
+            _      <- buy(m, "10", "10200", "2026-09-10T08:00:00Z")
+            _      <- deposit(m.c, m.w, m.w.gift, "3", "2026-11-03T10:00:00Z")
+            r      <- worth(m.c, s"period=this-month&in=${m.uah}&prices=market")
+            v      <- m.c.get(s"/api/valuation?in=${m.uah}&prices=market")
+            last = objects(r.at("points")).last
+          } yield assertTrue(
+            v.str("total").map(BigDecimal(_)).contains(number(last, "total")),
+            unconvertedOf(last, "amount") == objects(v.at("unconverted")).map(u => field(u, "asset").get -> number(u, "amount")).toMap,
+            v.at("ownPriced").contains(Json.Arr(Json.Str(m.bond))),
+            owned(last) == List(m.bond)
+          )
+        },
+        test("Another price source is refused, reported together with other violations") {
+          for {
+            routes <- TestApp.routes()
+            c      <- member(routes, "alice")
+            r      <- worth(c, "step=hour&prices=manual&in=abc")
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            r.str("error").contains("ValidationFailed"),
+            violated(r).toSet == Set("step", "in", "prices")
           )
         },
         test("Transfer between own accounts") {

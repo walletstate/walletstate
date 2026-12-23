@@ -149,6 +149,32 @@ describe('the editor of chart cards and the currency of sums', () => {
     });
   });
 
+  it('Price source kept between types: the chart is by market prices after the change', async () => {
+    const b = books();
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    const prices = () => $<HTMLSelectElement>('#card-prices');
+    expect(prices().selectedOptions[0]?.textContent?.trim()).toBe('Усі ціни');
+    expect(options('#card-prices')).toEqual(['Усі ціни', 'Ринкові ціни']);
+    expect(document.body.textContent).not.toContain('Без ручних цін');
+    await choose(prices(), 'Ринкові ціни');
+    expect(document.body.textContent).toContain('Без ручних цін і цін з обмінів.');
+    await pickType('Чиста вартість у часі');
+    expect(prices().value).toBe('Market');
+    expect(b.state.seriesQueries?.at(-1)).toBe('net-worth?period=last-12-months&prices=market');
+    await pickType('Баланси');
+    expect(all('#card-prices')).toEqual([]);
+    await pickType('Чиста вартість у часі');
+    expect(prices().value).toBe('Market');
+    await click(button('Готово'));
+    await click(button('Зберегти'));
+    expect(b.state.dashboards![0]!.cards[0]!.content).toMatchObject({
+      type: 'NetWorthTrend',
+      prices: 'Market',
+    });
+  });
+
   it('Sums currency: a new card of sums has the reporting currency, and «Кожна окремо» is the last option and only for sums', async () => {
     const b = books();
     await openWith(b, []);

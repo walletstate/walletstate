@@ -28,8 +28,11 @@ import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { type Answer, Answers } from './card-answers';
 
-/** A valuation asked for in an asset, or in the wallet's reporting currency. */
-export type ValuationKey = AssetId | 'reporting';
+/** A valuation asked for in an asset, or in the wallet's reporting currency, by all prices or by market ones. */
+export interface ValuationKey {
+  readonly currency: AssetId | 'reporting';
+  readonly market: boolean;
+}
 
 export type ValuationEntry =
   | { readonly status: 'loading' }
@@ -79,12 +82,15 @@ export type Need =
   | { readonly kind: 'unsorted' }
   | { readonly kind: 'payments' };
 
+const valuationId = (key: ValuationKey): string => `${key.currency}${key.market ? ':market' : ''}`;
 const totalsKey = (query: TotalsQuery): string => JSON.stringify(query);
 const entriesKey = (ask: EntriesAsk): string => JSON.stringify(ask);
 const queryKey = (query: object): string => JSON.stringify(query);
 
-const unpricedOf = (point: { readonly unconverted: readonly { readonly asset: AssetId }[] }) =>
-  point.unconverted.map((u) => u.asset);
+const assetsOf = (point: {
+  readonly unconverted: readonly { readonly asset: AssetId }[];
+  readonly ownPriced?: readonly AssetId[];
+}) => [...point.unconverted.map((u) => u.asset), ...(point.ownPriced ?? [])];
 
 /** What a card reads: the data its dashboard shares. */
 export type DataPart = 'assets' | 'accounts' | 'balances' | 'ledger' | 'deposits' | 'holdings';
@@ -92,7 +98,7 @@ export type DataStatus = 'loading' | 'failed' | 'ready';
 
 /**
  * The wallet's data for the cards of «Головна»: accounts with their folders, balances and assets from their stores, one
- * valuation per currency and one answer per ledger filter asked for, so ten cards do not repeat a request. The lookups
+ * valuation per currency and price source and one answer per ledger filter asked for, so ten cards do not repeat a request. The lookups
  * of the ledger filter load only once a card or the editor needs a filter. A retry reloads only what failed.
  */
 @Injectable({ providedIn: 'root' })
@@ -117,7 +123,8 @@ export class CardData {
   /** The newest request per key, so an older answer never replaces a newer one. */
   private readonly latest = new Map<string, number>();
   private requests = 0;
-  private readonly entries = signal<ReadonlyMap<ValuationKey, ValuationEntry>>(new Map());
+  private readonly entries = signal<ReadonlyMap<string, ValuationEntry>>(new Map());
+  private readonly asked = new Map<string, ValuationKey>();
   private readonly answers = signal<ReadonlyMap<string, TotalsEntry>>(new Map());
   private readonly queries = new Map<string, TotalsQuery>();
   /** How many cards on screen (the editor's preview among them) show each answer. */
@@ -164,7 +171,7 @@ export class CardData {
         if (written === seen) return;
         seen = written;
         // The valuations asked for are asked again; cards keep showing the old figures until the answers come.
-        for (const key of this.entries().keys()) void this.fetch(key);
+        for (const key of this.asked.values()) void this.fetch(key);
         for (const key of [...this.answers().keys()]) {
           if (this.watched(key)) void this.fetchTotals(key);
           else this.drop([key]);
@@ -210,9 +217,13 @@ export class CardData {
     for (const summary of this.queue.values())
       for (const b of summary.balances)
         if (!this.walletAssets.of(b.asset)) missing.add(`a${b.asset}`);
+    const valuations = [...this.entries().values()].flatMap((e) =>
+      e.status === 'ready' ? [e.valuation, ...e.valuation.accounts] : [],
+    );
     const lacking = [
-      ...this.netWorthSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(unpricedOf)]),
-      ...this.flowSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(unpricedOf)]),
+      ...valuations.flatMap(assetsOf),
+      ...this.netWorthSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(assetsOf)]),
+      ...this.flowSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(assetsOf)]),
     ];
     for (const asset of lacking) if (!this.walletAssets.of(asset)) missing.add(`a${asset}`);
     return [...missing].sort().join(',');
@@ -235,6 +246,7 @@ export class CardData {
     this.generation++;
     this.latest.clear();
     this.entries.set(new Map());
+    this.asked.clear();
     this.answers.set(new Map());
     this.queries.clear();
     this.newest.clear();
@@ -251,7 +263,7 @@ export class CardData {
   }
 
   valuation(key: ValuationKey): ValuationEntry | undefined {
-    return this.entries().get(key);
+    return this.entries().get(valuationId(key));
   }
 
   totals(query: TotalsQuery): TotalsEntry | undefined {
@@ -282,7 +294,7 @@ export class CardData {
    */
   ensure(need: Need): () => void {
     if (need.kind === 'valuation') {
-      if (!this.entries().has(need.key)) void this.fetch(need.key);
+      if (!this.entries().has(valuationId(need.key))) void this.fetch(need.key);
       return () => undefined;
     }
     if (need.kind === 'entries') {
@@ -360,7 +372,8 @@ export class CardData {
     this.queue.retry();
     this.netWorthSeries.retry();
     this.flowSeries.retry();
-    for (const [key, entry] of this.entries()) if (entry.status === 'failed') void this.fetch(key);
+    for (const key of this.asked.values())
+      if (this.valuation(key)?.status === 'failed') void this.fetch(key);
     for (const [key, entry] of this.answers())
       if (entry.status === 'failed' && this.watched(key)) void this.fetchTotals(key);
   }
@@ -370,27 +383,40 @@ export class CardData {
     return this.lookups.assetOf(id);
   }
 
+  /** What an asset is called in the wallet; one the wallet does not know shows its id. */
+  nameOf(id: AssetId): string {
+    const known = this.walletAssets.of(id);
+    return known ? (known.displayName ?? known.asset.name) : id;
+  }
+
   /** The position of an asset in the wallet's order. */
   rankOf(id: AssetId): number {
     const i = this.walletAssets.list().findIndex((w) => w.asset.id === id);
     return i < 0 ? Number.MAX_SAFE_INTEGER : i;
   }
 
-  private set(key: ValuationKey, entry: ValuationEntry): void {
+  private set(key: string, entry: ValuationEntry): void {
     this.entries.update((m) => new Map(m).set(key, entry));
   }
 
   private async fetch(key: ValuationKey): Promise<void> {
+    const id = valuationId(key);
+    this.asked.set(id, key);
     const generation = this.generation;
     const requestNo = ++this.requests;
-    this.latest.set(`v:${key}`, requestNo);
-    if (this.entries().get(key)?.status !== 'ready') this.set(key, { status: 'loading' });
-    const r = await request(this.prices.getValuation(key === 'reporting' ? {} : { in: key }));
-    if (generation !== this.generation || this.latest.get(`v:${key}`) !== requestNo) return;
-    if (r.ok) this.set(key, { status: 'ready', valuation: r.value });
+    this.latest.set(`v:${id}`, requestNo);
+    if (this.entries().get(id)?.status !== 'ready') this.set(id, { status: 'loading' });
+    const r = await request(
+      this.prices.getValuation({
+        ...(key.currency === 'reporting' ? {} : { in: key.currency }),
+        ...(key.market ? { prices: 'market' } : {}),
+      }),
+    );
+    if (generation !== this.generation || this.latest.get(`v:${id}`) !== requestNo) return;
+    if (r.ok) this.set(id, { status: 'ready', valuation: r.value });
     else if (r.failure.kind === 'api' && r.failure.body.error === 'ValuationAssetRequired')
-      this.set(key, { status: 'none' });
-    else this.set(key, { status: 'failed', failure: r.failure });
+      this.set(id, { status: 'none' });
+    else this.set(id, { status: 'failed', failure: r.failure });
   }
 
   private setTotals(key: string, entry: TotalsEntry): void {

@@ -214,6 +214,7 @@
         [opening]="c.opening"
         [step]="r.series.step"
         [asset]="c.asset"
+        [qualifier]="r.head.market ? marketQualifier : ''"
         [(table)]="table"
         [(marked)]="marked"
       >
@@ -232,6 +233,13 @@
             }
           </div>
         }
+        <ws-own-priced
+          chartFoot
+          card
+          [links]="!previewing()"
+          [label]="c.ownPricedLabel"
+          [items]="c.ownPriced"
+        />
         <ws-chart-unpriced
           chartFoot
           card
@@ -439,6 +447,11 @@
       </button>
     </div>
   } @else if (r.kind === 'figures') {
+    @if (r.market) {
+      <div class="dash-sub">
+        <p class="dash-period" i18n="@@dash.byMarket">At market prices</p>
+      </div>
+    }
     @if (r.figures[0]; as main) {
       <div class="dash-figure">
         <ws-amount [value]="main.amount" [asset]="main.asset" [exact]="false" />
@@ -451,6 +464,7 @@
         }
       </div>
     }
+    <ws-own-priced card [links]="!previewing()" [label]="ownPricedLabel" [items]="r.ownPriced" />
     @if (r.unpriced.length > 0) {
       <p class="dash-note">
         <span i18n="@@dash.unpriced">Not counted:</span>{{ ' ' }}

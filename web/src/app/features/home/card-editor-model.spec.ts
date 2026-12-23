@@ -181,3 +181,28 @@ describe('the view of «Топ категорій»', () => {
     expect(newSize(switchType(flows, 'TopCategories', isAccountFolder)).width).toBe('6');
   });
 });
+
+describe('the prices of the two cards of net worth', () => {
+  const stored = (more: object = {}): Card => ({
+    width: 4,
+    height: 2,
+    content: { type: 'NetWorth', accounts: [], folders: [], currencies: [], ...more },
+  });
+
+  it('a new card has all prices and saves no setting', () => {
+    expect(editorModel(null, 'NetWorth').prices).toBe('All');
+    expect(cardOf(editorModel(null, 'NetWorth')).content).not.toHaveProperty('prices');
+  });
+
+  it('a card stored without the setting, or with it null, has all prices', () => {
+    expect(editorModel(stored(), 'NetWorth').prices).toBe('All');
+    expect(editorModel(stored({ prices: null }), 'NetWorth').prices).toBe('All');
+  });
+
+  it('market prices are saved, and choosing all prices removes the setting of the original', () => {
+    const card = stored({ prices: 'Market' });
+    const model = editorModel(card, 'NetWorth');
+    expect(cardOf(model, card).content).toMatchObject({ prices: 'Market' });
+    expect(cardOf({ ...model, prices: 'All' }, card).content).not.toHaveProperty('prices');
+  });
+});

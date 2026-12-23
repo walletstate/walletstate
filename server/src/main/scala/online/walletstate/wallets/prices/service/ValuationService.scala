@@ -16,7 +16,7 @@ import java.math.BigDecimal as JBigDecimal
 import java.time.Instant
 
 trait ValuationService {
-  def valuation(at: Option[Instant], in: Option[AssetId]): WalletIO[ValuationAssetRequired | AssetNotFound, Valuation]
+  def valuation(at: Option[Instant], in: Option[AssetId], scope: PriceScope): WalletIO[ValuationAssetRequired | AssetNotFound, Valuation]
 }
 
 /** The balances of the asset and liability accounts in one asset: per account, in total, and what has no price. */
@@ -28,7 +28,7 @@ final case class ValuationServiceLive(
     prices: Prices
 ) extends ValuationService {
 
-  def valuation(at: Option[Instant], in: Option[AssetId]): WalletIO[ValuationAssetRequired | AssetNotFound, Valuation] =
+  def valuation(at: Option[Instant], in: Option[AssetId], scope: PriceScope): WalletIO[ValuationAssetRequired | AssetNotFound, Valuation] =
     for {
       now     <- WalletStateClock.now
       display <- displayAssets.current
@@ -39,7 +39,7 @@ final case class ValuationServiceLive(
       balances <- entries.balances(Some(when), None).catchAll(e => ZIO.dieMessage(e.message))
       counted = all.filter(a => a.`type` == AccountType.Asset || a.`type` == AccountType.Liability).map(_.id).toSet
       held    = balances.filter(b => counted.contains(b.account))
-      converted <- prices.convert(when, target, held.map(b => Holding(b.asset, b.amount.value)))
+      converted <- prices.convert(when, target, held.map(b => Holding(b.asset, b.amount.value)), scope)
     } yield assemble(target, when, held.map(_.account).zip(converted))
 
   private def add(a: BigDecimal, b: BigDecimal): BigDecimal = BigDecimal(a.bigDecimal.add(b.bigDecimal))
@@ -54,13 +54,23 @@ final case class ValuationServiceLive(
       .sortBy(_._1.toLong)
       .map((asset, xs) => UnconvertedAmount(asset, Total.unchecked(sum(xs.map(_.amount)))))
 
+  private def ownPriced(items: List[ConvertedAmount]): List[AssetId] =
+    items.filter(_.ownPriced).groupBy(_.asset).toList.collect { case (asset, xs) if sum(xs.map(_.amount)).signum != 0 => asset }.sortBy(_.toLong)
+
   private def assemble(target: AssetId, at: Instant, lines: List[(AccountId, ConvertedAmount)]): Valuation = {
     val perAccount = lines.groupBy(_._1).toList.sortBy(_._1.toLong).map { (account, xs) =>
       val items = xs.map(_._2)
-      AccountValuation(account, Total.unchecked(sum(items.flatMap(_.value))), unconverted(items))
+      AccountValuation(account, Total.unchecked(sum(items.flatMap(_.value))), unconverted(items), ownPriced(items))
     }
     val everything = lines.map(_._2)
-    Valuation(target, at, Total.unchecked(sum(everything.flatMap(_.value))), unconverted(everything).filterNot(_.amount.isZero), perAccount)
+    Valuation(
+      target,
+      at,
+      Total.unchecked(sum(everything.flatMap(_.value))),
+      unconverted(everything).filterNot(_.amount.isZero),
+      ownPriced(everything),
+      perAccount
+    )
   }
 }
 

@@ -35,8 +35,16 @@
                 </p>
               }
               @if (currency()) {
-                <p class="form-note" i18n="@@analytics.netWorth.convertedNote">
-                  Each point is converted at the prices of that day
+                <p class="form-note">
+                  @if (market()) {
+                    <ng-container i18n="@@analytics.netWorth.marketNote"
+                      >Each point is converted at the market prices of that day</ng-container
+                    >
+                  } @else {
+                    <ng-container i18n="@@analytics.netWorth.convertedNote"
+                      >Each point is converted at the prices of that day</ng-container
+                    >
+                  }
                 </p>
               }
             </div>
@@ -48,6 +56,7 @@
                 [withOwn]="false"
                 (picked)="pickCurrency($event)"
               />
+              <ws-prices-select [market]="market()" (picked)="pickPrices($event)" />
             </div>
           </div>
           <ws-active-filters
@@ -101,6 +110,7 @@
                 [opening]="series()?.opening?.total ?? null"
                 [step]="step()"
                 [asset]="asset()"
+                [qualifier]="market() ? marketQualifier : ''"
                 [blank]="state() !== 'ready'"
                 [(table)]="showTable"
                 [(marked)]="marked"
@@ -177,6 +187,7 @@
                     }
                   }
                 </div>
+                <ws-own-priced chartFoot [label]="ownPricedLabel()" [items]="ownPriced()" />
                 <ws-chart-unpriced chartFoot [label]="unpricedLabel()" [items]="unpriced()" />
               </ws-line-chart>
             }

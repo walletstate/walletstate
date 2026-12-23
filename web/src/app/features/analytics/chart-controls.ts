@@ -97,3 +97,25 @@ export class StepSelect {
     this.picked.emit(value === '' ? null : (value as SeriesStep));
   }
 }
+
+/** What net worth is valued by: the newest price of any source, or for global assets the market one. */
+@Component({
+  selector: 'ws-prices-select',
+  imports: [Select],
+  template: `
+    <label>
+      <span i18n="@@analytics.prices.label">Prices</span>
+      <select wsSelect (change)="picked.emit($any($event.target).value === 'market')">
+        <option value="all" [selected]="!market()" i18n="@@analytics.prices.all">All prices</option>
+        <option value="market" [selected]="market()" i18n="@@analytics.prices.market">
+          Market prices
+        </option>
+      </select>
+    </label>
+  `,
+  host: { style: 'display: contents' },
+})
+export class PricesSelect {
+  readonly market = input.required<boolean>();
+  readonly picked = output<boolean>();
+}

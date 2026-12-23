@@ -22,7 +22,7 @@ export class AnalyticsApi {
     return this.http.request<IncomeExpensesSeries>('GET', `/api/analytics/income-expenses`, { params: queryParams(query) });
   }
 
-  getNetWorth(query: { readonly period?: string; readonly from?: string; readonly to?: string; readonly account?: readonly string[]; readonly folder?: readonly string[]; readonly step?: string; readonly in?: string } = {}): ApiCall<NetWorthSeries, GetNetWorthError> {
+  getNetWorth(query: { readonly period?: string; readonly from?: string; readonly to?: string; readonly account?: readonly string[]; readonly folder?: readonly string[]; readonly prices?: string; readonly step?: string; readonly in?: string } = {}): ApiCall<NetWorthSeries, GetNetWorthError> {
     return this.http.request<NetWorthSeries>('GET', `/api/analytics/net-worth`, { params: queryParams(query) });
   }
 

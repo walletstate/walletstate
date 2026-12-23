@@ -8,6 +8,38 @@ import java.time.Instant
 /** A price as the conversion reads it, whatever its source. */
 final case class Quote(base: AssetId, quote: AssetId, at: Instant, source: PriceSource, value: BigDecimal)
 
+/**
+ * The prices a conversion reads: those it counts and, only when some are left out, all of them to fall back on. The fallback is for a whole
+ * conversion and never for one leg of it, so a counted path through pivots beats a left out price of the pair.
+ */
+final case class ScopedQuotes(counted: List[Quote], fallback: Option[List[Quote]])
+
+object ScopedQuotes {
+
+  def all(quotes: List[Quote]): ScopedQuotes = ScopedQuotes(quotes, None)
+
+  /** By market prices: a price between two assets of `global` counts only from the market, one of a custom asset has no market to come from. */
+  def market(quotes: List[Quote], global: Set[AssetId]): ScopedQuotes =
+    ScopedQuotes(
+      quotes.filter(q => q.source == PriceSource.Market || !global.contains(q.base) || !global.contains(q.quote)),
+      Some(quotes)
+    )
+}
+
+/** What a conversion gave, and whether only the left out prices could give it. */
+final case class Valued(value: Option[BigDecimal], ownPriced: Boolean)
+
+object Valued {
+
+  def of(counted: Option[BigDecimal], fallback: => Option[BigDecimal]): Valued =
+    counted match {
+      case Some(_) => Valued(counted, ownPriced = false)
+      case None    =>
+        val own = fallback
+        Valued(own, own.isDefined)
+    }
+}
+
 /** The conversion rule: identity, then the latest pair price, then one pivot, then two, else nothing. */
 object Conversion {
   private val Precision = MathContext.DECIMAL128

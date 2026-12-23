@@ -168,6 +168,7 @@ export class CardEditor {
   protected readonly accountsLabel = $localize`:@@dash.accounts:Accounts`;
   protected readonly searchLabel = $localize`:@@dash.searchAccount:Search for an account`;
   protected readonly typeLabel = $localize`:@@dash.cardType:Card type`;
+  protected readonly pricesHint = $localize`:@@dash.pricesHint:Without manual prices and prices from exchanges. A global asset without a market price is valued by own prices, and the card names it.`;
 
   protected readonly viewLabel = $localize`:@@dash.view:View`;
   protected readonly views: readonly { value: TopView; label: string }[] = [

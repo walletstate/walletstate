@@ -22,6 +22,7 @@ import { Amount } from '../../ui/amount/amount';
 import { Button, IconButton } from '../../ui/button/button';
 import { BarChart } from '../../ui/chart/bar-chart';
 import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
+import { OwnPricedNote } from '../../ui/chart/own-priced-note';
 import { LineChart } from '../../ui/chart/line-chart';
 import { Icon } from '../../ui/icon/icon';
 import { CardData } from './card-data';
@@ -61,6 +62,7 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     DashPayments,
     DashTop,
     ChartUnpriced,
+    OwnPricedNote,
     Icon,
     IconButton,
     LineChart,
@@ -123,13 +125,15 @@ export class CardFrame {
   protected readonly marked = signal<number | null>(null);
   protected readonly netWorthChart = computed(() => {
     const r = this.result();
-    return r.kind === 'netWorthChart' ? netWorthChartView(r.series, r.unitOf) : null;
+    return r.kind === 'netWorthChart' ? netWorthChartView(r.series, r.unitOf, r.nameOf) : null;
   });
   protected readonly flowsChart = computed(() => {
     const r = this.result();
     return r.kind === 'flowsChart' ? flowsChartView(r.series, r.show, r.unitOf) : null;
   });
   protected readonly unpricedLabel = $localize`:@@dash.unpriced:Not counted:`;
+  protected readonly ownPricedLabel = $localize`:@@dash.ownPriced:By own prices:`;
+  protected readonly marketQualifier = $localize`:@@analytics.byMarket:at market prices`;
 
   protected readonly menuLabel = computed(() => {
     const name = this.name();

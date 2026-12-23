@@ -467,13 +467,19 @@ One unit of `base` is worth `value` units of `quote` at the instant `at`.
 Each hop is step 2 at T. Nothing is stored: paths cover market, manual and derived prices and all
 history alike.
 
+**Conversion by market prices** (`PriceScope.Market`, on request) counts a price between two global
+assets only when it is a `Market` one, however old; a price with a custom asset on either side always
+counts. When the whole path finds nothing, and only then, the amount is converted by all prices and
+its asset is **own-priced**: counted, and named apart from the unconverted ones.
+
 **Conversion per day** (`Prices.convertDays`) converts many sums, each at the end of its local day
 by the same rule; today and later days use the time of the request, so no price from the future
 counts. The prices of the whole span are read once.
 
 **Valuation** converts the balances of `Asset` and `Liability` accounts at an instant into the
 reporting currency (or a requested asset): per account and in total (net worth), with
-unconverted amounts summed per asset; an asset whose balances cancel out is not listed.
+unconverted amounts summed per asset; an asset whose balances cancel out is not listed. It is by all
+prices, or by market prices with the own-priced assets listed per account and in total.
 
 ## Market data (`marketdata`)
 
@@ -631,7 +637,7 @@ reporting one by default:
 - **income and expenses**: the counted postings per step, converted per day, so the points add up
   to the totals by category;
 - **net worth**: the balances of the **covered accounts** at the end of each step, converted at
-  that instant, so the last point is the valuation. Covered are the `Asset` and `Liability`
+  that instant by all prices or by market ones, so the last point is the valuation by the same prices. Covered are the `Asset` and `Liability`
   accounts, retired ones included: all, or the chosen ones and those in the chosen folders. The
   series ends today; without a posting on a covered account it has no points.
 
@@ -658,7 +664,8 @@ the modules that own it.
 
 A **card** has an optional `title`, a `width` (3, 4, 6, 8 or 12 of 12 columns), a `height` (1–6
 rows) and its `content`, told apart by `type`:
-- `NetWorth` — `accounts`, `folders`, `currencies` (up to 3; none means the reporting currency);
+- `NetWorth` — `accounts`, `folders`, `currencies` (up to 3; none means the reporting currency), `prices`
+  (optional: `All`, the default, or `Market`);
 - `Balances` — `accounts`, `folders`, `currency` (optional, to value the lines in);
 - `IncomeExpenses` — `filter`, `compare` (`Previous` or `None`), `currency` (optional): income, expenses and result, all in
   the currency, or per asset without one;
@@ -669,8 +676,8 @@ rows) and its `content`, told apart by `type`:
 - `Unsorted` — no settings: the number and the balance of the unsorted entries;
 - `UpcomingPayments` — `subjects`, `folders`, `days` (30, 90, 180 or 365), `limit` (3–20): what is due
   and what comes next on deposits and holdings;
-- `NetWorthTrend` — `accounts`, `folders`, a period of its own (`period`, or `from` and `to`), `step` and `currency` (both
-  optional): the net worth over time as a line;
+- `NetWorthTrend` — `accounts`, `folders`, a period of its own (`period`, or `from` and `to`), `step`, `currency` and
+  `prices` (all optional): the net worth over time as a line;
 - `IncomeExpensesTrend` — `filter`, `show` (`Both`, `Expenses` or `Income`), `step` and `currency` (both optional): the sums
   per step as bars.
 

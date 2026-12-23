@@ -1,6 +1,6 @@
 package online.walletstate.wallets.analytics.http
 
-import online.walletstate.wallets.api.{AssetId, LedgerFilter, LedgerFilterQuery, LedgerFilterValidation, SeriesStep}
+import online.walletstate.wallets.api.{AssetId, LedgerFilter, LedgerFilterQuery, LedgerFilterValidation, PriceScope, SeriesStep}
 import online.walletstate.common.validation.{Constraint, Rule, Validator}
 import online.walletstate.wallets.analytics.domain.{ComparePeriod, NetWorthFilter}
 
@@ -59,10 +59,14 @@ object AnalyticsValidation {
   private def asFilter(q: NetWorthQuery): LedgerFilterQuery =
     LedgerFilterQuery(None, q.period, q.from, q.to, Nil, q.account, Nil, Nil, Nil, q.folder, Nil, None, None)
 
-  /** The period, the accounts and folders, the step and the currency. */
+  private val priceScope: Validator[NetWorthQuery, PriceScope] =
+    Validator.field("prices", (q: NetWorthQuery) => q.prices, Constraint.optional(PriceScope.parameter).map(_.getOrElse(PriceScope.All)))
+
+  /** The period, the accounts and folders, the step, the currency and the price source. */
   val netWorth: Validator[NetWorthRequest, (NetWorthFilter, Option[SeriesStep], Option[AssetId])] =
     Validator(
       LedgerFilterValidation.filter.contramap[NetWorthRequest](r => asFilter(r.query)),
-      series.contramap[NetWorthRequest](_.series)
-    )((filter, chosen) => (NetWorthFilter(filter.period, filter.accounts, filter.folders), chosen._1, chosen._2))
+      series.contramap[NetWorthRequest](_.series),
+      priceScope.contramap[NetWorthRequest](_.query)
+    )((filter, chosen, prices) => (NetWorthFilter(filter.period, filter.accounts, filter.folders, prices), chosen._1, chosen._2))
 }

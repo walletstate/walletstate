@@ -65,7 +65,13 @@ function books() {
     at,
     total: String(accounts.reduce((sum, [, total]) => sum + Number(total), 0)),
     unconverted: [],
-    accounts: accounts.map(([a, total]) => ({ account: a.id, total, unconverted: [] })),
+    ownPriced: [],
+    accounts: accounts.map(([a, total]) => ({
+      account: a.id,
+      total,
+      unconverted: [],
+      ownPriced: [],
+    })),
   });
   state.valuation = valued('2026-12-20T10:00:00Z', [
     [monoBlack, '4189.26'],

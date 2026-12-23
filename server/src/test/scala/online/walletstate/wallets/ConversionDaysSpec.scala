@@ -114,6 +114,54 @@ object ConversionDaysSpec extends ZIOSpecDefault {
           at(toDog, 4, tkn).contains(unit * 2 * BigDecimal("0.9") * 10),
           at(toDog, 1, tkn).isEmpty
         )
+      },
+      test("By market prices: global and custom assets, the same as one by one") {
+        for {
+          routes <- TestApp.routes()
+          root   <- TestApp.caller(routes)
+          _      <- root.register("root")
+          _      <- TestSql.execute("UPDATE users SET role = 'Admin' WHERE username = 'root'")
+          uah    <- global(root, "UAH", Some("UAH"))
+          usd    <- global(root, "USD", Some("USD"))
+          bond   <- global(root, "BOND")
+          fund   <- global(root, "FUND")
+          alice  <- TestApp.caller(routes)
+          _      <- alice.register("alice")
+          w      <- alice.createWallet("Гаманець alice").map(id)
+          _      <- ZIO.foreach(List(uah, usd, bond, fund))(a => alice.post("/api/wallet-assets", s"""{"asset":"$a"}"""))
+          flat   <- alice.post("/api/assets", """{"type":"RealEstate","ticker":"FLAT","name":"FLAT","identifiers":[]}""").map(id)
+          _      <- market(root, usd, uah, "2026-11-01T08:00:00Z", "40")
+          _      <- manual(alice, usd, uah, "2026-11-05T08:00:00Z", "45")
+          _      <- manual(alice, flat, usd, "2026-11-02T08:00:00Z", "1000")
+          _      <- manual(alice, bond, uah, "2026-11-03T08:00:00Z", "1050")
+          _      <- market(root, bond, uah, "2026-11-10T08:00:00Z", "1000")
+          // a retired asset of the catalogue is still a global one
+          _      <- market(root, fund, uah, "2026-11-01T08:00:00Z", "100")
+          _      <- manual(alice, fund, uah, "2026-11-04T08:00:00Z", "110")
+          _      <- root.put(s"/api/admin/assets/$fund", """{"type":"Fiat","ticker":"FUND","name":"FUND","identifiers":[],"isActive":false}""")
+          prices <- TestApp.conversion(List("USD"))
+          read   <- (for {
+            holdings <- ZIO.succeed(for { d <- (1 to 23).toList; a <- List(usd, flat, bond, fund) } yield DayHolding(day(d), asset(a), BigDecimal(2)))
+            together <- prices.convertDays(Today, zone, asset(uah), holdings, PriceScope.Market)
+            alone    <- ZIO.foreach(holdings)(h =>
+              prices
+                .convert(DayEnd.instant(h.day, zone.zoneId, Today), asset(uah), List(Holding(h.asset, h.amount)), PriceScope.Market)
+                .map(_.head)
+            )
+          } yield (holdings, together, alone)).provide(ctx(w))
+          at = (d: Int, a: String) =>
+            read._1.zip(read._2).collectFirst { case (h, c) if h.day == day(d) && h.asset == asset(a) => (c.value, c.ownPriced) }.get
+          of = (value: Int, own: Boolean) => (Some(BigDecimal(value)), own)
+        } yield assertTrue(
+          read._2 == read._3,
+          at(6, usd) == of(80, false),
+          at(1, flat) == (None, false),
+          at(6, flat) == of(80000, false),
+          at(2, bond) == (None, false),
+          at(6, bond) == of(2100, true),
+          at(10, bond) == of(2000, false),
+          at(6, fund) == of(200, false)
+        )
       }
     ) @@ TestAspect.before(TestClock.setTime(TestApp.Now)) @@ TestPostgres.isolated @@ TestAspect.sequential)
       .provideShared(TestPostgres.layer.orDie, ZLayer(Snowflake.make(0L)).orDie)

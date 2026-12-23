@@ -4,6 +4,7 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import type { IncomeExpensesSeries, NetWorthSeries } from '../../api/generated';
 import { $, all, choose, entry, ledger, text } from '../../../testing/entries-fixture';
+import { asset, walletAsset, walletAssets } from '../../../testing/fake-api';
 import { cleanUp, settle, startApp } from '../../../testing/test-app';
 
 const url = () => TestBed.inject(Router).url;
@@ -76,10 +77,24 @@ const worth = (asset: string): NetWorthSeries => ({
   asset: asset as never,
   step: 'month',
   period: { from: '2026-01-01', to: '2026-12-13' },
-  opening: { total: '400000', unconverted: [] },
+  opening: { total: '400000', unconverted: [], ownPriced: [] },
   points: [
-    { from: '2026-01-01', to: '2026-01-31', complete: true, total: '410000', unconverted: [] },
-    { from: '2026-12-01', to: '2026-12-13', complete: false, total: '500000', unconverted: [] },
+    {
+      from: '2026-01-01',
+      to: '2026-01-31',
+      complete: true,
+      total: '410000',
+      unconverted: [],
+      ownPriced: [],
+    },
+    {
+      from: '2026-12-01',
+      to: '2026-12-13',
+      complete: false,
+      total: '500000',
+      unconverted: [],
+      ownPriced: [],
+    },
   ],
 });
 
@@ -312,7 +327,10 @@ describe('«Чиста вартість»', () => {
     const f = books();
     f.state.displayAsset = f.uah.id;
     f.state.series = {
-      netWorth: () => ({ ...worth(f.uah.id), opening: { total: '0', unconverted: [] } }),
+      netWorth: () => ({
+        ...worth(f.uah.id),
+        opening: { total: '0', unconverted: [], ownPriced: [] },
+      }),
     };
     await startApp(f.state, '/analytics/net-worth');
     expect(clean($('.chart-value'))).toContain('—');
@@ -422,5 +440,96 @@ describe('«Чиста вартість»', () => {
     await startApp(f.state, '/analytics/net-worth');
     expect(clean($('.chart-message h3'))).toBe('Не вдалося завантажити графік');
     expect(all('.chart-message button').map(clean)).toContain('Спробувати ще раз');
+  });
+
+  /** A year of net worth by market prices; a bond has own prices only in October. */
+  const marketYear = (into: string, bond: string): NetWorthSeries => ({
+    ...worth(into),
+    points: [
+      {
+        from: '2026-10-01',
+        to: '2026-10-31',
+        complete: true,
+        total: '410000',
+        unconverted: [],
+        ownPriced: [bond as never],
+      },
+      {
+        from: '2026-12-01',
+        to: '2026-12-13',
+        complete: false,
+        total: '500000',
+        unconverted: [],
+        ownPriced: [],
+      },
+    ],
+  });
+
+  const tab = (name: string) =>
+    all<HTMLAnchorElement>('ws-analytics-tabs a').find((a) => clean(a) === name)!;
+  const prices = () => $<HTMLSelectElement>('.totals-compare ws-prices-select select');
+
+  it('Market prices in a link: the choice is in the address and stays through a reload and the other tab', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    f.state.series = { netWorth: () => worth(f.uah.id) };
+    await startApp(f.state, '/analytics/net-worth');
+    expect(prices().value).toBe('all');
+    expect(Array.from(prices().options).map(clean)).toEqual(['Усі ціни', 'Ринкові ціни']);
+    expect(clean($('.totals-bar .form-note'))).toBe('Кожну точку перераховано за цінами того дня');
+    await choose(prices(), 'Ринкові ціни');
+    expect(url()).toBe('/analytics/net-worth?prices=market');
+    expect(f.state.seriesQueries?.at(-1)).toBe(
+      `net-worth?period=this-year&in=${f.uah.id}&prices=market`,
+    );
+    expect(clean($('.totals-bar .form-note'))).toBe(
+      'Кожну точку перераховано за ринковими цінами того дня',
+    );
+    expect($('ws-line-chart .chart-plot').getAttribute('aria-label')).toContain(
+      'по місяцях за ринковими цінами',
+    );
+    // A reload opens the address anew.
+    cleanUp();
+    TestBed.resetTestingModule();
+    await startApp(f.state, '/analytics/net-worth?prices=market');
+    expect(prices().value).toBe('market');
+    tab('Доходи й витрати').click();
+    await settle();
+    expect(url()).toBe('/analytics?prices=market');
+    tab('Чиста вартість').click();
+    await settle();
+    expect(url()).toBe('/analytics/net-worth?prices=market');
+    expect(f.state.seriesQueries?.at(-1)).toContain('prices=market');
+    await choose(prices(), 'Усі ціни');
+    expect(url()).toBe('/analytics/net-worth');
+    expect(f.state.seriesQueries?.at(-1)).not.toContain('prices');
+  });
+
+  it('drops another value of `prices` from the address and shows all prices', async () => {
+    const f = books();
+    f.state.displayAsset = f.uah.id;
+    f.state.series = { netWorth: () => worth(f.uah.id) };
+    await startApp(f.state, '/analytics/net-worth?prices=manual');
+    await settle();
+    expect(url()).toBe('/analytics/net-worth');
+    expect(f.state.seriesQueries).toEqual([`net-worth?period=this-year&in=${f.uah.id}`]);
+    expect(all('ws-own-priced p')).toEqual([]);
+  });
+
+  it('Own prices of the marked point: none is named at first, the bond for October, above what is not counted', async () => {
+    const f = books();
+    const bond = asset('OVDP2027', 'ОВДП 2027', 'Bond');
+    f.state.assets = [...f.state.assets, bond];
+    f.state.walletAssets = [...f.state.walletAssets, ...walletAssets(walletAsset(bond))];
+    f.state.displayAsset = f.uah.id;
+    f.state.series = { netWorth: () => marketYear(f.uah.id, bond.id) };
+    await startApp(f.state, '/analytics/net-worth?prices=market');
+    expect(all('ws-own-priced p')).toEqual([]);
+    const plot = $<HTMLElement>('ws-line-chart .chart-plot');
+    plot.dispatchEvent(new Event('focus'));
+    plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+    await settle();
+    expect(clean($('ws-own-priced p'))).toBe('За власними цінами на 31.10.2026: ОВДП 2027');
+    expect($('ws-own-priced a').getAttribute('href')).toBe(`/assets/${bond.id}`);
   });
 });

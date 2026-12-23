@@ -9,6 +9,7 @@ import type {
   TopView,
   TrendShow,
 } from '../../../api/generated';
+import type { OwnPriced } from '../../../core/analytics/own-priced';
 import type { UnpricedItem } from '../../../core/analytics/unpriced';
 import type { AmountTone } from '../../../core/entries/entry-shape';
 import type { AmountAsset } from '../../../core/format/amount';
@@ -53,6 +54,8 @@ export interface FilterHead {
   readonly entries: Params;
   /** Where «Аналітика» opens, when not the first tab. */
   readonly analyticsPath?: string;
+  /** The figures are by market prices. */
+  readonly market?: boolean;
 }
 
 /** The head of a chart card: as `FilterHead`, and a card whose figures «Операції» does not list has no link there. */
@@ -173,6 +176,7 @@ export type CardResult =
       readonly head: ChartHead;
       readonly series: NetWorthSeries;
       readonly unitOf: (id: AssetId) => AmountAsset;
+      readonly nameOf: (id: AssetId) => string;
     }
   | {
       readonly kind: 'flowsChart';
@@ -215,6 +219,8 @@ export type CardResult =
       readonly kind: 'figures';
       readonly figures: readonly Money[];
       readonly unpriced: readonly Unpriced[];
+      readonly market: boolean;
+      readonly ownPriced: readonly OwnPriced[];
     }
   | { readonly kind: 'lines'; readonly lines: readonly BalanceLine[] }
   | {

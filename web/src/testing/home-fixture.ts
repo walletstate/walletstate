@@ -44,11 +44,12 @@ export function books() {
     at: '2026-11-27T10:00:00Z',
     total: '9650',
     unconverted: [],
+    ownPriced: [],
     accounts: [
-      { account: l.monoBlack.id, total: '4000', unconverted: [] },
-      { account: l.bankUah.id, total: '1000', unconverted: [] },
-      { account: l.bankUsd.id, total: '4150', unconverted: [] },
-      { account: cash.id, total: '500', unconverted: [] },
+      { account: l.monoBlack.id, total: '4000', unconverted: [], ownPriced: [] },
+      { account: l.bankUah.id, total: '1000', unconverted: [], ownPriced: [] },
+      { account: l.bankUsd.id, total: '4150', unconverted: [], ownPriced: [] },
+      { account: cash.id, total: '500', unconverted: [], ownPriced: [] },
     ],
   });
   l.state.valuation = inUah();
@@ -59,11 +60,12 @@ export function books() {
       at: '2026-11-27T10:00:00Z',
       total: '232.53',
       unconverted: [],
+      ownPriced: [],
       accounts: [
-        { account: l.monoBlack.id, total: '96.39', unconverted: [] },
-        { account: l.bankUah.id, total: '24.1', unconverted: [] },
-        { account: l.bankUsd.id, total: '100', unconverted: [] },
-        { account: cash.id, total: '12.04', unconverted: [] },
+        { account: l.monoBlack.id, total: '96.39', unconverted: [], ownPriced: [] },
+        { account: l.bankUah.id, total: '24.1', unconverted: [], ownPriced: [] },
+        { account: l.bankUsd.id, total: '100', unconverted: [], ownPriced: [] },
+        { account: cash.id, total: '12.04', unconverted: [], ownPriced: [] },
       ],
     },
   };

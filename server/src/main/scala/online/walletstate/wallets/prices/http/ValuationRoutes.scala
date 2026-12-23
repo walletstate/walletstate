@@ -11,7 +11,7 @@ final case class ValuationRoutes(valuation: ValuationService) extends WalletStat
     getValuation.implement { query =>
       for {
         filter <- ValuationValidation.query.validate(query)
-        result <- valuation.valuation(filter.at, filter.in)
+        result <- valuation.valuation(filter.at, filter.in, filter.prices)
       } yield result
     }
   )

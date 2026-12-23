@@ -24,8 +24,15 @@ object SeriesQuery {
   given Schema[SeriesQuery] = DeriveSchema.gen[SeriesQuery]
 }
 
-/** The period and the accounts of the net worth. */
-final case class NetWorthQuery(period: Option[String], from: Option[String], to: Option[String], account: List[String], folder: List[String])
+/** The period, the accounts and the price source of the net worth. */
+final case class NetWorthQuery(
+    period: Option[String],
+    from: Option[String],
+    to: Option[String],
+    account: List[String],
+    folder: List[String],
+    prices: Option[String]
+)
 
 object NetWorthQuery {
   given Schema[NetWorthQuery] = DeriveSchema.gen[NetWorthQuery]

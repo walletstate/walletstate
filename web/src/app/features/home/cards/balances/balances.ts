@@ -27,7 +27,7 @@ export interface Books {
 
 /** The valuation the card needs: one in its currency, if it has one. */
 export function balancesKeys(content: Balances): readonly ValuationKey[] {
-  return content.currency ? [content.currency] : [];
+  return content.currency ? [{ currency: content.currency, market: false }] : [];
 }
 
 /** The places of folders and accounts in the accounts tree, depth first: a folder, its subfolders, then its accounts. */
