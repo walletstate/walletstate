@@ -35,7 +35,7 @@ malformed body (`InvalidRequest`, 400).
 | `NetWorth` | `accounts`, `folders`; `currencies`: 0–3 distinct asset ids, none meaning the wallet's reporting currency |
 | `Balances` | `accounts`, `folders`; `currency`: an optional asset id to value the lines in |
 | `IncomeExpenses` | `filter` (**Saved ledger filter of a card**); `compare`: `Previous` or `None`; `currency`: an optional asset id, none meaning each asset on its own |
-| `TopCategories` | `filter`; `side`: `Expenses` or `Income`; `groupBy`: `Categories` or `Folders`; `limit`: 3–10; `currency`: as of `IncomeExpenses` |
+| `TopCategories` | `filter`; `side`: `Expenses` or `Income`; `groupBy`: `Categories` or `Folders`; `limit`: 3–10; `currency`: as of `IncomeExpenses`; `view`: optional, `Bars` or `Pie`, none meaning `Bars`; with `Pie` the `limit` is 3–8 |
 | `Entries` | `filter`, whose period is optional; `limit`: 3–20 |
 | `Unsorted` | none |
 | `UpcomingPayments` | `subjects`, `folders`; `days`: `30`, `90`, `180` or `365`; `limit`: 3–20 |
@@ -72,6 +72,15 @@ stored cards.
 #### Scenario: Limit out of range
 - **WHEN** a member saves a `TopCategories` card with `limit` 11
 - **THEN** the response is `400` with `ValidationFailed` naming `cards[0].content.limit`
+
+#### Scenario: Too many slices
+- **WHEN** a member saves a `TopCategories` card with `view` `Pie` and `limit` 9
+- **THEN** the response is `400` with `ValidationFailed` naming `cards[0].content.limit`
+
+#### Scenario: Top categories stored without a view
+- **GIVEN** a `TopCategories` card with `limit` 10 stored before it had the setting `view`
+- **WHEN** a member lists dashboards and opens «Головна»
+- **THEN** it is returned without a view and shows the list, as before
 
 #### Scenario: Days that are not offered
 - **WHEN** a member saves an `UpcomingPayments` card with `days` 45 and `limit` 2
@@ -281,6 +290,9 @@ For «Найближчі виплати» the editor SHALL offer the tree of the
 their folders, and those chosen before that are neither any more; a new card covers all of them, 90
 days ahead, with 5 rows. «Нерозібране» has no settings besides the title and the size.
 
+For «Топ категорій» the editor SHALL offer the view «Список» or «Кругова діаграма»; a new card is «Список». With «Кругова діаграма»
+it offers 3–8 rows, and a card that had more takes 8; a new card whose size the member did not choose becomes 6 columns wide.
+
 A card of sums SHALL offer the wallet's currencies and «Кожна окремо»; a chart the wallet's currencies and the
 steps that give at most 400 points for its period, the chosen one always among them. «Чиста вартість у часі» offers only the period
 and the accounts with their folders.
@@ -341,6 +353,11 @@ saved. The card SHALL NOT be saved while a date or an amount range of the filter
 - **GIVEN** a wallet with enough accounts for the tree to have a search field
 - **WHEN** a member adds a card of accounts
 - **THEN** the tree follows the search field without an empty space between them
+
+#### Scenario: From a list to a ring
+- **GIVEN** the editor of a «Топ категорій» card by folders with 10 rows
+- **WHEN** a member chooses «Кругова діаграма», then «Готово» and «Зберегти», and reloads the page
+- **THEN** the card shows the ring of the same folders, period and filter with at most 8 of them and «Решта»
 
 ### Requirement: Net worth card
 «Чиста вартість» SHALL show, for each chosen currency in the chosen order, the sum of the valuation
@@ -534,6 +551,8 @@ share; the card names it and its sum apart. The asset's heading shows the total 
 the negative ones included, as «Аналітика» does. Rows with a sum of zero are left out. A retired
 category is marked «архів».
 
+The rows are a list with bars, or with `view` `Pie` a ring (**Top categories as a ring**).
+
 With a `currency` the sums SHALL be those of the query with `in`: one ranking in that currency, whose total and shares cover only
 what has a price. What has none SHALL be listed per asset as «не враховано».
 
@@ -575,7 +594,8 @@ filter and comparison, and with the card's currency (`in=<assetId>`) or each ass
 chosen accounts in the same way, and links only to the tab «Чиста вартість», with its period, accounts, folders, currency and step.
 In «Топ категорій» a category's row links to «Операції» as its sum in «Аналітика» does, and a
 folder's row to the entries of the categories it sums, in that asset; a row converted into the card's currency keeps the filter's
-assets instead. Both screens then show the
+assets instead. A slice of a ring opens what its row does.
+Both screens then show the
 same figures or the entries behind them. A preview has no links.
 
 #### Scenario: Narrowed card
@@ -596,6 +616,11 @@ same figures or the entries behind them. A preview has no links.
 - **GIVEN** a «Чиста вартість у часі» card of the folder «Банки» in USD by quarters
 - **WHEN** a member follows «Аналітика» on it
 - **THEN** the tab «Чиста вартість» opens with the same period, folder, currency and step, and the same line
+
+#### Scenario: From a slice to the entries
+- **GIVEN** a «Топ категорій» card as a ring by folders, with «Кафе» and «Продукти» in the folder «Їжа»
+- **WHEN** a member chooses the slice «Їжа»
+- **THEN** «Операції» lists the entries of «Кафе» and «Продукти» of the card's period, as from the row «Їжа»
 
 ### Requirement: Entries card
 «Операції» SHALL list the newest entries that match the card's filter, at most `limit`, in the order of
@@ -755,3 +780,43 @@ Cards that ask the same question SHALL share one request.
 #### Scenario: Narrow card
 - **WHEN** a chart of 12 months is in a card of width 3
 - **THEN** it is drawn without scrolling sideways, some labels of the months are left out, and every month can still be marked
+
+### Requirement: Top categories as a ring
+With `view` `Pie` «Топ категорій» SHALL draw, for each asset on its own, a ring whose slices are the rows of **Top categories card** with
+their shares, «Решта» included, clockwise from the top in the order of the list, per the approved mockups
+(`design/dashboard-category-pie-card/`). The rows stay beside or under the ring as its legend: each with the colour of its slice, its name, amount and
+share. The figures, the total, the rows below zero and what is «не враховано» SHALL be those of the list view. A row below zero is not a slice; without
+a positive row no ring is drawn.
+
+Slices SHALL be told apart not by colour alone: they are separated by gaps, and pointing at a slice or at its row, or focusing the row's link, marks both
+and shows the share in the middle of the ring; otherwise the middle shows the total, in place of the heading of the list. Everything the ring says SHALL be in the rows, for a reader that does not see it.
+The ring SHALL fit a card of any width and a phone without sideways scrolling, and work in the light and the dark theme.
+
+#### Scenario: Split by category
+- **GIVEN** this month Продукти 5 000 UAH, Житло 3 000 UAH, Кафе 1 500 UAH and Таксі 500 UAH
+- **WHEN** a member opens a card with `view` `Pie` and `limit` 3
+- **THEN** the ring has the slices Продукти 50 %, Житло 30 %, Кафе 15 % and «Решта» 5 %, and 10 000 ₴ in the middle
+
+#### Scenario: Split by folder
+- **GIVEN** Продукти 1 000 UAH and Кафе 500 UAH in the folder «Їжа», and Таксі 500 UAH outside folders
+- **WHEN** a member opens a card with `view` `Pie` and `groupBy` `Folders`
+- **THEN** the ring has the slices Їжа 75 % and Таксі 25 %
+
+#### Scenario: Refund in a ring
+- **GIVEN** Продукти 1 000 UAH, Кафе 1 000 UAH and Одяг −500 UAH
+- **WHEN** a member opens the card
+- **THEN** the ring has two equal slices, Одяг is named under it with −500 ₴ and without a share, and the total is 1 500 ₴
+
+#### Scenario: Only refunds
+- **GIVEN** the only sum of the period is Одяг −500 UAH
+- **WHEN** a member opens the card
+- **THEN** no ring is drawn, and the card shows the total −500 ₴ and names Одяг
+
+#### Scenario: Several assets in rings
+- **GIVEN** a card without a currency, and expenses of 4 000 UAH and 120 EUR
+- **WHEN** a member opens the card
+- **THEN** UAH and EUR each have a ring with its own total
+
+#### Scenario: Marking a slice
+- **WHEN** a member moves the keyboard focus to the row «Житло»
+- **THEN** its slice is marked and the middle shows 30 % and «Житло»
