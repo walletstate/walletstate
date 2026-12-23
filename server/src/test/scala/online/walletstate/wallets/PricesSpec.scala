@@ -613,6 +613,25 @@ object PricesSpec extends ZIOSpecDefault {
           owned(w.mono).contains(Json.Arr())
         )
       },
+      test("An own-priced asset that cancels out across accounts is named by each of them and not by the wallet") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          bond   <- globalAsset(w.a, "BOND", tpe = "Bond")
+          _      <- enable(w.c, bond)
+          broker <- account(w.c, "Asset", "Broker", List(bond))
+          lent   <- account(w.c, "Liability", "Lent", List(bond))
+          _      <- entry(w.c, T, List((broker, bond, "10"), (lent, bond, "-10")))
+          _      <- manual(w.c, bond, w.uah, "2026-03-11T10:00:00Z", "1050")
+          v      <- w.c.get(s"/api/valuation?in=${w.uah}&prices=market")
+          owned = (a: String) => objects(v.at("accounts")).find(field(_, "account").contains(a)).flatMap(_.get("ownPriced"))
+        } yield assertTrue(
+          dec(v.str("total").get) == dec("0"),
+          v.at("ownPriced").contains(Json.Arr()),
+          owned(broker).contains(Json.Arr(Json.Str(bond))),
+          owned(lent).contains(Json.Arr(Json.Str(bond)))
+        )
+      },
       test("Other wallets' prices") {
         for {
           routes <- TestApp.routes()
