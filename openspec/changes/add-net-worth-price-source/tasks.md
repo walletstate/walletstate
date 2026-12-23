@@ -37,4 +37,4 @@
 
 ## 6. Docs sync
 
-- [ ] 6.1 `domain-model.md`: conversion by market prices, valuation, net worth, the setting of the cards
+- [x] 6.1 `domain-model.md`: conversion by market prices, valuation, net worth, the setting of the cards
