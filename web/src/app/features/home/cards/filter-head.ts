@@ -19,6 +19,9 @@ import type { ChartHead, FilterHead } from './card-result';
         @if (h.dates) {
           {{ dot }}{{ h.dates }}
         }
+        @if (h.market) {
+          {{ dot }}<ng-container i18n="@@analytics.byMarket">at market prices</ng-container>
+        }
       </p>
       @if (links()) {
         <p class="dash-links">

@@ -24,11 +24,11 @@
 
 ## 4. Web
 
-- [ ] 4.1 `prices` in the address of «Чиста вартість», the select, «За власними цінами» of the marked point; tests «Market prices in a link», «Own prices of the marked point»
-- [ ] 4.2 Card «Чиста вартість у часі»: query, head, own prices, the link to «Аналітика» with the setting; test «Line by market prices»
-- [ ] 4.3 Card «Чиста вартість»: valuations asked for per currency and source; test «The same as the line beside it»
-- [ ] 4.4 Editor: the select for both types, kept between them; test «Price source kept between types»
-- [ ] 4.5 Ukrainian translations of every new text
+- [x] 4.1 `prices` in the address of «Чиста вартість», the select, «За власними цінами» of the marked point; tests «Market prices in a link», «Own prices of the marked point»
+- [x] 4.2 Card «Чиста вартість у часі»: query, head, own prices, the link to «Аналітика» with the setting; test «Line by market prices»
+- [x] 4.3 Card «Чиста вартість»: valuations asked for per currency and source; test «The same as the line beside it»
+- [x] 4.4 Editor: the select for both types, kept between them; test «Price source kept between types»
+- [x] 4.5 Ukrainian translations of every new text
 
 ## 5. E2E
 

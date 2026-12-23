@@ -29,8 +29,8 @@ export interface LinePoint {
   /** False while the step is cut by the period or not over yet. */
   readonly complete: boolean;
   readonly total: string;
-  /** A short text about the point that the readout and the table show beside its dates. */
-  readonly note?: string | null;
+  /** Short texts about the point that the readout and the table show beside its dates. */
+  readonly notes?: readonly string[];
 }
 
 /**
@@ -56,6 +56,8 @@ export class LineChart {
   readonly opening = input<string | null>(null);
   readonly step = input.required<SeriesStep>();
   readonly asset = input.required<AmountAsset>();
+  /** What the accessible name of the plot adds, such as the prices the figures are by. */
+  readonly qualifier = input('');
   /** The marked point's index; nothing is marked until the person points at one. */
   readonly marked = model<number | null>(null);
   /** The chart draws its own heading and frame; a card gives it neither. */
@@ -94,7 +96,8 @@ export class LineChart {
     const first = spans[0];
     const last = spans[spans.length - 1];
     const range = first && last ? spanText({ from: first.from, to: last.to }) : '';
-    return `${this.heading()} ${byStep(this.step())}, ${range}`;
+    const what = [this.heading(), byStep(this.step()), this.qualifier()].filter(Boolean).join(' ');
+    return `${what}, ${range}`;
   });
 
   protected readonly current = computed(() => {
@@ -104,7 +107,7 @@ export class LineChart {
       ? {
           when: whenText({ from: point.to, to: point.to }),
           partial: !point.complete,
-          note: point.note ?? null,
+          notes: point.notes ?? [],
           total: point.total,
         }
       : null;
@@ -113,7 +116,7 @@ export class LineChart {
     this.points().map((p) => ({
       when: rowText(this.step(), p),
       partial: !p.complete,
-      note: p.note ?? null,
+      notes: p.notes ?? [],
       total: p.total,
     })),
   );

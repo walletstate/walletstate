@@ -5,9 +5,16 @@ const series = (more: Partial<NetWorthSeries> = {}): NetWorthSeries => ({
   asset: '1' as never,
   step: 'month',
   period: { from: '2026-01-01', to: '2026-12-13' },
-  opening: { total: '200000', unconverted: [] },
+  opening: { total: '200000', unconverted: [], ownPriced: [] },
   points: [
-    { from: '2026-12-01', to: '2026-12-13', complete: false, total: '250000', unconverted: [] },
+    {
+      from: '2026-12-01',
+      to: '2026-12-13',
+      complete: false,
+      total: '250000',
+      unconverted: [],
+      ownPriced: [],
+    },
   ],
   ...more,
 });

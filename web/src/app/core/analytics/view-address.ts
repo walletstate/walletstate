@@ -20,9 +20,10 @@ export interface ViewAddress {
   readonly in: string | null;
   readonly step: string | null;
   readonly groupBy: string | null;
+  readonly prices: string | null;
 }
 
-export const ViewParams = ['in', 'step', 'groupBy'] as const;
+export const ViewParams = ['in', 'step', 'groupBy', 'prices'] as const;
 
 /** Anything that gives all the values of a query parameter (Angular's `ParamMap`). */
 export interface ParamValues {
@@ -34,6 +35,8 @@ export interface ParsedView {
   /** `null` is the step the server picks. */
   readonly step: SeriesStep | null;
   readonly grouping: Grouping;
+  /** Net worth by market prices instead of the newest of any source. */
+  readonly market: boolean;
   /** The address held a value that is no valid one; it is dropped from it. */
   readonly invalid: boolean;
 }
@@ -63,19 +66,30 @@ export function parseView(params: ParamValues): ParsedView {
       picked = step as SeriesStep;
     else invalid = true;
   }
-  return { currency: choice, step: picked, grouping, invalid };
+  const [prices, ...morePrices] = params.getAll('prices');
+  let market = false;
+  if (prices !== undefined) {
+    if (morePrices.length === 0 && prices === 'market') market = true;
+    else invalid = true;
+  }
+  return { currency: choice, step: picked, grouping, market, invalid };
 }
 
-/** The currency, the step and the grouping as the address holds them; categories are the default and write nothing. */
+/**
+ * The currency, the step, the grouping and the prices as the address holds them; categories and all prices are the
+ * defaults and write nothing.
+ */
 export function viewParams(
   currency: CurrencyChoice,
   step: SeriesStep | null,
   grouping: Grouping = 'categories',
+  market = false,
 ): ViewAddress {
   return {
     in: currency.kind === 'own' ? 'own' : currency.kind === 'asset' ? currency.asset : null,
     step,
     groupBy: grouping === 'categories' ? null : grouping,
+    prices: market ? 'market' : null,
   };
 }
 

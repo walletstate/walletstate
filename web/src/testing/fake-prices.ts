@@ -59,7 +59,11 @@ export function pricesApi(
     if (asked && !state.assets.some((a) => a.id === asked))
       return fail(404, 'AssetNotFound', { id: asked });
     const at = req.params.get('at');
+    (state.valuationQueries ??= []).push(req.params.toString());
     const answer =
+      (req.params.get('prices') === 'market'
+        ? state.valuationsMarket?.[asked ?? 'reporting']
+        : undefined) ??
       (at ? state.valuationsAt?.[at] : undefined) ??
       (asked ? state.valuations?.[asked] : undefined) ??
       state.valuation;

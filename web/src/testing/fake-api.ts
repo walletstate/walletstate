@@ -157,6 +157,10 @@ export interface FakeState {
   valuation: Valuation | null;
   /** What `GET /api/valuation?in=` answers, by the asset asked for; one not listed here answers `valuation`. */
   valuations?: Record<string, Valuation>;
+  /** What `GET /api/valuation?prices=market` answers, by the asset asked for (`reporting` without `in`). */
+  valuationsMarket?: Record<string, Valuation>;
+  /** The query strings of the valuation requests received, in order. */
+  valuationQueries?: string[];
   /** What `GET /api/valuation?at=` answers, by the instant asked for; one not listed here answers `valuation`. */
   valuationsAt?: Record<string, Valuation>;
   /** Milliseconds a balances or valuation request with `at` waits before it is answered (a test makes a late answer). */

@@ -7,6 +7,7 @@ import type {
   CardSide,
   Comparison,
   FolderId,
+  PriceScope,
   SeriesStep,
   SubjectId,
   TopView,
@@ -43,6 +44,8 @@ export interface EditorModel {
   readonly own: boolean;
   /** The step of a chart; none is the one the server picks. */
   readonly step: string;
+  /** What the two cards of net worth are valued by. */
+  readonly prices: PriceScope;
   /** What the bars of «Витрати й доходи в часі» draw. */
   readonly show: TrendShow;
   readonly filter: LedgerFilter;
@@ -127,6 +130,10 @@ export function editorModel(
         : '',
     own: card !== null && isSums(known) && !(content as { currency?: string | null }).currency,
     step: 'step' in content ? (content.step ?? '') : '',
+    prices:
+      content.type === 'NetWorth' || content.type === 'NetWorthTrend'
+        ? (content.prices ?? 'All')
+        : 'All',
     show: content.type === 'IncomeExpensesTrend' ? content.show : 'Both',
     filter:
       read ??
@@ -288,6 +295,7 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
   const kept = original?.content.type === m.type ? original.content : null;
   const currency = m.sumsCurrency ? { currency: m.sumsCurrency as AssetId } : {};
   const step = m.step ? { step: m.step as SeriesStep } : {};
+  const prices = m.prices === 'Market' ? { prices: m.prices } : {};
   // What the editor sets is written afresh; what it leaves unset must not stay from the original.
   const rest = <T extends object>(from: T | null, ...unset: readonly string[]): Partial<T> =>
     Object.fromEntries(
@@ -296,15 +304,16 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
   let content: CardContent;
   if (m.type === 'NetWorth')
     content = {
-      ...kept,
+      ...rest(kept, 'prices'),
       type: 'NetWorth',
       ...choice,
       currencies: m.currencies as readonly AssetId[],
+      ...prices,
     };
   else if (m.type === 'NetWorthTrend') {
     const filter = withPeriod(m.filter, m.type);
     content = {
-      ...rest(kept, 'period', 'from', 'to', 'step', 'currency'),
+      ...rest(kept, 'period', 'from', 'to', 'step', 'currency', 'prices'),
       type: 'NetWorthTrend',
       ...choice,
       ...(filter.period ? { period: filter.period } : {}),
@@ -312,6 +321,7 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       ...(filter.to ? { to: filter.to } : {}),
       ...step,
       ...currency,
+      ...prices,
     };
   } else if (m.type === 'IncomeExpensesTrend')
     content = {

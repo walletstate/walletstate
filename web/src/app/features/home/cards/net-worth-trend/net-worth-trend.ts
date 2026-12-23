@@ -25,7 +25,7 @@ export function trendFilter(content: NetWorthTrend): LedgerFilter | null {
   });
 }
 
-/** The question the card asks: its period and accounts, the step and the currency, when it has them. */
+/** The question the card asks: its period and accounts, the step, the currency and market prices, when it has them. */
 export function netWorthQuery(content: NetWorthTrend, filter: LedgerFilter): NetWorthQuery {
   const q = ledgerFilterQuery(filter);
   return {
@@ -36,6 +36,7 @@ export function netWorthQuery(content: NetWorthTrend, filter: LedgerFilter): Net
     ...(q.folder ? { folder: q.folder } : {}),
     ...(content.step ? { step: content.step } : {}),
     ...(content.currency ? { in: content.currency } : {}),
+    ...(content.prices === 'Market' ? { prices: 'market' } : {}),
   };
 }
 
@@ -64,6 +65,7 @@ export function presentNetWorthTrend(content: NetWorthTrend, data: CardData): Ca
     analytics: { ...query },
     analyticsPath: '/analytics/net-worth',
     entries: null,
+    market: content.prices === 'Market',
   });
   if (entry?.status === 'failed') return chartFailure(entry.failure, content.step);
   if (entry?.status !== 'ready') return { kind: 'chartLoading', head: head() };
@@ -75,5 +77,11 @@ export function presentNetWorthTrend(content: NetWorthTrend, data: CardData): Ca
       !filter.period && days.from !== null && days.from > dayKey(Date.now(), data.zone());
     return { kind: 'chartNothing', head: shown, started: !notStarted };
   }
-  return { kind: 'netWorthChart', head: shown, series, unitOf: (id) => data.assetOf(id) };
+  return {
+    kind: 'netWorthChart',
+    head: shown,
+    series,
+    unitOf: (id) => data.assetOf(id),
+    nameOf: (id) => data.nameOf(id),
+  };
 }

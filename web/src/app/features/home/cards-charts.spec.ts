@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, vi } from 'vitest';
 
-import type { IncomeExpensesSeries, NetWorthSeries } from '../../api/generated';
-import { account, accounts } from '../../../testing/fake-api';
+import type { Card, IncomeExpensesSeries, NetWorthSeries } from '../../api/generated';
+import { account, accounts, asset, walletAsset, walletAssets } from '../../../testing/fake-api';
 import { entry } from '../../../testing/entries-fixture';
 import {
   $,
@@ -31,10 +31,24 @@ const year = (asset: string): NetWorthSeries => ({
   asset: asset as never,
   step: 'month',
   period: { from: '2026-01-01', to: '2026-12-13' },
-  opening: { total: '200000', unconverted: [] },
+  opening: { total: '200000', unconverted: [], ownPriced: [] },
   points: [
-    { from: '2026-01-01', to: '2026-11-30', complete: true, total: '225000', unconverted: [] },
-    { from: '2026-12-01', to: '2026-12-13', complete: false, total: '250000', unconverted: [] },
+    {
+      from: '2026-01-01',
+      to: '2026-11-30',
+      complete: true,
+      total: '225000',
+      unconverted: [],
+      ownPriced: [],
+    },
+    {
+      from: '2026-12-01',
+      to: '2026-12-13',
+      complete: false,
+      total: '250000',
+      unconverted: [],
+      ownPriced: [],
+    },
   ],
 });
 
@@ -129,6 +143,186 @@ describe('chart cards of a dashboard', () => {
       expect(cardOf('Графік').querySelector('.dash-chart-value .amount')?.textContent).toBe(figure);
     });
 
+    const bondOf = (b: Books) => {
+      const bond = asset('OVDP2027', 'ОВДП 2027', 'Bond');
+      b.state.assets = [...b.state.assets, bond];
+      b.state.walletAssets = [...b.state.walletAssets, ...walletAssets(walletAsset(bond))];
+      return bond;
+    };
+
+    /** A year by market prices: the bond has own prices in November and now, and November lacks a flat. */
+    const marketYear = (into: string, bond: string, flat: string): NetWorthSeries => {
+      const [november, now] = year(into).points;
+      return {
+        ...year(into),
+        points: [
+          {
+            ...november!,
+            ownPriced: [bond as never],
+            unconverted: [{ asset: flat as never, amount: '1' }],
+          },
+          { ...now!, total: '240000', ownPriced: [bond as never] },
+        ],
+      };
+    };
+
+    it('Line by market prices: the head, the own prices and the link carry the setting', async () => {
+      const b = books();
+      const bond = bondOf(b);
+      b.state.series = { netWorth: () => marketYear(b.uah.id, bond.id, b.usd.id) };
+      await openWith(b, [netWorthTrend({ prices: 'Market' }, { title: 'Ринок' })]);
+      await settle();
+      expect(b.state.seriesQueries).toEqual(['net-worth?period=last-12-months&prices=market']);
+      const card = cardOf('Ринок');
+      expect(card.querySelector('.dash-period')?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
+        /^12 місяців · .+ · за ринковими цінами$/,
+      );
+      expect(card.querySelector('.dash-chart-value .amount')?.textContent).toContain('240');
+      expect(card.querySelector('.chart-plot')?.getAttribute('aria-label')).toContain(
+        'за ринковими цінами',
+      );
+      expect(card.querySelector('ws-own-priced p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'За власними цінами на 13.12.2026: ОВДП 2027',
+      );
+      expect(card.querySelector('ws-own-priced a')?.getAttribute('href')).toBe(
+        `/assets/${bond.id}`,
+      );
+      const link = card.querySelector<HTMLAnchorElement>('.dash-links a')!;
+      const href = new URL(link.getAttribute('href')!, 'http://x');
+      expect(href.searchParams.get('prices')).toBe('market');
+      link.click();
+      await settle();
+      expect($<HTMLSelectElement>('ws-prices-select select').value).toBe('market');
+      expect(b.state.seriesQueries?.at(-1)).toContain('prices=market');
+    });
+
+    it('A marked point with own prices and a lack says both', async () => {
+      const b = books();
+      const bond = bondOf(b);
+      b.state.series = { netWorth: () => marketYear(b.uah.id, bond.id, b.usd.id) };
+      await openWith(b, [netWorthTrend({ prices: 'Market' }, { title: 'Позначки' })]);
+      await settle();
+      const plot = cardOf('Позначки').querySelector<HTMLElement>('.chart-plot')!;
+      plot.dispatchEvent(new Event('focus'));
+      plot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+      await settle();
+      const marks = Array.from(cardOf('Позначки').querySelectorAll('.chart-readout .pill')).map(
+        (p) => p.textContent?.trim(),
+      );
+      expect(marks).toEqual(['є власні ціни', 'не все враховано']);
+    });
+
+    it('The same as the figure beside it, by market prices: each setting has a valuation of its own', async () => {
+      const b = books();
+      const bond = bondOf(b);
+      const [all_] = [b.state.valuations![b.uah.id]!];
+      b.state.valuationsMarket = {
+        [b.uah.id]: { ...all_, total: '9000', ownPriced: [bond.id] },
+      };
+      b.state.series = {
+        netWorth: (query) => ({
+          ...year(b.uah.id),
+          points: [
+            {
+              from: '2026-12-01',
+              to: '2026-12-13',
+              complete: false,
+              total: query.get('prices') === 'market' ? '9000' : '9650',
+              unconverted: [],
+              ownPriced: [],
+            },
+          ],
+        }),
+      };
+      const figure = (prices: 'All' | 'Market', title: string): Card => ({
+        width: 4,
+        height: 2,
+        title,
+        content: {
+          type: 'NetWorth',
+          accounts: [],
+          folders: [],
+          currencies: [b.uah.id],
+          prices,
+        },
+      });
+      await openWith(b, [
+        figure('Market', 'Ринкова фігура'),
+        figure('All', 'Уся фігура'),
+        netWorthTrend({ currency: b.uah.id, prices: 'Market' }, { title: 'Ринковий графік' }),
+      ]);
+      await settle();
+      const shown = (title: string) => cardOf(title).querySelector('.amount')?.textContent;
+      expect(shown('Ринкова фігура')).toContain('9\u00a0000');
+      expect(shown('Уся фігура')).toContain('9\u00a0650');
+      expect(
+        cardOf('Ринковий графік').querySelector('.dash-chart-value .amount')?.textContent,
+      ).toBe(shown('Ринкова фігура'));
+      expect([...b.state.valuationQueries!].sort()).toEqual([
+        `in=${b.uah.id}`,
+        `in=${b.uah.id}&prices=market`,
+      ]);
+    });
+
+    it('Own prices of a figure: said in the head, the assets of the card named once, above what is not counted', async () => {
+      const b = books();
+      const bond = bondOf(b);
+      const other = asset('OVDP2028', 'ОВДП 2028', 'Bond');
+      b.state.assets = [...b.state.assets, other];
+      b.state.walletAssets = [...b.state.walletAssets, ...walletAssets(walletAsset(other))];
+      const own = (currency: string) => {
+        const v = b.state.valuations![currency]!;
+        return {
+          ...v,
+          ownPriced: [bond.id, other.id],
+          accounts: v.accounts.map((a) =>
+            a.account === b.monoBlack.id
+              ? { ...a, ownPriced: [bond.id], unconverted: [{ asset: other.id, amount: '1' }] }
+              : a.account === b.cash.id
+                ? { ...a, ownPriced: [other.id] }
+                : a,
+          ),
+        };
+      };
+      b.state.valuationsMarket = { [b.uah.id]: own(b.uah.id), [b.usd.id]: own(b.usd.id) };
+      await openWith(b, [
+        {
+          width: 4,
+          height: 2,
+          title: 'Банк',
+          content: {
+            type: 'NetWorth',
+            accounts: [b.monoBlack.id],
+            folders: [],
+            currencies: [b.uah.id, b.usd.id],
+            prices: 'Market',
+          },
+        },
+      ]);
+      await settle();
+      const card = cardOf('Банк');
+      expect(card.querySelector('.dash-period')?.textContent?.trim()).toBe('За ринковими цінами');
+      const notes = Array.from(card.querySelectorAll('.dash-note')).map((n) =>
+        n.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(notes[0]).toBe('За власними цінами: ОВДП 2027');
+      expect(notes[1]).toContain('Не враховано:');
+    });
+
+    it('Net worth cards stored without a price source: they show the same as before', async () => {
+      const b = books();
+      b.state.series = { netWorth: () => year(b.uah.id) };
+      await openWith(b, [
+        netWorth({}, { title: 'Фігура' }),
+        netWorthTrend({}, { title: 'Графік' }),
+      ]);
+      await settle();
+      expect(b.state.seriesQueries).toEqual(['net-worth?period=last-12-months']);
+      expect(b.state.valuationQueries).toEqual(['']);
+      expect(words('Фігура') + words('Графік')).not.toContain('ринковими');
+      expect(all('ws-own-priced p')).toEqual([]);
+    });
+
     it('Chosen folder of a chart was deleted: the card says so and does not widen to the whole wallet', async () => {
       const b = books();
       b.state.series = { netWorth: () => year(b.uah.id) };
@@ -192,6 +386,7 @@ describe('chart cards of a dashboard', () => {
               complete: false,
               total: '250000',
               unconverted: [{ asset: b.usd.id, amount: '100' }],
+              ownPriced: [],
             },
           ],
         }),
@@ -320,6 +515,7 @@ describe('chart cards of a dashboard', () => {
               income: '0',
               expenses: '300',
               unconverted: [{ asset: b.usd.id, income: '0', expenses: '20' }],
+              ownPriced: [],
             },
           ],
         }),
@@ -398,6 +594,7 @@ describe('chart cards of a dashboard', () => {
               complete: false,
               total: '250000',
               unconverted: [{ asset: b.usd.id, amount: '100' }],
+              ownPriced: [],
             },
           ],
         }),
@@ -445,6 +642,7 @@ describe('chart cards of a dashboard', () => {
               income: '1000',
               expenses: '300',
               unconverted: [{ asset: b.usd.id, income: '0', expenses: '20' }],
+              ownPriced: [],
             },
           ],
         }),

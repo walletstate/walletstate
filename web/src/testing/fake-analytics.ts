@@ -374,7 +374,7 @@ function netWorthOf(
     asset: into,
     step: 'month',
     period: { from, to: span.to && span.to < today ? span.to : today },
-    opening: { total: '0', unconverted: [] },
+    opening: { total: '0', unconverted: [], ownPriced: [] },
     points: [
       {
         from,
@@ -385,6 +385,7 @@ function netWorthOf(
           asset: asset as AssetId,
           amount,
         })),
+        ownPriced: [],
       },
     ],
   };

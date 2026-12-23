@@ -26,7 +26,7 @@ function valuation(
   accounts: Valuation['accounts'],
   unconverted: Valuation['unconverted'] = [],
 ): Valuation {
-  return { asset, at: '2026-11-27T10:00:00Z', total, unconverted, accounts };
+  return { asset, at: '2026-11-27T10:00:00Z', total, unconverted, ownPriced: [], accounts };
 }
 
 const row = (name: string) =>
@@ -44,8 +44,8 @@ describe('net worth on the accounts screen', () => {
   it('shows the total, what a foreign balance is worth and the sum of a folder', async () => {
     const { state, uah, monoBlack, bankUsd } = books();
     state.valuation = valuation(uah.id, '87189.26', [
-      { account: monoBlack.id, total: '4189.26', unconverted: [] },
-      { account: bankUsd.id, total: '83000', unconverted: [] },
+      { account: monoBlack.id, total: '4189.26', unconverted: [], ownPriced: [] },
+      { account: bankUsd.id, total: '83000', unconverted: [], ownPriced: [] },
     ]);
     await startApp(state, '/accounts');
     expect(text([$('.balance-figure')])).toEqual(['87 189,26 ₴']);
@@ -62,8 +62,13 @@ describe('net worth on the accounts screen', () => {
       uah.id,
       '4189.26',
       [
-        { account: monoBlack.id, total: '4189.26', unconverted: [] },
-        { account: bankUsd.id, total: '0', unconverted: [{ asset: usd.id, amount: '2000' }] },
+        { account: monoBlack.id, total: '4189.26', unconverted: [], ownPriced: [] },
+        {
+          account: bankUsd.id,
+          total: '0',
+          unconverted: [{ asset: usd.id, amount: '2000' }],
+          ownPriced: [],
+        },
       ],
       [{ asset: usd.id, amount: '2000' }],
     );
@@ -85,8 +90,13 @@ describe('net worth on the accounts screen', () => {
       uah.id,
       '4189.26',
       [
-        { account: monoBlack.id, total: '4189.26', unconverted: [] },
-        { account: bankUsd.id, total: '0', unconverted: [{ asset: usd.id, amount: '2000' }] },
+        { account: monoBlack.id, total: '4189.26', unconverted: [], ownPriced: [] },
+        {
+          account: bankUsd.id,
+          total: '0',
+          unconverted: [{ asset: usd.id, amount: '2000' }],
+          ownPriced: [],
+        },
       ],
       [{ asset: usd.id, amount: '2000' }],
     );
@@ -107,12 +117,12 @@ describe('net worth on the accounts screen', () => {
   it('refreshes after an entry changes', async () => {
     const { state, uah, monoBlack, bankUsd } = books();
     state.valuation = valuation(uah.id, '87189.26', [
-      { account: monoBlack.id, total: '4189.26', unconverted: [] },
-      { account: bankUsd.id, total: '83000', unconverted: [] },
+      { account: monoBlack.id, total: '4189.26', unconverted: [], ownPriced: [] },
+      { account: bankUsd.id, total: '83000', unconverted: [], ownPriced: [] },
     ]);
     await startApp(state, '/accounts');
     state.valuation = valuation(uah.id, '4189.26', [
-      { account: monoBlack.id, total: '4189.26', unconverted: [] },
+      { account: monoBlack.id, total: '4189.26', unconverted: [], ownPriced: [] },
     ]);
     const second = must(state.entries[1]);
     await TestBed.inject(EntriesStore).remove(second.id, second.version);

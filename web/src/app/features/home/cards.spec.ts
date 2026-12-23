@@ -96,8 +96,13 @@ describe('the cards of «Головна»', () => {
         ...b.state.valuation!,
         total: '5000',
         accounts: [
-          { account: b.monoBlack.id, total: '4000', unconverted: [] },
-          { account: b.bankUah.id, total: '1000', unconverted: [{ asset: flat.id, amount: '1' }] },
+          { account: b.monoBlack.id, total: '4000', unconverted: [], ownPriced: [] },
+          {
+            account: b.bankUah.id,
+            total: '1000',
+            unconverted: [{ asset: flat.id, amount: '1' }],
+            ownPriced: [],
+          },
         ],
         unconverted: [{ asset: flat.id, amount: '1' }],
       };

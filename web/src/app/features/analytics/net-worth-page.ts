@@ -11,6 +11,7 @@ import {
 
 import { AnalyticsApi, type AssetId, type SeriesStep } from '../../api/generated';
 import { currencyOptions } from '../../core/analytics/currency-options';
+import { type OwnPriced, ownPricedItems } from '../../core/analytics/own-priced';
 import { stepsFor } from '../../core/analytics/series-points';
 import { type UnpricedItem, pointUnpriced } from '../../core/analytics/unpriced';
 import { spanText } from '../../core/analytics/span-text';
@@ -36,6 +37,7 @@ import { shortDate } from '../../ui/chart/chart-text';
 import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
 import { LineChart, type LinePoint } from '../../ui/chart/line-chart';
 import { lineSummary } from '../../ui/chart/line-summary';
+import { OwnPricedNote } from '../../ui/chart/own-priced-note';
 import { FiltersButton } from '../../ui/ledger-filter/filters-button';
 import { LedgerFilterPanel } from '../../ui/ledger-filter/ledger-filter';
 import {
@@ -46,13 +48,13 @@ import {
 import { ErrorState, SkeletonRows } from '../../ui/states/states';
 import { ActiveFilters } from '../../ui/tag-filter/active-filters';
 import { AnalyticsTabs } from './analytics-tabs';
-import { CurrencySelect, StepSelect } from './chart-controls';
+import { CurrencySelect, PricesSelect, StepSelect } from './chart-controls';
 import { SeriesLoader } from './series-loader';
 import { ViewRoute } from './view-route';
 
 type NetQuery = Parameters<AnalyticsApi['getNetWorth']>[0];
 
-/** «Чиста вартість»: the net worth of the chosen accounts over time, in one currency. */
+/** «Чиста вартість»: the net worth of the chosen accounts over time, in one currency, by all or market prices. */
 @Component({
   selector: 'ws-net-worth-page',
   imports: [
@@ -66,6 +68,8 @@ type NetQuery = Parameters<AnalyticsApi['getNetWorth']>[0];
     FiltersButton,
     LedgerFilterPanel,
     LineChart,
+    OwnPricedNote,
+    PricesSelect,
     SkeletonRows,
     StepSelect,
   ],
@@ -96,6 +100,7 @@ export class NetWorthPage {
   protected readonly choice = this.viewRoute.currency;
   protected readonly stepChoice = this.viewRoute.step;
   protected readonly reporting = this.wallets.displayAsset;
+  protected readonly market = this.viewRoute.market;
   /** One line needs one currency: «Кожна окремо» of the other tab reads as the reporting currency here. */
   protected readonly currency = computed(() =>
     currencyOf(this.choice().kind === 'own' ? currencyDefault : this.choice(), this.reporting()),
@@ -141,7 +146,12 @@ export class NetWorthPage {
     const currency = this.currency();
     if (!currency || this.gone() || !this.showFilters()) return null;
     const step = this.stepChoice();
-    return { ...ledgerFilterQuery(this.screen.scoped()), ...(step ? { step } : {}), in: currency };
+    return {
+      ...ledgerFilterQuery(this.screen.scoped()),
+      ...(step ? { step } : {}),
+      in: currency,
+      ...(this.market() ? { prices: 'market' } : {}),
+    };
   });
   protected readonly failure = computed(() => {
     const failure = this.loader.failure();
@@ -188,17 +198,34 @@ export class NetWorthPage {
   /** The last value, and its change since the opening one as an amount and in whole percent. */
   protected readonly summary = computed(() => lineSummary(this.series()));
 
-  /** What has no price at the marked point, the last one at first. */
-  protected readonly unpriced = computed<readonly UnpricedItem[]>(() => {
+  /** The point the lines under the chart are of: the marked one, the last one at first. */
+  private readonly markedPoint = computed(() => {
     const points = this.series()?.points ?? [];
-    return pointUnpriced(points[this.marked() ?? points.length - 1], (id) =>
-      this.lookups.assetOf(id),
-    );
+    return points[this.marked() ?? points.length - 1];
   });
+  private readonly markedDate = computed(() => {
+    const point = this.markedPoint();
+    return point ? shortDate(point.to) : '';
+  });
+
+  protected readonly ownPriced = computed<readonly OwnPriced[]>(() =>
+    ownPricedItems(this.markedPoint()?.ownPriced ?? [], (id) => {
+      const known = this.walletAssets.of(id);
+      return known ? (known.displayName ?? known.asset.name) : id;
+    }),
+  );
+  protected readonly ownPricedLabel = computed(() => {
+    const date = this.markedDate();
+    return $localize`:@@analytics.ownPricedOn:By own prices on ${date}:date::`;
+  });
+  protected readonly marketQualifier = $localize`:@@analytics.byMarket:at market prices`;
+
+  /** What has no price at the marked point, the last one at first. */
+  protected readonly unpriced = computed<readonly UnpricedItem[]>(() =>
+    pointUnpriced(this.markedPoint(), (id) => this.lookups.assetOf(id)),
+  );
   protected readonly unpricedLabel = computed(() => {
-    const points = this.series()?.points ?? [];
-    const point = points[this.marked() ?? points.length - 1];
-    const date = point ? shortDate(point.to) : '';
+    const date = this.markedDate();
     return $localize`:@@analytics.unpricedOn:Not counted on ${date}:date::`;
   });
 
@@ -236,6 +263,10 @@ export class NetWorthPage {
 
   protected pickCurrency(choice: CurrencyChoice): void {
     this.viewRoute.setCurrency(choice);
+  }
+
+  protected pickPrices(market: boolean): void {
+    this.viewRoute.setMarket(market);
   }
 
   protected pickStep(step: SeriesStep | null): void {

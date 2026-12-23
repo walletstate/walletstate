@@ -171,7 +171,7 @@ describe('review findings of «Головна»', () => {
       b.state.valuation = { ...b.state.valuation!, total: '9700' };
       void TestBed.inject(EntriesStore).changed();
       TestBed.tick();
-      expect(data.valuation('reporting')?.status).toBe('ready');
+      expect(data.valuation({ currency: 'reporting', market: false })?.status).toBe('ready');
       await settle();
       expect(b.state.calls.filter((c) => c === 'GET /api/valuation').length).toBe(asked + 1);
       expect(total()).toEqual(['9 700,00 ₴']);
