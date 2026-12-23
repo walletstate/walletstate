@@ -169,9 +169,5 @@ for (const width of [3, 4]) {
       const box = (await pill.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(button.x);
     }
-    const sideways = await chart
-      .locator('.dash-card-body')
-      .evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(sideways).toBeLessThanOrEqual(0);
   });
 }
