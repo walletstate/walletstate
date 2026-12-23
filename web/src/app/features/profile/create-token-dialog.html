@@ -14,7 +14,7 @@
       <div class="field">
         <label for="token-url" i18n="@@accessToken.url">MCP server address</label>
         <div class="copy-field">
-          <input id="token-url" class="input" readonly [value]="url" />
+          <input id="token-url" class="input" readonly [value]="server().url" />
           <button wsButton="ghost" type="button" (click)="copyUrl()" i18n="@@accessToken.copy">
             Copy
           </button>
@@ -92,25 +92,46 @@
             [wsInvalid]="form.name().touched() && form.name().invalid()"
           />
         </ws-field>
-        <ws-field
-          i18n-label="@@accessToken.wallet"
-          label="Wallet"
-          for="token-wallet"
-          i18n-hint="@@accessToken.walletHint"
-          hint="The token sees this wallet only."
-          [field]="form.walletId"
-        >
-          <select
-            wsSelect
-            id="token-wallet"
-            [formField]="form.walletId"
-            [wsInvalid]="form.walletId().touched() && form.walletId().invalid()"
-          >
-            @for (w of walletList(); track w.id) {
-              <option [value]="w.id">{{ w.name }}</option>
+        @if (admin) {
+          <div class="field">
+            <span class="field-label" id="token-target">{{ targetLabel }}</span>
+            <div class="seg-full">
+              <ws-segmented
+                [options]="targets"
+                [value]="model().target"
+                [label]="targetLabel"
+                (valueChange)="setTarget($event)"
+              />
+            </div>
+            @if (model().target === 'Admin') {
+              <span class="field-hint" i18n="@@accessToken.targetAdminHint">
+                The token sees global assets, market prices, price jobs and icons, but not wallets.
+                Connect it only while you do that work.
+              </span>
             }
-          </select>
-        </ws-field>
+          </div>
+        }
+        @if (model().target === 'Wallet') {
+          <ws-field
+            i18n-label="@@accessToken.wallet"
+            label="Wallet"
+            for="token-wallet"
+            i18n-hint="@@accessToken.walletHint"
+            hint="The token sees this wallet only."
+            [field]="form.walletId"
+          >
+            <select
+              wsSelect
+              id="token-wallet"
+              [formField]="form.walletId"
+              [wsInvalid]="form.walletId().touched() && form.walletId().invalid()"
+            >
+              @for (w of walletList(); track w.id) {
+                <option [value]="w.id">{{ w.name }}</option>
+              }
+            </select>
+          </ws-field>
+        }
         @if (!limitReached()) {
           <div class="field">
             <span class="field-label" id="token-access">{{ accessLabel }}</span>
@@ -137,7 +158,7 @@
             <span class="field-hint">{{ expiryHint() }}</span>
           </div>
         }
-        @if (walletList().length === 0) {
+        @if (noWallet()) {
           <p class="form-error" role="alert">
             <ws-icon name="alert" [size]="16" /><span i18n="@@accessToken.noWallets"
               >You have no wallets: create one to issue a token.</span
@@ -174,7 +195,7 @@
           dialogActions
           wsButton="primary"
           type="submit"
-          [disabled]="form().submitting() || walletList().length === 0"
+          [disabled]="form().submitting() || noWallet()"
           i18n="@@accessToken.create"
         >
           Create token

@@ -53,6 +53,7 @@ export const errorMessages: Record<ErrorCode, string> = {
   GlobalAssetReadOnly: $localize`:@@error.GlobalAssetReadOnly:A global asset can only be changed by an administrator.`,
   IconLimitReached: $localize`:@@error.IconLimitReached:The wallet already has 500 icons.`,
   IconNotFound: $localize`:@@error.IconNotFound:This icon is not available. Choose another one.`,
+  AccessTokenAdminRequired: $localize`:@@error.AccessTokenAdminRequired:Only an administrator can create such a token.`,
   AccessTokenLimitReached: $localize`:@@error.AccessTokenLimitReached:You already have 20 tokens: that is the maximum. Revoke one you do not need to create a new one.`,
   AccessTokenNotFound: $localize`:@@error.AccessTokenNotFound:This token no longer exists. Reload the list.`,
   AccessTokenWalletNotFound: $localize`:@@error.AccessTokenWalletNotFound:Wallet not found. You may have been removed from it.`,

@@ -1,11 +1,16 @@
 import { HttpErrorResponse, type HttpEvent, HttpResponse } from '@angular/common/http';
 import { type Observable, of, throwError } from 'rxjs';
 
-import type { AccessTokenId, AccessTokenView } from '../app/api/generated';
+import type { AccessTarget, AccessTokenId, AccessTokenView, WalletId } from '../app/api/generated';
 import type { FakeState } from './fake-api';
 
 const fail = (status: number, error: string, details: object = {}) =>
   throwError(() => new HttpErrorResponse({ status, error: { error, message: error, details } }));
+
+/** The target of a token of a wallet, as the list shows it. */
+export function walletTarget(walletId: string, walletName: string): AccessTokenView['target'] {
+  return { kind: 'Wallet', walletId: walletId as WalletId, walletName };
+}
 
 /** An access token as the list shows it; a test overrides what it needs. */
 export function accessToken(
@@ -16,8 +21,7 @@ export function accessToken(
   return {
     id: id as AccessTokenId,
     name,
-    walletId: '10' as AccessTokenView['walletId'],
-    walletName: 'Домашній',
+    target: walletTarget('10', 'Домашній'),
     scope: 'Read',
     hint: 'ipfE',
     createdAt: '2026-12-01T09:00:00Z',
@@ -55,16 +59,23 @@ export function accessTokensApi(
     return fail(400, 'ValidationFailed', {
       fields: [{ field: state.accessTokenInvalidField, rule: { kind: 'required' } }],
     });
-  const wallet = state.wallets.find((w) => w.id === body?.['walletId']);
-  if (!wallet) return fail(404, 'AccessTokenWalletNotFound', { id: body?.['walletId'] });
+  const requested = body?.['target'] as AccessTarget;
+  let target: AccessTokenView['target'] = { kind: 'Admin' };
+  if (requested.kind === 'Admin') {
+    if (state.session?.user.role !== 'Admin') return fail(403, 'AccessTokenAdminRequired');
+  } else {
+    const wallet = state.wallets.find((w) => w.id === requested.walletId);
+    if (!wallet) return fail(404, 'AccessTokenWalletNotFound', { id: requested.walletId });
+    target = walletTarget(wallet.id, wallet.name);
+  }
   if (tokens.length >= (state.accessTokenLimit ?? 20))
     return fail(409, 'AccessTokenLimitReached', { limit: state.accessTokenLimit ?? 20 });
   const days = body?.['expiresInDays'] as number | null | undefined;
   const number = (state.accessSecrets ?? []).length + 1;
+  (state.accessTokenBodies ??= []).push(body);
   const secret = `wsat_secret${number}`;
   const token = accessToken(`t${number}`, name, {
-    walletId: wallet.id,
-    walletName: wallet.name,
+    target,
     scope: body?.['scope'] === 'ReadWrite' ? 'ReadWrite' : 'Read',
     hint: secret.slice(-4),
     createdAt: new Date().toISOString(),

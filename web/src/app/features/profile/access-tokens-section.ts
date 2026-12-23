@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 
 import type { AccessTokenView } from '../../api/generated';
+import { SessionStore } from '../../core/auth/session';
 import { dateOf, dayKey, timeOf } from '../../core/entries/entry-time';
 import { Wallets } from '../../core/wallet/wallets';
 import { Button } from '../../ui/button/button';
@@ -25,6 +26,7 @@ export class AccessTokensSection {
   private readonly dialogs = inject(Dialogs);
   private readonly toasts = inject(Toasts);
   private readonly wallets = inject(Wallets);
+  protected readonly isAdmin = inject(SessionStore).isAdmin;
 
   constructor() {
     void this.store.load();
@@ -36,9 +38,13 @@ export class AccessTokensSection {
       : $localize`:@@accessToken.scopeRead:Read only`;
   }
 
-  /** `Домашній · `, before the hint. */
-  protected walletPart(token: AccessTokenView): string {
-    return `${token.walletName} · `;
+  /** `Домашній · ` or `Адміністрування · `, before the hint. */
+  protected targetPart({ target }: AccessTokenView): string {
+    const name =
+      target.kind === 'Admin'
+        ? $localize`:@@accessToken.targetAdmin:Administration`
+        : target.walletName;
+    return `${name} · `;
   }
 
   protected hintText(token: AccessTokenView): string {
@@ -95,7 +101,7 @@ export class AccessTokensSection {
   protected async revoke(token: AccessTokenView): Promise<void> {
     const confirmed = await new Promise<boolean>((resolve) => {
       this.dialogs
-        .open<boolean>(RevokeTokenDialog, { name: token.name, walletName: token.walletName })
+        .open<boolean>(RevokeTokenDialog, { name: token.name, target: token.target })
         .closed.subscribe((v) => resolve(v === true));
     });
     if (!confirmed) return;
