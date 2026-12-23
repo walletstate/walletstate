@@ -1,6 +1,7 @@
 package online.walletstate.dashboards
 
 import online.walletstate.common.ids.WalletId
+import online.walletstate.common.validation.{FieldViolation, Rule}
 import online.walletstate.dashboards.domain.*
 import online.walletstate.dashboards.http.*
 import online.walletstate.dashboards.http.CardContentBody.*
@@ -22,8 +23,10 @@ object DashboardDomainSpec extends ZIOSpecDefault {
   private def card(width: Int = 4, content: CardContentBody = netWorth(), title: Option[String] = None, height: Int = 2) =
     CardBody(title, width, height, content)
 
-  private def violations(body: CreateDashboardBody): List[String] =
-    DashboardsValidation.create.run(body).toEither.left.toOption.toList.flatMap(_.toList).map(_.field)
+  private def failures(body: CreateDashboardBody): List[FieldViolation] =
+    DashboardsValidation.create.run(body).toEither.left.toOption.toList.flatMap(_.toList)
+
+  private def violations(body: CreateDashboardBody): List[String] = failures(body).map(_.field)
 
   private def filterBody(
       period: Option[String] = Some("this-month"),
@@ -55,8 +58,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
 
   private def incomeExpenses(filter: LedgerFilterBody): CardContentBody = IncomeExpensesBody(filter, Comparison.Previous, None)
 
-  private def top(filter: LedgerFilterBody = filterBody(), limit: Int = 5): CardContentBody =
-    TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit, None)
+  private def top(filter: LedgerFilterBody = filterBody(), limit: Int = 5, view: Option[TopView] = None): CardContentBody =
+    TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit, None, view)
 
   private def stored(filter: LedgerFilterBody): Either[Any, LedgerFilterQuery] =
     DashboardsValidation.create
@@ -220,6 +223,15 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           limits(10).isEmpty
         )
       },
+      test("Too many slices") {
+        def limits(n: Int, view: TopView) = failures(CreateDashboardBody("Огляд", List(card(content = top(limit = n, view = Some(view))))))
+        assertTrue(
+          limits(9, TopView.Pie) == List(FieldViolation("cards[0].content.limit", Rule.Max(8))),
+          limits(11, TopView.Pie) == List(FieldViolation("cards[0].content.limit", Rule.Max(8))),
+          limits(8, TopView.Pie).isEmpty,
+          limits(10, TopView.Bars).isEmpty
+        )
+      },
       test("the filter and the limit are reported together under their paths") {
         val body = CreateDashboardBody("Огляд", List(card(content = top(filterBody(period = None, kind = RequiredList.omitted), limit = 1))))
         assertTrue(
@@ -334,11 +346,11 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         assertTrue(
           read.map(_.map(_.content.getClass.getSimpleName)) == Right(List("IncomeExpenses", "TopCategories", "NetWorth")),
           read.map(_.collect { case Card(_, _, _, CardContent.IncomeExpenses(_, _, c)) => c }) == Right(List(None)),
-          read.map(_.collect { case Card(_, _, _, CardContent.TopCategories(_, _, _, _, c)) => c }) == Right(List(None)),
+          read.map(_.collect { case Card(_, _, _, CardContent.TopCategories(_, _, _, _, c, _)) => c }) == Right(List(None)),
           read.map(c => codec.encodeJson(c, None).toString) == Right(
             stored
               .replace(""""compare":"Previous"}""", """"compare":"Previous","currency":null}""")
-              .replace(""""limit":10}""", """"limit":10,"currency":null}""")
+              .replace(""""limit":10}""", """"limit":10,"currency":null,"view":null}""")
           )
         )
       },
@@ -348,11 +360,29 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           """"filter":{"q":null,"period":"last-12-months","from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
         val cards = List(
           s"""{"title":null,"width":4,"height":3,"content":{"type":"IncomeExpenses",$filter,"compare":"None","currency":"3"}}""",
-          s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":5,"currency":null}}""",
+          s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":5,"currency":null,"view":null}}""",
+          s"""{"title":null,"width":6,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Folders","limit":8,"currency":"3","view":"Pie"}}""",
           """{"title":null,"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]}}"""
         )
         val stored = s"[${cards.mkString(",")}]"
         assertTrue(codec.decodeJson(stored).map(c => codec.encodeJson(c, None).toString) == Right(stored))
+      },
+      test(
+        "Top categories stored without a view: a card stored before the view decodes with none, and a field this server does not know is ignored"
+      ) {
+        val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
+        val filter =
+          """"filter":{"q":null,"period":"this-month","from":null,"to":null,"kind":[],"account":[],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
+        def read(more: String) =
+          codec
+            .decodeJson(
+              s"""[{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":10,"currency":null$more}}]"""
+            )
+            .map(_.map(_.content).collect { case CardContent.TopCategories(_, _, _, limit, _, view) => (limit, view) })
+        assertTrue(
+          read("") == Right(List((10, None))),
+          read(""","view":"Pie","later":"x"""") == Right(List((10, Some(TopView.Pie))))
+        )
       },
       test("the chart cards are pinned: literal stored JSON decodes and encodes to itself") {
         val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
@@ -412,10 +442,16 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val json  = """{"type":"TopCategories","filter":{"period":"this-month","kind":[]},"side":"Expenses","groupBy":"Categories","limit":5}"""
         assertTrue(
           codec.decodeJson(json).map {
-            case TopCategoriesBody(f, _, _, _, _) => (f.kind.values, f.account.values)
-            case _                                => (None, None)
+            case TopCategoriesBody(f, _, _, _, _, _) => (f.kind.values, f.account.values)
+            case _                                   => (None, None)
           } == Right((Some(Nil), None))
         )
+      },
+      test("an unknown view is a malformed body") {
+        val codec              = JsonCodec.jsonCodec(Schema[CardContentBody])
+        def json(view: String) =
+          s"""{"type":"TopCategories","filter":{"period":"this-month"},"side":"Expenses","groupBy":"Categories","limit":5,"view":"$view"}"""
+        assertTrue(codec.decodeJson(json("Pie")).isRight, codec.decodeJson(json("Donut")).isLeft)
       },
       test("Unknown type") {
         val codec = JsonCodec.jsonCodec(Schema[CardContentBody])
