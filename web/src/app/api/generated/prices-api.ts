@@ -18,7 +18,7 @@ export class PricesApi {
     return this.http.request<void>('DELETE', `/api/prices/${encodeURIComponent(priceId)}`);
   }
 
-  getValuation(query: { readonly at?: string; readonly in?: string } = {}): ApiCall<Valuation, GetValuationError> {
+  getValuation(query: { readonly at?: string; readonly in?: string; readonly prices?: string } = {}): ApiCall<Valuation, GetValuationError> {
     return this.http.request<Valuation>('GET', `/api/valuation`, { params: queryParams(query) });
   }
 

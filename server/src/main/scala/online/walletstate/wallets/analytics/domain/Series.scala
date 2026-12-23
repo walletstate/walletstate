@@ -36,13 +36,20 @@ object IncomeExpensesSeries {
 }
 
 /** The balances of the covered accounts at the end of a day, in one asset and what has no price. */
-final case class NetWorthValue(total: Total, unconverted: List[UnconvertedAmount])
+final case class NetWorthValue(total: Total, unconverted: List[UnconvertedAmount], ownPriced: List[AssetId])
 
 object NetWorthValue {
   given Schema[NetWorthValue] = DeriveSchema.gen[NetWorthValue]
 }
 
-final case class NetWorthPoint(from: LocalDate, to: LocalDate, complete: Boolean, total: Total, unconverted: List[UnconvertedAmount])
+final case class NetWorthPoint(
+    from: LocalDate,
+    to: LocalDate,
+    complete: Boolean,
+    total: Total,
+    unconverted: List[UnconvertedAmount],
+    ownPriced: List[AssetId]
+)
 
 object NetWorthPoint {
   given Schema[NetWorthPoint] = DeriveSchema.gen[NetWorthPoint]
@@ -61,7 +68,7 @@ object NetWorthSeries {
 }
 
 /** The sum of one asset over a day, as it was and in the target asset (empty without a price). */
-final case class Converted(day: LocalDate, asset: AssetId, amount: BigDecimal, value: Option[BigDecimal])
+final case class Converted(day: LocalDate, asset: AssetId, amount: BigDecimal, value: Option[BigDecimal], ownPriced: Boolean = false)
 
 /** The pure part of the series: the days put into steps, and the balances carried from day to day. */
 object Series {
@@ -79,6 +86,8 @@ object Series {
       .map((asset, xs) => UnconvertedAmount(asset, Total.unchecked(sum(xs.map(_.amount)))))
 
   private def total(items: List[Converted]): Total = Total.unchecked(sum(items.flatMap(_.value)))
+
+  private def ownPriced(items: List[Converted]): List[AssetId] = items.filter(_.ownPriced).map(_.asset).distinct.sortBy(_.toLong)
 
   private def byStep(step: SeriesStep, items: List[Converted]): Map[LocalDate, List[Converted]] = items.groupBy(i => step.start(i.day))
 
@@ -100,7 +109,7 @@ object Series {
 
   /** The converted balances of the covered accounts at the end of a step, one list per bucket. */
   def worth(buckets: List[Bucket], balances: List[List[Converted]]): List[NetWorthPoint] =
-    buckets.zip(balances).map((b, items) => NetWorthPoint(b.from, b.to, b.complete, total(items), unconverted(items)))
+    buckets.zip(balances).map((b, items) => NetWorthPoint(b.from, b.to, b.complete, total(items), unconverted(items), ownPriced(items)))
 
   /**
    * The converted sums of categories added up per category: in `into` what has a price, in its own asset what has none. Zero sums are kept; the
@@ -116,7 +125,7 @@ object Series {
     (priced ++ apart).groupMap(_._1)(_._2).toList.map { case ((group, asset), xs) => GroupTotal(group, asset, Total.unchecked(sum(xs))) }
   }
 
-  def value(items: List[Converted]): NetWorthValue = NetWorthValue(total(items), unconverted(items))
+  def value(items: List[Converted]): NetWorthValue = NetWorthValue(total(items), unconverted(items), ownPriced(items))
 
   /** The balance of every asset at the end of each of `days` (oldest first) from the changes per day; zero balances are left out. */
   def balancesAt(deltas: List[(LocalDate, AssetId, BigDecimal)], days: List[LocalDate]): List[Map[AssetId, BigDecimal]] = {

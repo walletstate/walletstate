@@ -13,7 +13,7 @@ object UnconvertedAmount {
   given Schema[UnconvertedAmount] = DeriveSchema.gen[UnconvertedAmount]
 }
 
-final case class AccountValuation(account: AccountId, total: Total, unconverted: List[UnconvertedAmount])
+final case class AccountValuation(account: AccountId, total: Total, unconverted: List[UnconvertedAmount], ownPriced: List[AssetId])
 
 object AccountValuation {
   given Schema[AccountValuation] = DeriveSchema.gen[AccountValuation]
@@ -24,6 +24,7 @@ final case class Valuation(
     at: Instant,
     total: Total,
     unconverted: List[UnconvertedAmount],
+    ownPriced: List[AssetId],
     accounts: List[AccountValuation]
 )
 

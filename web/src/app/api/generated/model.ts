@@ -995,6 +995,7 @@ export interface NetWorthSeries {
 export interface NetWorthValue {
   readonly total: string;
   readonly unconverted: readonly UnconvertedAmount[];
+  readonly ownPriced: readonly AssetId[];
 }
 
 export interface UnconvertedAmount {
@@ -1008,6 +1009,7 @@ export interface NetWorthPoint {
   readonly complete: boolean;
   readonly total: string;
   readonly unconverted: readonly UnconvertedAmount[];
+  readonly ownPriced: readonly AssetId[];
 }
 
 export interface PricePage {
@@ -1057,6 +1059,7 @@ export interface Valuation {
   readonly at: string;
   readonly total: string;
   readonly unconverted: readonly UnconvertedAmount[];
+  readonly ownPriced: readonly AssetId[];
   readonly accounts: readonly AccountValuation[];
 }
 
@@ -1064,6 +1067,7 @@ export interface AccountValuation {
   readonly account: AccountId;
   readonly total: string;
   readonly unconverted: readonly UnconvertedAmount[];
+  readonly ownPriced: readonly AssetId[];
 }
 
 export interface DepositTerms {
@@ -2134,7 +2138,12 @@ export interface NetWorth {
   readonly accounts: readonly AccountId[];
   readonly folders: readonly FolderId[];
   readonly currencies: readonly AssetId[];
+  readonly prices?: PriceScope | null;
 }
+
+export type PriceScope =
+  | 'All'
+  | 'Market';
 
 export interface Balances {
   readonly accounts: readonly AccountId[];
@@ -2209,6 +2218,7 @@ export interface NetWorthTrend {
   readonly to?: string | null;
   readonly step?: SeriesStep | null;
   readonly currency?: AssetId | null;
+  readonly prices?: PriceScope | null;
 }
 
 export interface IncomeExpensesTrend {
@@ -2250,6 +2260,7 @@ export interface NetWorthBody {
   readonly accounts: readonly AccountId[];
   readonly folders: readonly FolderId[];
   readonly currencies: readonly AssetId[];
+  readonly prices?: string | null;
 }
 
 export interface BalancesBody {
@@ -2309,6 +2320,7 @@ export interface NetWorthTrendBody {
   readonly to?: string | null;
   readonly step?: string | null;
   readonly currency?: AssetId | null;
+  readonly prices?: string | null;
 }
 
 export interface IncomeExpensesTrendBody {

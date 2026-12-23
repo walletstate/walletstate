@@ -8,19 +8,19 @@
 
 ## 2. Contract
 
-- [ ] 2.1 Rebase on `main` with `add-dashboard-category-pie-card`; check the dashboards deltas against the merged spec
-- [ ] 2.2 `prices` and `ownPriced` in `getValuation` and `getNetWorth`, `prices` in the two card types; descriptions for MCP
-- [ ] 2.3 `sbt updateContract`
+- [x] 2.1 Rebase on `main` with `add-dashboard-category-pie-card`; check the dashboards deltas against the merged spec
+- [x] 2.2 `prices` and `ownPriced` in `getValuation` and `getNetWorth`, `prices` in the two card types; descriptions for MCP
+- [x] 2.3 `sbt updateContract`
 
 ## 3. Backend
 
-- [ ] 3.1 The pure rule with the price source and the fallback; unit tests for every scenario of «Conversion by market prices»
-- [ ] 3.2 `convert` and `convertDays` with the source; service tests for global and custom assets, and that both give the same results at the same instants
-- [ ] 3.3 Valuation: service tests «Valued by market prices», «Own price named per account», «Other wallets' prices»; unchanged figures without `prices`
-- [ ] 3.4 Net worth over time: service tests «A price that grows between trades», «Own trade does not move the line», «Market prices start inside the period», «The last point is the valuation»
-- [ ] 3.5 Dashboards: tests «Unknown price source», «Net worth cards stored without a price source», decoding a card with an unknown field
-- [ ] 3.6 Route tests: `prices` with another value, reported together with other violations
-- [ ] 3.7 Measure ten years of net worth by market prices against 500 ms; write the result into `design.md`
+- [x] 3.1 The pure rule with the price source and the fallback; unit tests for every scenario of «Conversion by market prices»
+- [x] 3.2 `convert` and `convertDays` with the source; service tests for global and custom assets, and that both give the same results at the same instants
+- [x] 3.3 Valuation: service tests «Valued by market prices», «Own price named per account», «Other wallets' prices»; unchanged figures without `prices`
+- [x] 3.4 Net worth over time: service tests «A price that grows between trades», «Own trade does not move the line», «Market prices start inside the period», «The last point is the valuation»
+- [x] 3.5 Dashboards: tests «Unknown price source», «Net worth cards stored without a price source», decoding a card with an unknown field
+- [x] 3.6 Route tests: `prices` with another value, reported together with other violations
+- [x] 3.7 Measure ten years of net worth by market prices against 500 ms; write the result into `design.md`
 
 ## 4. Web
 

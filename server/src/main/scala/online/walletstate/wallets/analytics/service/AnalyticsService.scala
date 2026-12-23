@@ -181,8 +181,14 @@ final case class AnalyticsServiceLive(
       (day, asset, of(AccountType.Income).unary_-, of(AccountType.Expense))
     }
 
-  private def convert(now: Instant, zone: Zone, into: AssetId, holdings: List[DayHolding]): WalletIO[AssetNotFound, List[Converted]] =
-    prices.convertDays(now, zone, into, holdings).map(_.zip(holdings).map((c, h) => Converted(h.day, h.asset, c.amount, c.value)))
+  private def convert(
+      now: Instant,
+      zone: Zone,
+      into: AssetId,
+      holdings: List[DayHolding],
+      scope: PriceScope = PriceScope.All
+  ): WalletIO[AssetNotFound, List[Converted]] =
+    prices.convertDays(now, zone, into, holdings, scope).map(_.zip(holdings).map((c, h) => Converted(h.day, h.asset, c.amount, c.value, c.ownPriced)))
 
   def netWorth(
       filter: NetWorthFilter,
@@ -211,7 +217,7 @@ final case class AnalyticsServiceLive(
               balances.toList.sortBy(_._1.toLong).map((asset, amount) => DayHolding(day, asset, amount))
             )
             for {
-              all <- convert(now, zone, target, holdings.flatten)
+              all <- convert(now, zone, target, holdings.flatten, filter.prices)
               perDay = regroup(holdings.map(_.size), all)
             } yield NetWorthSeries(
               target,

@@ -366,6 +366,39 @@ object DashboardsSpec extends ZIOSpecDefault {
             content(read, 2, "currency").contains(Json.Str("3"))
           )
         },
+        test("Net worth cards are saved with their price source and listed; without one none is returned") {
+          def figure(more: String) =
+            s"""{"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]$more}}"""
+          def line(more: String) =
+            s"""{"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":"this-year"$more}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            made   <- create(c, "Огляд", figure(""), line(""), figure(""","prices":"Market""""), line(""","prices":"All""""))
+            read   <- list(c)
+          } yield assertTrue(
+            made.status == Status.Created,
+            content(read, 0, "prices").contains(Json.Null),
+            content(read, 1, "prices").contains(Json.Null),
+            content(read, 2, "prices").contains(Json.Str("Market")),
+            content(read, 3, "prices").contains(Json.Str("All"))
+          )
+        },
+        test("Unknown price source") {
+          val trend =
+            """{"width":6,"height":9,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":"this-year","prices":"Manual"}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", trend)
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            r.str("error").contains("ValidationFailed"),
+            violated(r) == List("cards[0].height", "cards[0].content.prices"),
+            count == 0
+          )
+        },
         test("Sums stored without a currency") {
           for {
             routes <- TestApp.routes()

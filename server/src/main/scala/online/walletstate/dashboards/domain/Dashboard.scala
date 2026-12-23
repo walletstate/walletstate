@@ -4,7 +4,7 @@ import online.walletstate.common.errors.Example
 import online.walletstate.common.ids.{IdCompanion, WalletId}
 import online.walletstate.common.validation.{Constraint, Rule}
 import online.walletstate.common.values.{EnumCompanion, ValueCompanion}
-import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, SeriesStep, SubjectId}
+import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, LedgerFilterQuery, PriceScope, SeriesStep, SubjectId}
 import zio.prelude.Validation
 import zio.schema.annotation.discriminatorName
 import zio.schema.{DeriveSchema, Schema}
@@ -93,8 +93,11 @@ sealed trait CardContent
 
 object CardContent {
 
-  /** The net worth of the chosen accounts in up to three currencies; no currency means the wallet's reporting currency. */
-  final case class NetWorth(accounts: List[AccountId], folders: List[FolderId], currencies: List[AssetId]) extends CardContent
+  /**
+   * The net worth of the chosen accounts in up to three currencies; no currency means the wallet's reporting currency, no `prices` means all prices.
+   */
+  final case class NetWorth(accounts: List[AccountId], folders: List[FolderId], currencies: List[AssetId], prices: Option[PriceScope])
+      extends CardContent
 
   /** A line per chosen account or folder, optionally valued in one currency. */
   final case class Balances(accounts: List[AccountId], folders: List[FolderId], currency: Option[AssetId]) extends CardContent
@@ -137,7 +140,8 @@ object CardContent {
       from: Option[String],
       to: Option[String],
       step: Option[SeriesStep],
-      currency: Option[AssetId]
+      currency: Option[AssetId],
+      prices: Option[PriceScope]
   ) extends CardContent
 
   /** Income and expenses of the filter's period per step in one currency (none: the reporting one); `filter` always has a period. */

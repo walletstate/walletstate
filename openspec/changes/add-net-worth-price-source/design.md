@@ -74,6 +74,10 @@ Pages in `design/net-worth-price-source/mockup/`, starting from `design/analytic
 - [A jump on the day of the first market price] → the marked point before it names the asset; it is a jump by the difference in price only.
 - [Twice the conversion work] → the second path runs only where the first finds nothing; measured on the data of `add-analytics-trends`
   (50 000 postings, 20 assets) against its target of 500 ms.
+  Measured on 2026-12-23: 50 000 postings over ten years, 20 assets, 69 350 daily prices, over the routes against Postgres in a container, the
+  first run and the median of five more. Net worth over ten years (by quarters) by market prices 213 and 196 ms, by all prices 159 and 177 ms;
+  with five of the assets priced only by the wallet's own prices, so that each falls back, 187 and 187 against 175 and 169 ms. A year by days
+  about 90 ms, the valuation about 30–40 ms. Not measured: several pivots with many assets without a price.
 - [Rollback to an older version] → it ignores the setting and shows all prices; saving a dashboard there drops the setting. Tested by decoding a card with an
   unknown field.
 

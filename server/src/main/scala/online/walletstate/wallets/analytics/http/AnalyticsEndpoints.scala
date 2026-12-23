@@ -74,7 +74,7 @@ trait AnalyticsEndpoints extends WalletStateEndpoints {
       .walletStateEndpoint(Tag)
       .summary("Net worth over time")
       .description(
-        "Returns the value of the asset and liability accounts at the end of each day, week, month, quarter or year of a period, in one asset (in, else the reporting currency), optionally of chosen accounts and folders; the last point is today's valuation. Amounts that have no price are listed in unconverted, and a series of more than 400 points is refused."
+        "Returns the value of the asset and liability accounts at the end of each day, week, month, quarter or year of a period, in one asset (in, else the reporting currency), optionally of chosen accounts and folders; the last point is today's valuation with the same prices. Amounts that have no price are listed in unconverted, and a series of more than 400 points is refused. With prices=market (default all) a price between two global assets counts only when it is a market one, while custom assets keep their own; what that cannot value is valued by all prices, and the ids of those assets are listed in ownPriced of each point and of opening."
       )
       .query(HttpCodec.query[NetWorthQuery])
       .query(HttpCodec.query[SeriesQuery])

@@ -565,6 +565,88 @@ object PricesSpec extends ZIOSpecDefault {
           dec(field(accountOf(now, w.mono), "total").get) == dec("1500")
         )
       },
+      test("Valued by market prices") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          fund   <- globalAsset(w.a, "FUND", tpe = "Fund")
+          _      <- enable(w.c, fund)
+          units  <- account(w.c, "Asset", "Fund A", List(fund))
+          _      <- entry(w.c, T, List((w.mono, w.uah, "1040"), (w.opening, w.uah, "-1040")))
+          _      <- market(w.a, fund, w.uah, "2026-11-22T10:00:00Z", "100")
+          _      <- exchange(
+            w.c,
+            "2026-11-23T08:00:00Z",
+            s"""{"kind":"Exchange","from":{"account":"${w.mono}","asset":"${w.uah}","amount":"1040"},"to":{"account":"$units","asset":"$fund","amount":"10"}}"""
+          )
+          all      <- w.c.get(s"/api/valuation?in=${w.uah}")
+          explicit <- w.c.get(s"/api/valuation?in=${w.uah}&prices=all")
+          market   <- w.c.get(s"/api/valuation?in=${w.uah}&prices=market")
+        } yield assertTrue(
+          dec(all.str("total").get) == dec("1040"),
+          dec(explicit.str("total").get) == dec("1040"),
+          dec(market.str("total").get) == dec("1000"),
+          all.at("ownPriced").contains(Json.Arr()),
+          market.at("ownPriced").contains(Json.Arr()),
+          objects(market.at("accounts")).forall(_.get("ownPriced").contains(Json.Arr()))
+        )
+      },
+      test("Own price named per account") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          bond   <- globalAsset(w.a, "BOND", tpe = "Bond")
+          _      <- enable(w.c, bond)
+          broker <- account(w.c, "Asset", "Broker", List(bond))
+          _      <- entry(w.c, T, List((w.mono, w.uah, "11000"), (w.opening, w.uah, "-11000")))
+          _      <- exchange(
+            w.c,
+            "2026-11-23T08:00:00Z",
+            s"""{"kind":"Exchange","from":{"account":"${w.mono}","asset":"${w.uah}","amount":"10500"},"to":{"account":"$broker","asset":"$bond","amount":"10"}}"""
+          )
+          v <- w.c.get(s"/api/valuation?in=${w.uah}&prices=market")
+          owned = (a: String) => objects(v.at("accounts")).find(field(_, "account").contains(a)).flatMap(_.get("ownPriced"))
+        } yield assertTrue(
+          dec(v.str("total").get) == dec("11000"),
+          v.at("ownPriced").contains(Json.Arr(Json.Str(bond))),
+          owned(broker).contains(Json.Arr(Json.Str(bond))),
+          owned(w.mono).contains(Json.Arr())
+        )
+      },
+      test("Other wallets' prices") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          bond   <- globalAsset(w.a, "BOND", tpe = "Bond")
+          _      <- enable(w.c, bond)
+          broker <- account(w.c, "Asset", "Broker", List(bond))
+          _      <- entry(w.c, T, List((broker, bond, "10"), (w.opening, bond, "-10")))
+          (x, _) <- member(routes, "bob")
+          _      <- enable(x, w.uah)
+          _      <- enable(x, bond)
+          theirs <- account(x, "Asset", "Bank", List(w.uah, bond))
+          _      <- exchange(x, T, exchangeForm(theirs, w.uah, "1050", bond, "1"))
+          _      <- manual(x, bond, w.uah, "2026-03-11T10:00:00Z", "1100")
+          v      <- w.c.get(s"/api/valuation?in=${w.uah}&prices=market")
+        } yield assertTrue(
+          dec(v.str("total").get) == dec("0"),
+          objects(v.at("unconverted")).map(o => field(o, "asset").get -> dec(field(o, "amount").get)) == List(bond -> dec("10")),
+          v.at("ownPriced").contains(Json.Arr())
+        )
+      },
+      test("valuation: another price source is refused, reported together with other violations") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          alone  <- w.c.get(s"/api/valuation?in=${w.uah}&prices=manual")
+          both   <- w.c.get("/api/valuation?at=yesterday&prices=Market")
+        } yield assertTrue(
+          alone.status == Status.BadRequest,
+          alone.str("error").contains("ValidationFailed"),
+          violated(alone) == List("prices"),
+          violated(both) == List("at", "prices")
+        )
+      },
       test("valuation needs an asset, and an unknown one is not found") {
         for {
           routes  <- TestApp.routes()
