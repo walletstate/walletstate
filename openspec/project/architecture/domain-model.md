@@ -35,7 +35,7 @@ erDiagram
     WALLET ||--o{ WALLET_USER : "has members"
     WALLET ||--o{ WALLET_INVITE : "invites"
     USER ||--o{ ACCESS_TOKEN : "owns"
-    WALLET ||--o{ ACCESS_TOKEN : "for"
+    WALLET |o--o{ ACCESS_TOKEN : "for"
 
     WALLET ||--o{ FOLDER : "folders"
     FOLDER ||--o{ FOLDER : "parent of"
@@ -74,7 +74,7 @@ erDiagram
 | --- | --- |
 | `common` | kernel: typed id primitives (`IdCompanion`), value and enum companions, `Tags`, `IdGenerator`, `AppError` + categories, endpoint/error helpers — no tables |
 | `auth` | infrastructure: auth contexts, tokens, middleware, cookies, the `WalletAccess` and `AccessTokenResolver` hooks — no tables |
-| `mcp` | infrastructure: the MCP endpoint `/api/mcp` and its tools generated from the wallet operations — no tables |
+| `mcp` | infrastructure: the MCP endpoints `/api/mcp` and `/api/admin/mcp` and their tools generated from the wallet and the admin operations — no tables |
 | `users` | `User`, `UserCredentials` |
 | `wallets` | `Wallet`, `WalletUser`, `WalletInvite` (area `management`); `AccessToken` (`access`); `Asset` global and custom (`assets`); `Folder`, `Account`, `WalletAsset`, `Subject`, `DepositTerms` (`deposits`), `HoldingSettings`, `HoldingPayment` (`holdings`), `BondTerms` (`bonds`), `Distributions` (`distributions`), withheld taxes (`instruments`), `Entry`, `EntryVersion`, `Posting`, `EntryMerge` and dismissed pairs (`unsorted`), `BalanceAssertion`, `Price` (later areas); icon references by `IconId` |
 | `icons` | `Icon` (global and wallet); `IconId`, `Icons.requireVisible` and `GlobalIcons` in `icons.api` |
@@ -143,13 +143,16 @@ A wallet's expired invites are deleted when it gets a new one.
 
 ### AccessToken (`wallets`, area `access`)
 
-A personal access token: lets an MCP client (an AI assistant) act as its user in one wallet.
-`id`, `user`, `wallet`, `name` (1–64 characters), `scope` (`Read` | `ReadWrite`), `secretHash`
+A personal access token: lets an MCP client (an AI assistant) act as its user in one wallet or on
+the global data. `id`, `user`, `target` (`Wallet` with its `wallet`, or `Admin`, which has none; fixed
+at creation), `name` (1–64 characters), `scope` (`Read` | `ReadWrite`), `secretHash`
 (SHA-256 of the secret `wsat_` + base64url of 32 random bytes; the secret is shown once, at
 creation), `hint` (the secret's last 4 characters), `createdAt`, `expiresAt?` (30, 90 or 365 days
-after creation, or none), `lastUsedAt?` (updated at most once a minute). At most 20 per user. A token
-is accepted only by `/api/mcp` and only while its user is a member of its wallet; its owner
-revokes it by deleting it. A password change does not revoke tokens. A `Read` token sees and calls
+after creation, or none), `lastUsedAt?` (updated at most once a minute). At most 20 per user, both
+targets together. A `Wallet` token is accepted only by `/api/mcp` and only while its user is a member
+of its wallet. An `Admin` token is created by an administrator and accepted only by `/api/admin/mcp`
+and only while its user has the `Admin` role; it stays listed after the role is lost and works again
+if the role returns. The owner revokes a token by deleting it. A password change does not revoke tokens. A `Read` token sees and calls
 only read operations.
 
 ## Ledger structure (`wallets`)
@@ -734,7 +737,7 @@ accounts and the wallet registry have no RLS.
 | wallets | `wallets` | `id` PK, `name`, `zone`, `display_asset_id` FK `(id, display_asset_id)` → `wallet_assets`, `created_by`*, `created_at`; no RLS |
 | wallets | `wallet_users` | PK `(wallet_id, user_id*)`, `role`, `added_at`; no RLS (registry) |
 | wallets | `wallet_invites` | `id` PK, `wallet_id` FK → `wallets`, `code` unique (CHECK `^[A-HJ-NP-Z2-9]{12}$`), `created_by`*, `valid_to`; index `(wallet_id, valid_to)`; no RLS (registry) |
-| wallets | `access_tokens` | `id` PK, `user_id`*, `wallet_id` FK → `wallets` on delete cascade, `name`, `scope`, `secret_hash` unique, `hint`, `created_at`, `expires_at`, `last_used_at`; index `(user_id, created_at DESC)`; no RLS (registry) |
+| wallets | `access_tokens` | `id` PK, `user_id`*, `target` (`Wallet` \| `Admin`), `wallet_id` FK → `wallets` on delete cascade (set exactly for `Wallet`, checked), `name`, `scope`, `secret_hash` unique, `hint`, `created_at`, `expires_at`, `last_used_at`; index `(user_id, created_at DESC)`; no RLS (registry) |
 | wallets | `folders` | PK `(wallet_id, id)`, unique `(wallet_id, kind, id)`, `kind`, `parent_id` FK `(wallet_id, kind, parent_id)`, `name`, `idx`; unique `(wallet_id, kind, parent_id, lower(name)) NULLS NOT DISTINCT` |
 | wallets | `accounts` | PK `(wallet_id, id)`, `type`, `role`, `folder_kind` (generated from `type`), `folder_id` FK `(wallet_id, folder_kind, folder_id)` → `folders`, `name`, `icon_id`, `tags`, `idx`, `is_active`; unique `(wallet_id, folder_kind, lower(name))` for non-system rows, unique `(wallet_id, role)` |
 | wallets | `account_assets` | PK `(wallet_id, account_id, asset_id)`, `asset_id` FK `(wallet_id, asset_id)` → `wallet_assets`, `idx` |

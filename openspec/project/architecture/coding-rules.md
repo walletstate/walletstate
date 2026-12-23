@@ -289,11 +289,13 @@ online/walletstate/<module>/
   group that serves it (`createWallet.operation("createWallet", ApiLevel.User)`; names are
   unique and become the web client's method names and the MCP tool names). A read that is
   not a `GET` says so (`previewMapper.operation("previewMapper", ApiLevel.Wallet, readOnly =
-  true)`); a read-only access token may call only reads. `ContractSpec` checks that each
-  level matches its route group.
-- Every wallet-level endpoint has `.summary("…")` (one sentence) and `.description("…")`
-  (1–3 sentences, written for an AI assistant: what it does, units and signs, where its ids
-  come from); they become the MCP tool's title and description and appear in OpenAPI.
+  true)`); a read-only access token may call only reads. An admin operation that an assistant must
+  not call is declared with `tool = false` (user roles and passwords). `ContractSpec` checks that each
+  level matches its route group and pins the lists of admin tools and of admin operations that are
+  not tools, so a new admin operation needs a decision.
+- Every wallet-level endpoint and every admin tool has `.summary("…")` (one sentence) and
+  `.description("…")` (a few sentences, written for an AI assistant: what it does, units and signs,
+  where its ids come from, and for an admin tool what the change does to wallets); they become the MCP tool's title and description and appear in OpenAPI.
   `ContractSpec` fails without them.
 - `<X>Routes(services) extends WalletStateRoutes, <X>Endpoints`: one line per route,
   `endpoint.implement(service.method)`, exposed as `publicRoutes` / `userRoutes` /
@@ -325,10 +327,13 @@ online/walletstate/<module>/
   `AuthCookies.withCookie(proto)(value, token)` (`HttpOnly`, `SameSite=Lax`, `Secure`
   when the header is `https`). Session tokens are never in a body; the one exception to a
   secret in a body is the access-token secret, returned once by `createAccessToken`.
-- Access tokens (`wsat_…`) are accepted only by `/api/mcp`, resolved through the `auth`
-  hook `AccessTokenResolver` (implemented by `wallets/access`); the auth middleware never accepts
-  them. A tool call runs through the API's own routes with a bearer JWT of the token's
-  `WalletContext`, marked as an MCP call and valid 60 seconds; `user` and `admin` routes refuse it.
+- Access tokens (`wsat_…`) are accepted only by the MCP endpoint of their target (`/api/mcp` for a
+  wallet, `/api/admin/mcp` for administration), resolved through the `auth` hook
+  `AccessTokenResolver` (implemented by `wallets/access`), which has a method and a grant for each;
+  the auth middleware never accepts them. A tool call runs through the API's own routes with a bearer
+  JWT valid 60 seconds: `TokenType.Mcp` with the token's `WalletContext`, which `user` and `admin`
+  routes refuse, or `TokenType.McpAdmin` with a `UserContext`, which only `admin` routes accept and
+  only while the user has the `Admin` role.
 - Request bodies use plain types. A `Validator[Body, Command]` in the module's `http/`
   (`Validator.field("username", _.username, Username.constraint)`, combined with
   `Validator(a, b, c)(Command.apply)`, zio-prelude `Validation`) turns the body into a
