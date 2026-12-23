@@ -72,6 +72,7 @@ describe('the editor of cards with a filter', () => {
     expect($<HTMLSelectElement>('#card-limit').value).toBe('5');
     expect($<HTMLSelectElement>('#card-height').value).toBe('4');
     expect(all('.segmented button.on').map((e) => e.textContent?.trim())).toEqual([
+      'Список',
       'Витрати',
       'За категоріями',
     ]);
@@ -125,6 +126,51 @@ describe('the editor of cards with a filter', () => {
       'Минулий місяць · 1–30 листопада 2026',
     ]);
     expect(text(all('ws-dash-card .dash-filter'))).toEqual(['Рахунок: Mono Black']);
+  });
+
+  it('«Кругова діаграма»: the preview is a ring without links, the rows go to 8, and a new card is wider until a size is chosen', async () => {
+    const b = books();
+    b.state.entries.push(
+      entry(
+        [
+          [b.monoBlack, b.uah.id, '-700'],
+          [b.groceries, b.uah.id, '700'],
+        ],
+        { kind: 'Spending', datetime: '2026-12-05T10:00:00Z' },
+      ),
+    );
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    await pickType('Топ категорій');
+    const width = () => $<HTMLSelectElement>('#card-width');
+    const limit = () => $<HTMLSelectElement>('#card-limit');
+    const options = () => Array.from(limit().options, (o) => o.value);
+    expect(options()).toHaveLength(8);
+    limit().value = '10';
+    limit().dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    await click(button('Кругова діаграма'));
+    expect(options()).toEqual(['3', '4', '5', '6', '7', '8']);
+    expect(limit().value).toBe('8');
+    expect(width().value).toBe('6');
+    expect(all('.dash-preview .ring-slice')).toHaveLength(1);
+    expect(all('.dash-preview .ring-slice.is-link, .dash-preview a')).toHaveLength(0);
+    await click(button('Список'));
+    expect(limit().value).toBe('8');
+    expect(width().value).toBe('4');
+    width().value = '8';
+    width().dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    await click(button('Кругова діаграма'));
+    expect(width().value).toBe('8');
+    await click(button('Готово'));
+    await click(button('Зберегти'));
+    expect(b.state.dashboards![0]!.cards[0]).toMatchObject({
+      width: 8,
+      height: 4,
+      content: { type: 'TopCategories', view: 'Pie', limit: 8 },
+    });
   });
 
   it('«Скинути» returns the filter to this month', async () => {

@@ -122,7 +122,7 @@ export const cardKinds: Record<CardType, CardKind> = {
   TopCategories: kind({
     type: 'TopCategories',
     name: $localize`:@@dash.type.topCategories:Top categories`,
-    summary: $localize`:@@dash.type.topCategoriesText:The largest categories of a period with their shares`,
+    summary: $localize`:@@dash.type.topCategoriesText:Shares of categories as a list or a ring`,
     icon: 'cart',
     width: 4,
     height: 4,

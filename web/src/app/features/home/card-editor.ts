@@ -9,6 +9,7 @@ import type {
   CardSide,
   SeriesStep,
   SubjectView,
+  TopView,
   TrendShow,
 } from '../../api/generated';
 import { currencyOptions, stepOptions } from '../../core/analytics/currency-options';
@@ -42,11 +43,13 @@ import {
   editorModel,
   hasFilter,
   isChart,
+  newSize,
   requiresPeriod,
   switchType,
   trendPanelFilter,
   withFilter,
   withTrendFilter,
+  withView,
 } from './card-editor-model';
 import { CardFrame } from './card-frame';
 import { cardKinds, cardTypes } from './cards/card-kinds';
@@ -57,6 +60,7 @@ import {
   MaxHeight,
   MaxLimit,
   MaxRows,
+  MaxSlices,
   MinLimit,
   PaymentDays,
   Widths,
@@ -104,10 +108,6 @@ export class CardEditor {
   protected readonly heights = Array.from({ length: MaxHeight }, (_, i) => i + 1);
   protected readonly maxChosen = MaxChosen;
   protected readonly maxCurrencies = MaxCurrencies;
-  protected readonly limits = Array.from(
-    { length: MaxLimit - MinLimit + 1 },
-    (_, i) => MinLimit + i,
-  );
   protected readonly rowChoices = Array.from(
     { length: MaxRows - MinLimit + 1 },
     (_, i) => MinLimit + i,
@@ -119,6 +119,10 @@ export class CardEditor {
   protected readonly model = signal<EditorModel>(
     editorModel(this.input.card, this.input.type, this.data.reporting()),
   );
+  protected readonly limits = computed(() => {
+    const max = this.model().view === 'Pie' ? MaxSlices : MaxLimit;
+    return Array.from({ length: max - MinLimit + 1 }, (_, i) => MinLimit + i);
+  });
   protected readonly form = form(this.model, (p) => {
     validate(p.title, ({ value }) =>
       value().trim().length > MaxTitleLength
@@ -165,6 +169,11 @@ export class CardEditor {
   protected readonly searchLabel = $localize`:@@dash.searchAccount:Search for an account`;
   protected readonly typeLabel = $localize`:@@dash.cardType:Card type`;
 
+  protected readonly viewLabel = $localize`:@@dash.view:View`;
+  protected readonly views: readonly { value: TopView; label: string }[] = [
+    { value: 'Bars', label: $localize`:@@dash.viewBars:List` },
+    { value: 'Pie', label: $localize`:@@dash.viewPie:Pie chart` },
+  ];
   protected readonly sideLabel = $localize`:@@dash.side:What to count`;
   protected readonly sides: readonly { value: CardSide; label: string }[] = [
     { value: 'Expenses', label: $localize`:@@dash.sideExpenses:Expenses` },
@@ -310,12 +319,13 @@ export class CardEditor {
         },
         this.data.reporting(),
       );
-      const after = cardKinds[type];
-      // A new card follows the size of its type until a width or a height is chosen.
-      return !this.original && !this.sizeChosen()
-        ? { ...next, width: String(after.width), height: String(after.height) }
-        : next;
+      return this.sized(next);
     });
+  }
+
+  /** A new card follows the size of its type and view until a width or a height is chosen. */
+  private sized(m: EditorModel): EditorModel {
+    return !this.original && !this.sizeChosen() ? { ...m, ...newSize(m) } : m;
   }
 
   protected chooseSize(): void {
@@ -360,6 +370,10 @@ export class CardEditor {
       subjects: selection.items,
       subjectFolders: selection.folders,
     }));
+  }
+
+  protected setView(view: TopView): void {
+    this.model.update((m) => this.sized(withView(m, view)));
   }
 
   protected setSide(side: CardSide): void {

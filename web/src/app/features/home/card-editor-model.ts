@@ -9,6 +9,7 @@ import type {
   FolderId,
   SeriesStep,
   SubjectId,
+  TopView,
   TrendShow,
 } from '../../api/generated';
 import {
@@ -17,7 +18,7 @@ import {
   emptyLedgerFilter,
 } from '../../core/ledger-filter/ledger-filter';
 import { cardKinds, kindOf } from './cards/card-kinds';
-import { ChartPeriod, DefaultDays, DefaultRows } from './cards/card-model';
+import { ChartPeriod, DefaultDays, DefaultRows, MaxSlices } from './cards/card-model';
 import { type CardType, typeOf } from './cards/card-model';
 import { newFilter, readFilter, savedFilter } from './cards/filter';
 import { trendFilter } from './cards/net-worth-trend/net-worth-trend';
@@ -51,7 +52,9 @@ export interface EditorModel {
   readonly compare: string;
   readonly side: CardSide;
   readonly groupBy: CardGrouping;
-  /** 3 to 10. */
+  /** How the ranked categories are drawn. */
+  readonly view: TopView;
+  /** 3 to 10, and to 8 as a ring. */
   readonly limit: string;
   /** The rows of «Операції» and «Найближчі виплати»: 3 to 20. */
   readonly rows: string;
@@ -63,6 +66,8 @@ export interface EditorModel {
   /** The saved filter could not be read, and the model holds this month instead. */
   readonly unreadable: boolean;
 }
+
+const RingWidth = 6;
 
 /** The types whose card saves a ledger filter. */
 export const hasFilter = (type: CardType): boolean =>
@@ -130,6 +135,7 @@ export function editorModel(
     compare: content.type === 'IncomeExpenses' ? content.compare : 'Previous',
     side: content.type === 'TopCategories' ? content.side : 'Expenses',
     groupBy: content.type === 'TopCategories' ? content.groupBy : 'Categories',
+    view: content.type === 'TopCategories' ? (content.view ?? 'Bars') : 'Bars',
     limit: String(content.type === 'TopCategories' ? content.limit : DefaultRows),
     rows: String(
       content.type === 'Entries' || content.type === 'UpcomingPayments'
@@ -142,6 +148,20 @@ export function editorModel(
     unreadable: saved && read === null,
   };
 }
+
+/** The size of a new card as the model stands: a ring has its list beside it, so it is wider than the list alone. */
+export function newSize(m: EditorModel): Pick<EditorModel, 'width' | 'height'> {
+  const { width, height } = cardKinds[m.type];
+  const ring = m.type === 'TopCategories' && m.view === 'Pie';
+  return { width: String(ring ? RingWidth : width), height: String(height) };
+}
+
+/** The model drawn the other way: a ring takes no more rows than it has colours for. */
+export const withView = (m: EditorModel, view: TopView): EditorModel => ({
+  ...m,
+  view,
+  limit: view === 'Pie' ? String(Math.min(Number(m.limit), MaxSlices)) : m.limit,
+});
 
 const withoutAccounts = (filter: LedgerFilter | null): LedgerFilter | null =>
   filter && { ...filter, accounts: [], folders: [] };
@@ -312,13 +332,14 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
     };
   else if (m.type === 'TopCategories')
     content = {
-      ...rest(kept, 'currency'),
+      ...rest(kept, 'currency', 'view'),
       type: 'TopCategories',
       filter: savedFilter(withPeriod(m.filter, m.type)),
       side: m.side,
       groupBy: m.groupBy,
       limit: Number(m.limit),
       ...currency,
+      ...(m.view === 'Pie' ? { view: m.view } : {}),
     };
   else if (m.type === 'Entries')
     content = { ...kept, type: 'Entries', filter: savedFilter(m.filter), limit: Number(m.rows) };

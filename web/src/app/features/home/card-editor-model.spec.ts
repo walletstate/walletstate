@@ -1,5 +1,12 @@
 import type { Card } from '../../api/generated';
-import { cardOf, editorModel, switchType, withFilter } from './card-editor-model';
+import {
+  cardOf,
+  editorModel,
+  newSize,
+  switchType,
+  withFilter,
+  withView,
+} from './card-editor-model';
 import { newFilter } from './cards/filter';
 
 const known = new Set(['1']);
@@ -131,5 +138,46 @@ describe('from sums to a chart', () => {
       type: 'IncomeExpensesTrend',
       filter: { period: 'last-12-months', category: ['77'] },
     });
+  });
+});
+
+describe('the view of «Топ категорій»', () => {
+  const stored = (more: object = {}): Card => ({
+    width: 4,
+    height: 4,
+    content: {
+      type: 'TopCategories',
+      filter: editorTop.filter,
+      side: 'Expenses',
+      groupBy: 'Folders',
+      limit: 10,
+      ...more,
+    },
+  });
+  const editorTop = cardOf(editorModel(null, 'TopCategories')).content as Extract<
+    Card['content'],
+    { type: 'TopCategories' }
+  >;
+
+  it('is a list for a new card and one stored without it, and a list saves none', () => {
+    expect(editorTop).not.toHaveProperty('view');
+    expect(editorModel(stored(), 'TopCategories').view).toBe('Bars');
+    expect(cardOf(editorModel(stored(), 'TopCategories'), stored())).toEqual(stored());
+  });
+
+  it('From a list to a ring: takes 8 rows of 10 and keeps the rest; back, the number stays', () => {
+    const ring = withView(editorModel(stored(), 'TopCategories'), 'Pie');
+    expect(cardOf(ring, stored())).toEqual(stored({ view: 'Pie', limit: 8 }));
+    const saved = stored({ view: 'Pie', limit: 8 });
+    const list = withView(editorModel(saved, 'TopCategories'), 'Bars');
+    expect(cardOf(list, saved)).toEqual(stored({ limit: 8 }));
+  });
+
+  it('makes a new ring wider, also after another type', () => {
+    const ring = withView(editorModel(null, 'TopCategories'), 'Pie');
+    expect(newSize(ring)).toEqual({ width: '6', height: '4' });
+    const flows = switchType(ring, 'IncomeExpenses', isAccountFolder);
+    expect(newSize(flows)).toEqual({ width: '4', height: '3' });
+    expect(newSize(switchType(flows, 'TopCategories', isAccountFolder)).width).toBe('6');
   });
 });

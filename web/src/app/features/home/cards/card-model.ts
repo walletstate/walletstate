@@ -13,6 +13,8 @@ export const MaxCurrencies = 3;
 /** The rows a «Топ категорій» card may show per asset. */
 export const MinLimit = 3;
 export const MaxLimit = 10;
+/** The slices a ring may have beside «Решта»: more colours are not told apart. */
+export const MaxSlices = 8;
 /** The rows an «Операції» or «Найближчі виплати» card may show. */
 export const MaxRows = 20;
 export const DefaultRows = 5;

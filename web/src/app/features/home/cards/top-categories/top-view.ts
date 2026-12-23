@@ -1,69 +1,26 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
+import type { TopView } from '../../../../api/generated';
 import { Amount } from '../../../../ui/amount/amount';
-import { Icon } from '../../../../ui/icon/icon';
 import type { TopGroup } from '../card-result';
+import { DashRing } from './top-ring';
+import { TopRows } from './top-rows';
 
-/** The ranked rows of «Топ категорій» per asset, each with its share as a number and a bar. */
+/** The ranked rows of «Топ категорій» per asset with their shares, as a list with bars or a ring with its legend. */
 @Component({
   selector: 'ws-dash-top',
-  imports: [Amount, Icon, NgTemplateOutlet, RouterLink],
+  imports: [Amount, DashRing, TopRows],
   template: `
     @for (group of groups(); track group.asset.ticker) {
-      <p class="dash-asset">
-        <span>{{ heading(group) }}</span>
-        <ws-amount [value]="group.total" [asset]="group.asset" [exact]="false" />
-      </p>
-      <ol class="dash-top">
-        @for (row of group.rows; track row.id) {
-          <li>
-            @if (row.link && links()) {
-              <a class="dash-top-name" routerLink="/entries" [queryParams]="row.link">
-                <ng-container *ngTemplateOutlet="name; context: { row: row }" />
-              </a>
-            } @else {
-              <span class="dash-top-name">
-                <ng-container *ngTemplateOutlet="name; context: { row: row }" />
-              </span>
-            }
-            <ws-amount [value]="row.amount" [asset]="group.asset" [exact]="false" />
-            <span class="dash-share">{{ row.share }}</span>
-            <span class="dash-bar-track" aria-hidden="true"
-              ><span [style.--share]="row.bar"></span
-            ></span>
-          </li>
-        }
-        @if (group.rest; as rest) {
-          <li>
-            <span class="dash-top-name is-rest">
-              @if (rest.folders) {
-                <ng-container i18n="@@dash.restFolders"
-                  >Rest:
-                  {rest.count, plural,
-                    one {{{ rest.count }} item}
-                    other {{{ rest.count }} items}
-                  }</ng-container
-                >
-              } @else {
-                <ng-container i18n="@@dash.restCategories"
-                  >Rest:
-                  {rest.count, plural,
-                    one {{{ rest.count }} category}
-                    other {{{ rest.count }} categories}
-                  }</ng-container
-                >
-              }
-            </span>
-            <ws-amount [value]="rest.amount" [asset]="group.asset" [exact]="false" />
-            <span class="dash-share">{{ rest.share }}</span>
-            <span class="dash-bar-track is-rest" aria-hidden="true"
-              ><span [style.--share]="rest.bar"></span
-            ></span>
-          </li>
-        }
-      </ol>
+      @if (view() === 'Pie' && group.rows.length > 0) {
+        <ws-dash-ring [group]="group" [heading]="heading(group)" [links]="links()" />
+      } @else {
+        <p class="dash-asset">
+          <span>{{ heading(group) }}</span>
+          <ws-amount [value]="group.total" [asset]="group.asset" [exact]="false" />
+        </p>
+        <ws-dash-top-rows [group]="group" [links]="links()" />
+      }
       @if (group.below.length > 0) {
         <p class="dash-note">
           {{ belowText() }}
@@ -76,21 +33,13 @@ import type { TopGroup } from '../card-result';
         </p>
       }
     }
-    <ng-template #name let-row="row">
-      @if (row.folder) {
-        <ws-icon name="folder" [size]="16" />
-      }
-      {{ row.name }}
-      @if (row.retired) {
-        <span class="pill" i18n="@@dash.archived">archived</span>
-      }
-    </ng-template>
   `,
   host: { style: 'display: contents' },
 })
 export class DashTop {
   readonly groups = input.required<readonly TopGroup[]>();
   readonly side = input.required<'Expenses' | 'Income'>();
+  readonly view = input<TopView>('Bars');
   /** A preview has no links. */
   readonly links = input(true);
 

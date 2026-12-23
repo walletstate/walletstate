@@ -241,6 +241,15 @@
           }
           @if (isTop()) {
             <div class="field">
+              <span class="field-label">{{ viewLabel }}</span>
+              <ws-segmented
+                [options]="views"
+                [value]="model().view"
+                [label]="viewLabel"
+                (valueChange)="setView($event)"
+              />
+            </div>
+            <div class="field">
               <span class="field-label">{{ sideLabel }}</span>
               <ws-segmented
                 [options]="sides"
@@ -260,7 +269,7 @@
             </div>
             <ws-field i18n-label="@@dash.limit" label="Number of rows" for="card-limit">
               <select wsSelect id="card-limit" [formField]="form.limit">
-                @for (n of limits; track n) {
+                @for (n of limits(); track n) {
                   <option [value]="n">{{ n }}</option>
                 }
               </select>
