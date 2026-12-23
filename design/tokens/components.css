@@ -1382,7 +1382,8 @@ a.dash-top-name:hover { color: var(--accent-2); }
 }
 @container (max-width: 459.98px) {
   .dash-chart .chart-readout { height: 44px; }
-  .dash-chart .chart-readout > span:has(> .chart-when) { flex-basis: 100%; }
+  .dash-chart .chart-readout > span:has(> .chart-when) { flex-basis: 100%; min-width: 0; flex-wrap: wrap; row-gap: 2px; white-space: normal; }
+  .dash-chart .chart-readout .pill, .dash-chart .chart-readout .chart-when { white-space: nowrap; }
   .dash-chart .chart-readout > span:has(> .amount) > .chart-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @container (max-width: 259.98px) {

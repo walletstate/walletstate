@@ -60,7 +60,7 @@ async function pricedBooks(page: Page) {
     });
     expect(own.status()).toBe(201);
   }
-  return { eurName: `Євро ${u}` };
+  return { uah, eurName: `Євро ${u}` };
 }
 
 test('market prices in a link: the choice survives a reload and the other tab, and names what has own prices', async ({
@@ -125,3 +125,53 @@ test('both cards of net worth by market prices: added in the editor, saved, relo
   await expect(figure.locator('ws-own-priced a')).toHaveText(eurName);
   await expect(line.locator('ws-own-priced a')).toHaveText(eurName);
 });
+
+for (const width of [3, 4]) {
+  test(`all marks of one point fit a narrow card and do not move the plot: width ${width}`, async ({
+    page,
+  }) => {
+    const { uah } = await pricedBooks(page);
+    const pln = await createGlobalAsset(page, {
+      type: 'Fiat',
+      ticker: `PLN-${unique()}`,
+      name: 'Злотий',
+    });
+    await enableAsset(page, pln);
+    const jar = await createAccount(page, { name: 'Банка', supportedAssets: [pln, uah] });
+    const gift = await createAccount(page, { name: 'Подарунок', type: 'Income' });
+    await createIncome(page, { account: jar, category: gift, asset: pln, amount: '5' });
+    const content = {
+      type: 'NetWorthTrend',
+      accounts: [],
+      folders: [],
+      period: 'last-12-months',
+      step: 'month',
+      prices: 'Market',
+    };
+    const created = await page.request.post('/api/dashboards', {
+      data: { name: 'Огляд', cards: [{ title: 'Графік', width, height: 5, content }] },
+    });
+    expect(created.ok()).toBe(true);
+    await page.goto('/home');
+    const chart = card(page, 'Графік');
+    const plot = chart.locator('.chart-plot:not([aria-busy])');
+    await expect(plot).toBeVisible();
+    await expect.poll(async () => (await plot.boundingBox())?.height ?? 0).toBeGreaterThan(100);
+    await page.evaluate(async () => void (await document.fonts.ready));
+    const before = await plot.boundingBox();
+    await plot.focus();
+    const pills = chart.locator('.chart-readout .pill');
+    await expect(pills.filter({ hasText: 'є власні ціни' })).toBeVisible();
+    await expect(pills.filter({ hasText: 'не все враховано' })).toBeVisible();
+    expect(await plot.boundingBox()).toEqual(before);
+    const button = (await chart.locator('.dash-chart-bar button').boundingBox())!;
+    for (const pill of await pills.all()) {
+      const box = (await pill.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(button.x);
+    }
+    const sideways = await chart
+      .locator('.dash-card-body')
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(sideways).toBeLessThanOrEqual(0);
+  });
+}

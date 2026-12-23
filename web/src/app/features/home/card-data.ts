@@ -217,7 +217,11 @@ export class CardData {
     for (const summary of this.queue.values())
       for (const b of summary.balances)
         if (!this.walletAssets.of(b.asset)) missing.add(`a${b.asset}`);
+    const valuations = [...this.entries().values()].flatMap((e) =>
+      e.status === 'ready' ? [e.valuation, ...e.valuation.accounts] : [],
+    );
     const lacking = [
+      ...valuations.flatMap(assetsOf),
       ...this.netWorthSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(assetsOf)]),
       ...this.flowSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(assetsOf)]),
     ];
