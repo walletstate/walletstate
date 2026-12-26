@@ -1373,12 +1373,16 @@ a.alloc-part:hover { color: var(--accent-2); }
 .dash-editor-form .filter-panel { padding: var(--sp-3) var(--sp-4) 0; border-radius: var(--r-sm); }
 .dash-editor-form .filter-panel .check-tree { max-height: 220px; padding: var(--sp-1) var(--sp-2); }
 .dash-editor-form .segmented { align-self: flex-start; }
+/* The place of the note stays for screen readers; empty, it takes no gap of the field. */
+.dash-show > [role="status"]:empty { margin-top: -6px; }
 @media (max-width: 767px) {
   .overlay:has(.modal-editor) { padding: 0; }
   .modal.modal-editor { max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
   .modal-editor .modal-body { padding: var(--sp-4); }
   .dash-editor { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
   .dash-preview { order: -1; position: static; }
+  /* The four choices of «Показувати» do not fit one row of a phone: two rows of two. */
+  .dash-show .segmented { display: grid; grid-template-columns: 1fr 1fr; align-self: stretch; }
   .dash-edit .input { flex: 1 1 100%; }
   .dash-edit > .btn { display: none; } /* the tile after the last card adds one */
   .dash-edit-actions { flex: 1; justify-content: flex-end; }
@@ -1438,6 +1442,7 @@ a.alloc-part:hover { color: var(--accent-2); }
 .chart-key { flex: none; align-self: center; width: 10px; height: 10px; border-radius: 3px; box-sizing: border-box; background: var(--key); }
 .chart-key.is-income { --key: var(--chart-income); }
 .chart-key.is-expenses { --key: var(--chart-expenses); }
+.chart-key.is-result { --key: var(--chart-line); }
 .chart-key.is-partial { background: none; border: 1.5px solid var(--text-3); }
 .chart-key.is-dot { border-radius: 99px; }
 .chart-plot { position: relative; border-radius: var(--r-sm); }
@@ -1451,6 +1456,8 @@ a.alloc-part:hover { color: var(--accent-2); }
 .chart-bar { fill: var(--key); }
 .chart-bar.is-income { --key: var(--chart-income); }
 .chart-bar.is-expenses { --key: var(--chart-expenses); }
+/* Income minus expenses: one colour, below the zero line when negative. */
+.chart-bar.is-result { --key: var(--chart-line); }
 /* An unfinished step: an outline with a light fill, so it does not read as a fall. */
 .chart-bar.is-partial { fill-opacity: 0.18; stroke: var(--key); stroke-width: 1.5; }
 .chart-line { fill: none; stroke: var(--chart-line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
