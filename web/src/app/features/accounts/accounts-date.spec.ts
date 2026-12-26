@@ -71,6 +71,7 @@ function books() {
       total,
       unconverted: [],
       ownPriced: [],
+      assets: [],
     })),
   });
   state.valuation = valued('2026-12-20T10:00:00Z', [

@@ -47,6 +47,19 @@ export function formatAmount(
   };
 }
 
+const shortFormat = new Intl.NumberFormat('uk-UA', {
+  notation: 'compact',
+  maximumSignificantDigits: 3,
+});
+
+/** A sum as a few characters, «477 тис. ₴», where an exact one does not fit. */
+export function shortAmount(value: string, asset: AmountAsset): string {
+  const abs = value.trim().replace(/^[-+]/, '');
+  const sign = value.trim().startsWith('-') && Number(abs) !== 0 ? Minus : '';
+  const text = shortFormat.format(abs as Intl.StringNumericLiteral);
+  return `${sign}${text}${NoBreakSpace}${asset.symbol ?? asset.ticker}`;
+}
+
 function format(value: string, minDigits: number, maxDigits: number): string {
   const trimmed = value.trim();
   const negative = trimmed.startsWith('-');

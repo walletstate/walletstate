@@ -92,7 +92,7 @@ test('From a list to a ring: 8 folders of 10 and «Решта», shown again aft
   await page.getByRole('button', { name: 'Дії з карткою «Топ»' }).click();
   await page.getByRole('menuitem', { name: 'Налаштувати' }).click();
   const editor = page.getByRole('dialog');
-  await editor.getByRole('radio', { name: 'Кругова діаграма' }).click();
+  await editor.getByRole('radio', { name: 'Кругова діаграма', exact: true }).click();
   await expect(editor.locator('#card-limit')).toHaveValue('8');
   await expect(editor.locator('#card-limit option')).toHaveCount(6);
   await expect(editor.locator('.dash-preview .ring-slice')).toHaveCount(9);

@@ -46,10 +46,10 @@ export function books() {
     unconverted: [],
     ownPriced: [],
     accounts: [
-      { account: l.monoBlack.id, total: '4000', unconverted: [], ownPriced: [] },
-      { account: l.bankUah.id, total: '1000', unconverted: [], ownPriced: [] },
-      { account: l.bankUsd.id, total: '4150', unconverted: [], ownPriced: [] },
-      { account: cash.id, total: '500', unconverted: [], ownPriced: [] },
+      { account: l.monoBlack.id, total: '4000', unconverted: [], ownPriced: [], assets: [] },
+      { account: l.bankUah.id, total: '1000', unconverted: [], ownPriced: [], assets: [] },
+      { account: l.bankUsd.id, total: '4150', unconverted: [], ownPriced: [], assets: [] },
+      { account: cash.id, total: '500', unconverted: [], ownPriced: [], assets: [] },
     ],
   });
   l.state.valuation = inUah();
@@ -62,10 +62,10 @@ export function books() {
       unconverted: [],
       ownPriced: [],
       accounts: [
-        { account: l.monoBlack.id, total: '96.39', unconverted: [], ownPriced: [] },
-        { account: l.bankUah.id, total: '24.1', unconverted: [], ownPriced: [] },
-        { account: l.bankUsd.id, total: '100', unconverted: [], ownPriced: [] },
-        { account: cash.id, total: '12.04', unconverted: [], ownPriced: [] },
+        { account: l.monoBlack.id, total: '96.39', unconverted: [], ownPriced: [], assets: [] },
+        { account: l.bankUah.id, total: '24.1', unconverted: [], ownPriced: [], assets: [] },
+        { account: l.bankUsd.id, total: '100', unconverted: [], ownPriced: [], assets: [] },
+        { account: cash.id, total: '12.04', unconverted: [], ownPriced: [], assets: [] },
       ],
     },
   };
@@ -232,3 +232,32 @@ export function wordsIn(root: Node): string {
 /** The text of a card's body, its pieces apart by a space. */
 export const wordsOf = (title: string): string =>
   wordsIn(must(cardOf(title).querySelector('.dash-card-body'), `body of ${title}`));
+
+export const allocation = (
+  more: Partial<Extract<CardContent, { type: 'Allocation' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 6,
+  height: 5,
+  content: { type: 'Allocation', accounts: [], folders: [], groupBy: 'Types', ...more },
+  ...card,
+});
+
+/** Lists the balances of `books()` under the accounts of its valuation in UAH. */
+export function valueAssets(b: Books): void {
+  const held: Record<string, readonly (readonly [AssetId, string, string])[]> = {
+    [b.monoBlack.id]: [[b.uah.id, '4000', '4000']],
+    [b.bankUah.id]: [[b.uah.id, '1000', '1000']],
+    [b.bankUsd.id]: [[b.usd.id, '100', '4150']],
+    [b.cash.id]: [[b.uah.id, '500', '500']],
+  };
+  const valued = (v: Valuation): Valuation => ({
+    ...v,
+    accounts: v.accounts.map((a) => ({
+      ...a,
+      assets: (held[a.account] ?? []).map(([asset, amount, value]) => ({ asset, amount, value })),
+    })),
+  });
+  b.state.valuation = valued(must(b.state.valuation));
+  b.state.valuations = { ...b.state.valuations, [b.uah.id]: b.state.valuation };
+}

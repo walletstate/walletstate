@@ -1,6 +1,7 @@
 import type { Params } from '@angular/router';
 
 import type {
+  AllocationGrouping,
   ApiError,
   AssetId,
   IncomeExpensesSeries,
@@ -15,6 +16,7 @@ import type { AmountTone } from '../../../core/entries/entry-shape';
 import type { AmountAsset } from '../../../core/format/amount';
 import type { ApiFailure } from '../../../core/http/api-failure';
 import type { IconName } from '../../../ui/icon/icons';
+import type { Split } from './allocation/split';
 
 export interface Money {
   readonly amount: string;
@@ -223,6 +225,17 @@ export type CardResult =
       readonly ownPriced: readonly OwnPriced[];
     }
   | { readonly kind: 'lines'; readonly lines: readonly BalanceLine[] }
+  | { readonly kind: 'noSplitCurrency' }
+  | { readonly kind: 'nothingToSplit' }
+  | {
+      readonly kind: 'allocation';
+      readonly split: Split;
+      readonly asset: AmountAsset;
+      readonly groupBy: AllocationGrouping;
+      readonly market: boolean;
+      readonly ownPriced: readonly OwnPriced[];
+      readonly unpriced: readonly (Money & { readonly id: AssetId })[];
+    }
   | {
       readonly kind: 'noSums';
       readonly head: FilterHead;

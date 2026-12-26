@@ -22,6 +22,7 @@ export const Icons = {
     { path: 'M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1z' },
     { path: 'M4 7l11-3v3M16 13h1' },
   ],
+  pie: [{ path: 'M12 3a9 9 0 1 0 9 9h-9z' }, { path: 'M16 3.9A9 9 0 0 1 20.1 8H16z' }],
   plus: [{ path: 'M12 5v14M5 12h14' }],
   tag: [{ path: 'M3 12V4h8l9 9-8 8z' }, { circle: [7.5, 8, 1.2] }],
   search: [{ circle: [11, 11, 7] }, { path: 'm20 20-3.5-3.5' }],

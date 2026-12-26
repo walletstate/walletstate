@@ -26,6 +26,7 @@ import { OwnPricedNote } from '../../ui/chart/own-priced-note';
 import { LineChart } from '../../ui/chart/line-chart';
 import { Icon } from '../../ui/icon/icon';
 import { CardData } from './card-data';
+import { AllocationView } from './cards/allocation/allocation-view';
 import { type CardSize, measure, sizeAfterDrag } from './card-resize';
 import { cardName, kindOf } from './cards/card-kinds';
 import { DashEntries } from './cards/entries/entries-view';
@@ -49,6 +50,7 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
 @Component({
   selector: 'ws-dash-card',
   imports: [
+    AllocationView,
     Amount,
     BarChart,
     Button,

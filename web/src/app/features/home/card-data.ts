@@ -222,6 +222,7 @@ export class CardData {
     );
     const lacking = [
       ...valuations.flatMap(assetsOf),
+      ...valuations.flatMap((v) => ('assets' in v ? v.assets.map((a) => a.asset) : [])),
       ...this.netWorthSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(assetsOf)]),
       ...this.flowSeries.values().flatMap((s) => [s.asset, ...s.points.flatMap(assetsOf)]),
     ];

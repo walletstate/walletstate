@@ -1,5 +1,5 @@
 import cases from '../../../../../design/components/amount-cases.json';
-import { formatAmount } from './amount';
+import { formatAmount, shortAmount } from './amount';
 
 const plain = (s: string) => s.replaceAll(' ', ' ');
 
@@ -40,5 +40,20 @@ describe('formatAmount', () => {
     const result = formatAmount('1234567.891', fiat);
     expect(plain(result.shown)).toBe('1 234 567,89 $');
     expect(plain(result.full)).toBe('1 234 567,891 $');
+  });
+});
+
+describe('shortAmount', () => {
+  const uah = { type: 'Fiat', ticker: 'UAH', symbol: '₴', scale: 2 };
+
+  it.each([
+    ['476580', uah, '477 тис. ₴'],
+    ['17113400.55', uah, '17,1 млн ₴'],
+    ['842.5', uah, '843 ₴'],
+    ['-12300', uah, '−12,3 тис. ₴'],
+    ['0', uah, '0 ₴'],
+    ['1.23456', { type: 'Crypto', ticker: 'BTC', scale: 8 }, '1,23 BTC'],
+  ])('%s', (value, asset, shown) => {
+    expect(shortAmount(value, asset).replace(/\s/g, ' ')).toBe(shown);
   });
 });
