@@ -111,6 +111,46 @@ describe('chart scale', () => {
   });
 });
 
+describe('bars of the result', () => {
+  const layout = (values: [number, number][]) =>
+    barsLayout(
+      426,
+      220,
+      values.map(() => 'a'),
+      values,
+      null,
+      'Result',
+    );
+
+  it('go up from zero for a gain and down for a loss, one per step', () => {
+    const l = layout([
+      [1000, 180],
+      [15000, 22000],
+      [500, 500],
+    ]);
+    const zero = l.y(0).toFixed(1);
+    const end = (i: number) => Number(/V([\d.]+)Q/.exec(l.bars[i]!.result)?.[1]);
+    expect(l.bars[0]?.result).toContain(` ${zero}V`);
+    expect(end(0)).toBeLessThan(l.y(0));
+    expect(end(1)).toBeGreaterThan(l.y(0));
+    expect(l.bars[2]?.result).toBe('');
+    expect(l.bars.every((b) => b.income === '' && b.expenses === '')).toBe(true);
+    expect(l.ticks[0]?.value).toBeLessThanOrEqual(-7000);
+  });
+
+  it('hang from the top line when every step is below zero', () => {
+    const l = layout([
+      [0, 300],
+      [0, 900],
+    ]);
+    expect(l.ticks.at(-1)?.value).toBe(0);
+    for (const bar of l.bars) {
+      expect(bar.result).toContain(` ${l.y(0).toFixed(1)}V`);
+      expect(Number(/V([\d.]+)Q/.exec(bar.result)?.[1])).toBeGreaterThan(l.y(0));
+    }
+  });
+});
+
 describe('axis labels', () => {
   const labels = (lo: number, hi: number) => {
     const ticks = niceTicks(lo, hi);

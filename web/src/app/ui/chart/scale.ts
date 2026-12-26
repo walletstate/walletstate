@@ -140,6 +140,7 @@ export interface BarsLayout extends Frame {
     readonly index: number;
     readonly income: string;
     readonly expenses: string;
+    readonly result: string;
   }[];
   /** The step under a horizontal position. */
   readonly at: (x: number) => number;
@@ -158,12 +159,13 @@ export function column(x: number, w: number, y0: number, y1: number): string {
   );
 }
 
-/** What the bars draw of each step: both sides as a pair, or one of them alone. */
-export type BarSides = 'Both' | 'Expenses' | 'Income';
+/** What the bars draw of each step: both sides as a pair, one of them alone, or the result, income minus expenses. */
+export type BarSides = 'Both' | 'Expenses' | 'Income' | 'Result';
 
 /**
  * Bars: `values` are the income and the expenses of each step as numbers; the axis always holds zero. A pair has the
- * income bar first; one side has one bar per step in the middle of the step's band, and its axis knows only that side.
+ * income bar first; one side or the result has one bar per step in the middle of the step's band, and its axis knows only
+ * that. A negative bar goes down from zero.
  */
 export function barsLayout(
   width: number,
@@ -173,10 +175,9 @@ export function barsLayout(
   marked: number | null,
   sides: BarSides = 'Both',
 ): BarsLayout {
-  const shown = values.map(([income, expenses]) =>
-    sides === 'Both' ? [income, expenses] : sides === 'Income' ? [income] : [expenses],
-  );
-  const flat = [...shown.flat(), 0];
+  const alone = ([income, expenses]: readonly [number, number]): number =>
+    sides === 'Income' ? income : sides === 'Expenses' ? expenses : income - expenses;
+  const flat = [...values.flatMap((v) => (sides === 'Both' ? v : [alone(v)])), 0];
   const ticks = niceTicks(Math.min(...flat), Math.max(...flat));
   const axis = axisOf(ticks);
   const left = axis.left;
@@ -190,19 +191,18 @@ export function barsLayout(
   return {
     ...f,
     band: marked === null ? null : { x: left + band * marked, width: band },
-    bars: values.map(([income, expenses], index) => {
+    bars: values.map((value, index) => {
       const x = (centers[index] ?? 0) - (w * count + gaps) / 2;
-      return sides === 'Both'
-        ? {
-            index,
-            income: column(x, w, zero, f.y(income)),
-            expenses: column(x + w + Gap, w, zero, f.y(expenses)),
-          }
-        : {
-            index,
-            income: sides === 'Income' ? column(x, w, zero, f.y(income)) : '',
-            expenses: sides === 'Expenses' ? column(x, w, zero, f.y(expenses)) : '',
-          };
+      const none = { index, income: '', expenses: '', result: '' };
+      if (sides === 'Both')
+        return {
+          ...none,
+          income: column(x, w, zero, f.y(value[0])),
+          expenses: column(x + w + Gap, w, zero, f.y(value[1])),
+        };
+      const bar = column(x, w, zero, f.y(alone(value)));
+      if (sides === 'Income') return { ...none, income: bar };
+      return sides === 'Expenses' ? { ...none, expenses: bar } : { ...none, result: bar };
     }),
     at: (x) => Math.min(values.length - 1, Math.max(0, Math.floor((x - left) / band))),
   };

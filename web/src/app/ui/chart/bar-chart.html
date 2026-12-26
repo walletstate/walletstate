@@ -61,6 +61,19 @@
           />
         </span>
       }
+      @if (onlyResult()) {
+        <span>
+          <i class="chart-key is-result"></i
+          ><span class="chart-name" i18n="@@chart.result">Result</span>
+          <ws-amount
+            plus
+            [class.amt-pos]="now.gain"
+            [value]="now.result"
+            [asset]="asset()"
+            [exact]="false"
+          />
+        </span>
+      }
     } @else {
       @if (withIncome()) {
         <span
@@ -72,6 +85,12 @@
         <span
           ><i class="chart-key is-expenses"></i
           ><span class="chart-name" i18n="@@chart.expenses">Expenses</span></span
+        >
+      }
+      @if (onlyResult()) {
+        <span
+          ><i class="chart-key is-result"></i
+          ><span class="chart-name" i18n="@@chart.result">Result</span></span
         >
       }
       @if (hasPartial()) {
@@ -105,13 +124,13 @@
       <thead>
         <tr>
           <th scope="col">{{ stepHeading() }}</th>
-          @if (withIncome()) {
+          @if (listsIncome()) {
             <th scope="col" i18n="@@chart.income">Income</th>
           }
-          @if (withExpenses()) {
+          @if (listsExpenses()) {
             <th scope="col" i18n="@@chart.expenses">Expenses</th>
           }
-          @if (both()) {
+          @if (listsResult()) {
             <th scope="col" i18n="@@chart.result">Result</th>
           }
         </tr>
@@ -128,13 +147,13 @@
                 <span class="pill">{{ row.note }}</span>
               }
             </th>
-            @if (withIncome()) {
+            @if (listsIncome()) {
               <td><ws-amount [value]="row.income" [asset]="asset()" [exact]="false" /></td>
             }
-            @if (withExpenses()) {
+            @if (listsExpenses()) {
               <td><ws-amount [value]="row.expenses" [asset]="asset()" [exact]="false" /></td>
             }
-            @if (both()) {
+            @if (listsResult()) {
               <td>
                 <ws-amount
                   plus
@@ -151,13 +170,13 @@
       <tfoot>
         <tr>
           <th scope="row" i18n="@@chart.total">Total</th>
-          @if (withIncome()) {
+          @if (listsIncome()) {
             <td><ws-amount [value]="total().income" [asset]="asset()" [exact]="false" /></td>
           }
-          @if (withExpenses()) {
+          @if (listsExpenses()) {
             <td><ws-amount [value]="total().expenses" [asset]="asset()" [exact]="false" /></td>
           }
-          @if (both()) {
+          @if (listsResult()) {
             <td>
               <ws-amount
                 plus
@@ -233,6 +252,9 @@
               [class.is-partial]="partial"
               [attr.d]="bar.expenses"
             />
+          }
+          @if (bar.result) {
+            <path class="chart-bar is-result" [class.is-partial]="partial" [attr.d]="bar.result" />
           }
         }
       </svg>

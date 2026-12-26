@@ -227,7 +227,22 @@ export class CardEditor {
     { value: 'Both', label: $localize`:@@dash.showBoth:Income and expenses` },
     { value: 'Expenses', label: $localize`:@@dash.sideExpenses:Expenses` },
     { value: 'Income', label: $localize`:@@dash.sideIncome:Income` },
+    { value: 'Result', label: $localize`:@@chart.result:Result` },
   ];
+  /** The only side the chosen categories have while the result is shown: it lacks the other one. */
+  protected readonly resultOfOneSide = computed(() => {
+    const m = this.model();
+    if (!this.isFlowsTrend() || m.show !== 'Result') return null;
+    const names = this.data.ledger.names();
+    const types = new Map(this.data.lookups.accounts().map((a) => [a.id as string, a.type]));
+    const found = [
+      ...m.filter.categories.map((id) => types.get(id)),
+      ...m.filter.folders.map((id) => names.folder(id)?.kind),
+    ];
+    const income = found.includes('Income');
+    const expenses = found.includes('Expense');
+    return income === expenses ? null : income ? 'Income' : 'Expenses';
+  });
   /** The wallet's currencies a sum or a chart can be in, as the screens of «Аналітика» name them. */
   protected readonly currencyChoices = computed(() =>
     currencyOptions(this.data.walletAssets.active(), this.data.reporting()),

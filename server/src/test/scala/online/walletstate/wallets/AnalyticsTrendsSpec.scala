@@ -372,6 +372,38 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
             apartOut == apart(expenseRows)
           )
         },
+        test("Result of a subject: its income and withheld tax by months equal its totals, without the lines of others") {
+          for {
+            routes <- TestApp.routes()
+            c      <- member(routes, "alice")
+            w      <- world(c)
+            fund   <- post(c, "/api/subjects", """{"name":"Фонд Оренда","tags":[]}""")
+            tax    <- account(c, "Expense", "Податки")
+            pay = (at: String, gross: Int, held: Int) =>
+              entry(
+                c,
+                at,
+                List(
+                  P(w.mono, w.uah, s"${gross - held - 50}"),
+                  P(w.salary, w.uah, s"-$gross", Some(fund)),
+                  P(tax, w.uah, s"$held", Some(fund)),
+                  P(w.cafe, w.uah, "50", Some(w.trip))
+                )
+              )
+            first  <- pay("2026-10-10T10:00:00Z", 1000, 180)
+            second <- pay("2026-11-10T10:00:00Z", 1200, 216)
+            period = s"from=2026-10-01&to=2026-11-30&in=${w.uah}&subject=$fund"
+            series <- flows(c, s"$period&step=month")
+            sums   <- c.get(s"/api/analytics/subjects?$period")
+          } yield assertTrue(
+            first.status == Status.Created,
+            second.status == Status.Created,
+            flowPoints(series) == List("2026-10-01..2026-10-31:1000/180", "2026-11-01..2026-11-30*:1200/216"),
+            sums.status == Status.Ok,
+            objects(sums.at("rows")).map(o => (field(o, "subject"), field(o, "type"), field(o, "amount").map(plain))).toSet ==
+              Set((Some(fund), Some("Income"), Some("-2200")), (Some(fund), Some("Expense"), Some("396")))
+          )
+        },
         test("All time") {
           for {
             routes <- TestApp.routes()

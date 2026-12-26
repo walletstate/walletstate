@@ -210,9 +210,9 @@ object DashboardDomainSpec extends ZIOSpecDefault {
             Right(CardContent.Allocation(List(account(1)), List(folder(2)), AllocationGrouping.Accounts, Some(asset(3)), Some(PriceScope.Market)))
         )
       },
-      test("Unknown show") {
+      test("Unknown side of a chart") {
         val codec = JsonCodec.jsonCodec(Schema[CardContentBody])
-        val json  = """{"type":"IncomeExpensesTrend","filter":{"period":"this-month","kind":[]},"show":"Net","step":null,"currency":null}"""
+        val json  = """{"type":"IncomeExpensesTrend","filter":{"period":"this-month","kind":[]},"show":"Profit","step":null,"currency":null}"""
         assertTrue(codec.decodeJson(json).isLeft)
       },
       test("A currency of a card is not checked against the wallet") {
@@ -493,13 +493,15 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val cards = List(
           """{"title":null,"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":["1"],"folders":["2"],"period":"last-12-months","from":null,"to":null,"step":"month","currency":"3","prices":null}}""",
           """{"title":"Дні","width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":null,"from":"2026-01-01","to":null,"step":null,"currency":null,"prices":"All"}}""",
-          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Expenses","step":"week","currency":null}}"""
+          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Expenses","step":"week","currency":null}}""",
+          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Result","step":"month","currency":null}}"""
         )
         val stored = s"[${cards.mkString(",")}]"
         val read   = codec.decodeJson(stored)
         assertTrue(
           read.map(c => codec.encodeJson(c, None).toString) == Right(stored),
-          read.map(_.map(_.content.getClass.getSimpleName)) == Right(List("NetWorthTrend", "NetWorthTrend", "IncomeExpensesTrend")),
+          read.map(_.map(_.content.getClass.getSimpleName)) ==
+            Right(List("NetWorthTrend", "NetWorthTrend", "IncomeExpensesTrend", "IncomeExpensesTrend")),
           read.map(_.head.content) == Right(
             CardContent.NetWorthTrend(
               List(account(1)),

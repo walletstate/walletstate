@@ -43,7 +43,7 @@ export interface BarPoint {
  *
  * `framed` false is the chart of a card: no heading and no frame (the heading names the plot for a reader), the table
  * button is an icon beside the readout, and the plot is as tall as the space its container leaves it. `show` draws
- * one side alone: one bar per step, with no result.
+ * one side alone, one bar per step with no result, or the result alone, whose table still has both sides.
  */
 @Component({
   selector: 'ws-bar-chart',
@@ -64,7 +64,7 @@ export class BarChart {
   readonly marked = model<number | null>(null);
   /** The chart draws its own heading and frame; a card gives it neither. */
   readonly framed = input(true, { transform: booleanAttribute });
-  /** Both sides as pairs of bars, or one of them. */
+  /** Both sides as pairs of bars, one of them, or their result. */
   readonly show = input<TrendShow>('Both');
 
   private readonly plot = viewChild<ElementRef<HTMLElement>>('plot');
@@ -80,8 +80,13 @@ export class BarChart {
     this.framed() ? (this.width() < 500 ? 220 : 260) : this.measured().height || DefaultCardHeight,
   );
   protected readonly both = computed(() => this.show() === 'Both');
-  protected readonly withIncome = computed(() => this.show() !== 'Expenses');
-  protected readonly withExpenses = computed(() => this.show() !== 'Income');
+  protected readonly withIncome = computed(() => this.both() || this.show() === 'Income');
+  protected readonly withExpenses = computed(() => this.both() || this.show() === 'Expenses');
+  protected readonly onlyResult = computed(() => this.show() === 'Result');
+  /** The columns of the table: the result stands beside what it is made of. */
+  protected readonly listsIncome = computed(() => this.show() !== 'Expenses');
+  protected readonly listsExpenses = computed(() => this.show() !== 'Income');
+  protected readonly listsResult = computed(() => this.both() || this.onlyResult());
 
   private readonly spans = computed(() => this.points().map((p) => ({ from: p.from, to: p.to })));
   protected readonly layout = computed(() => {

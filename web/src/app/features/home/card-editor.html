@@ -335,7 +335,7 @@
             </ws-field>
           }
           @if (isFlowsTrend()) {
-            <div class="field">
+            <div class="field dash-show">
               <span class="field-label">{{ showLabel }}</span>
               <ws-segmented
                 [options]="shows"
@@ -343,6 +343,22 @@
                 [label]="showLabel"
                 (valueChange)="setShow($event)"
               />
+              <div role="status">
+                @switch (resultOfOneSide()) {
+                  @case ('Income') {
+                    <p class="form-note" i18n="@@dash.resultIncomeOnly">
+                      The filter has only income categories, so expenses are not counted. To see the
+                      result, remove the categories.
+                    </p>
+                  }
+                  @case ('Expenses') {
+                    <p class="form-note" i18n="@@dash.resultExpensesOnly">
+                      The filter has only expense categories, so income is not counted. To see the
+                      result, remove the categories.
+                    </p>
+                  }
+                }
+              </div>
             </div>
             <ng-container *ngTemplateOutlet="stepAndCurrency" />
           }
