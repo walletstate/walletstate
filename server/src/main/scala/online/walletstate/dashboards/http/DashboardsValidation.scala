@@ -195,6 +195,14 @@ object DashboardsValidation {
       CardContent.NetWorthTrend(accounts, folders, period.period, period.from, period.to, chosen, currency, prices)
     }
 
+  private val allocation: Validator[AllocationBody, CardContent] =
+    Validator(
+      distinct[AllocationBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
+      distinct[AllocationBody, FolderId]("folders", _.folders, Dashboard.MaxIds),
+      Validator(passThrough[AllocationBody, AllocationGrouping](_.groupBy), passThrough[AllocationBody, Option[AssetId]](_.currency))((_, _)),
+      Validator.field("prices", (b: AllocationBody) => b.prices, priceScope)
+    ) { case (accounts, folders, (groupBy, currency), prices) => CardContent.Allocation(accounts, folders, groupBy, currency, prices) }
+
   private val entries: Validator[EntriesBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: EntriesBody) => b.filter, filter),
@@ -219,7 +227,8 @@ object DashboardsValidation {
         entries,
         upcomingPayments,
         netWorthTrend,
-        incomeExpensesTrend
+        incomeExpensesTrend,
+        allocation
       ).flatMap(_.fields).distinct,
       {
         case b: NetWorthBody            => netWorth.run(b)
@@ -231,6 +240,7 @@ object DashboardsValidation {
         case b: UpcomingPaymentsBody    => upcomingPayments.run(b)
         case b: NetWorthTrendBody       => netWorthTrend.run(b)
         case b: IncomeExpensesTrendBody => incomeExpensesTrend.run(b)
+        case b: AllocationBody          => allocation.run(b)
       }
     )
 

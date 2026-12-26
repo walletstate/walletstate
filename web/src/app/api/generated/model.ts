@@ -1086,6 +1086,13 @@ export interface AccountValuation {
   readonly total: string;
   readonly unconverted: readonly UnconvertedAmount[];
   readonly ownPriced: readonly AssetId[];
+  readonly assets: readonly ValuedAmount[];
+}
+
+export interface ValuedAmount {
+  readonly asset: AssetId;
+  readonly amount: string;
+  readonly value?: string | null;
 }
 
 export interface DepositTerms {
@@ -2150,7 +2157,8 @@ export type CardContent =
   | { readonly type: 'Unsorted' }
   | ({ readonly type: 'UpcomingPayments' } & UpcomingPayments)
   | ({ readonly type: 'NetWorthTrend' } & NetWorthTrend)
-  | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrend);
+  | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrend)
+  | ({ readonly type: 'Allocation' } & Allocation);
 
 export interface NetWorth {
   readonly accounts: readonly AccountId[];
@@ -2251,6 +2259,20 @@ export type TrendShow =
   | 'Expenses'
   | 'Income';
 
+export interface Allocation {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly groupBy: AllocationGrouping;
+  readonly currency?: AssetId | null;
+  readonly prices?: PriceScope | null;
+}
+
+export type AllocationGrouping =
+  | 'Types'
+  | 'Accounts'
+  | 'Folders'
+  | 'Assets';
+
 export interface CreateDashboardBody {
   readonly name: string;
   readonly cards: readonly CardBody[];
@@ -2272,7 +2294,8 @@ export type CardContentBody =
   | { readonly type: 'Unsorted' }
   | ({ readonly type: 'UpcomingPayments' } & UpcomingPaymentsBody)
   | ({ readonly type: 'NetWorthTrend' } & NetWorthTrendBody)
-  | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrendBody);
+  | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrendBody)
+  | ({ readonly type: 'Allocation' } & AllocationBody);
 
 export interface NetWorthBody {
   readonly accounts: readonly AccountId[];
@@ -2346,6 +2369,14 @@ export interface IncomeExpensesTrendBody {
   readonly show: TrendShow;
   readonly step?: string | null;
   readonly currency?: AssetId | null;
+}
+
+export interface AllocationBody {
+  readonly accounts: readonly AccountId[];
+  readonly folders: readonly FolderId[];
+  readonly groupBy: AllocationGrouping;
+  readonly currency?: AssetId | null;
+  readonly prices?: string | null;
 }
 
 export interface DashboardLimitReached {

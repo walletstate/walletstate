@@ -187,6 +187,28 @@ object DashboardDomainSpec extends ZIOSpecDefault {
             Right(CardContent.NetWorthTrend(Nil, Nil, Some("this-year"), None, None, None, None, Some(PriceScope.All)))
         )
       },
+      test("Unknown grouping") {
+        val codec = JsonCodec.jsonCodec(Schema[CardContentBody])
+        val json  = """{"type":"Allocation","accounts":[],"folders":[],"groupBy":"Types"}"""
+        assertTrue(
+          codec.decodeJson(json) ==
+            Right(AllocationBody(RequiredList.of(Nil), RequiredList.of(Nil), AllocationGrouping.Types, None, None)),
+          codec.decodeJson(json.replace("Types", "Colours")).isLeft,
+          codec.decodeJson(json.replace(""","groupBy":"Types"""", "")).isLeft
+        )
+      },
+      test("Allocation without folders") {
+        def body(folders: RequiredList[FolderId], accounts: List[AccountId] = Nil, prices: Option[String] = None) =
+          AllocationBody(RequiredList.of(accounts), folders, AllocationGrouping.Accounts, Some(asset(3)), prices)
+        assertTrue(
+          failures(CreateDashboardBody("Огляд", List(card(content = body(RequiredList.omitted))))) ==
+            List(FieldViolation("cards[0].content.folders", Rule.Required)),
+          found(body(RequiredList.of(Nil), List(account(1), account(1)), Some("Manual"))) ==
+            List("cards[0].content.accounts[1]", "cards[0].content.prices"),
+          saved(body(RequiredList.of(List(folder(2))), List(account(1)), Some("Market"))) ==
+            Right(CardContent.Allocation(List(account(1)), List(folder(2)), AllocationGrouping.Accounts, Some(asset(3)), Some(PriceScope.Market)))
+        )
+      },
       test("Unknown show") {
         val codec = JsonCodec.jsonCodec(Schema[CardContentBody])
         val json  = """{"type":"IncomeExpensesTrend","filter":{"period":"this-month","kind":[]},"show":"Net","step":null,"currency":null}"""
@@ -441,6 +463,16 @@ object DashboardDomainSpec extends ZIOSpecDefault {
               None
             )
           )
+        )
+      },
+      test("the allocation card is pinned: literal stored JSON decodes and encodes to itself, and optional settings may be missing") {
+        val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
+        val stored =
+          """[{"title":null,"width":6,"height":5,"content":{"type":"Allocation","accounts":["1"],"folders":["2"],"groupBy":"Folders","currency":"3","prices":"Market"}}]"""
+        val short = """[{"width":6,"height":5,"content":{"type":"Allocation","groupBy":"Assets"}}]"""
+        assertTrue(
+          codec.decodeJson(stored).map(c => codec.encodeJson(c, None).toString) == Right(stored),
+          codec.decodeJson(short).map(_.head.content) == Right(CardContent.Allocation(Nil, Nil, AllocationGrouping.Assets, None, None))
         )
       },
       test("entries, unsorted and payments are pinned: literal stored JSON decodes and encodes to itself") {

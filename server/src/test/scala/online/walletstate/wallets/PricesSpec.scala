@@ -81,6 +81,14 @@ object PricesSpec extends ZIOSpecDefault {
     c.post("/api/entries", s"""{"datetime":"$at","tags":[],"postings":[$ps]}""")
   }
 
+  /** The `assets` of an account in a valuation: asset, amount and value, none when it is null. */
+  private def assetsOf(r: TestResponse, account: String): List[(String, BigDecimal, Option[BigDecimal])] =
+    objects(r.at("accounts"))
+      .find(field(_, "account").contains(account))
+      .toList
+      .flatMap(a => objects(a.get("assets")))
+      .map(o => (field(o, "asset").get, dec(field(o, "amount").get), field(o, "value").map(dec)))
+
   private def exchangeForm(account: String, from: String, fromAmount: String, to: String, toAmount: String) =
     s"""{"kind":"Exchange","from":{"account":"$account","asset":"$from","amount":"$fromAmount"},"to":{"account":"$account","asset":"$to","amount":"$toAmount"}}"""
 
@@ -565,6 +573,30 @@ object PricesSpec extends ZIOSpecDefault {
           dec(field(accountOf(now, w.mono), "total").get) == dec("1500")
         )
       },
+      test("Assets of an account") {
+        for {
+          routes <- TestApp.routes()
+          w      <- world(routes)
+          fund   <- globalAsset(w.a, "FUND", tpe = "Fund")
+          _      <- enable(w.c, fund)
+          flat   <- customAsset(w.c, "FLAT")
+          broker <- account(w.c, "Asset", "Брокер", List(w.uah, w.usd, fund, flat))
+          _      <- ZIO.foreachDiscard(List(w.uah -> "1000", fund -> "10", flat -> "1", w.usd -> "5"))((asset, n) =>
+            entry(w.c, T, List((broker, asset, n), (w.opening, asset, s"-$n")))
+          )
+          _ <- entry(w.c, T, List((broker, w.usd, "-5"), (w.opening, w.usd, "5")))
+          _ <- market(w.a, fund, w.uah, T, "100")
+          v <- w.c.get(s"/api/valuation?in=${w.uah}")
+          total = objects(v.at("accounts")).find(field(_, "account").contains(broker)).flatMap(field(_, "total")).map(dec)
+        } yield assertTrue(
+          assetsOf(v, broker) == List(
+            (w.uah, dec("1000"), Some(dec("1000"))),
+            (fund, dec("10"), Some(dec("1000"))),
+            (flat, dec("1"), None)
+          ).sortBy(_._1.toLong),
+          total.contains(dec("2000"))
+        )
+      },
       test("Valued by market prices") {
         for {
           routes <- TestApp.routes()
@@ -586,6 +618,8 @@ object PricesSpec extends ZIOSpecDefault {
           dec(all.str("total").get) == dec("1040"),
           dec(explicit.str("total").get) == dec("1040"),
           dec(market.str("total").get) == dec("1000"),
+          assetsOf(all, units) == List((fund, dec("10"), Some(dec("1040")))),
+          assetsOf(market, units) == List((fund, dec("10"), Some(dec("1000")))),
           all.at("ownPriced").contains(Json.Arr()),
           market.at("ownPriced").contains(Json.Arr()),
           objects(market.at("accounts")).forall(_.get("ownPriced").contains(Json.Arr()))

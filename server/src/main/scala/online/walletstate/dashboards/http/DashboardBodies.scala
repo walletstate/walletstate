@@ -1,6 +1,6 @@
 package online.walletstate.dashboards.http
 
-import online.walletstate.dashboards.domain.{CardGrouping, CardSide, Comparison, TopView, TrendShow}
+import online.walletstate.dashboards.domain.{AllocationGrouping, CardGrouping, CardSide, Comparison, TopView, TrendShow}
 import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, SubjectId}
 import zio.schema.annotation.{caseName, discriminatorName, optionalField}
 import zio.schema.{DeriveSchema, Schema}
@@ -97,6 +97,14 @@ object CardContentBody {
       show: TrendShow,
       step: Option[String],
       currency: Option[AssetId]
+  ) extends CardContentBody
+
+  @caseName("Allocation") final case class AllocationBody(
+      @optionalField accounts: RequiredList[AccountId] = RequiredList.omitted,
+      @optionalField folders: RequiredList[FolderId] = RequiredList.omitted,
+      groupBy: AllocationGrouping,
+      currency: Option[AssetId],
+      prices: Option[String]
   ) extends CardContentBody
 
   given Schema[CardContentBody] = DeriveSchema.gen[CardContentBody]
