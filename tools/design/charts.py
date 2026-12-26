@@ -138,3 +138,68 @@ def ring_view(rows, total, label="Витрати", marked=None, link=True):
                   f'<{tag} class="dash-top-name{" is-rest" if rest else ""}"{attrs}>{extra[0] if extra else ""}{name}</{tag}>'
                   f'<span class="amount">{amount}</span><span class="dash-share">{share}</span></li>')
     return f'<div class="dash-ring">{ring([r[3] for r in rows], middle, marked, has_rest, link)}<ol class="dash-top">{lines}</ol></div>'
+
+
+def _sector(outer, inner, start, size, cls):
+    """One sector of a ring between two radii; `start` and `size` in turns, clockwise from the top."""
+    c = 100
+    point = lambda r, t: f"{c + r * math.sin(2 * math.pi * t):.2f} {c - r * math.cos(2 * math.pi * t):.2f}"
+    if size > 0.9999:
+        d = "".join(f"M{point(r, 0)}A{r} {r} 0 1 {s} {point(r, 0.5)}A{r} {r} 0 1 {s} {point(r, 0)}Z" for r, s in ((outer, 1), (inner, 0)))
+    else:
+        big = int(size > 0.5)
+        d = (f"M{point(outer, start)}A{outer} {outer} 0 {big} 1 {point(outer, start + size)}"
+             f"L{point(inner, start + size)}A{inner} {inner} 0 {big} 0 {point(inner, start)}Z")
+    return f'<path class="{cls}" d="{d}"/>'
+
+
+def rings(groups, middle, marked=None):
+    """Groups inside, their parts outside, both with the same edges. A group is (colour 1-8 or "rest", shares of its parts, linked);
+    `marked` is (group, part), or (group, None) for a whole group."""
+    whole = sum(sum(parts) for _, parts, _ in groups)
+    drawn = [[max(p / whole, 3 / 360) for p in parts] for _, parts, _ in groups]
+    turn, at, body = sum(map(sum, drawn)), 0.0, ""
+    for g, ((colour, _, linked), sizes) in enumerate(zip(groups, drawn)):
+        on = marked is not None and marked[0] == g
+        size = sum(sizes) / turn
+        body += _sector(79, 62, at, size, f"ring-slice is-part-{colour}" + (" is-link" if linked else "") + (" is-marked" if on else ""))
+        for i, s in enumerate(sizes):
+            cls = f"ring-slice is-part-{colour} is-shade-{i + 1}" + (" is-marked" if on and marked[1] in (None, i) else "")
+            body += _sector(98, 82, at, s / turn, cls)
+            at += s / turn
+    mark = " is-marked" if marked is not None else ""
+    return f'<div class="ring is-double{mark}" aria-hidden="true"><svg viewBox="0 0 200 200">{body}</svg><p class="ring-middle">{middle}</p></div>'
+
+
+def rings_view(groups, total, label="Разом", marked=None, link=True):
+    """Two rings with their legend; `total` is the short sum for the hole. A group is (name, amount, share, linked, parts) and a part (name, amount, share, percent);
+    a name that starts with «Решта» is neutral text without a link. A group of one part is one row that names both."""
+    def name(text, linked, small=False):
+        rest = text.startswith("Решта")
+        tag, attrs = ("a", ' href="#"') if link and linked and not rest else ("span", "")
+        return f'<{tag} class="{"alloc-part" if small else "dash-top-name"}{" is-rest" if rest else ""}"{attrs}>{text}</{tag}>'
+
+    def row(key, names, amount, share, on, cls):
+        return (f'<div class="alloc-row{cls}{" is-marked" if on else ""}"><i class="ring-key {key}" aria-hidden="true"></i><span class="alloc-names">{names}</span>'
+                f'<span class="amount">{amount}</span><span class="dash-share">{share}</span></div>')
+
+    lines, drawn = "", []
+    for g, (title, amount, share, linked, parts) in enumerate(groups):
+        colour = "rest" if title.startswith("Решта") else g + 1
+        drawn.append((colour, [p[3] for p in parts], linked and link))
+        on = marked is not None and marked[0] == g
+        single = len(parts) == 1
+        names = name(title, linked) + (name(parts[0][0], True, True) if single and colour != "rest" else "")
+        lines += "<li>" + row(f"is-part-{colour}", names, amount, share, on, "")
+        if not single:
+            lines += "<ol>" + "".join(
+                "<li>" + row(f"is-part-{colour} is-shade-{i + 1}", name(p[0], True, True), p[1], p[2], on and marked[1] in (None, i), " is-part") + "</li>"
+                for i, p in enumerate(parts)) + "</ol>"
+        lines += "</li>"
+    if marked is None:
+        middle = f'<b style="--chars:{len(total)}">{total}</b><span>{label}</span>'
+    else:
+        group = groups[marked[0]]
+        at = group if marked[1] is None else group[4][marked[1]]
+        middle = f"<b>{at[2]}</b><span>{at[0]}</span>"
+    return f'<div class="dash-ring is-double">{rings(drawn, middle, marked)}<ol class="dash-alloc">{lines}</ol></div>'

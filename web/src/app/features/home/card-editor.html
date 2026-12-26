@@ -11,7 +11,7 @@
         {{ option.label }}
       </option>
     }
-    @if (!isChartType()) {
+    @if (!oneCurrency()) {
       <option value="own" [selected]="shownCurrency() === 'own'" i18n="@@analytics.currency.own">
         Each on its own
       </option>
@@ -58,7 +58,7 @@
     i18n-label="@@analytics.prices.label"
     label="Prices"
     for="card-prices"
-    [hint]="model().prices === 'Market' ? pricesHint : undefined"
+    [hint]="model().prices === 'Market' ? pricesHint : isAllocation() ? newestHint : undefined"
   >
     <select wsSelect id="card-prices" [formField]="form.prices">
       <option value="All" i18n="@@analytics.prices.all">All prices</option>
@@ -126,6 +126,26 @@
         </div>
 
         @if (usesAccounts()) {
+          @if (isAllocation()) {
+            <ws-field
+              i18n-label="@@dash.groupBy"
+              label="Group"
+              for="card-group"
+              [hint]="allocationHint()"
+            >
+              <select
+                wsSelect
+                id="card-group"
+                (change)="setAllocationBy($any($event.target).value)"
+              >
+                @for (g of allocationGroupings; track g.value) {
+                  <option [value]="g.value" [selected]="model().allocationBy === g.value">
+                    {{ g.label }}
+                  </option>
+                }
+              </select>
+            </ws-field>
+          }
           <div class="field">
             <span class="field-label">{{ accountsLabel }}</span>
             <ws-check-tree
@@ -190,6 +210,11 @@
                 Up to three. The first is the main sum. Without any, the reporting currency.
               </p>
             </div>
+            <ng-container *ngTemplateOutlet="pricesField" />
+          } @else if (isAllocation()) {
+            <ws-field i18n-label="@@dash.currency" label="Currency" for="card-currency">
+              <ng-container *ngTemplateOutlet="currencySelect" />
+            </ws-field>
             <ng-container *ngTemplateOutlet="pricesField" />
           } @else {
             <ws-field

@@ -57,10 +57,13 @@ final case class ValuationServiceLive(
   private def ownPriced(items: List[ConvertedAmount]): List[AssetId] =
     items.filter(_.ownPriced).groupBy(_.asset).toList.collect { case (asset, xs) if sum(xs.map(_.amount)).signum != 0 => asset }.sortBy(_.toLong)
 
+  private def valued(items: List[ConvertedAmount]): List[ValuedAmount] =
+    items.filter(_.amount.signum != 0).sortBy(_.asset.toLong).map(i => ValuedAmount(i.asset, Total.unchecked(i.amount), i.value.map(Total.unchecked)))
+
   private def assemble(target: AssetId, at: Instant, lines: List[(AccountId, ConvertedAmount)]): Valuation = {
     val perAccount = lines.groupBy(_._1).toList.sortBy(_._1.toLong).map { (account, xs) =>
       val items = xs.map(_._2)
-      AccountValuation(account, Total.unchecked(sum(items.flatMap(_.value))), unconverted(items), ownPriced(items))
+      AccountValuation(account, Total.unchecked(sum(items.flatMap(_.value))), unconverted(items), ownPriced(items), valued(items))
     }
     val everything = lines.map(_._2)
     Valuation(

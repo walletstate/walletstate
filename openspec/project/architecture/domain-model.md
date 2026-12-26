@@ -481,7 +481,8 @@ counts. The prices of the whole span are read once.
 
 **Valuation** converts the balances of `Asset` and `Liability` accounts at an instant into the
 reporting currency (or a requested asset): per account and in total (net worth), with
-unconverted amounts summed per asset; an asset whose balances cancel out is not listed. It is by all
+unconverted amounts summed per asset; an asset whose balances cancel out is not listed. Each account also lists its assets,
+every balance other than zero with its value (none without a price). It is by all
 prices, or by market prices with the own-priced assets listed per account and in total.
 
 ## Market data (`marketdata`)
@@ -682,7 +683,9 @@ rows) and its `content`, told apart by `type`:
 - `NetWorthTrend` — `accounts`, `folders`, a period of its own (`period`, or `from` and `to`), `step`, `currency` and
   `prices` (all optional): the net worth over time as a line;
 - `IncomeExpensesTrend` — `filter`, `show` (`Both`, `Expenses` or `Income`), `step` and `currency` (both optional): the sums
-  per step as bars.
+  per step as bars;
+- `Allocation` — `accounts`, `folders`, `groupBy` (`Types`, `Accounts`, `Folders` or `Assets`), `currency` and `prices` (both
+  optional): what the net worth consists of now, groups and their assets, as two rings, or one ring of assets.
 
 A chart without a `currency` is in the reporting one, and without a `step` the server picks it.
 

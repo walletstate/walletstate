@@ -87,6 +87,15 @@ object TrendShow extends EnumCompanion[TrendShow] {
   given Schema[TrendShow] = DeriveSchema.gen[TrendShow]
 }
 
+/** What the inner parts of an allocation are; `Assets` has none, the assets alone. */
+enum AllocationGrouping {
+  case Types, Accounts, Folders, Assets
+}
+
+object AllocationGrouping extends EnumCompanion[AllocationGrouping] {
+  given Schema[AllocationGrouping] = DeriveSchema.gen[AllocationGrouping]
+}
+
 /** What a card shows, told apart by `type`; a new type is a new case, with no change to stored cards. */
 @discriminatorName("type")
 sealed trait CardContent
@@ -147,6 +156,15 @@ object CardContent {
   /** Income and expenses of the filter's period per step in one currency (none: the reporting one); `filter` always has a period. */
   final case class IncomeExpensesTrend(filter: LedgerFilterQuery, show: TrendShow, step: Option[SeriesStep], currency: Option[AssetId])
       extends CardContent
+
+  /** What the net worth of the chosen accounts consists of now, in one currency (none: the reporting one): groups and the assets of each. */
+  final case class Allocation(
+      accounts: List[AccountId],
+      folders: List[FolderId],
+      groupBy: AllocationGrouping,
+      currency: Option[AssetId],
+      prices: Option[PriceScope]
+  ) extends CardContent
 
   given Schema[CardContent] = DeriveSchema.gen[CardContent]
 }

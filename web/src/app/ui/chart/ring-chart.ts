@@ -24,27 +24,34 @@ const circle = (radius: number, sweep: 0 | 1): string =>
   `M${point(radius, 0)}A${radius} ${radius} 0 1 ${sweep} ${point(radius, 0.5)}` +
   `A${radius} ${radius} 0 1 ${sweep} ${point(radius, 0)}Z`;
 
-function arc(from: number, to: number): string {
+/** The outline between two turns of the ring of these radii; a whole turn is the full circle. */
+export function ringSector(outer: number, inner: number, from: number, to: number): string {
+  if (to - from > 1 - 1e-6) return circle(outer, 1) + circle(inner, 0);
   const large = to - from > 0.5 ? 1 : 0;
   return (
-    `M${point(Outer, from)}A${Outer} ${Outer} 0 ${large} 1 ${point(Outer, to)}` +
-    `L${point(Inner, to)}A${Inner} ${Inner} 0 ${large} 0 ${point(Inner, from)}Z`
+    `M${point(outer, from)}A${outer} ${outer} 0 ${large} 1 ${point(outer, to)}` +
+    `L${point(inner, to)}A${inner} ${inner} 0 ${large} 0 ${point(inner, from)}Z`
   );
 }
 
-/** The outlines of positive amounts as parts of one ring, clockwise from the top. */
-export function ringPaths(amounts: readonly string[]): readonly string[] {
-  if (amounts.length === 1) return [circle(Outer, 1) + circle(Inner, 0)];
+/** The parts of positive amounts as turns, none thinner than can be seen; together one turn. */
+export function ringTurns(amounts: readonly string[]): readonly number[] {
   const sum = (of: readonly number[]) => of.reduce((a, b) => a + b, 0);
   const numbers = amounts.map(Number);
   const whole = sum(numbers);
   const drawn = numbers.map((n) => Math.max(n / whole, Least));
   const turn = sum(drawn);
+  return drawn.map((part) => part / turn);
+}
+
+/** The outlines of positive amounts as parts of one ring, clockwise from the top. */
+export function ringPaths(amounts: readonly string[]): readonly string[] {
+  if (amounts.length === 1) return [ringSector(Outer, Inner, 0, 1)];
   let at = 0;
-  return drawn.map((part) => {
+  return ringTurns(amounts).map((part) => {
     const from = at;
-    at += part / turn;
-    return arc(from, at);
+    at += part;
+    return ringSector(Outer, Inner, from, at);
   });
 }
 

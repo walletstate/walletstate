@@ -13,7 +13,20 @@ object UnconvertedAmount {
   given Schema[UnconvertedAmount] = DeriveSchema.gen[UnconvertedAmount]
 }
 
-final case class AccountValuation(account: AccountId, total: Total, unconverted: List[UnconvertedAmount], ownPriced: List[AssetId])
+/** A balance of one asset and what it is worth in the target asset; no value without a price path. */
+final case class ValuedAmount(asset: AssetId, amount: Total, value: Option[Total])
+
+object ValuedAmount {
+  given Schema[ValuedAmount] = DeriveSchema.gen[ValuedAmount]
+}
+
+final case class AccountValuation(
+    account: AccountId,
+    total: Total,
+    unconverted: List[UnconvertedAmount],
+    ownPriced: List[AssetId],
+    assets: List[ValuedAmount]
+)
 
 object AccountValuation {
   given Schema[AccountValuation] = DeriveSchema.gen[AccountValuation]

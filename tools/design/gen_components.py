@@ -978,6 +978,14 @@ def chart_parts():
     rings = ('<div style="display:grid;gap:var(--sp-4)">' + ring_card("Топ категорій", charts.ring_view(parts, "26 900,00 ₴"))
              + ring_card("Позначений сектор", charts.ring_view(parts, "26 900,00 ₴", marked=1))
              + ring_card("Усі вісім кольорів", charts.ring_view(eight, "26 000,00 ₴")) + "</div>")
+    split = [("Фіатна валюта", "50 000,00 ₴", "50 %", False, [("UAH", "30 000,00 ₴", "30 %", 30), ("USD", "15 000,00 ₴", "15 %", 15), ("EUR", "5 000,00 ₴", "5 %", 5)]),
+             ("Фонд", "30 000,00 ₴", "30 %", False, [("Фонд «Обрій»", "30 000,00 ₴", "30 %", 30)]),
+             ("Криптовалюта", "20 000,00 ₴", "20 %", False, [("BTC", "16 000,00 ₴", "16 %", 16), ("Решта: 3 активи", "4 000,00 ₴", "4 %", 4)])]
+    shades = [(f"Група {n}", "10 500,00 ₴", "13 %", True, [(f"Актив {k}", "1 750,00 ₴", "2 %", 2) for k in range(1, 7)]) for n in range(1, 9)]
+    double = ('<div style="display:grid;gap:var(--sp-4)">' + ring_card("Розподіл балансу", charts.rings_view(split, "100 тис. ₴"))
+              + ring_card("Позначена група", charts.rings_view(split, "100 тис. ₴", marked=(0, None)))
+              + ring_card("Позначений актив", charts.rings_view(split, "100 тис. ₴", marked=(0, 1)))
+              + ring_card("Усі відтінки", charts.rings_view(shades, "84 тис. ₴")) + "</div>")
     return (wide("Пари стовпців; нічого не позначено", card("Доходи й витрати", legend + charts.bars(430, 220, months, flows, {5})))
             + wide("Позначена точка: дати й точні суми над графіком", card("Доходи й витрати", readout + charts.bars(430, 220, months, flows, {5}, 5)))
             + wide("Лінія з площею; позначена точка, остання неповна", card("Чиста вартість", worth
@@ -986,7 +994,8 @@ def chart_parts():
             + wide("Графіка немає: причина й дія", message)
             + wide("Завантаження", card("Доходи й витрати", '<div class="chart-plot" aria-busy="true" aria-label="Завантаження"><div class="skeleton"></div></div>'))
             + wide("У картці дашборда: без власної рамки, на всю висоту, що лишилась", in_cards)
-            + wide("Кільце часток: рядки — його легенда; «Решта» нейтральна", rings))
+            + wide("Кільце часток: рядки — його легенда; «Решта» нейтральна", rings)
+            + wide("Два кільця: групи всередині, їхні частини назовні; відтінки кольору групи", double))
 
 
 PAGES = [

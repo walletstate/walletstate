@@ -1,5 +1,6 @@
 import type {
   AccountId,
+  AllocationGrouping,
   AssetId,
   Card,
   CardContent,
@@ -42,6 +43,8 @@ export interface EditorModel {
   readonly sumsCurrency: string;
   /** A card of sums that has no currency was set to «Кожна окремо» (as opposed to a currency never chosen). */
   readonly own: boolean;
+  /** «Чиста вартість» was the last type shown that has a currency, so «Розподіл балансу» takes its first one. */
+  readonly worthShown: boolean;
   /** The step of a chart; none is the one the server picks. */
   readonly step: string;
   /** What the two cards of net worth are valued by. */
@@ -55,6 +58,8 @@ export interface EditorModel {
   readonly compare: string;
   readonly side: CardSide;
   readonly groupBy: CardGrouping;
+  /** What the rings of «Розподіл балансу» are grouped by. */
+  readonly allocationBy: AllocationGrouping;
   /** How the ranked categories are drawn. */
   readonly view: TopView;
   /** 3 to 10, and to 8 as a ring. */
@@ -87,6 +92,9 @@ export const isSums = (type: CardType): boolean =>
 export const isChart = (type: CardType): boolean =>
   type === 'NetWorthTrend' || type === 'IncomeExpensesTrend';
 
+/** The cards that are in exactly one currency, the reporting one unless chosen. */
+export const needsOneCurrency = (type: CardType): boolean => isChart(type) || type === 'Allocation';
+
 /** The types whose figures are asked for a period: «Аналітика» reads an address without one as the default. */
 export const requiresPeriod = (type: CardType): boolean => isSums(type) || isChart(type);
 
@@ -96,7 +104,7 @@ export const defaultPeriod = (type: CardType): PeriodPreset =>
 
 /** The types that choose accounts and folders of accounts on their own, beside or without a filter. */
 const hasAccounts = (type: CardType): boolean =>
-  type === 'NetWorth' || type === 'Balances' || type === 'NetWorthTrend';
+  type === 'NetWorth' || type === 'Balances' || type === 'NetWorthTrend' || type === 'Allocation';
 
 /** The model of a card; a new one starts as `type` with the size and settings of that type. */
 export function editorModel(
@@ -124,14 +132,17 @@ export function editorModel(
     currencies: content.type === 'NetWorth' ? content.currencies : [],
     currency: content.type === 'Balances' ? (content.currency ?? '') : '',
     sumsCurrency:
-      isSums(known) || isChart(known)
+      isSums(known) || needsOneCurrency(known)
         ? ((content as { currency?: string | null }).currency ??
           (card === null && isSums(known) ? (reporting ?? '') : ''))
         : '',
     own: card !== null && isSums(known) && !(content as { currency?: string | null }).currency,
+    worthShown: false,
     step: 'step' in content ? (content.step ?? '') : '',
     prices:
-      content.type === 'NetWorth' || content.type === 'NetWorthTrend'
+      content.type === 'NetWorth' ||
+      content.type === 'NetWorthTrend' ||
+      content.type === 'Allocation'
         ? (content.prices ?? 'All')
         : 'All',
     show: content.type === 'IncomeExpensesTrend' ? content.show : 'Both',
@@ -142,6 +153,7 @@ export function editorModel(
     compare: content.type === 'IncomeExpenses' ? content.compare : 'Previous',
     side: content.type === 'TopCategories' ? content.side : 'Expenses',
     groupBy: content.type === 'TopCategories' ? content.groupBy : 'Categories',
+    allocationBy: content.type === 'Allocation' ? content.groupBy : 'Types',
     view: content.type === 'TopCategories' ? (content.view ?? 'Bars') : 'Bars',
     limit: String(content.type === 'TopCategories' ? content.limit : DefaultRows),
     rows: String(
@@ -201,16 +213,34 @@ export function switchType(
 }
 
 /**
- * The currency a card of sums or a chart has after the type changed. «Кожна окремо» is no currency for a chart, and a
- * currency that came from nowhere is the reporting one for sums, as in a new card.
+ * The currencies after the type changed. «Кожна окремо» is no currency for a chart, and a currency that came from
+ * nowhere is the reporting one for sums, as in a new card. «Чиста вартість» shares its first one with «Розподіл балансу»,
+ * also through a type that has no currency, so the one shown last is the one that counts.
  */
 function currencyAfter(
   m: EditorModel,
   type: CardType,
   reporting: string | null,
 ): Partial<EditorModel> {
-  if (isSums(type) && m.sumsCurrency === '' && !m.own) return { sumsCurrency: reporting ?? '' };
-  return {};
+  const left = m.type === 'Allocation' ? { currencies: worthCurrencies(m, reporting) } : {};
+  const worthShown =
+    m.type === 'NetWorth' || (m.worthShown && !isSums(m.type) && !needsOneCurrency(m.type));
+  if (type === 'Allocation' && worthShown) {
+    const first = m.currencies[0];
+    const other = first && first !== reporting ? first : '';
+    return { worthShown, sumsCurrency: other, own: other ? false : m.own };
+  }
+  if (isSums(type) && m.sumsCurrency === '' && !m.own)
+    return { ...left, worthShown, sumsCurrency: reporting ?? '' };
+  return { ...left, worthShown };
+}
+
+/** The currencies of «Чиста вартість» with the one of the split first, unless it is their first already. */
+function worthCurrencies(m: EditorModel, reporting: string | null): readonly string[] {
+  const chosen = m.sumsCurrency || reporting;
+  return !chosen || chosen === (m.currencies[0] ?? reporting)
+    ? m.currencies
+    : [chosen, ...m.currencies.slice(1).filter((c) => c !== chosen)];
 }
 
 function sharedAccounts(
@@ -331,6 +361,15 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       show: m.show,
       ...step,
       ...currency,
+    };
+  else if (m.type === 'Allocation')
+    content = {
+      ...rest(kept, 'currency', 'prices'),
+      type: 'Allocation',
+      ...choice,
+      groupBy: m.allocationBy,
+      ...currency,
+      ...prices,
     };
   else if (m.type === 'IncomeExpenses')
     content = {

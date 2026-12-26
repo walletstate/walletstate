@@ -57,7 +57,7 @@ trait ValuationEndpoints extends WalletStateEndpoints {
       .walletStateEndpoint(Tag)
       .summary("Value the wallet's balances")
       .description(
-        "Converts the balances of balance-sheet accounts into one asset, as of now or a given instant, with the nearest earlier prices. Use the in parameter to choose the asset when the wallet has no reporting currency; amounts that cannot be converted are listed in unconverted. With prices=market (default all) a price between two global assets counts only when it is a market one, while custom assets keep their own; what that cannot value is valued by all prices, and the ids of those assets are listed in ownPriced, per account too."
+        "Converts the balances of balance-sheet accounts into one asset, as of now or a given instant, with the nearest earlier prices. Use the in parameter to choose the asset when the wallet has no reporting currency; amounts that cannot be converted are listed in unconverted. Each account also lists its assets, every balance other than zero with its value in the chosen asset, null when it cannot be converted. With prices=market (default all) a price between two global assets counts only when it is a market one, while custom assets keep their own; what that cannot value is valued by all prices, and the ids of those assets are listed in ownPriced, per account too."
       )
       .query(HttpCodec.query[ValuationQuery])
       .out[Valuation]

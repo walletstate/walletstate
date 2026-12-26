@@ -206,3 +206,66 @@ describe('the prices of the two cards of net worth', () => {
     expect(cardOf({ ...model, prices: 'All' }, card).content).not.toHaveProperty('prices');
   });
 });
+
+describe('the currency and prices shared with «Розподіл балансу»', () => {
+  const worth = (currencies: readonly string[]) =>
+    editorModel(
+      {
+        width: 4,
+        height: 2,
+        content: {
+          type: 'NetWorth',
+          accounts: [],
+          folders: [],
+          currencies: currencies as never,
+          prices: 'Market',
+        },
+      },
+      'NetWorth',
+      'R',
+    );
+  const through = (m: ReturnType<typeof worth>, ...types: Parameters<typeof switchType>[1][]) =>
+    types.reduce((at, type) => switchType(at, type, isAccountFolder, 'R'), m);
+
+  it('From net worth to allocation: its first currency and its prices, and both currencies on return', () => {
+    const split = through(worth(['5', '6']), 'Allocation');
+    expect(cardOf(split).content).toMatchObject({ currency: '5', prices: 'Market' });
+    expect(through(split, 'NetWorth').currencies).toEqual(['5', '6']);
+  });
+
+  it('keeps a currency chosen in the split as the first of net worth', () => {
+    const split = through(worth(['5', '6']), 'Allocation');
+    const other = { ...split, sumsCurrency: '7' };
+    expect(through(other, 'NetWorth').currencies).toEqual(['7', '6']);
+  });
+
+  it('saves no currency when it is the reporting one', () => {
+    expect(cardOf(through(worth(['R']), 'Allocation')).content).not.toHaveProperty('currency');
+  });
+
+  it('keeps the reporting currency chosen in the split through a type without a currency', () => {
+    const split = { ...through(worth(['5', '6']), 'Allocation'), sumsCurrency: '' };
+    const back = through(split, 'Unsorted', 'Allocation');
+    expect(cardOf(back).content).not.toHaveProperty('currency');
+    expect(through(split, 'Unsorted', 'NetWorth').currencies).toEqual(['R', '6']);
+  });
+
+  it('keeps a currency chosen in the split for net worth, whatever type is between', () => {
+    const split = { ...through(worth(['5', '6']), 'Allocation'), sumsCurrency: '7' };
+    for (const between of ['Unsorted', 'Balances', 'IncomeExpenses', 'NetWorthTrend'] as const)
+      expect(through(split, between, 'NetWorth').currencies).toEqual(['7', '6']);
+  });
+
+  it('net worth left without currencies puts the split in the reporting one', () => {
+    const shown = through(through(worth(['5']), 'Allocation'), 'NetWorth');
+    const split = through({ ...shown, currencies: [] }, 'Allocation');
+    expect(cardOf(split).content).not.toHaveProperty('currency');
+    const chart = { ...through(worth([]), 'NetWorthTrend'), sumsCurrency: '7' };
+    expect(through(chart, 'Allocation').sumsCurrency).toBe('7');
+    expect(through(chart, 'NetWorth', 'Allocation').sumsCurrency).toBe('');
+  });
+
+  it('carries the first currency of net worth to the split through a type without a currency', () => {
+    expect(through(worth(['5', '6']), 'Unsorted', 'Allocation').sumsCurrency).toBe('5');
+  });
+});

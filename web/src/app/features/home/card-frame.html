@@ -437,6 +437,35 @@
     <div class="dash-message">
       <p i18n="@@dash.empty">There are no balances on these accounts.</p>
     </div>
+  } @else if (r.kind === 'allocation') {
+    <ws-dash-alloc
+      [split]="r.split"
+      [asset]="r.asset"
+      [groupBy]="r.groupBy"
+      [market]="r.market"
+      [ownPriced]="r.ownPriced"
+      [unpriced]="r.unpriced"
+      [links]="!previewing()"
+    />
+  } @else if (r.kind === 'nothingToSplit') {
+    <div class="dash-message">
+      <p i18n="@@dash.alloc.nothing">There are no balances to split here yet.</p>
+    </div>
+  } @else if (r.kind === 'noSplitCurrency') {
+    <div class="dash-message">
+      <p i18n="@@dash.alloc.noCurrency">To split the balance, choose a currency.</p>
+      @if (!previewing()) {
+        <button
+          type="button"
+          wsButton="soft"
+          size="sm"
+          (click)="configure.emit()"
+          i18n="@@dash.setUp"
+        >
+          Set up
+        </button>
+      }
+    </div>
   } @else if (r.kind === 'unknown') {
     <div class="dash-message">
       <p i18n="@@dash.unknown">

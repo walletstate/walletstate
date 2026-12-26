@@ -384,6 +384,27 @@ object DashboardsSpec extends ZIOSpecDefault {
             content(read, 3, "prices").contains(Json.Str("All"))
           )
         },
+        test("An allocation card is saved and listed; an unknown grouping is refused") {
+          def allocation(groupBy: String) =
+            s"""{"width":6,"height":5,"content":{"type":"Allocation","accounts":["7"],"folders":[],"groupBy":"$groupBy","prices":"Market"}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            bad    <- create(c, "Огляд", allocation("Colours"))
+            none   <- TestSql.count("dashboards")
+            made   <- create(c, "Огляд", allocation("Accounts"))
+            read   <- list(c)
+          } yield assertTrue(
+            bad.status == Status.BadRequest,
+            none == 0,
+            made.status == Status.Created,
+            content(read, 0, "type").contains(Json.Str("Allocation")),
+            content(read, 0, "groupBy").contains(Json.Str("Accounts")),
+            content(read, 0, "accounts").contains(Json.Arr(Json.Str("7"))),
+            content(read, 0, "currency").contains(Json.Null),
+            content(read, 0, "prices").contains(Json.Str("Market"))
+          )
+        },
         test("Unknown price source") {
           val trend =
             """{"width":6,"height":9,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":"this-year","prices":"Manual"}}"""

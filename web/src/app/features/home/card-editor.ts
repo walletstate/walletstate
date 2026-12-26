@@ -4,6 +4,7 @@ import { Component, computed, effect, inject, signal, untracked, viewChild } fro
 import { FormField, form, submit, validate } from '@angular/forms/signals';
 
 import type {
+  AllocationGrouping,
   Card,
   CardGrouping,
   CardSide,
@@ -42,7 +43,7 @@ import {
   defaultPeriod,
   editorModel,
   hasFilter,
-  isChart,
+  needsOneCurrency,
   newSize,
   requiresPeriod,
   switchType,
@@ -52,6 +53,7 @@ import {
   withView,
 } from './card-editor-model';
 import { CardFrame } from './card-frame';
+import { allocationGroupings } from './cards/allocation/allocation';
 import { cardKinds, cardTypes } from './cards/card-kinds';
 import {
   type CardType,
@@ -193,16 +195,26 @@ export class CardEditor {
     { value: 'Folders', label: $localize`:@@dash.groupFolders:By folders` },
   ];
 
+  protected readonly allocationGroupings = allocationGroupings;
+  protected readonly isAllocation = computed(() => this.model().type === 'Allocation');
+  protected readonly allocationHint = computed(
+    () => allocationGroupings.find((g) => g.value === this.model().allocationBy)?.hint ?? '',
+  );
+  protected readonly newestHint = $localize`:@@dash.alloc.allPricesHint:The newest price from any source.`;
+  protected readonly oneCurrency = computed(() => needsOneCurrency(this.model().type));
+
   protected readonly filtered = computed(() => hasFilter(this.model().type));
   protected readonly isTop = computed(() => this.model().type === 'TopCategories');
   protected readonly isFlow = computed(() => this.model().type === 'IncomeExpenses');
   protected readonly isFlowsTrend = computed(() => this.model().type === 'IncomeExpensesTrend');
   protected readonly isNetWorthTrend = computed(() => this.model().type === 'NetWorthTrend');
-  protected readonly isChartType = computed(() => isChart(this.model().type));
   protected readonly isEntries = computed(() => this.model().type === 'Entries');
   protected readonly isPayments = computed(() => this.model().type === 'UpcomingPayments');
   protected readonly usesAccounts = computed(
-    () => this.model().type === 'NetWorth' || this.model().type === 'Balances',
+    () =>
+      this.model().type === 'NetWorth' ||
+      this.model().type === 'Balances' ||
+      this.model().type === 'Allocation',
   );
   /** «Чиста вартість у часі» offers only the period and the accounts of the filter panel. */
   protected readonly trendDimensions: readonly LedgerDimension[] = ['period', 'accounts'];
@@ -224,7 +236,7 @@ export class CardEditor {
   protected readonly shownCurrency = computed(() => {
     const chosen = this.model().sumsCurrency;
     if (chosen) return chosen;
-    return this.isChartType() ? (this.data.reporting() ?? '') : 'own';
+    return this.oneCurrency() ? (this.data.reporting() ?? '') : 'own';
   });
   /** The saved currency of the card when the wallet no longer offers it: shown as an option of its own. */
   protected readonly unlistedCurrency = computed(() => {
@@ -354,9 +366,11 @@ export class CardEditor {
   protected pickCurrency(value: string): void {
     this.model.update((m) => ({
       ...m,
-      // A chart that is asked for the reporting currency follows it, so it saves none.
+      // A chart or a split asked for the reporting currency follows it, so it saves none.
       sumsCurrency:
-        value === 'own' || (isChart(m.type) && value === this.data.reporting()) ? '' : value,
+        value === 'own' || (needsOneCurrency(m.type) && value === this.data.reporting())
+          ? ''
+          : value,
       own: value === 'own',
     }));
   }
@@ -375,6 +389,10 @@ export class CardEditor {
 
   protected setView(view: TopView): void {
     this.model.update((m) => this.sized(withView(m, view)));
+  }
+
+  protected setAllocationBy(value: string): void {
+    this.model.update((m) => ({ ...m, allocationBy: value as AllocationGrouping }));
   }
 
   protected setSide(side: CardSide): void {

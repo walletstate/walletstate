@@ -1,6 +1,7 @@
 import type { Card, CardContent } from '../../../api/generated';
 import type { IconName } from '../../../ui/icon/icons';
 import type { CardData, Need } from '../card-data';
+import { allocationKey, presentAllocation } from './allocation/allocation';
 import { balancesKeys, presentBalances } from './balances/balances';
 import type { CardResult } from './card-result';
 import type { CardType } from './card-model';
@@ -88,6 +89,17 @@ export const cardKinds: Record<CardType, CardKind> = {
     start: () => ({ type: 'Balances', accounts: [], folders: [] }),
     needs: (c) => balancesKeys(c).map((key) => ({ kind: 'valuation', key })),
     present: presentBalances,
+  }),
+  Allocation: kind({
+    type: 'Allocation',
+    name: $localize`:@@dash.type.allocation:Balance split`,
+    summary: $localize`:@@dash.type.allocationText:What the sum is made of: a ring chart by types, accounts or folders`,
+    icon: 'pie',
+    width: 6,
+    height: 5,
+    start: () => ({ type: 'Allocation', accounts: [], folders: [], groupBy: 'Types' }),
+    needs: (c) => [{ kind: 'valuation', key: allocationKey(c) }],
+    present: presentAllocation,
   }),
   IncomeExpenses: kind({
     type: 'IncomeExpenses',
