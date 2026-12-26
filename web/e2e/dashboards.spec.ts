@@ -6,10 +6,12 @@ import {
   createFolder,
   createIncome,
   createSpending,
+  hasNewerCard,
   monthStarts,
   registerWithWallet,
   seedBooks,
   setReportingCurrency,
+  storeNewerCard,
   type Books,
 } from './helpers';
 
@@ -544,4 +546,47 @@ test('Month against the previous one: three columns on a wide card, three rows o
     expect(Math.round(b!.y)).toBe(Math.round(c!.y));
     expect(b!.x).toBeGreaterThan(a!.x + 50);
   }
+});
+
+test('Card of a newer version: the others work, and rearranging keeps it whole', async ({
+  page,
+}, info) => {
+  const books = await pricedBooks(page);
+  const { id } = await dashboard(page, 'Огляд', [
+    netWorth({ currencies: [books.uah] }, 'Чиста вартість'),
+    balances({}, null, 6),
+  ]);
+  storeNewerCard(id, 1);
+  await page.goto('/home');
+  await expect(card(page, 'Чиста вартість')).toContainText('₴');
+  await expect(card(page, 'Картка нового типу')).toContainText(
+    'Ця версія застосунку не може показати цю картку.',
+  );
+
+  await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
+  await page.getByRole('menuitem', { name: 'Редагувати' }).click();
+  await page.getByRole('textbox', { name: 'Назва дашборда' }).fill('Головний');
+  await page.getByRole('button', { name: 'Дії з карткою «Картка нового типу»' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Налаштувати' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Перемістити раніше' }).click();
+  await expect(titles(page)).toHaveText(['Картка нового типу', 'Чиста вартість']);
+  const newer = card(page, 'Картка нового типу');
+  await expect(newer).toHaveClass(/dash-w-6/);
+  if (info.project.name === 'wide') {
+    const corner = (await newer.locator('.dash-resize').boundingBox())!;
+    const from = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 2000, from.y, { steps: 8 });
+    await page.mouse.up();
+    await expect(newer).toHaveClass(/dash-w-12/);
+  }
+  await save(page);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Головний' })).toBeVisible();
+  await expect(titles(page)).toHaveText(['Картка нового типу', 'Чиста вартість']);
+  if (info.project.name === 'wide')
+    await expect(card(page, 'Картка нового типу')).toHaveClass(/dash-w-12/);
+  expect(hasNewerCard(id, 0)).toBe(true);
 });

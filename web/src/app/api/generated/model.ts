@@ -2158,7 +2158,8 @@ export type CardContent =
   | ({ readonly type: 'UpcomingPayments' } & UpcomingPayments)
   | ({ readonly type: 'NetWorthTrend' } & NetWorthTrend)
   | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrend)
-  | ({ readonly type: 'Allocation' } & Allocation);
+  | ({ readonly type: 'Allocation' } & Allocation)
+  | ({ readonly type: 'Unsupported' } & Unsupported);
 
 export interface NetWorth {
   readonly accounts: readonly AccountId[];
@@ -2273,6 +2274,11 @@ export type AllocationGrouping =
   | 'Folders'
   | 'Assets';
 
+export interface Unsupported {
+  readonly place: number;
+  readonly storedType?: string | null;
+}
+
 export interface CreateDashboardBody {
   readonly name: string;
   readonly cards: readonly CardBody[];
@@ -2295,7 +2301,8 @@ export type CardContentBody =
   | ({ readonly type: 'UpcomingPayments' } & UpcomingPaymentsBody)
   | ({ readonly type: 'NetWorthTrend' } & NetWorthTrendBody)
   | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrendBody)
-  | ({ readonly type: 'Allocation' } & AllocationBody);
+  | ({ readonly type: 'Allocation' } & AllocationBody)
+  | ({ readonly type: 'Unsupported' } & UnsupportedBody);
 
 export interface NetWorthBody {
   readonly accounts: readonly AccountId[];
@@ -2379,6 +2386,11 @@ export interface AllocationBody {
   readonly prices?: string | null;
 }
 
+export interface UnsupportedBody {
+  readonly place: number;
+  readonly storedType?: string | null;
+}
+
 export interface DashboardLimitReached {
   readonly limit: number;
 }
@@ -2387,6 +2399,11 @@ export interface UpdateDashboardBody {
   readonly version: number;
   readonly name: string;
   readonly cards: readonly CardBody[];
+}
+
+export interface DashboardCardNotStored {
+  readonly id: DashboardId;
+  readonly place: number;
 }
 
 export interface DashboardNotFound {

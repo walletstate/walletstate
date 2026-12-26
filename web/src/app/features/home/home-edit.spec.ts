@@ -13,6 +13,7 @@ import {
   dashboard,
   netWorth,
   openWith,
+  placeholder,
   settle,
   startApp,
   text,
@@ -199,6 +200,7 @@ describe('editing a dashboard', () => {
     b.state.dashboards = [];
     await click(button('Зберегти'));
     expect($('.dash-edit .callout').textContent).toContain('видалили');
+    expect($('.dash-edit .callout').textContent).not.toContain('до нього не потраплять');
     expect(titles()).toEqual(['Чиста вартість']);
     await click(button('Зберегти як новий'));
     expect(b.state.dashboards).toHaveLength(1);
@@ -222,6 +224,44 @@ describe('editing a dashboard', () => {
     await click(button('Зберегти'));
     expect(b.state.dashboards![0]!.cards[1]).toEqual(unknown);
     expect(b.state.dashboards![0]!.cards).toHaveLength(2);
+  });
+
+  it('Rearranging around the placeholder: it is sent back with its place, wherever it stands', async () => {
+    const b = books();
+    const kept = placeholder(1, 'Sparkline', { title: 'Ряд' });
+    await openWith(b, [netWorth({}, { title: 'Чиста вартість' }), kept]);
+    await edit();
+    await click($('button[aria-label="Дії з карткою «Ряд»"]'));
+    expect(text(all('.menu .menu-item'))).toEqual([
+      'Перемістити раніше',
+      'Перемістити далі',
+      'Прибрати',
+    ]);
+    await click(
+      all<HTMLButtonElement>('.menu .menu-item').find((i) =>
+        i.textContent?.includes('Перемістити раніше'),
+      )!,
+    );
+    await click(button('Зберегти'));
+    expect(b.state.dashboards![0]!.cards[0]).toEqual(kept);
+    expect(titles()).toEqual(['Ряд', 'Чиста вартість']);
+  });
+
+  it('Deleted dashboard with a placeholder: says it will be left out and saves the others', async () => {
+    const b = books();
+    await openWith(b, [
+      netWorth({}, { title: 'Чиста вартість' }),
+      placeholder(1, 'Sparkline', { title: 'Ряд' }),
+    ]);
+    await edit();
+    await cardMenu('Чиста вартість', 'Ширше');
+    b.state.dashboards = [];
+    await click(button('Зберегти'));
+    expect($('.dash-edit .callout').textContent!.replace(/\s+/g, ' ')).toContain(
+      'редагували. Ваші зміни ще на екрані. Можна зберегти його як новий дашборд. Картки, які ця версія не може показати, до нього не потраплять.',
+    );
+    await click(button('Зберегти як новий'));
+    expect(b.state.dashboards![0]!.cards.map((c) => c.title)).toEqual(['Чиста вартість']);
   });
 
   it('offers a card of an unknown type only moving and removing', async () => {

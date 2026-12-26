@@ -46,11 +46,11 @@ export async function signOut(page: Page): Promise<void> {
 }
 
 /** Runs SQL in the compose database, the way the README says. Only for values the caller has validated. */
-function psql(sql: string): void {
-  execFileSync(
+function psql(sql: string): string {
+  return execFileSync(
     'docker',
     ['compose', 'exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'walletstate', '-c', sql],
-    { cwd: '..', stdio: 'pipe' },
+    { cwd: '..', stdio: 'pipe', encoding: 'utf8' },
   );
 }
 
@@ -64,6 +64,24 @@ export function makeAdmin(username: string): void {
 export function expireInvite(code: string): void {
   if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) throw new Error(`unexpected invitation code ${code}`);
   psql(`UPDATE wallet_invites SET valid_to = now() - interval '1 hour' WHERE code = '${code}'`);
+}
+
+/** Gives a stored card the content only a newer version knows; `dashboard` is an id the server returned. */
+export function storeNewerCard(dashboard: string, card: number): void {
+  if (!/^\d+$/.test(dashboard)) throw new Error(`unexpected dashboard id ${dashboard}`);
+  psql(
+    `UPDATE dashboards SET cards = jsonb_set(cards, '{${card},content}', '${newerContent}') WHERE id = ${dashboard}`,
+  );
+}
+
+const newerContent = '{"type": "Sparkline", "series": [1, 2]}';
+
+/** Whether the stored card at `card` still has that content, whole. */
+export function hasNewerCard(dashboard: string, card: number): boolean {
+  if (!/^\d+$/.test(dashboard)) throw new Error(`unexpected dashboard id ${dashboard}`);
+  return psql(
+    `SELECT cards->${card}->'content' = '${newerContent}'::jsonb FROM dashboards WHERE id = ${dashboard}`,
+  ).includes(' t\n');
 }
 
 /** Picks the reporting currency of the current wallet through the API; its name and zone stay. */

@@ -159,6 +159,7 @@ export const errorMessages: Record<ErrorCode, string> = {
   UnsortedMergeNotFound: $localize`:@@error.UnsortedMergeNotFound:This transfer is no longer merged: it was unmerged or deleted. We refreshed the page.`,
   ItemsNotPending: $localize`:@@error.ItemsNotPending:Some of these items are no longer pending. Reload the list.`,
   DashboardNotFound: $localize`:@@error.DashboardNotFound:This dashboard no longer exists. Reload the page.`,
+  DashboardCardNotStored: $localize`:@@error.DashboardCardNotStored:One of these cards is no longer on the dashboard. Reload the page.`,
   DashboardLimitReached: $localize`:@@error.DashboardLimitReached:A wallet can have up to 20 dashboards.`,
   DashboardVersionConflict: $localize`:@@error.DashboardVersionConflict:Someone changed this dashboard while you were editing it.`,
 };

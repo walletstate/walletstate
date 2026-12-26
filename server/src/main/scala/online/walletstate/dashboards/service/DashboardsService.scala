@@ -12,7 +12,10 @@ trait DashboardsService {
   /** The wallet's dashboards in their order. */
   def list: WalletIO[Nothing, List[Dashboard]]
   def create(data: NewDashboard): WalletIO[DashboardLimitReached, Dashboard]
-  def update(id: DashboardId, edit: DashboardEdit): WalletIO[DashboardNotFound | DashboardVersionConflict, Dashboard]
+  def update(
+      id: DashboardId,
+      edit: DashboardEdit
+  ): WalletIO[DashboardNotFound | DashboardVersionConflict | DashboardCardNotStored, Dashboard]
 
   /** Moves a dashboard to `index` and returns every dashboard of the wallet in the new order. */
   def move(id: DashboardId, index: Int): WalletIO[DashboardNotFound, List[Dashboard]]
@@ -32,23 +35,26 @@ final case class DashboardsServiceLive(quill: WalletStateQuill, ids: IdGenerator
           _     <- lockDashboards.orDie
           count <- allDashboards.orDie.map(_.size)
           _     <- ZIO.fail(DashboardLimitReached(Dashboard.MaxDashboards)).when(count >= Dashboard.MaxDashboards)
-          created = Dashboard(id, ctx.wallet, data.name, count, Dashboard.FirstVersion, data.cards)
+          created = Dashboard(id, ctx.wallet, data.name, count, Dashboard.FirstVersion, data.cards.map(StoredCard.Readable(_)))
           _ <- insertDashboard(created).orDie
         } yield created
       )
     } yield dashboard
 
-  def update(id: DashboardId, edit: DashboardEdit): WalletIO[DashboardNotFound | DashboardVersionConflict, Dashboard] =
-    quill.inWallet[Any, DashboardNotFound | DashboardVersionConflict, Dashboard](
+  def update(
+      id: DashboardId,
+      edit: DashboardEdit
+  ): WalletIO[DashboardNotFound | DashboardVersionConflict | DashboardCardNotStored, Dashboard] =
+    quill.inWallet[Any, DashboardNotFound | DashboardVersionConflict | DashboardCardNotStored, Dashboard](
       for {
-        changed <- updateDashboardRow(id, edit.version, edit.name, edit.cards).orDie
-        current <- dashboardById(id).orDie
-        result  <- current match {
-          case None                    => ZIO.fail(DashboardNotFound(id))
-          case Some(d) if changed == 0 => ZIO.fail(DashboardVersionConflict(id, d.version))
-          case Some(d)                 => ZIO.succeed(d)
-        }
-      } yield result
+        before <- existing(id)
+        _      <- ZIO.fail(DashboardVersionConflict(id, before.version)).when(before.version != edit.version)
+        cards  <- ZIO.fromEither(Dashboard.edited(before, edit.cards))
+        // The read took no lock: a change committed since then leaves no row at this version.
+        changed <- updateDashboardRow(id, edit.version, edit.name, cards).orDie
+        after   <- existing(id)
+        _       <- ZIO.fail(DashboardVersionConflict(id, after.version)).when(changed == 0)
+      } yield after
     )
 
   def move(id: DashboardId, index: Int): WalletIO[DashboardNotFound, List[Dashboard]] =
@@ -73,6 +79,8 @@ final case class DashboardsServiceLive(quill: WalletStateQuill, ids: IdGenerator
         _      <- renumber(before, Dashboard.removed(before, id))
       } yield ()
     )
+
+  private def existing(id: DashboardId): IO[DashboardNotFound, Dashboard] = dashboardById(id).orDie.someOrFail(DashboardNotFound(id))
 
   private def renumber(before: List[Dashboard], after: List[Dashboard]): UIO[Unit] = {
     val old = before.map(d => d.id -> d.idx).toMap

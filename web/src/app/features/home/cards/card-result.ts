@@ -189,6 +189,7 @@ export type CardResult =
     }
   | { readonly kind: 'empty' }
   | { readonly kind: 'unknown' }
+  | { readonly kind: 'unsupported' }
   /** The wallet has no entries for the card's filter; without a head when it has none at all. */
   | { readonly kind: 'noEntries'; readonly head: FilterHead | null }
   | {

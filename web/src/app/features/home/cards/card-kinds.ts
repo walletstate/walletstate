@@ -5,7 +5,7 @@ import { allocationKey, presentAllocation } from './allocation/allocation';
 import { balancesKeys, presentBalances } from './balances/balances';
 import type { CardResult } from './card-result';
 import type { CardType } from './card-model';
-import { ChartPeriod, DefaultDays, DefaultRows } from './card-model';
+import { ChartPeriod, DefaultDays, DefaultRows, typeOf } from './card-model';
 import { entriesNeeds, presentEntries } from './entries/entries';
 import { emptyLedgerFilter } from '../../../core/ledger-filter/ledger-filter';
 import { savedFilter, newFilter } from './filter';
@@ -192,13 +192,14 @@ export const cardKinds: Record<CardType, CardKind> = {
 export const cardTypes = Object.keys(cardKinds) as readonly CardType[];
 
 /** The kind of a card, or undefined for a type this page does not know (a newer server's). */
-export function kindOf(card: Card): CardKind | undefined {
-  const type = (card.content as { readonly type: string }).type;
-  return Object.hasOwn(cardKinds, type) ? cardKinds[type as CardType] : undefined;
-}
+export const kindOf = (card: Card): CardKind | undefined => kindNamed(typeOf(card));
 
-/** What a card is called: its title, else its type's name. */
+const kindNamed = (type: string): CardKind | undefined =>
+  Object.hasOwn(cardKinds, type) ? cardKinds[type as CardType] : undefined;
+
+/** What a card is called: its title, else its type's name; a placeholder goes by the stored type. */
 export function cardName(card: Card): string {
   const title = card.title?.trim();
-  return title || kindOf(card)?.name || $localize`:@@dash.unknownCard:Card of a new type`;
+  const type = card.content.type === 'Unsupported' ? card.content.storedType : typeOf(card);
+  return title || kindNamed(type ?? '')?.name || $localize`:@@dash.unknownCard:Card of a new type`;
 }

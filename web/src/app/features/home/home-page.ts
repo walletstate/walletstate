@@ -331,7 +331,7 @@ export class HomePage {
   protected async saveAsNew(): Promise<void> {
     const draft = this.draft();
     if (!draft) return;
-    const r = await this.store.create(draft.body().name, draft.body().cards);
+    const r = await this.store.create(draft.body().name, draft.ownCards());
     if (this.draft() !== draft) return;
     if (!r.ok)
       return void this.toasts.show(
