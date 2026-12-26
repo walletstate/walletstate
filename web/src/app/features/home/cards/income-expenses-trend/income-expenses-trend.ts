@@ -24,9 +24,9 @@ export function incomeExpensesTrendNeeds(content: IncomeExpensesTrend): readonly
   return query ? [{ kind: 'flows', query }] : [];
 }
 
-/** The sides of a point the card draws. */
+/** The sides of a point that count in what the card draws; the result is made of both. */
 export const sidesOf = (show: IncomeExpensesTrend['show']): readonly ('income' | 'expenses')[] =>
-  show === 'Both' ? ['income', 'expenses'] : show === 'Income' ? ['income'] : ['expenses'];
+  show === 'Income' ? ['income'] : show === 'Expenses' ? ['expenses'] : ['income', 'expenses'];
 
 /** «Витрати й доходи в часі» as it can be shown now. */
 export function presentIncomeExpensesTrend(
@@ -59,8 +59,11 @@ export function presentIncomeExpensesTrend(
   const left = series.points.some((p) =>
     p.unconverted.some((u) => sides.some((side) => signOf(u[side]) !== 0)),
   );
-  if (none && !left)
-    return { kind: 'noSums', head: shown, side: content.show === 'Both' ? 'both' : content.show };
+  if (none && !left) {
+    const { show } = content;
+    const side = show === 'Income' || show === 'Expenses' ? show : 'both';
+    return { kind: 'noSums', head: shown, side };
+  }
   return {
     kind: 'flowsChart',
     head: shown,

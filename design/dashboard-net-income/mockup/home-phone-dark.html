@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="uk" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Головна, телефон, темна</title>
+<link rel="stylesheet" href="../../styles.css">
+<style>
+html, body { height: 100%; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-accounts" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-entries" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-analytics" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+  <symbol id="i-imports" viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></symbol>
+  <symbol id="i-categories" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-objects" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-assets" viewBox="0 0 24 24"><circle cx="9" cy="9" r="5"/><path d="M14.5 6.5a5 5 0 1 1-4 9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+</svg>
+
+<div class="app">
+  <nav class="sidenav" aria-label="Основна навігація">
+    <div class="brand"><span class="brand-mark"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path opacity=".55" d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q5 9 5.8 8.12L8.2 5.48Q9 4.6 9.8 5.48L12.2 8.12Q13 9 13.8 7.48L16.2 2.92Q17 1.4 17 2.4L17 7.6Q17 8.6 16.2 10.12L13.8 14.68Q13 16.2 12.2 15.32L9.8 12.68Q9 11.8 8.2 12.68L5.8 15.32Q5 16.2 4.2 15.32L1.8 12.68Q1 11.8 1 10.8Z"/><path d="M1 5.6Q1 4.6 1.8 5.48L4.2 8.12Q4.6 8.56 5 8.56L5 15.76Q4.6 15.76 4.2 15.32L1.8 12.68Q1 11.8 1 10.8ZM9 5.04Q9.4 5.04 9.8 5.48L12.2 8.12Q12.6 8.56 13 8.4L13 15.6Q12.6 15.76 12.2 15.32L9.8 12.68Q9.4 12.24 9 12.24Z"/></svg></span><span class="brand-name">Wallet<b>State</b></span></div>
+    <div class="popover-anchor">
+      <button class="wallet-switch" aria-haspopup="menu" aria-label="Гаманець: Домашній. Змінити гаманець">
+        <span class="chip chip-sm" style="background:var(--accent-soft);color:var(--accent-2)">ДМ</span>
+        <span class="wallet-switch-label"><small>Гаманець</small><span>Домашній</span></span>
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-caret"/></svg>
+      </button>
+    </div>
+    <a class="navlink active" aria-current="page" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-home"/></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-entries"/></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-accounts"/></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-categories"/></svg><span>Категорії</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-objects"/></svg><span>Об'єкти</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-assets"/></svg><span>Активи</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-analytics"/></svg><span>Аналітика</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-imports"/></svg><span>Імпорт</span></a>
+    <a class="navlink" href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-settings"/></svg><span>Налаштування</span></a>
+  </nav>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-wallet popover-anchor">
+        <button class="wallet-switch" aria-haspopup="menu" aria-label="Гаманець: Домашній. Змінити гаманець">
+          <span class="chip chip-sm" style="background:var(--accent-soft);color:var(--accent-2)">ДМ</span>
+          <span class="wallet-switch-label"><small>Гаманець</small><span>Домашній</span></span>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-caret"/></svg>
+        </button>
+      </div>
+      <div class="topbar-title"><h1>Головна</h1></div>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions">
+        <button class="btn btn-primary new-entry"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>Нова операція</button>
+        <div class="popover-anchor">
+          <button class="avatar" aria-haspopup="menu" aria-label="Меню користувача">JD</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="scroll-area">
+      <div class="page page-list"><div class="dash-bar"><nav class="tabs tabs-scroll" aria-label="Дашборди"><a class="tab active" href="#" aria-current="page">Огляд</a><a class="tab" href="#">Інвестиції</a><a class="tab" href="#">Щоденні гроші</a></nav><button class="icon-btn" type="button" aria-haspopup="menu" aria-label="Дії з дашбордом «Огляд»"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button></div><div class="dash-grid"><section class="card dash-card dash-w-12" style="--dash-h:4" aria-label="Результат оренди"><div class="dash-card-head"><h3>Результат оренди</h3></div><div class="dash-card-body"><div class="dash-sub"><p class="dash-period"><b>12 місяців</b> · 1 січня – 19 грудня 2026</p><p class="dash-links"><a href="#">Аналітика</a><a href="#">Операції</a></p></div><p class="dash-filter"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Об’єкти: Оренда</span></p><div class="dash-chart"><div class="dash-chart-bar"><p class="chart-readout is-legend" aria-live="polite"><span><span class="chart-when">Вересень 2026</span></span><span><i class="chart-key is-result"></i><span class="chart-name">Результат</span> <span class="amount">−9 400,00 ₴</span></span></p><button class="icon-btn" type="button" aria-label="Показати таблицею" title="Показати таблицею"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.5h16M10 10v9"/></svg></button></div><div class="chart-plot" tabindex="0" role="group" aria-label="Результат по місяцях"><svg viewBox="0 0 316 200" aria-hidden="true"><rect class="chart-band" x="230.0" y="4" width="21.5" height="172" rx="6"/><line class="chart-grid" x1="58" x2="316" y1="176.0" y2="176.0"/><text class="chart-tick" x="50" y="180.0" text-anchor="end">−10 тис.</text><line class="chart-zero" x1="58" x2="316" y1="120.7" y2="120.7"/><text class="chart-tick" x="50" y="124.7" text-anchor="end">0</text><line class="chart-grid" x1="58" x2="316" y1="65.3" y2="65.3"/><text class="chart-tick" x="50" y="69.3" text-anchor="end">10 тис.</text><line class="chart-grid" x1="58" x2="316" y1="10.0" y2="10.0"/><text class="chart-tick" x="50" y="14.0" text-anchor="end">20 тис.</text><text class="chart-tick" x="68.8" y="194" text-anchor="middle">січ</text><text class="chart-tick" x="111.8" y="194" text-anchor="middle">бер</text><text class="chart-tick" x="154.8" y="194" text-anchor="middle">тра</text><text class="chart-tick" x="197.8" y="194" text-anchor="middle">лип</text><text class="chart-tick is-marked" x="240.8" y="194" text-anchor="middle">вер</text><text class="chart-tick" x="283.8" y="194" text-anchor="middle">лис</text><path class="chart-bar is-result" d="M61.9 120.7V53.8Q61.9 49.8 65.9 49.8H71.6Q75.6 49.8 75.6 53.8V120.7Z"/><path class="chart-bar is-result" d="M83.4 120.7V52.2Q83.4 48.2 87.4 48.2H93.1Q97.1 48.2 97.1 52.2V120.7Z"/><path class="chart-bar is-result" d="M104.9 120.7V58.8Q104.9 54.8 108.9 54.8H114.6Q118.6 54.8 118.6 58.8V120.7Z"/><path class="chart-bar is-result" d="M126.4 120.7V47.8Q126.4 43.8 130.4 43.8H136.1Q140.1 43.8 140.1 47.8V120.7Z"/><path class="chart-bar is-result" d="M147.9 120.7V138.2Q147.9 142.2 151.9 142.2H157.6Q161.6 142.2 161.6 138.2V120.7Z"/><path class="chart-bar is-result" d="M169.4 120.7V50.5Q169.4 46.5 173.4 46.5H179.1Q183.1 46.5 183.1 50.5V120.7Z"/><path class="chart-bar is-result" d="M190.9 120.7V46.1Q190.9 42.1 194.9 42.1H200.6Q204.6 42.1 204.6 46.1V120.7Z"/><path class="chart-bar is-result" d="M212.4 120.7V50.0Q212.4 46.0 216.4 46.0H222.1Q226.1 46.0 226.1 50.0V120.7Z"/><path class="chart-bar is-result" d="M233.9 120.7V168.7Q233.9 172.7 237.9 172.7H243.6Q247.6 172.7 247.6 168.7V120.7Z"/><path class="chart-bar is-result" d="M255.4 120.7V51.1Q255.4 47.1 259.4 47.1H265.1Q269.1 47.1 269.1 51.1V120.7Z"/><path class="chart-bar is-result" d="M276.9 120.7V48.3Q276.9 44.3 280.9 44.3H286.6Q290.6 44.3 290.6 48.3V120.7Z"/><path class="chart-bar is-result is-partial" d="M298.4 120.7V57.2Q298.4 53.2 302.4 53.2H308.1Q312.1 53.2 312.1 57.2V120.7Z"/></svg></div></div></div></section><section class="card dash-card dash-w-12" style="--dash-h:4" aria-label="Доходи від оренди"><div class="dash-card-head"><h3>Доходи від оренди</h3></div><div class="dash-card-body"><div class="dash-sub"><p class="dash-period"><b>12 місяців</b> · 1 січня – 19 грудня 2026</p><p class="dash-links"><a href="#">Аналітика</a><a href="#">Операції</a></p></div><p class="dash-filter"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Об’єкти: Оренда</span></p><div class="dash-chart"><div class="dash-chart-bar"><p class="chart-readout is-legend" aria-live="polite"><span><i class="chart-key is-income"></i><span class="chart-name">Доходи</span></span><span><i class="chart-key is-partial"></i>Неповний період</span></p><button class="icon-btn" type="button" aria-label="Показати таблицею" title="Показати таблицею"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.5h16M10 10v9"/></svg></button></div><div class="chart-plot" tabindex="0" role="group" aria-label="Доходи по місяцях"><svg viewBox="0 0 316 200" aria-hidden="true"><line class="chart-zero" x1="58" x2="316" y1="176.0" y2="176.0"/><text class="chart-tick" x="50" y="180.0" text-anchor="end">0</text><line class="chart-grid" x1="58" x2="316" y1="134.5" y2="134.5"/><text class="chart-tick" x="50" y="138.5" text-anchor="end">5 тис.</text><line class="chart-grid" x1="58" x2="316" y1="93.0" y2="93.0"/><text class="chart-tick" x="50" y="97.0" text-anchor="end">10 тис.</text><line class="chart-grid" x1="58" x2="316" y1="51.5" y2="51.5"/><text class="chart-tick" x="50" y="55.5" text-anchor="end">15 тис.</text><line class="chart-grid" x1="58" x2="316" y1="10.0" y2="10.0"/><text class="chart-tick" x="50" y="14.0" text-anchor="end">20 тис.</text><text class="chart-tick" x="90.2" y="194" text-anchor="middle">лют</text><text class="chart-tick" x="133.2" y="194" text-anchor="middle">кві</text><text class="chart-tick" x="176.2" y="194" text-anchor="middle">чер</text><text class="chart-tick" x="219.2" y="194" text-anchor="middle">сер</text><text class="chart-tick" x="262.2" y="194" text-anchor="middle">жов</text><text class="chart-tick" x="316.0" y="194" text-anchor="end">гру</text><path class="chart-bar is-income" d="M61.9 176.0V38.9Q61.9 34.9 65.9 34.9H71.6Q75.6 34.9 75.6 38.9V176.0Z"/><path class="chart-bar is-income" d="M83.4 176.0V38.9Q83.4 34.9 87.4 34.9H93.1Q97.1 34.9 97.1 38.9V176.0Z"/><path class="chart-bar is-income" d="M104.9 176.0V38.9Q104.9 34.9 108.9 34.9H114.6Q118.6 34.9 118.6 38.9V176.0Z"/><path class="chart-bar is-income" d="M126.4 176.0V34.8Q126.4 30.8 130.4 30.8H136.1Q140.1 30.8 140.1 34.8V176.0Z"/><path class="chart-bar is-income" d="M147.9 176.0V34.8Q147.9 30.8 151.9 30.8H157.6Q161.6 30.8 161.6 34.8V176.0Z"/><path class="chart-bar is-income" d="M169.4 176.0V34.8Q169.4 30.8 173.4 30.8H179.1Q183.1 30.8 183.1 34.8V176.0Z"/><path class="chart-bar is-income" d="M190.9 176.0V30.6Q190.9 26.6 194.9 26.6H200.6Q204.6 26.6 204.6 30.6V176.0Z"/><path class="chart-bar is-income" d="M212.4 176.0V30.6Q212.4 26.6 216.4 26.6H222.1Q226.1 26.6 226.1 30.6V176.0Z"/><path class="chart-bar is-income" d="M233.9 176.0V30.6Q233.9 26.6 237.9 26.6H243.6Q247.6 26.6 247.6 30.6V176.0Z"/><path class="chart-bar is-income" d="M255.4 176.0V26.4Q255.4 22.4 259.4 22.4H265.1Q269.1 22.4 269.1 26.4V176.0Z"/><path class="chart-bar is-income" d="M276.9 176.0V26.4Q276.9 22.4 280.9 22.4H286.6Q290.6 22.4 290.6 26.4V176.0Z"/><path class="chart-bar is-income is-partial" d="M298.4 176.0V26.4Q298.4 22.4 302.4 22.4H308.1Q312.1 22.4 312.1 26.4V176.0Z"/></svg></div></div></div></section><section class="card dash-card dash-w-4" style="--dash-h:2" aria-label="Чиста вартість"><div class="dash-card-head"><h3>Чиста вартість</h3></div><div class="dash-card-body"><div class="dash-figure"><span class="amount">476 580,00 ₴</span></div><div class="dash-figures"><span class="amount">11 483,86 $</span><span class="amount">9 899,88 €</span></div></div></section></div></div>
+    </div>
+  </div>
+
+  <nav class="bottombar" aria-label="Основна навігація">
+    <a class="navlink active" aria-current="page" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-home"/></svg><span>Головна</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-accounts"/></svg><span>Рахунки</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-entries"/></svg><span>Операції</span></a>
+    <a class="navlink" href="#"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><use href="#i-analytics"/></svg><span>Аналітика</span></a>
+  </nav>
+  <button class="fab"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-plus"/></svg>Нова операція</button>
+</div>
+
+</body>
+</html>

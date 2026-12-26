@@ -401,7 +401,7 @@ Authorization: any member of the current wallet. Declared errors: `ValidationFai
 
 ### Requirement: Charts
 Charts SHALL be components of the design system, usable by any screen, in two forms: bars (income and
-expenses in pairs, or one of them alone) and a line with its area (a value over time). Each SHALL:
+expenses in pairs, one of them alone, or their result alone, below the zero line when negative) and a line with its area (a value over time). Each SHALL:
 - draw its values on an axis with round amounts that all read differently, zero included for bars, and dates of the step under it;
 - mark a point with `complete` false apart from the others, not by colour alone;
 - show the dates and exact amounts of a point on hover, tap, and the arrow keys, `Home` and `End` when focused,
@@ -425,6 +425,11 @@ Amounts in the readout and the table SHALL be formatted from the exact decimals,
 - **GIVEN** a chart of only the expenses of a year by months
 - **WHEN** a member marks a month and then chooses «Показати таблицею»
 - **THEN** both show the dates and the expenses, without income and without a result
+
+#### Scenario: Bars of the result
+- **GIVEN** a chart of only the result of a year by months, one month of it negative
+- **WHEN** a member marks that month and then chooses «Показати таблицею»
+- **THEN** the readout shows its dates and the result with a minus, and the table the income, the expenses and the result of every month
 
 ### Requirement: Income and expenses chart
 «Доходи й витрати» SHALL show the income and expenses of the screen's filter and currency as pairs of bars, with

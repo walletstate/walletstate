@@ -388,6 +388,23 @@ object DashboardsSpec extends ZIOSpecDefault {
             content(read, 2, "currency").contains(Json.Str("3"))
           )
         },
+        test("Bars of the result are saved and listed; an unknown side is refused and nothing is stored") {
+          def bars(show: String) =
+            s"""{"title":"Оренда","width":6,"height":4,"content":{"type":"IncomeExpensesTrend","filter":${filterJson()},"show":"$show"}}"""
+          for {
+            routes  <- TestApp.routes()
+            (c, _)  <- member(routes, "alice")
+            refused <- create(c, "Огляд", bars("Profit"))
+            empty   <- list(c)
+            created <- create(c, "Огляд", bars("Result"))
+            read    <- list(c)
+          } yield assertTrue(
+            refused.status == Status.BadRequest,
+            empty.body == "[]",
+            created.status == Status.Created,
+            content(read, 0, "show").contains(Json.Str("Result"))
+          )
+        },
         test("Net worth cards are saved with their price source and listed; without one none is returned") {
           def figure(more: String) =
             s"""{"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]$more}}"""

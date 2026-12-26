@@ -948,6 +948,7 @@ def chart_parts():
     partial = '<span class="pill">неповний</span>'
     months = ["лип", "сер", "вер", "жов", "лис", "гру"]
     flows = [(61290, 83410), (61180, 66205), (66870, 45390), (61420, 48115), (61102, 54260), (66744.6, 49335.5)]
+    rent = [(18000, 4200), (18000, 5100), (18000, 27400), (18500, 4900), (18500, 6300), (18500, 3800)]
     card = lambda title, body: (
         f'<section class="card chart-card"><div class="chart-head"><h2>{title}</h2><label>Крок<select class="select"><option>Автоматично</option></select></label></div>{body}</section>')
     legend = f'<p class="chart-readout is-legend">{key("is-income", "Доходи")}{key("is-expenses", "Витрати")}{key("is-partial", "Неповний період")}</p>'
@@ -969,7 +970,9 @@ def chart_parts():
                 + in_card("Чиста вартість у часі", f'<div class="dash-chart-value"><div class="dash-figure">{amt("476 580,00 ₴")}</div><p>{amt("+13 680,00 ₴")} · +3 % з 30.06.2026</p></div>',
                           worth, charts.line(438, 225, months, 462900, [447300, 441850, 452480, 461200, 470050, 476580], {5}, 2))
                 + in_card("Витрати на кафе", "", f'<p class="chart-readout is-legend">{key("is-expenses", "Витрати")}{key("is-partial", "Неповний період")}</p>',
-                          charts.bars(438, 270, months, flows, {5}, sides=("expenses",))) + "</div>")
+                          charts.bars(438, 270, months, flows, {5}, sides=("expenses",)))
+                + in_card("Результат оренди", "", f'<p class="chart-readout is-legend">{key("is-result", "Результат")}{key("is-partial", "Неповний період")}</p>',
+                          charts.bars(438, 270, months, rent, {5}, name="Результат по місяцях", sides=("result",))) + "</div>")
     parts = [("Продукти", "9 800,00 ₴", "36 %", 36.4), ("Житло", "8 200,00 ₴", "30 %", 30.5), ("Транспорт", "3 100,00 ₴", "12 %", 11.5),
              ("Кафе", "2 400,00 ₴", "9 %", 8.9), ("Здоров’я", "1 500,00 ₴", "6 %", 5.6), ("Решта: 3 категорії", "1 900,00 ₴", "7 %", 7.1)]
     eight = [(f"Категорія {i}", f"{(9 - i) * 500 + 1000:,} ₴".replace(",", " "), f"{((9 - i) * 5 + 10) / 2.6:.0f} %", (9 - i) * 5 + 10) for i in range(1, 9)]

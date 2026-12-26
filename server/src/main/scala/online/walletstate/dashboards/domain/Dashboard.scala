@@ -78,9 +78,9 @@ object TopView extends EnumCompanion[TopView] {
   given Schema[TopView] = DeriveSchema.gen[TopView]
 }
 
-/** Which sides of the flows a chart draws. */
+/** Which sides of the flows a chart draws; `Result` is income minus expenses. */
 enum TrendShow {
-  case Both, Expenses, Income
+  case Both, Expenses, Income, Result
 }
 
 object TrendShow extends EnumCompanion[TrendShow] {

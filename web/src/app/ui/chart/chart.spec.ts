@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import type { SeriesStep } from '../../api/generated';
+import type { SeriesStep, TrendShow } from '../../api/generated';
 import { BarChart, type BarPoint } from './bar-chart';
 import { LineChart, type LinePoint } from './line-chart';
 
@@ -246,7 +246,7 @@ describe('charts', () => {
       protected readonly asset = uah;
       protected readonly bars = months;
       protected readonly line = worth;
-      readonly show = signal<'Both' | 'Expenses' | 'Income'>('Both');
+      readonly show = signal<TrendShow>('Both');
       readonly table = signal(false);
     }
 
@@ -289,6 +289,31 @@ describe('charts', () => {
       expect(head).not.toContain('Доходи');
       expect(head).not.toContain('Результат');
       expect(document.querySelectorAll('ws-bar-chart .chart-table tbody tr')).toHaveLength(3);
+    });
+
+    it('Bars of the result: the readout has the result alone, the table what it is made of with totals', () => {
+      const fixture = inside();
+      fixture.componentInstance.show.set('Result');
+      fixture.detectChanges();
+      const chart = document.querySelector('ws-bar-chart')!;
+      expect(chart.querySelectorAll('.chart-bar.is-result')).toHaveLength(3);
+      expect(chart.querySelectorAll('.chart-bar.is-income, .chart-bar.is-expenses')).toHaveLength(
+        0,
+      );
+      expect(words(chart.querySelector('.chart-readout'))).toBe('Результат Неповний період');
+      press(plots()[0]!, 'Home');
+      fixture.detectChanges();
+      const readout = words(chart.querySelector('.chart-readout'));
+      expect(readout).toContain('Результат');
+      expect(readout).toMatch(/\+10\s?000,00/);
+      expect(readout).not.toContain('Доходи');
+      expect(readout).not.toContain('Витрати');
+      chart.querySelector<HTMLButtonElement>('.dash-chart-bar button')!.click();
+      fixture.detectChanges();
+      expect(words(chart.querySelector('.chart-table thead'))).toBe(
+        'Місяць Доходи Витрати Результат',
+      );
+      expect(words(chart.querySelector('.chart-table tfoot'))).toMatch(/\+34\s?251,40/);
     });
 
     it('keeps the readout in place while a point is marked, as a legend when none is', () => {

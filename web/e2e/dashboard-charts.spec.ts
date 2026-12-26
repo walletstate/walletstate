@@ -3,8 +3,10 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import {
   choose,
   createAccount,
+  createFolder,
   createIncome,
   createSpending,
+  createSubject,
   monthStarts,
   registerWithWallet,
   seedBooks,
@@ -222,6 +224,75 @@ test('expenses of a category by months: marked by the keyboard, and the same as 
   await expect(chart.locator('table.chart-table tbody tr').last()).toContainText(money('1 200,00'));
   await chart.getByRole('button', { name: 'Показати графіком' }).click();
   await expect(plot).toBeVisible();
+});
+
+test('the result of a folder of subjects: chosen in the editor, saved, below zero for a month and explained by the table', async ({
+  page,
+}) => {
+  const books = await seedBooks(page, 2);
+  await setReportingCurrency(page, books.uah);
+  const { lastMonth, thisMonth } = await monthStarts(page);
+  const rental = await createFolder(page, 'Оренда', undefined, 'Subjects');
+  const flat = await createSubject(page, { name: 'Квартира', folder: rental });
+  const garage = await createSubject(page, { name: 'Гараж', folder: rental });
+  const mono = { account: books.monoBlack, asset: books.uah };
+  const rent = { ...mono, category: books.salary };
+  const repair = { ...mono, category: books.groceries };
+  await createIncome(page, { ...rent, amount: '15000', subject: flat, datetime: lastMonth });
+  await createSpending(page, { ...repair, amount: '22000', subject: flat, datetime: lastMonth });
+  await createIncome(page, { ...rent, amount: '16000', subject: flat, datetime: thisMonth });
+  await createSpending(page, { ...repair, amount: '1000', subject: garage, datetime: thisMonth });
+  await createSpending(page, { ...repair, amount: '700', datetime: thisMonth });
+  await dashboard(page, [flowsTrend('Оренда по місяцях', {}, { show: 'Income', step: 'month' })]);
+
+  await page.goto('/home');
+  await openEditor(page);
+  await page.getByRole('button', { name: 'Дії з карткою «Оренда по місяцях»' }).click();
+  await page.getByRole('menuitem', { name: 'Налаштувати' }).click();
+  const editor = page.getByRole('dialog');
+  const show = editor.getByRole('radio', { name: 'Результат', exact: true });
+  await show.click();
+  await expect(show).toBeChecked();
+  expect(await editor.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+
+  await editor.locator('.filter-section-head', { hasText: 'Категорії' }).click();
+  const category = editor.locator('.check-row', { hasText: 'Зарплата' });
+  await category.click();
+  const hint = editor.getByText('У фільтрі лише категорії доходів, тому витрати не враховано.');
+  await expect(hint).toBeVisible();
+  await category.click();
+  await expect(hint).toHaveCount(0);
+
+  await editor.locator('.filter-section-head', { hasText: "Об'єкти" }).click();
+  await editor.locator('.check-row', { hasText: 'Оренда' }).click();
+  await editor.getByRole('button', { name: 'Готово' }).click();
+  await save(page);
+  await page.reload();
+
+  const chart = card(page, 'Оренда по місяцях');
+  const plot = chart.locator('.chart-plot:not([aria-busy])');
+  await expect(plot).toBeVisible();
+  await expect(plot.locator('.chart-bar.is-result')).toHaveCount(2);
+  await noScroll(chart);
+  const readout = chart.locator('.chart-readout');
+  await plot.focus();
+  await page.keyboard.press('End');
+  await expect(readout).toContainText(money('+15 000,00'));
+  await page.keyboard.press('ArrowLeft');
+  await expect(readout).toContainText(money('−7 000,00'));
+  await expect(readout.locator('.amt-pos')).toHaveCount(0);
+
+  await chart.getByRole('button', { name: 'Показати таблицею' }).click();
+  await expect(chart.locator('table.chart-table thead th')).toHaveText([
+    'Місяць',
+    'Доходи',
+    'Витрати',
+    'Результат',
+  ]);
+  const total = chart.locator('table.chart-table tfoot td');
+  await expect(total.nth(0)).toContainText(money('31 000,00'));
+  await expect(total.nth(1)).toContainText(money('23 000,00'));
+  await expect(total.nth(2)).toContainText(money('+8 000,00'));
 });
 
 test('one ranking in one currency: changing the currency of a card from «Кожна окремо» in the editor', async ({

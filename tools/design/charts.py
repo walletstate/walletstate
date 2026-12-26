@@ -63,8 +63,9 @@ def column(x, w, y0, y1, cls):
 
 
 def bars(width, height, labels, points, partial=(), marked=None, name="Доходи й витрати", left=58, sides=("income", "expenses")):
-    """points: (income, expenses) per step; `sides` is what is drawn of them, a pair or one."""
-    shown = [tuple(v for side, v in zip(("income", "expenses"), p) if side in sides) for p in points]
+    """points: (income, expenses) per step; `sides` is what is drawn of them: a pair, one, or ("result",), their difference."""
+    values_of = lambda p: {"income": p[0], "expenses": p[1], "result": p[0] - p[1]}
+    shown = [tuple(values_of(p)[side] for side in sides) for p in points]
     flat = [v for p in shown for v in p] + [0]
     values = ticks(min(flat), max(flat))
     band = (width - left) / len(points)

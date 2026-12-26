@@ -14,6 +14,7 @@ import {
   text,
   topCategories,
 } from '../../../testing/home-fixture';
+import { account, accounts } from '../../../testing/fake-api';
 
 const button = (label: string) =>
   all<HTMLButtonElement>('button').find((b) => b.textContent?.trim() === label)!;
@@ -109,6 +110,51 @@ describe('the editor of chart cards and the currency of sums', () => {
       step: 'month',
       currency: b.usd.id,
     });
+  });
+
+  it('Categories of one side: the result says what is not counted until the category is removed', async () => {
+    const b = books();
+    const salary = account('Оренда', 'Income');
+    const cafe = account('Ремонт', 'Expense');
+    b.state.accounts = [...b.state.accounts, ...accounts(salary, cafe)];
+    await openWith(b, [
+      incomeExpensesTrend(
+        { filter: savedFilter({ category: [salary.id] }), show: 'Income' },
+        { title: 'Графік' },
+      ),
+    ]);
+    await edit();
+    await menu('Дії з карткою «Графік»', 'Налаштувати');
+    const show = (name: string) =>
+      click(
+        all<HTMLButtonElement>('.dash-editor-form .segmented button').find(
+          (s) => s.textContent?.trim() === name,
+        )!,
+      );
+    const hint = () =>
+      all('.dash-editor-form .dash-show [role="status"] p').map((e) =>
+        e.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+    const tick = async (name: string) =>
+      click(
+        all<HTMLElement>('.filter-section .check-row')
+          .find((r) => r.textContent?.trim() === name)!
+          .querySelector<HTMLInputElement>('input')!,
+      );
+    expect(hint()).toEqual([]);
+    await show('Результат');
+    expect(hint()).toEqual([
+      'У фільтрі лише категорії доходів, тому витрати не враховано. Щоб побачити результат, приберіть категорії.',
+    ]);
+    await tick('Ремонт');
+    expect(hint()).toEqual([]);
+    await tick('Оренда');
+    expect(hint()[0]).toContain('лише категорії витрат, тому доходи не враховано');
+    await tick('Ремонт');
+    expect(hint()).toEqual([]);
+    await click(button('Готово'));
+    await click(button('Зберегти'));
+    expect(b.state.dashboards![0]!.cards[0]!.content).toMatchObject({ show: 'Result' });
   });
 
   it('The steps of the chart are those that fit the period, and the chosen one stays', async () => {
@@ -266,7 +312,7 @@ describe('the editor of chart cards and the currency of sums', () => {
       incomeExpenses({ filter: bad }, { title: 'Три' }),
     ]);
     await edit();
-    const note = () => text(all('.cdk-dialog-container [role="status"]'));
+    const note = () => text(all('.cdk-dialog-container [role="status"]:not(.dash-show *)'));
     await configure('Один');
     expect(pressed()).toEqual(['12 місяців']);
     expect(note()).toEqual([

@@ -2258,7 +2258,8 @@ export interface IncomeExpensesTrend {
 export type TrendShow =
   | 'Both'
   | 'Expenses'
-  | 'Income';
+  | 'Income'
+  | 'Result';
 
 export interface Allocation {
   readonly accounts: readonly AccountId[];

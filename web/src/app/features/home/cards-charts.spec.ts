@@ -458,6 +458,101 @@ describe('chart cards of a dashboard', () => {
       expect(card.querySelector('table.chart-table')?.textContent).not.toContain('Доходи');
     });
 
+    /** A series of whole months from October on: the income and the expenses of each. */
+    const months = (
+      asset: string,
+      ...sums: readonly (readonly [string, string])[]
+    ): IncomeExpensesSeries => ({
+      ...coffee(asset),
+      points: sums.map(([income, expenses], i) => ({
+        ...coffee(asset).points[i]!,
+        income,
+        expenses,
+      })),
+    });
+    const resultCard = async (
+      series: (b: Books) => IncomeExpensesSeries,
+      filter: Parameters<typeof savedFilter>[0] = {},
+    ) => {
+      const b = books();
+      b.state.series = { incomeExpenses: () => series(b) };
+      await openWith(b, [
+        incomeExpensesTrend(
+          { filter: savedFilter({ period: 'last-12-months', ...filter }), show: 'Result' },
+          { title: 'Результат оренди' },
+        ),
+      ]);
+      await settle();
+      return { b, card: cardOf('Результат оренди') };
+    };
+    const mark = async (card: HTMLElement, key: string) => {
+      card
+        .querySelector('.chart-plot')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      await settle();
+      return card.querySelector('.chart-readout')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    };
+    const table = async (card: HTMLElement) => {
+      card.querySelector<HTMLButtonElement>('.dash-chart-bar .icon-btn')!.click();
+      await settle();
+      return card.querySelector('table.chart-table')!;
+    };
+
+    it('Net income of a subject: a bar per month, and the table has income, expenses and the result with totals', async () => {
+      const { b, card } = await resultCard((x) =>
+        months(x.uah.id, ['1000', '180'], ['1200', '216']),
+      );
+      expect(b.state.seriesQueries).toEqual(['income-expenses?period=last-12-months']);
+      expect(card.querySelectorAll('.chart-bar.is-result')).toHaveLength(2);
+      expect(await mark(card, 'Home')).toContain('+820,00');
+      const shown = await table(card);
+      expect(shown.querySelector('thead')?.textContent).toMatch(/Доходи.*Витрати.*Результат/s);
+      expect(shown.querySelectorAll('tbody tr')[1]?.textContent).toContain('+984,00');
+      expect(shown.querySelector('tfoot')?.textContent?.replace(/\s/g, ' ')).toContain('+1 804,00');
+    });
+
+    it('Month below zero: the readout says it with a minus and not in green', async () => {
+      const { card } = await resultCard((x) => months(x.uah.id, ['0', '0'], ['15000', '22000']));
+      await mark(card, 'Home');
+      expect(await mark(card, 'ArrowRight')).toContain('−7 000,00');
+      expect(card.querySelector('.chart-readout .amt-pos')).toBeNull();
+    });
+
+    it('Income and expenses that cancel out: the chart is drawn, and the month reads zero', async () => {
+      const { card } = await resultCard((x) => months(x.uah.id, ['0', '0'], ['500', '500']));
+      expect(card.querySelector('.chart-plot')).not.toBeNull();
+      await mark(card, 'Home');
+      const text = await mark(card, 'ArrowRight');
+      expect(text).toContain('0,00');
+      expect(text).not.toMatch(/[+−]/);
+    });
+
+    it('A result of nothing: the card says there is neither income nor expenses', async () => {
+      const { card } = await resultCard((x) => months(x.uah.id, ['0', '0']));
+      expect(card.querySelector('.chart-plot')).toBeNull();
+      expect(card.textContent).toMatch(/немає (доходів|витрат)/);
+    });
+
+    it('A result without a price of a side: both sides are listed, and the month says it is not whole', async () => {
+      const { card } = await resultCard((x) => {
+        const series = months(x.uah.id, ['1000', '180'], ['1200', '216']);
+        const [first, second] = series.points;
+        return {
+          ...series,
+          points: [
+            first!,
+            { ...second!, unconverted: [{ asset: x.usd.id, income: '5', expenses: '20' }] },
+          ],
+        };
+      });
+      expect(card.querySelector('.dash-note')?.textContent).toMatch(/доходи.*витрати/s);
+      expect(await mark(card, 'Home')).not.toContain('не все враховано');
+      expect(await mark(card, 'End')).toContain('не все враховано');
+      const rows = (await table(card)).querySelectorAll('tbody tr');
+      expect(rows[0]?.textContent).not.toContain('не все враховано');
+      expect(rows[1]?.textContent).toContain('не все враховано');
+    });
+
     it('Equal to the sums beside it: the series is asked for the filter of the card, converted when it has a currency', async () => {
       const b = books();
       b.state.series = { incomeExpenses: () => coffee(b.uah.id) };

@@ -41,7 +41,7 @@ card (**Cards this version cannot read**); it is never stored.
 | `Unsorted` | none |
 | `UpcomingPayments` | `subjects`, `folders`; `days`: `30`, `90`, `180` or `365`; `limit`: 3–20 |
 | `NetWorthTrend` | `accounts`, `folders`; `period`, or `from` and `to`, by the rules of the ledger filter, one of them required; `step`; `currency`; `prices` |
-| `IncomeExpensesTrend` | `filter`; `show`: `Both`, `Expenses` or `Income`; `step`; `currency` |
+| `IncomeExpensesTrend` | `filter`; `show`: `Both`, `Expenses`, `Income` or `Result`; `step`; `currency` |
 | `Allocation` | `accounts`, `folders`; `groupBy`: `Types`, `Accounts`, `Folders` or `Assets`; `currency`: an optional asset id, none meaning the wallet's reporting currency; `prices` |
 
 In the two types of charts `step` is optional: `day`, `week`, `month`, `quarter` or `year`, none meaning the
@@ -127,6 +127,10 @@ stored cards.
 #### Scenario: Allocation without folders
 - **WHEN** an `Allocation` card is sent without `folders`
 - **THEN** the response is `400` with `ValidationFailed` naming `cards[0].content.folders` as required
+
+#### Scenario: Unknown side of a chart
+- **WHEN** a member saves an `IncomeExpensesTrend` card with `show` `Profit`
+- **THEN** the response is `400` and nothing is stored
 
 ### Requirement: List dashboards
 `GET /api/dashboards` (wallet route) SHALL return every dashboard of the current wallet with its
@@ -802,7 +806,7 @@ last point as «За власними цінами», and a marked point that ha
 
 ### Requirement: Income and expenses over time card
 «Витрати й доходи в часі» SHALL draw the answer of `GET /api/analytics/income-expenses` for the card's filter, step and
-currency as the bars of **Charts**: pairs with `show` `Both`, one bar per step with `Expenses` or `Income`. What has no
+currency as the bars of **Charts**: pairs with `show` `Both`, one bar per step with `Expenses`, `Income` or `Result`. What has no
 price on the shown side SHALL be listed as «не враховано» for the whole period. When every point of the shown side is zero and nothing is left without a price,
 the card SHALL say that there are none in the period.
 
@@ -1067,3 +1071,40 @@ When the dashboard was deleted while it was edited, saving it as a new one SHALL
 - **GIVEN** another member deleted the dashboard while this one was editing it
 - **WHEN** this member saves
 - **THEN** the notice says that the card this version cannot show will not be in the new dashboard, and «Зберегти як новий» saves the others
+
+### Requirement: Result over time
+With `show` `Result` «Витрати й доходи в часі» SHALL draw one bar per step of the result, income minus expenses, below the zero line when it is
+negative, per the approved mockups (`design/dashboard-net-income/`). Both sides count as shown: what has no price on either is listed, and the card says that there are none only
+when both sides of every point are zero. The readout SHALL give the result with its sign, and the table the income, the expenses and the
+result of each step and of the period; both mark a step with a sum that has no price as «не все враховано». The sign SHALL NOT be told by colour alone.
+
+With subjects or folders of subjects in the filter the result is that of these subjects together, by **Counted postings** of `wallets-analytics`: income and
+expenses recorded on them, withheld taxes included.
+
+The editor SHALL offer «Результат» in «Показувати». While it is chosen and the filter's categories and folders of categories are all of income, or all of expenses, the editor SHALL
+say that the other side is not counted; the card can still be saved.
+
+#### Scenario: Net income of a subject
+- **GIVEN** the subject «Фонд Оренда» with dividends of 1 000 UAH and a withheld tax of 180 UAH on it in October, and 1 200 UAH and 216 UAH in November
+- **WHEN** a member opens a card filtered by «Фонд Оренда» from 1 October to 30 November with `show` `Result` and `step` `month`
+- **THEN** it draws 820 and 984, and the table has the income, the expenses and the result of each month and 1 804 ₴ in total
+
+#### Scenario: Month below zero
+- **GIVEN** the subject «Квартира» with rent of 15 000 UAH and repairs of 22 000 UAH in November
+- **WHEN** a member marks November on a card of the result of «Квартира»
+- **THEN** the bar goes down from the zero line, and the readout says −7 000 ₴
+
+#### Scenario: Income and expenses that cancel out
+- **GIVEN** the only sums of the period are 500 UAH of income and 500 UAH of expenses in November
+- **WHEN** a member opens the card
+- **THEN** the chart is drawn, and November reads 0 ₴
+
+#### Scenario: Equal to the totals by subject
+- **GIVEN** a card of the result of the folder «Інвестиції» in UAH
+- **WHEN** a member opens «Аналітика» with the same filter and currency, grouped by «Об'єкти»
+- **THEN** its income minus its expenses equals the sum of the bars
+
+#### Scenario: Categories of one side
+- **GIVEN** the editor of a card with «Доходи» filtered by the category «Дивіденди»
+- **WHEN** a member chooses «Результат»
+- **THEN** the editor says that expenses are not counted because of the chosen categories, and says it no more after the category is removed

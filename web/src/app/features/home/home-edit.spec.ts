@@ -182,8 +182,8 @@ describe('editing a dashboard', () => {
     const theirs: Card = netWorth({}, { title: 'Чужа картка' });
     b.state.dashboards = [{ ...d, version: 2, cards: [theirs] }];
     await click(button('Зберегти'));
-    expect($('.dash-edit .callout').textContent).toContain(
-      'Цей дашборд щойно змінив інший учасник.',
+    expect($('.dash-edit .callout').textContent?.replace(/\s+/g, ' ')).toContain(
+      'Цей дашборд щойно змінив інший учасник. Ваші зміни ще на екрані',
     );
     expect(titles()).toEqual(['Чиста вартість']);
     expect(b.state.dashboards![0]!.cards.map((c) => c.title)).toEqual(['Чужа картка']);
