@@ -107,6 +107,9 @@ object CardContentBody {
       prices: Option[String]
   ) extends CardContentBody
 
+  /** In a change of a dashboard: the card stored at `place` of the version being replaced, kept as it is; `storedType` is ignored. */
+  @caseName("Unsupported") final case class UnsupportedBody(place: Int, storedType: Option[String]) extends CardContentBody
+
   given Schema[CardContentBody] = DeriveSchema.gen[CardContentBody]
 }
 

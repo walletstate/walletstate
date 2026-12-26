@@ -4,6 +4,7 @@ import online.walletstate.common.ids.Snowflake
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
+import zio.json.*
 import zio.json.ast.{Json, JsonCursor}
 import zio.test.*
 
@@ -66,6 +67,27 @@ object DashboardsSpec extends ZIOSpecDefault {
       case _                        => None
     }
   }
+
+  private val sparkline = """{"type":"Sparkline","series":[1,2],"factor":1.50}"""
+
+  private def placeholder(place: Int, storedType: String, title: Option[String], width: Int = 6) = {
+    val named = title.fold("")(t => s""""title":"$t",""")
+    s"""{$named"width":$width,"height":3,"content":{"type":"Unsupported","place":$place,"storedType":"$storedType"}}"""
+  }
+
+  private def json(text: String): Json.Obj = text.fromJson[Json.Obj].fold(e => throw new IllegalStateException(e), identity)
+
+  /** Puts `content` into a stored card, as a newer version would have written it. */
+  private def store(dashboard: String, card: Int, content: String) =
+    TestSql.execute(s"UPDATE dashboards SET cards = jsonb_set(cards, '{$card,content}', '$content') WHERE name = '$dashboard'")
+
+  /** The stored cards of the wallet's first dashboard. */
+  private def storedCards =
+    TestSql.strings("SELECT cards FROM dashboards ORDER BY idx LIMIT 1").map(_.flatMap(_.fromJson[List[Json.Obj]].toOption.toList.flatten))
+
+  /** The cards of a dashboard, or of the first one of a list. */
+  private def cards(r: TestResponse): List[Json.Obj] =
+    r.at("cards").orElse(objects(r.json).headOption.flatMap(_.get("cards"))).toList.flatMap(objects)
 
   private def create(c: TestApp.Caller, name: String, cards: String*) =
     c.post("/api/dashboards", s"""{"name":"$name","cards":[${cards.mkString(",")}]}""")
@@ -466,6 +488,222 @@ object DashboardsSpec extends ZIOSpecDefault {
             flow.status == Status.NotFound,
             flow.str("error").contains("AssetNotFound"),
             !flow.body.contains("Mine")
+          )
+        }
+      ),
+      suite("Cards this version cannot read")(
+        test("Unknown type among other cards") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- create(c, "Огляд", netWorth("Чиста вартість"), balances("Ряд", accounts = """["12345"]"""))
+            _      <- create(c, "Інвестиції", netWorth("C"))
+            before <- list(c)
+            _      <- store("Огляд", 1, sparkline)
+            all    <- list(c)
+            logs   <- ZTestLogger.logOutput
+            warnings = logs.filter(_.logLevel == LogLevel.Warning).map(_.message())
+          } yield assertTrue(
+            all.status == Status.Ok,
+            names(all) == List("Огляд", "Інвестиції"),
+            content(all, 0) == content(before, 0),
+            cards(all).lift(1).contains(json(placeholder(1, "Sparkline", Some("Ряд")))),
+            !all.body.contains("series"),
+            warnings.exists(m => m.contains("place 1") && m.contains("Sparkline")),
+            !warnings.exists(_.contains("series"))
+          )
+        },
+        test("Known type with settings of a newer version") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- create(c, "Огляд", balances("Склад"))
+            _      <- store("Огляд", 0, """{"type":"Allocation","accounts":[],"folders":[],"groupBy":"Colours"}""")
+            all    <- list(c)
+          } yield assertTrue(content(all, 0).contains(json("""{"type":"Unsupported","place":0,"storedType":"Allocation"}""")))
+        },
+        test("a period and a limit only a newer version allows make placeholders, and the dashboard can still be saved") {
+          val period = """{"type":"NetWorthTrend","accounts":[],"folders":[],"period":"last-24-months"}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", balances("A"), topCategories("B"), entries("C", filterJson()))
+            _      <- store("Огляд", 0, period)
+            _      <- TestSql.execute("UPDATE dashboards SET cards = jsonb_set(cards, '{1,content,limit}', '15')")
+            all    <- list(c)
+            shown = cards(all).map(_.toString)
+            r      <- update(c, id(d), 1, "Головний", shown*)
+            stored <- storedCards
+          } yield assertTrue(
+            content(all, 0).contains(json("""{"type":"Unsupported","place":0,"storedType":"NetWorthTrend"}""")),
+            content(all, 1).contains(json("""{"type":"Unsupported","place":1,"storedType":"TopCategories"}""")),
+            content(all, 2, "type").contains(Json.Str("Entries")),
+            r.status == Status.Ok,
+            stored.head.toString.contains("last-24-months"),
+            stored(1).toString.contains(""""limit":15""")
+          )
+        },
+        test("a stored card that calls itself a placeholder is one that cannot be read") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- create(c, "Огляд", netWorth("A"), balances("B"))
+            _      <- store("Огляд", 1, """{"type":"Unsupported","place":7,"storedType":"NetWorth"}""")
+            all    <- list(c)
+          } yield assertTrue(content(all, 1).contains(json("""{"type":"Unsupported","place":1,"storedType":"Unsupported"}""")))
+        },
+        test("a stored card without a valid frame is a server error") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- create(c, "Огляд", netWorth("A"))
+            _      <- TestSql.execute("UPDATE dashboards SET cards = jsonb_set(cards, '{0,width}', '5')")
+            all    <- list(c)
+          } yield assertTrue(all.status == Status.InternalServerError)
+        },
+        test("Renaming keeps the stored card") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", balances("Ряд"), netWorth("A"))
+            _      <- store("Огляд", 0, sparkline)
+            r      <- update(c, id(d), 1, "Головний", netWorth("A"), placeholder(0, "Whatever", Some("Ряд")))
+            stored <- storedCards
+          } yield assertTrue(
+            r.status == Status.Ok,
+            r.at("version").contains(Json.Num(2)),
+            cardTitles(r) == List("A", "Ряд"),
+            cards(r).lift(1).contains(json(placeholder(1, "Sparkline", Some("Ряд")))),
+            stored.lift(1).contains(json(s"""{"title":"Ряд","width":6,"height":3,"content":$sparkline}"""))
+          )
+        },
+        test("what a newer version keeps beside the content of a card stays too") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", balances("Ряд"))
+            _      <- store("Огляд", 0, sparkline)
+            _      <- TestSql.execute("""UPDATE dashboards SET cards = jsonb_set(cards, '{0,accent}', '"teal"')""")
+            _      <- update(c, id(d), 1, "Огляд", placeholder(0, "Sparkline", None))
+            stored <- storedCards
+          } yield assertTrue(stored == List(json(s"""{"title":null,"width":6,"height":3,"accent":"teal","content":$sparkline}""")))
+        },
+        test("Resizing the placeholder") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", balances("Ряд"))
+            _      <- store("Огляд", 0, sparkline)
+            r      <- update(c, id(d), 1, "Огляд", placeholder(0, "Sparkline", Some("Ряд"), width = 12))
+            stored <- storedCards
+          } yield assertTrue(
+            r.status == Status.Ok,
+            stored == List(json(s"""{"title":"Ряд","width":12,"height":3,"content":$sparkline}"""))
+          )
+        },
+        test("Leaving the placeholder out") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"), balances("Ряд"))
+            _      <- store("Огляд", 1, sparkline)
+            r      <- update(c, id(d), 1, "Огляд", netWorth("A"))
+            stored <- storedCards
+          } yield assertTrue(r.status == Status.Ok, stored.size == 1, !stored.toString.contains("Sparkline"))
+        },
+        test("a place of a card this version can read keeps that card") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A", currencies = """["3"]"""))
+            r      <- update(c, id(d), 1, "Огляд", placeholder(0, "NetWorth", Some("B")))
+          } yield assertTrue(
+            r.status == Status.Ok,
+            cardTitles(r) == List("B"),
+            cards(r).headOption.flatMap(_.get("content")).exists(_.toString.contains(""""currencies":["3"]"""))
+          )
+        },
+        test("Place that is not stored") {
+          for {
+            routes   <- TestApp.routes()
+            (c, _)   <- member(routes, "alice")
+            d        <- create(c, "Огляд", netWorth("A"), balances("B"))
+            r        <- update(c, id(d), 1, "Інша", placeholder(5, "Sparkline", None))
+            negative <- update(c, id(d), 1, "Інша", placeholder(-1, "Sparkline", None))
+            all      <- list(c)
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            r.str("error").contains("DashboardCardNotStored"),
+            r.at("details", "place").contains(Json.Num(5)),
+            negative.str("error").contains("DashboardCardNotStored"),
+            names(all) == List("Огляд"),
+            versions(all) == List(1)
+          )
+        },
+        test("Same place twice") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            d      <- create(c, "Огляд", netWorth("A"), balances("Ряд"))
+            _      <- store("Огляд", 1, sparkline)
+            r      <- update(
+              c,
+              id(d),
+              1,
+              "Огляд",
+              placeholder(1, "Sparkline", None),
+              netWorth("A"),
+              placeholder(1, "Sparkline", None, width = 5)
+            )
+            all <- list(c)
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            violated(r) == List("cards[2].width", "cards[2].content.place"),
+            versions(all) == List(1)
+          )
+        },
+        test("Conflict before a wrong place") {
+          for {
+            routes <- TestApp.routes()
+            (a, _) <- member(routes, "alice")
+            b      <- second(routes, a, "bob")
+            d      <- create(a, "Огляд", netWorth("A"), balances("Ряд"))
+            _      <- store("Огляд", 1, sparkline)
+            _      <- update(a, id(d), 1, "Огляд", netWorth("A"))
+            late   <- update(b, id(d), 1, "Огляд", placeholder(1, "Sparkline", None))
+          } yield assertTrue(late.status == Status.Conflict, late.str("error").contains("DashboardVersionConflict"))
+        },
+        test("Placeholder in a new dashboard") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", placeholder(0, "Sparkline", None))
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            violated(r) == List("cards[0].content.type"),
+            !r.body.contains("Unsupported"),
+            count == 0
+          )
+        },
+        test("dashboards beside such a card are created, moved and deleted") {
+          for {
+            routes  <- TestApp.routes()
+            (c, _)  <- member(routes, "alice")
+            _       <- create(c, "Огляд", balances("Ряд"))
+            _       <- store("Огляд", 0, sparkline)
+            two     <- create(c, "Інвестиції")
+            moved   <- move(c, id(two), 0)
+            deleted <- c.delete(s"/api/dashboards/${id(two)}")
+            all     <- list(c)
+            stored  <- storedCards
+          } yield assertTrue(
+            two.status == Status.Created,
+            names(moved) == List("Інвестиції", "Огляд"),
+            deleted.status == Status.NoContent,
+            names(all) == List("Огляд"),
+            idxs(all) == List(0),
+            stored.head.get("content").contains(json(sparkline))
           )
         }
       ),

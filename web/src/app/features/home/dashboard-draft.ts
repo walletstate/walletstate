@@ -1,7 +1,7 @@
 import { type Signal, computed, signal } from '@angular/core';
 
 import type { Card, DashboardView, UpdateDashboardBody } from '../../api/generated';
-import { MaxCards, MaxHeight, Widths } from './cards/card-model';
+import { MaxCards, MaxHeight, Widths, isPlaceholder } from './cards/card-model';
 
 /** A card of the draft with a key of its own: cards have no ids on the server, and the keys keep the screen's rows. */
 export interface Slot {
@@ -107,6 +107,16 @@ export class DashboardDraft {
       name: this.name().trim(),
       cards: this.slots().map((s) => s.card),
     };
+  }
+
+  /** Whether some cards are placeholders: they stand for cards of the stored dashboard and mean nothing without it. */
+  readonly hasPlaceholders = computed(() => this.slots().some((s) => isPlaceholder(s.card)));
+
+  /** The cards another dashboard can be created with. */
+  ownCards(): readonly Card[] {
+    return this.slots()
+      .map((s) => s.card)
+      .filter((card) => !isPlaceholder(card));
   }
 
   private slot(card: Card): Slot {

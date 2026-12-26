@@ -475,6 +475,13 @@
         Reload
       </button>
     </div>
+  } @else if (r.kind === 'unsupported') {
+    <div class="dash-message">
+      <p i18n="@@dash.unsupported">
+        This version of the app cannot show this card. Its settings are kept and will wait for the
+        app to be updated.
+      </p>
+    </div>
   } @else if (r.kind === 'figures') {
     @if (r.market) {
       <div class="dash-sub">
@@ -542,7 +549,7 @@
     </ul>
   }
 </div>
-@if (editing() && resizable() && kind()) {
+@if (editing() && resizable() && (kind() || placeholder())) {
   <span
     class="dash-resize"
     aria-hidden="true"

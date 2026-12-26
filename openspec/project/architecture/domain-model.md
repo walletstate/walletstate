@@ -700,9 +700,13 @@ matches nothing, and a choice that matches nothing never widens to the whole wal
 
 Stored cards outlive releases. A new type, or a new optional setting of a type, needs no
 migration; renaming or removing a type or a setting, adding a required one, or
-narrowing the allowed titles, widths or heights, needs a data migration of `cards`: a stored card
-that no longer decodes makes the wallet's whole list unreadable. The same holds for narrowing the
-rules of the ledger filter: a stored filter that breaks them still decodes, but its card shows no sums.
+narrowing the allowed titles, widths or heights, needs a data migration of `cards`. Cards are read
+one by one: a card whose content this version cannot read (an unknown type, or a value of a
+setting it does not know or allow, stored by a newer version) is shown as a placeholder, `Unsupported { place, storedType }`, and
+keeps its stored JSON whole when the dashboard is saved; the other cards and dashboards work as usual. The
+title, width and height of a card are always readable: a card that breaks their rules is damaged data and
+makes the wallet's whole list fail. Narrowing the rules of the ledger filter or of a setting needs a
+migration too: stored cards that break the new rules would become placeholders.
 
 ## Invariants
 

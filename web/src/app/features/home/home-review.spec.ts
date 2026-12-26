@@ -14,6 +14,7 @@ import {
   dashboard,
   netWorth,
   openWith,
+  placeholder,
   settle,
   startApp,
   text,
@@ -376,7 +377,7 @@ describe('review findings of «Головна»', () => {
       expect(unload()).toBe(false);
     });
 
-    it('a card of an unknown type has no grip and is not dragged by its surface', async () => {
+    it('a card of an unknown type has no grip and is not dragged by its surface; a placeholder has the corner', async () => {
       class Observer {
         constructor(private readonly callback: (entries: object[]) => void) {}
         observe(): void {
@@ -389,13 +390,24 @@ describe('review findings of «Головна»', () => {
       vi.stubGlobal('ResizeObserver', Observer);
       const b = books();
       const unknown = { width: 12, height: 2, content: { type: 'Sparkline' } } as never;
-      await openWith(b, [unknown, netWorth({}, { title: 'Чиста вартість' })]);
+      await openWith(b, [
+        unknown,
+        netWorth({}, { title: 'Чиста вартість' }),
+        placeholder(2, 'Sparkline'),
+      ]);
       await edit();
       const cards = all('ws-dash-card');
       expect(cards[0]!.querySelector('.dash-grip')).toBeNull();
       expect(cards[0]!.classList.contains('cdk-drag-disabled')).toBe(true);
       expect(cards[1]!.querySelector('.dash-grip')).not.toBeNull();
       expect(cards[1]!.classList.contains('cdk-drag-disabled')).toBe(false);
+      expect(cards[2]!.querySelector('.dash-grip')).toBeNull();
+      expect(cards[2]!.classList.contains('cdk-drag-disabled')).toBe(true);
+      expect(cards.map((c) => c.querySelector('.dash-resize') !== null)).toEqual([
+        false,
+        true,
+        true,
+      ]);
     });
   });
 

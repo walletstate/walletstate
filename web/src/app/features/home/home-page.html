@@ -59,9 +59,16 @@
                   <b i18n="@@dash.deletedTitle"
                     >This dashboard was deleted while you were editing it.</b
                   >
+                  {{ ' ' }}
                   <span i18n="@@dash.deletedText">
                     Your changes are still on the screen. You can save it as a new dashboard.</span
                   >
+                  @if (d.hasPlaceholders()) {
+                    {{ ' ' }}
+                    <span i18n="@@dash.deletedPlaceholders"
+                      >The cards this version cannot show will not be in it.</span
+                    >
+                  }
                 </p>
                 <button
                   type="button"

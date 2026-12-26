@@ -2,6 +2,7 @@ package online.walletstate.dashboards
 
 import online.walletstate.common.ids.WalletId
 import online.walletstate.common.validation.{FieldViolation, Rule}
+import online.walletstate.dashboards.db.StoredCardCodec.given
 import online.walletstate.dashboards.domain.*
 import online.walletstate.dashboards.http.*
 import online.walletstate.dashboards.http.CardContentBody.*
@@ -365,6 +366,54 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         )
         val roundTrips = stored.map(json => codec.decodeJson(json).map(cards => codec.encodeJson(cards, None).toString))
         assertTrue(roundTrips == stored.map(Right(_)))
+      },
+      test("each stored card is read on its own: a readable one is written as before, the others keep their whole JSON") {
+        val codec    = summon[zio.json.JsonCodec[List[StoredCard]]]
+        val readable = """{"title":"Баланси","width":12,"height":6,"content":{"type":"Balances","accounts":[],"folders":["5"],"currency":"6"}}"""
+        val others   = List(
+          """{"title":null,"width":4,"height":2,"content":{"type":"Sparkline","series":[1,2.50]}}""" -> Some("Sparkline"),
+          """{"title":null,"width":4,"height":2,"content":{"type":"Allocation","accounts":[],"folders":[],"groupBy":"Colours"}}""" ->
+            Some("Allocation"),
+          """{"title":null,"width":4,"height":2,"content":{"type":"Unsupported","place":0,"storedType":"NetWorth"}}""" -> Some("Unsupported"),
+          """{"title":null,"width":4,"height":2,"content":{"series":[]}}"""                                            -> None,
+          """{"title":null,"width":4,"height":2,"content":7}"""                                                        -> None
+        )
+        val stored = s"[${(readable :: others.map(_._1)).mkString(",")}]"
+        val read   = codec.decodeJson(stored)
+        assertTrue(
+          read.map(_.map {
+            case StoredCard.Readable(_)                  => None
+            case StoredCard.Unreadable(_, storedType, _) => Some(storedType)
+          }) == Right(None :: others.map((_, storedType) => Some(storedType))),
+          read.map(cards => codec.encodeJson(cards, None).toString) == Right(stored)
+        )
+      },
+      test("every type a card may have is accepted back as it is stored") {
+        val filter  = LedgerFilterQuery(None, Some("this-month"), None, None, Nil, Nil, Nil, Nil, Nil, Nil, Nil, None, None)
+        val samples = List(
+          CardContent.NetWorth(Nil, Nil, List(asset(3)), Some(PriceScope.Market)),
+          CardContent.Balances(List(account(1)), List(folder(2)), None),
+          CardContent.IncomeExpenses(filter, Comparison.Previous, None),
+          CardContent.TopCategories(filter, CardSide.Expenses, CardGrouping.Categories, 5, None, Some(TopView.Pie)),
+          CardContent.Entries(filter.copy(period = None), 5),
+          CardContent.Unsorted(),
+          CardContent.UpcomingPayments(Nil, Nil, 90, 5),
+          CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None, None),
+          CardContent.IncomeExpensesTrend(filter, TrendShow.Both, None, None),
+          CardContent.Allocation(Nil, Nil, AllocationGrouping.Types, None, None)
+        )
+        assertTrue(samples.flatMap(CardContent.typeOf).toSet == CardContent.types.toSet, samples.forall(DashboardsValidation.accepts))
+      },
+      test("a stored card without a valid frame fails, whatever its content is") {
+        val codec  = summon[zio.json.JsonCodec[List[StoredCard]]]
+        val broken = List(
+          """[{"title":null,"width":5,"height":2,"content":{"type":"Sparkline"}}]""",
+          """[{"title":null,"width":4,"height":7,"content":{"type":"Sparkline"}}]""",
+          """[{"title":"","width":4,"height":2,"content":{"type":"Sparkline"}}]""",
+          """[{"width":4,"content":{"type":"Sparkline"}}]""",
+          """[7]"""
+        )
+        assertTrue(broken.forall(codec.decodeJson(_).isLeft))
       },
       test("Sums stored without a currency: literal JSON stored before the currency decodes with none and is written with null") {
         val codec  = JsonCodec.jsonCodec(Schema[List[Card]])

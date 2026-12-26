@@ -7,6 +7,7 @@ import {
   cleanUp,
   netWorth,
   openWith,
+  placeholder,
   wordsOf,
   all,
   $,
@@ -275,6 +276,29 @@ describe('the cards of «Головна»', () => {
       } as never;
       await openWith(b, [unknown]);
       expect(wordsOf('Картка нового типу')).toContain('Оновіть сторінку');
+    });
+
+    it('Card of a newer version: says it cannot be shown and that its settings are kept', async () => {
+      const b = books();
+      await openWith(b, [
+        netWorth({ currencies: [b.uah.id] }, { title: 'Чиста вартість' }),
+        placeholder(1, 'Sparkline'),
+        placeholder(2, 'Allocation'),
+        placeholder(3, 'Allocation', { title: 'Мої цілі' }),
+        placeholder(4, null, { title: ' ' }),
+      ]);
+      expect(text(all('ws-dash-card h3'))).toEqual([
+        'Чиста вартість',
+        'Картка нового типу',
+        'Розподіл балансу',
+        'Мої цілі',
+        'Картка нового типу',
+      ]);
+      expect(wordsOf('Чиста вартість')).toContain('₴');
+      expect(wordsOf('Мої цілі')).toContain('Ця версія застосунку не може показати цю картку.');
+      expect(wordsOf('Мої цілі')).toContain('Її налаштування збережено');
+      expect(wordsOf('Мої цілі')).not.toContain('Оновіть сторінку');
+      expect(all('.dash-message button')).toHaveLength(0);
     });
   });
 });

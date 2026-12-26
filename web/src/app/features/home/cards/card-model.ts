@@ -1,6 +1,10 @@
 import type { Card, CardContent } from '../../../api/generated';
 
-export type CardType = CardContent['type'];
+/** The types a card can be given; `Unsupported` only stands for a stored card the server cannot read. */
+export type CardType = Exclude<CardContent['type'], 'Unsupported'>;
+
+/** Whether the server sent only a placeholder of the stored card. */
+export const isPlaceholder = (card: Card): boolean => card.content.type === 'Unsupported';
 
 /** The period of a new chart: it does not start nearly empty every January. */
 export const ChartPeriod = 'last-12-months';

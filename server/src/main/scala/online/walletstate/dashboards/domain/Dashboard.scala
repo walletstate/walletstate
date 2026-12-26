@@ -166,7 +166,25 @@ object CardContent {
       prices: Option[PriceScope]
   ) extends CardContent
 
-  given Schema[CardContent] = DeriveSchema.gen[CardContent]
+  /**
+   * The placeholder of a stored card this version cannot read: `place` is its position, from 0, in the stored dashboard. Never stored itself.
+   */
+  final case class Unsupported(place: Int, storedType: Option[String]) extends CardContent
+
+  /** The `type` of `Unsupported`; a stored card that has it is itself one this version cannot read. */
+  val Placeholder: String = "Unsupported"
+
+  given schema: Schema[CardContent] = DeriveSchema.gen[CardContent]
+
+  private val cases: List[Schema.Case[CardContent, ?]] = schema match {
+    case e: Schema.Enum[CardContent] => e.cases.toList
+    case _                           => Nil
+  }
+
+  /** The types a card may have. */
+  val types: List[String] = cases.map(_.id).filterNot(_ == Placeholder)
+
+  def typeOf(content: CardContent): Option[String] = cases.find(_.isCase(content)).map(_.id)
 }
 
 final case class Card(title: Option[CardTitle], width: CardWidth, height: CardHeight, content: CardContent)
@@ -175,8 +193,32 @@ object Card {
   given Schema[Card] = DeriveSchema.gen[Card]
 }
 
+/** The part of a card every version can read, whatever its content is. */
+final case class CardFrame(title: Option[CardTitle], width: CardWidth, height: CardHeight)
+
+object CardFrame {
+  given Schema[CardFrame] = DeriveSchema.gen[CardFrame]
+}
+
+/** A card as it is in the database; one whose content only another version can read keeps the whole stored JSON. */
+enum StoredCard {
+  case Readable(card: Card)
+  case Unreadable(frame: CardFrame, storedType: Option[String], json: String)
+
+  def framed(f: CardFrame): StoredCard = this match {
+    case Readable(card)                  => Readable(card.copy(title = f.title, width = f.width, height = f.height))
+    case Unreadable(_, storedType, json) => Unreadable(f, storedType, json)
+  }
+}
+
+/** A card of a change: new content, or the content stored at `place` of the version being replaced. */
+enum EditedCard {
+  case Replaced(card: Card)
+  case Kept(frame: CardFrame, place: Int)
+}
+
 /** A dashboard as stored: field names are the column names, so Quill maps it to `dashboards` without a schema. */
-final case class Dashboard(id: DashboardId, walletId: WalletId, name: DashboardName, idx: Int, version: Int, cards: List[Card])
+final case class Dashboard(id: DashboardId, walletId: WalletId, name: DashboardName, idx: Int, version: Int, cards: List[StoredCard])
 
 object Dashboard {
   val MaxDashboards: Int = 20
@@ -205,6 +247,16 @@ object Dashboard {
   /** The dashboards left after deleting `id`, renumbered from 0. */
   def removed(all: List[Dashboard], id: DashboardId): List[Dashboard] = numbered(all.sortBy(_.idx).filter(_.id != id))
 
+  /** The cards to store for a change of `dashboard`; the first place it does not have otherwise. */
+  def edited(dashboard: Dashboard, cards: List[EditedCard]): Either[DashboardCardNotStored, List[StoredCard]] =
+    cards.foldRight[Either[DashboardCardNotStored, List[StoredCard]]](Right(Nil)) { (card, rest) =>
+      val stored = card match {
+        case EditedCard.Replaced(c)        => Right(StoredCard.Readable(c))
+        case EditedCard.Kept(frame, place) => dashboard.cards.lift(place).map(_.framed(frame)).toRight(DashboardCardNotStored(dashboard.id, place))
+      }
+      stored.flatMap(s => rest.map(s :: _))
+    }
+
   private def numbered(ordered: List[Dashboard]): List[Dashboard] = ordered.zipWithIndex.map((d, i) => d.copy(idx = i))
 }
 
@@ -212,7 +264,16 @@ object Dashboard {
 final case class DashboardView(id: DashboardId, name: DashboardName, idx: Int, version: Int, cards: List[Card])
 
 object DashboardView {
-  def of(d: Dashboard): DashboardView = DashboardView(d.id, d.name, d.idx, d.version, d.cards)
+
+  /** A card that decodes but whose content this version does not `accept` is a placeholder too: it could not be sent back. */
+  def of(d: Dashboard, accept: CardContent => Boolean): DashboardView = {
+    def shown(card: StoredCard, place: Int): Card = card match {
+      case StoredCard.Readable(c) if accept(c.content) => c
+      case StoredCard.Readable(c)                      => c.copy(content = CardContent.Unsupported(place, CardContent.typeOf(c.content)))
+      case StoredCard.Unreadable(f, storedType, _)     => Card(f.title, f.width, f.height, CardContent.Unsupported(place, storedType))
+    }
+    DashboardView(d.id, d.name, d.idx, d.version, d.cards.zipWithIndex.map(shown))
+  }
 
   given Schema[DashboardView] = DeriveSchema.gen[DashboardView]
 }
@@ -221,4 +282,4 @@ object DashboardView {
 final case class NewDashboard(name: DashboardName, cards: List[Card])
 
 /** An update body that passed validation; it applies only to the dashboard at `version`. */
-final case class DashboardEdit(version: Int, name: DashboardName, cards: List[Card])
+final case class DashboardEdit(version: Int, name: DashboardName, cards: List[EditedCard])

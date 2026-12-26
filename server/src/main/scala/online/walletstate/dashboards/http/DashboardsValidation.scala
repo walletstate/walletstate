@@ -20,6 +20,8 @@ import online.walletstate.wallets.api.{
   SubjectId
 }
 import zio.prelude.Validation
+import zio.schema.Schema
+import zio.schema.codec.JsonCodec
 
 object DashboardsValidation {
 
@@ -217,9 +219,12 @@ object DashboardsValidation {
       Validator.field("limit", (b: UpcomingPaymentsBody) => b.limit, Constraint.range(Dashboard.MinRows, Dashboard.MaxRows))
     )(CardContent.UpcomingPayments(_, _, _, _))
 
+  /** `Unsupported` has nothing to stand for unless a stored card is kept. */
+  private val placeholder: FieldViolation = FieldViolation("type", Rule.OneOf(CardContent.types))
+
   private val content: Validator[CardContentBody, CardContent] =
     Validator(
-      List(
+      placeholder :: List(
         netWorth,
         balances,
         incomeExpenses,
@@ -241,37 +246,71 @@ object DashboardsValidation {
         case b: NetWorthTrendBody       => netWorthTrend.run(b)
         case b: IncomeExpensesTrendBody => incomeExpensesTrend.run(b)
         case b: AllocationBody          => allocation.run(b)
+        case _: UnsupportedBody         => Validation.fail(placeholder)
       }
     )
 
-  private val card: Validator[CardBody, Card] =
+  private val storedContent = JsonCodec.jsonCodec(Schema[CardContent])
+  private val sentContent   = JsonCodec.jsonCodec(Schema[CardContentBody])
+
+  /** Whether a stored content could be sent back as it is: a newer version may allow a period or a limit this one refuses. */
+  def accepts(stored: CardContent): Boolean =
+    sentContent.decodeJson(storedContent.encodeJson(stored, None)).exists(content.run(_).toEither.isRight)
+
+  private val frame: Validator[CardBody, CardFrame] =
     Validator(
       Validator.field("title", (b: CardBody) => b.title, Constraint.optional(CardTitle.constraint)),
       Validator.field("width", (b: CardBody) => b.width, CardWidth.constraint),
-      Validator.field("height", (b: CardBody) => b.height, CardHeight.constraint),
-      Validator.nested("content", (b: CardBody) => b.content, content)
-    )(Card(_, _, _, _))
+      Validator.field("height", (b: CardBody) => b.height, CardHeight.constraint)
+    )(CardFrame(_, _, _))
 
-  private def cards[In](get: In => List[CardBody]): Validator[In, List[Card]] =
+  private val card: Validator[CardBody, Card] =
+    Validator(frame, Validator.nested("content", (b: CardBody) => b.content, content))((f, c) => Card(f.title, f.width, f.height, c))
+
+  private val editedCard: Validator[CardBody, EditedCard] =
+    Validator(
+      card.fields.filterNot(_.field == "content.type"),
+      b =>
+        b.content match {
+          case UnsupportedBody(place, _) => frame.run(b).map(EditedCard.Kept(_, place))
+          case _                         => card.run(b).map(EditedCard.Replaced(_))
+        }
+    )
+
+  private def cards[In, A](get: In => List[CardBody], card: Validator[CardBody, A]): Validator[In, List[A]] =
     Validator(
       Validator.field("cards", get, Constraint.size[CardBody](maxLength = Dashboard.MaxCards)),
       Validator.each("cards", get, card)
     )((_, items) => items)
 
-  private def requiredCards[In](get: In => RequiredList[CardBody]): Validator[In, List[Card]] =
-    Validator(present("cards", get), cards[In](in => get(in).values.getOrElse(Nil)))((_, items) => items)
+  /** Each stored card is kept at most once. */
+  private def distinctPlaces[In](get: In => List[CardBody]): Validator[In, Unit] =
+    Validator.unique(
+      "cards",
+      (in: In) => get(in).zipWithIndex,
+      {
+        case (CardBody(_, _, _, UnsupportedBody(place, _)), _) => Left(place)
+        case (_, i)                                            => Right(i)
+      },
+      ".content.place"
+    )
+
+  private def editedCards[In](get: In => RequiredList[CardBody]): Validator[In, List[EditedCard]] = {
+    val sent = (in: In) => get(in).values.getOrElse(Nil)
+    Validator(present("cards", get), cards(sent, editedCard), distinctPlaces(sent))((_, items, _) => items)
+  }
 
   val create: Validator[CreateDashboardBody, NewDashboard] =
     Validator(
       Validator.field("name", (b: CreateDashboardBody) => b.name, DashboardName.constraint),
-      cards[CreateDashboardBody](_.cards)
+      cards[CreateDashboardBody, Card](_.cards, card)
     )(NewDashboard(_, _))
 
   val update: Validator[UpdateDashboardBody, DashboardEdit] =
     Validator(
       passThrough[UpdateDashboardBody, Int](_.version),
       Validator.field("name", (b: UpdateDashboardBody) => b.name, DashboardName.constraint),
-      requiredCards[UpdateDashboardBody](_.cards)
+      editedCards[UpdateDashboardBody](_.cards)
     )(DashboardEdit(_, _, _))
 
   val move: Validator[MoveDashboardBody, Int] =

@@ -206,6 +206,13 @@ export async function openWith(b: Books, cards: readonly Card[], url = '/home') 
   return { harness, dashboard: d };
 }
 
+/** The placeholder the server sends for a stored card it cannot read. */
+export const placeholder = (
+  place: number,
+  storedType: string | null,
+  more: Partial<Card> = {},
+): Card => ({ width: 6, height: 2, content: { type: 'Unsupported', place, storedType }, ...more });
+
 export const cardOf = (title: string): HTMLElement =>
   must(
     all<HTMLElement>('ws-dash-card').find(

@@ -36,7 +36,7 @@ import { flowsChartView } from './cards/income-expenses-trend/income-expenses-tr
 import { netWorthChartView } from './cards/net-worth-trend/net-worth-trend-view';
 import { DashTop } from './cards/top-categories/top-view';
 import { DashPayments } from './cards/upcoming-payments/payments-view';
-import { MaxHeight, Widths } from './cards/card-model';
+import { MaxHeight, Widths, isPlaceholder } from './cards/card-model';
 import type { CardResult } from './cards/card-result';
 
 /** What the menu of a card asks for besides moving and setting up. */
@@ -103,6 +103,7 @@ export class CardFrame {
   private readonly menuButton = viewChild<ElementRef<HTMLElement>>('menuButton');
 
   protected readonly kind = computed(() => kindOf(this.card()));
+  protected readonly placeholder = computed(() => isPlaceholder(this.card()));
   protected readonly live = signal<CardSize | null>(null);
   protected readonly shown = computed(() => this.live() ?? this.card());
   protected readonly classes = computed(() => `card dash-card dash-w-${this.shown().width}`);
@@ -119,7 +120,8 @@ export class CardFrame {
   protected readonly result = computed<CardResult>(() => {
     const card = this.card();
     const kind = this.kind();
-    return kind ? kind.present(card.content, this.data) : { kind: 'unknown' };
+    if (kind) return kind.present(card.content, this.data);
+    return { kind: this.placeholder() ? 'unsupported' : 'unknown' };
   });
 
   /** The table and the marked point of a chart belong to the card on the screen; they are not saved. */

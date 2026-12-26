@@ -12,6 +12,10 @@ final case class DashboardVersionConflict(id: DashboardId, current: Int) extends
   def message: String = s"Dashboard ${id.toLong} is at version $current: read it again and repeat the change"
 }
 
+final case class DashboardCardNotStored(id: DashboardId, place: Int) extends DashboardError, Invalid {
+  def message: String = s"Dashboard ${id.toLong} has no stored card at place $place"
+}
+
 final case class DashboardLimitReached(limit: Int) extends DashboardError, Conflict {
   def message: String = s"A wallet has at most $limit dashboards"
 }
