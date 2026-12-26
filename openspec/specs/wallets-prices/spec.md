@@ -203,7 +203,9 @@ amounts at one instant.
 wallet's reporting currency, `prices` to `all`) SHALL take the balances at `at` of the current wallet's `Asset` and
 `Liability` accounts and convert each into `in` by **Conversion**, or with `prices=market` by **Conversion by market prices**. It SHALL return
 `{ asset, at, total, unconverted, ownPriced, accounts }`:
-- `accounts` holds `{ account, total, unconverted, ownPriced }` per account that has a balance;
+- `accounts` holds `{ account, total, unconverted, ownPriced, assets }` per account that has a balance;
+- `assets` of an account lists `{ asset, amount, value }` for each asset with a balance other than zero, ordered by id: the balance and what it is worth in `in`, null when it has no price;
+  the values of an account add up to its `total`;
 - `total` is the sum of the converted amounts;
 - `unconverted` lists `{ asset, amount }` summed per asset, without an asset whose balances cancel out;
 - `ownPriced` lists the ids of the assets with a balance other than zero that fell back to all prices; it is empty with `all`.
@@ -240,6 +242,16 @@ the wallet cannot see is `AssetNotFound` (404). Another value of `prices` is `Va
 - **GIVEN** a global bond without market prices, held in W without a price and exchanged in wallet X
 - **WHEN** a member of W reads the valuation with `prices=market`
 - **THEN** the bond is in `unconverted`, and nothing of X is used
+
+#### Scenario: Assets of an account
+- **GIVEN** a brokerage account with 1 000 UAH, 10 units of «Fund A» at 100 UAH and 1 «Квартира» without a price
+- **WHEN** a member reads the valuation in UAH
+- **THEN** its `assets` are UAH with 1 000 worth 1 000, «Fund A» with 10 worth 1 000 and «Квартира» with 1 and a null value, and its total is 2 000 UAH
+
+#### Scenario: Assets by market prices
+- **GIVEN** 10 units of «Fund A», its market price 100 UAH of yesterday, and an exchange of today at 104 UAH each
+- **WHEN** a member reads the valuation with `prices=market`
+- **THEN** «Fund A» in `assets` is worth 1 000 UAH
 
 ### Requirement: Price isolation in the database
 The `prices` table SHALL be protected by RLS:

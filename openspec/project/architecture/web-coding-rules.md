@@ -67,7 +67,7 @@ WalletState additions:
   trap and live announcer.
 - `src/styles.css` holds framework glue only (CDK overlay placement, host display, the
   toast stack), using tokens.
-- Charts are `ui/chart` (`ws-bar-chart`, `ws-line-chart`, `ws-ring-chart`), SVG without a library. They only draw:
+- Charts are `ui/chart` (`ws-bar-chart`, `ws-line-chart`, `ws-ring-chart`, `ws-double-ring`), SVG without a library. They only draw:
   the page gives points and texts and loads the data, so a dashboard card uses them as they are.
   Every chart over time has the same figures as a table and is read by arrow keys. A ring is hidden from screen
   readers: the page lists its slices beside it as text, and focusing a row marks its slice.
