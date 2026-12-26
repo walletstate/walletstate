@@ -682,8 +682,8 @@ rows) and its `content`, told apart by `type`:
   and what comes next on deposits and holdings;
 - `NetWorthTrend` — `accounts`, `folders`, a period of its own (`period`, or `from` and `to`), `step`, `currency` and
   `prices` (all optional): the net worth over time as a line;
-- `IncomeExpensesTrend` — `filter`, `show` (`Both`, `Expenses` or `Income`), `step` and `currency` (both optional): the sums
-  per step as bars;
+- `IncomeExpensesTrend` — `filter`, `show` (`Both`, `Expenses`, `Income` or `Result`, income minus expenses), `step` and
+  `currency` (both optional): the sums per step as bars;
 - `Allocation` — `accounts`, `folders`, `groupBy` (`Types`, `Accounts`, `Folders` or `Assets`), `currency` and `prices` (both
   optional): what the net worth consists of now, groups and their assets, as two rings, or one ring of assets.
 
