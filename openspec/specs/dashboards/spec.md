@@ -28,7 +28,8 @@ example `cards[2].width`.
 
 ### Requirement: Card types
 `content` SHALL be one of the types below, told apart by its field `type`. An unknown `type` is a
-malformed body (`InvalidRequest`, 400).
+malformed body (`InvalidRequest`, 400). The one other value is `Unsupported`, the placeholder of a stored
+card (**Cards this version cannot read**); it is never stored.
 
 | `type` | Settings |
 | --- | --- |
@@ -162,7 +163,8 @@ Authorization: any member of the current wallet. Declared errors: `ValidationFai
 
 Authorization: any member of the current wallet. Declared errors: `ValidationFailed` (Invalid,
 400); `DashboardNotFound` (NotFound, 404), also for a dashboard of another wallet;
-`DashboardVersionConflict` (Conflict, 409) when `version` is not the current one.
+`DashboardVersionConflict` (Conflict, 409) when `version` is not the current one;
+`DashboardCardNotStored` (Invalid, 400) when a placeholder names a place the dashboard does not have.
 
 #### Scenario: Cards are replaced in the given order
 - **GIVEN** «Огляд», version 1, with the cards A and B
@@ -983,3 +985,85 @@ them. The card SHALL fit any width and a phone without sideways scrolling, and w
 - **GIVEN** a group with less than 1 % of all sectors
 - **WHEN** a member opens the card
 - **THEN** its sector is visible on both rings and has the same edges on each
+
+### Requirement: Cards this version cannot read
+A stored card whose `content` this version cannot read, because its `type` is unknown or a setting of a known type has a value it does not
+know or allow, SHALL NOT make other cards or dashboards unavailable. Every answer with a dashboard SHALL return such a card in its place with its title, width and
+height and the content `Unsupported { place, storedType }`: its position in the stored dashboard, from 0, and the stored `type`. The
+settings themselves SHALL NOT be returned; `storedType` is absent when the stored content has none. Listing dashboards SHALL log a warning for each such card, naming the
+dashboard, the place and the type, without the settings.
+
+In a change of the dashboard, `Unsupported` with a `place` SHALL mean the card stored at that place in the version being replaced: its stored
+content is kept whole, and it takes the title, the width, the height and the position sent. `storedType` is ignored. A stored card that is not
+sent is removed, like any other. The same place twice SHALL be `ValidationFailed` naming `cards[i].content.place`; a place the dashboard does not have
+is `DashboardCardNotStored`, and nothing changes. `DashboardVersionConflict` is reported first. In a new dashboard `Unsupported` SHALL be
+`ValidationFailed` naming `cards[i].content.type`.
+
+A stored card without a valid frame (title, width, height) is damaged data, not a card of a newer version, and is reported as a server error.
+
+#### Scenario: Unknown type among other cards
+- **GIVEN** «Огляд» with the cards «Чиста вартість» and one stored with the type `Sparkline`, and the dashboard «Інвестиції»
+- **WHEN** a member lists dashboards
+- **THEN** both dashboards are returned, «Чиста вартість» as it was saved and the other card as `Unsupported` with `place` 1 and `storedType` `Sparkline`
+
+#### Scenario: Known type with settings of a newer version
+- **GIVEN** an `Allocation` card stored with `groupBy` `Colours`
+- **WHEN** a member lists dashboards
+- **THEN** the card is returned as `Unsupported` with `storedType` `Allocation`
+
+#### Scenario: Known type with a period of a newer version
+- **GIVEN** a `NetWorthTrend` card stored with `period` `last-24-months` and a `TopCategories` card with `limit` 15
+- **WHEN** a member lists dashboards, then renames this one and saves
+- **THEN** both are returned as `Unsupported`, the response to the change is `200`, and both keep their stored settings
+
+#### Scenario: Renaming keeps the stored card
+- **GIVEN** a card stored with the type `Sparkline` and the settings `series` 1, 2
+- **WHEN** a member renames the dashboard, puts another card before it and saves
+- **THEN** the response is `200`, and the stored card still has its type and settings, now in the second place
+
+#### Scenario: Resizing the placeholder
+- **WHEN** a member changes the width of the placeholder and saves
+- **THEN** the stored card has the new width and its content is unchanged
+
+#### Scenario: Leaving the placeholder out
+- **WHEN** a member saves the dashboard without the placeholder
+- **THEN** the stored card is removed
+
+#### Scenario: Place that is not stored
+- **GIVEN** a dashboard with 2 cards
+- **WHEN** a member saves it with `Unsupported` of `place` 5
+- **THEN** the response is `400` with `DashboardCardNotStored` and nothing changes
+
+#### Scenario: Same place twice
+- **WHEN** a member saves two cards `Unsupported` of `place` 1
+- **THEN** the response is `400` with `ValidationFailed` naming the `place` of the second, and nothing changes
+
+#### Scenario: Conflict before a wrong place
+- **GIVEN** another member removed a card meanwhile
+- **WHEN** this member saves the former version with a placeholder of the last place
+- **THEN** the response is `409` with `DashboardVersionConflict`
+
+#### Scenario: Placeholder in a new dashboard
+- **WHEN** a member creates a dashboard with an `Unsupported` card
+- **THEN** the response is `400` with `ValidationFailed` naming `cards[0].content.type`, and nothing is stored
+
+### Requirement: Placeholder of a card
+«Головна» SHALL show an `Unsupported` card in its place and size, named by its title, else by its type when the page knows it, else «Картка нового
+типу», and say that this version cannot show the card and that its settings are kept, per the approved mockups
+(`design/keep-unknown-dashboard-cards/`). In edit mode it SHALL be moved by its menu, resized and removed like other cards, but not set up; the editor SHALL NOT offer such a type.
+
+When the dashboard was deleted while it was edited, saving it as a new one SHALL leave the placeholders out, and the notice SHALL say so beforehand.
+
+#### Scenario: Card of a newer version
+- **GIVEN** a dashboard with «Чиста вартість» and a card stored by a newer version
+- **WHEN** a member opens «Головна» after going back to this version
+- **THEN** «Чиста вартість» shows its sum, and the other card says that this version cannot show it and that its settings are kept
+
+#### Scenario: Rearranging around the placeholder
+- **WHEN** a member moves «Чиста вартість» after the placeholder, saves, and the app is upgraded again
+- **THEN** the card of the newer version works as before, in the first place
+
+#### Scenario: Deleted dashboard with a placeholder
+- **GIVEN** another member deleted the dashboard while this one was editing it
+- **WHEN** this member saves
+- **THEN** the notice says that the card this version cannot show will not be in the new dashboard, and «Зберегти як новий» saves the others
