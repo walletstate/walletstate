@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.4.0](https://github.com/walletstate/walletstate/compare/v0.3.1...v0.4.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* let AI assistants keep the global data through an admin MCP ([#38](https://github.com/walletstate/walletstate/issues/38))
+
+### Features
+
+* let AI assistants keep the global data through an admin MCP ([#38](https://github.com/walletstate/walletstate/issues/38)) ([cd0df56](https://github.com/walletstate/walletstate/commit/cd0df567c107d5aa11896a6b51a850adf76009c141555f091fe57ee64eaee9f4))
+* show net income over time on a dashboard card ([#41](https://github.com/walletstate/walletstate/issues/41)) ([e10b18a](https://github.com/walletstate/walletstate/commit/e10b18ad5153a2c7e1179261941316457e1696f3a3a091179d757f2deccde45f))
+* show top categories as a pie chart on dashboards ([#35](https://github.com/walletstate/walletstate/issues/35)) ([fb89fc4](https://github.com/walletstate/walletstate/commit/fb89fc40232983f93a0b7231c5bbe464791d601b01df3037a22b884ebc317368))
+* show what the balance consists of on dashboards ([#39](https://github.com/walletstate/walletstate/issues/39)) ([b2bcc51](https://github.com/walletstate/walletstate/commit/b2bcc5184f5530cf4e32e3d80a5e2985c6b5156ec70731634803462a2883c898))
+* value net worth by market prices ([#37](https://github.com/walletstate/walletstate/issues/37)) ([4941dfd](https://github.com/walletstate/walletstate/commit/4941dfd205a16fb1ef00ee310052b6adc92db66eb0e16f9692ce027c74bb6dc9))
+
+
+### Bug Fixes
+
+* keep dashboards working with cards of a newer version ([#40](https://github.com/walletstate/walletstate/issues/40)) ([5b7fb8d](https://github.com/walletstate/walletstate/commit/5b7fb8dab776f600fe2c2832241cf5efc9180059f4a560fccf1c55de17d3304f))
+
 ## [0.3.1](https://github.com/walletstate/walletstate/compare/v0.3.0...v0.3.1) (2026-12-23)
 
 
