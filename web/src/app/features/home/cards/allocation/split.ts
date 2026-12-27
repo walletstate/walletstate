@@ -8,26 +8,27 @@ import type {
   Valuation,
 } from '../../../../api/generated';
 import { typeLabel } from '../../../../core/assets/asset-types';
-import {
-  addAmounts,
-  multiplyAmounts,
-  negateAmount,
-  percentOf,
-  signOf,
-  sumAmounts,
-  underOnePercent,
-} from '../../../../core/entries/decimal';
+import { addAmounts, signOf, sumAmounts } from '../../../../core/entries/decimal';
 import { accountName } from '../../../../core/entries/entry-lookups';
 import type { FolderTree } from '../../../../core/folders/folder-tree';
 import { netWorthIn } from '../net-worth/net-worth';
 import { isChosen, onBalanceSheet, resolve } from '../selection';
+import {
+  type LevelGroup,
+  type LevelItem,
+  type LevelRow,
+  compareAmounts as compare,
+  levelRow,
+  partRows,
+  restRow,
+} from '../two-levels/levels';
+
+export type SplitRow = LevelRow;
+export type SplitGroup = LevelGroup;
 
 /** The groups of two rings, and the assets of a ring alone. */
 const MaxGroups = 8;
 const MaxAssets = 8;
-/** An asset has its own sector in a group when it is this high there and this large among all. */
-const MaxShown = 5;
-const LeastPercent = 2;
 
 export interface SplitAsset {
   readonly type: AssetType;
@@ -38,22 +39,6 @@ export interface SplitBooks {
   readonly accounts: readonly AccountView[];
   readonly tree: FolderTree;
   readonly assetOf: (id: AssetId) => SplitAsset;
-}
-
-export interface SplitRow {
-  readonly key: string;
-  /** Null for what did not fit, which `rest` counts. */
-  readonly name: string | null;
-  readonly rest: number | null;
-  readonly link: readonly string[] | null;
-  readonly amount: string;
-  readonly share: string;
-}
-
-export interface SplitGroup extends SplitRow {
-  readonly retired: boolean;
-  /** Empty for an asset alone and for the groups that did not fit. */
-  readonly parts: readonly SplitRow[];
 }
 
 export interface SplitBelow {
@@ -74,14 +59,7 @@ export interface Split {
   readonly nothing: boolean;
 }
 
-interface Named {
-  readonly key: string;
-  readonly name: string;
-  readonly link: readonly string[] | null;
-  readonly retired: boolean;
-}
-
-const compare = (a: string, b: string): number => signOf(addAmounts(a, negateAmount(b)));
+type Named = Omit<LevelItem, 'amount' | 'query'>;
 
 const largestFirst = <T extends { readonly amount: string } & Pick<Named, 'key' | 'name'>>(
   items: readonly T[],
@@ -192,46 +170,14 @@ export function splitBalance(content: Allocation, valuation: Valuation, books: S
       : [];
   });
   const sectors = sumAmounts(positive.map((g) => g.amount));
-  const share = (amount: string) =>
-    underOnePercent(amount, sectors) ? '<1 %' : `${percentOf(amount, sectors)} %`;
-  const row = (item: Sum): SplitRow => ({
-    key: item.key,
-    name: item.name,
-    rest: null,
-    link: item.link,
-    amount: item.amount,
-    share: share(item.amount),
-  });
-  const restRow = (items: readonly Sum[]): SplitRow => {
-    const amount = sumAmounts(items.map((i) => i.amount));
-    return {
-      key: 'rest',
-      name: null,
-      rest: items.length,
-      link: null,
-      amount,
-      share: share(amount),
-    };
-  };
-
-  const partsOf = (parts: readonly Sum[]): readonly SplitRow[] => {
-    const shown = parts.filter(
-      (p, i) =>
-        i === 0 ||
-        (i < MaxShown &&
-          compare(multiplyAmounts(p.amount, '100'), multiplyAmounts(sectors, `${LeastPercent}`)) >=
-            0),
-    );
-    const left = parts.filter((p) => !shown.includes(p));
-    return left.length > 1 ? [...shown.map(row), restRow(left)] : parts.map(row);
-  };
+  const row = (item: LevelItem) => levelRow(item, sectors);
 
   let drawn: readonly SplitGroup[];
   if (flat) {
     const assets = positive[0]?.parts ?? [];
     const kept = assets.slice(0, MaxAssets).map(row);
     const left = assets.slice(MaxAssets);
-    drawn = [...kept, ...(left.length ? [restRow(left)] : [])].map((r) => ({
+    drawn = [...kept, ...(left.length ? [restRow(left, sectors)] : [])].map((r) => ({
       ...r,
       retired: false,
       parts: [],
@@ -243,9 +189,9 @@ export function splitBalance(content: Allocation, valuation: Valuation, books: S
       ...ordered.slice(0, MaxGroups).map((g) => ({
         ...row(g),
         retired: g.retired,
-        parts: partsOf(g.parts),
+        parts: partRows(g.parts, sectors),
       })),
-      ...(left.length ? [{ ...restRow(left), retired: false, parts: [] }] : []),
+      ...(left.length ? [{ ...restRow(left, sectors), retired: false, parts: [] }] : []),
     ];
   }
 

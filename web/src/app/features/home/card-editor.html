@@ -298,16 +298,30 @@
                 (valueChange)="setSide($event)"
               />
             </div>
-            <div class="field">
-              <span class="field-label">{{ groupLabel }}</span>
-              <ws-segmented
-                [options]="groupings"
-                [value]="model().groupBy"
-                [label]="groupLabel"
-                (valueChange)="setGrouping($event)"
-              />
-            </div>
-            <ws-field i18n-label="@@dash.limit" label="Number of rows" for="card-limit">
+            <ws-field
+              i18n-label="@@dash.groupBy"
+              label="Group"
+              for="card-top-group"
+              [hint]="twoLevels() ? twoLevelsHint : ''"
+            >
+              <select
+                wsSelect
+                id="card-top-group"
+                (change)="setGrouping($any($event.target).value)"
+              >
+                @for (g of groupings(); track g.value) {
+                  <option [value]="g.value" [selected]="model().groupBy === g.value">
+                    {{ g.label }}
+                  </option>
+                }
+              </select>
+            </ws-field>
+            <ws-field
+              i18n-label="@@dash.limit"
+              label="Number of rows"
+              for="card-limit"
+              [hint]="twoLevels() ? foldersLimitHint : ''"
+            >
               <select wsSelect id="card-limit" [formField]="form.limit">
                 @for (n of limits(); track n) {
                   <option [value]="n">{{ n }}</option>

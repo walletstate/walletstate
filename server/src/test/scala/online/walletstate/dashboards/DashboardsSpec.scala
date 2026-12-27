@@ -49,8 +49,8 @@ object DashboardsSpec extends ZIOSpecDefault {
   private def incomeExpenses(title: String, filter: String = filterJson()) =
     s"""{"title":"$title","width":4,"height":3,"content":{"type":"IncomeExpenses","filter":$filter,"compare":"Previous"}}"""
 
-  private def topCategories(title: String, filter: String = filterJson(), limit: Int = 5, more: String = "") =
-    s"""{"title":"$title","width":4,"height":4,"content":{"type":"TopCategories","filter":$filter,"side":"Expenses","groupBy":"Categories","limit":$limit$more}}"""
+  private def topCategories(title: String, filter: String = filterJson(), limit: Int = 5, more: String = "", groupBy: String = "Categories") =
+    s"""{"title":"$title","width":4,"height":4,"content":{"type":"TopCategories","filter":$filter,"side":"Expenses","groupBy":"$groupBy","limit":$limit$more}}"""
 
   private def entries(title: String, filter: String) =
     s"""{"title":"$title","width":4,"height":5,"content":{"type":"Entries","filter":$filter,"limit":5}}"""
@@ -241,6 +241,21 @@ object DashboardsSpec extends ZIOSpecDefault {
             !content(read, 1, "view").exists(_ != Json.Null),
             many.status == Status.BadRequest,
             violated(many) == List("cards[0].content.limit")
+          )
+        },
+        test("folders with their categories are saved and listed as a pie and refused as a list") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", topCategories("Кільця", more = ",\"view\":\"Pie\"", groupBy = "FoldersAndCategories"))
+            read   <- list(c)
+            bars   <- create(c, "Огляд", topCategories("Список", groupBy = "FoldersAndCategories"))
+          } yield assertTrue(
+            r.status == Status.Created,
+            content(read, 0, "groupBy").contains(Json.Str("FoldersAndCategories")),
+            content(read, 0, "view").contains(Json.Str("Pie")),
+            bars.status == Status.BadRequest,
+            violated(bars) == List("cards[0].content.groupBy")
           )
         },
         test("Invalid filter") {

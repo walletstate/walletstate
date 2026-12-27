@@ -150,10 +150,21 @@ object DashboardsValidation {
     Validator((bars.fields ++ pie.fields).distinct, b => if (b.view.contains(TopView.Pie)) pie.run(b) else bars.run(b))
   }
 
+  /** Two levels are drawn only as rings. */
+  private val topGrouping: Validator[TopCategoriesBody, CardGrouping] = {
+    val inList = FieldViolation("groupBy", Rule.OneOf(List(CardGrouping.Categories, CardGrouping.Folders).map(_.toString)))
+    Validator(
+      List(inList),
+      b =>
+        if (b.groupBy == CardGrouping.FoldersAndCategories && !b.view.contains(TopView.Pie)) Validation.fail(inList)
+        else Validation.succeed(b.groupBy)
+    )
+  }
+
   private val topCategories: Validator[TopCategoriesBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: TopCategoriesBody) => b.filter, filterWithPeriod),
-      Validator(passThrough[TopCategoriesBody, CardSide](_.side), passThrough[TopCategoriesBody, CardGrouping](_.groupBy))((_, _)),
+      Validator(passThrough[TopCategoriesBody, CardSide](_.side), topGrouping)((_, _)),
       topLimit,
       Validator(passThrough[TopCategoriesBody, Option[AssetId]](_.currency), passThrough[TopCategoriesBody, Option[TopView]](_.view))((_, _))
     ) { case (filter, (side, groupBy), limit, (currency, view)) =>

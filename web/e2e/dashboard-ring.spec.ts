@@ -157,3 +157,76 @@ test('a ring fits the narrowest card, and every width of the grid', async ({ pag
     expect(inside).toBe(true);
   }
 });
+
+test('From one ring to two: chosen in the editor, saved and shown again after a reload', async ({
+  page,
+}) => {
+  await dashboard(page, [top('Топ', { view: 'Pie', limit: 3 })]);
+  await page.goto('/home');
+  await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
+  await page.getByRole('menuitem', { name: 'Редагувати' }).click();
+  await page.getByRole('button', { name: 'Дії з карткою «Топ»' }).click();
+  await page.getByRole('menuitem', { name: 'Налаштувати' }).click();
+  const editor = page.getByRole('dialog');
+  await editor
+    .getByLabel('Групувати', { exact: true })
+    .selectOption({ label: 'За папками й категоріями' });
+  await expect(editor.locator('.dash-preview .ring.is-double')).toHaveCount(1);
+  await expect(editor.locator('.dash-preview a')).toHaveCount(0);
+  await fits(editor);
+  await editor.getByRole('button', { name: 'Готово' }).click();
+  await page.getByRole('button', { name: 'Зберегти' }).click();
+  await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
+
+  await page.reload();
+  const rings = card(page, 'Топ');
+  const rows = rings.locator('.alloc-row');
+  await expect(rows).toHaveCount(6);
+  await expect(rings.locator('.dash-asset')).toHaveText(/Витрати\s*10\s?500,00\s?₴/);
+  await expect(rows.nth(0)).toContainText(/Їжа\s*5\s?000,00\s?₴\s*48\s?%/);
+  await expect(rows.nth(1)).toContainText(/Супермаркет\s*4\s?000,00\s?₴\s*38\s?%/);
+  await expect(rows.nth(5)).toContainText('Решта: 8 позицій');
+  await fits(rings);
+});
+
+test('Marking a folder by the keyboard, and from the legend of the rings to the entries', async ({
+  page,
+}) => {
+  await dashboard(page, [
+    top('Кільця', { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 3 }),
+  ]);
+  await page.goto('/home');
+  const rings = card(page, 'Кільця');
+  const middle = rings.locator('.ring-middle');
+  await rings.getByRole('link', { name: 'Їжа' }).focus();
+  await expect(middle).toHaveText(/48\s?%\s*Їжа/);
+  await expect(rings.locator('.ring-slice.is-marked')).toHaveCount(3);
+  await page.keyboard.press('Tab');
+  await expect(middle).toHaveText(/38\s?%\s*Супермаркет/);
+  await expect(rings.locator('.ring-slice.is-marked')).toHaveCount(2);
+
+  const titles = page.locator('main .row-title');
+  await rings.getByRole('link', { name: 'Їжа' }).click();
+  await expect(titles).toHaveCount(2);
+  await page.goBack();
+  await rings.getByRole('link', { name: 'Кафе', exact: true }).click();
+  await expect(titles).toHaveCount(1);
+  await expect(titles).toContainText('Обід');
+});
+
+test('two rings fit every width of the grid', async ({ page }) => {
+  const widths = [3, 4, 6, 8, 12];
+  await dashboard(
+    page,
+    widths.map((w) =>
+      top(`Ширина ${w}`, { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 8 }, w),
+    ),
+  );
+  await page.goto('/home');
+  for (const w of widths) {
+    const rings = card(page, `Ширина ${w}`);
+    await rings.scrollIntoViewIfNeeded();
+    await expect(rings.locator('.ring.is-double')).toHaveCount(1);
+    await fits(rings);
+  }
+});

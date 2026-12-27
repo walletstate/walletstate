@@ -62,7 +62,7 @@ object CardSide extends EnumCompanion[CardSide] {
 }
 
 enum CardGrouping {
-  case Categories, Folders
+  case Categories, Folders, FoldersAndCategories
 }
 
 object CardGrouping extends EnumCompanion[CardGrouping] {

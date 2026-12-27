@@ -76,6 +76,8 @@ export interface EditorModel {
 }
 
 const RingWidth = 6;
+/** Two rings have a legend on two levels, so they are higher than one. */
+const TwoRingsHeight = 5;
 
 /** The types whose card saves a ledger filter. */
 export const hasFilter = (type: CardType): boolean =>
@@ -172,13 +174,15 @@ export function editorModel(
 export function newSize(m: EditorModel): Pick<EditorModel, 'width' | 'height'> {
   const { width, height } = cardKinds[m.type];
   const ring = m.type === 'TopCategories' && m.view === 'Pie';
-  return { width: String(ring ? RingWidth : width), height: String(height) };
+  const two = ring && m.groupBy === 'FoldersAndCategories';
+  return { width: String(ring ? RingWidth : width), height: String(two ? TwoRingsHeight : height) };
 }
 
-/** The model drawn the other way: a ring takes no more rows than it has colours for. */
+/** The model drawn the other way: a ring takes no more rows than it has colours for, and a list has one level. */
 export const withView = (m: EditorModel, view: TopView): EditorModel => ({
   ...m,
   view,
+  groupBy: view === 'Bars' && m.groupBy === 'FoldersAndCategories' ? 'Folders' : m.groupBy,
   limit: view === 'Pie' ? String(Math.min(Number(m.limit), MaxSlices)) : m.limit,
 });
 

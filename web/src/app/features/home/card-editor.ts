@@ -189,11 +189,22 @@ export class CardEditor {
   }));
   protected readonly subjectsLabel = $localize`:@@dash.subjects:Deposits and securities`;
   protected readonly searchSubjectLabel = $localize`:@@dash.searchSubject:Search for a subject`;
-  protected readonly groupLabel = $localize`:@@dash.groupBy:Group`;
-  protected readonly groupings: readonly { value: CardGrouping; label: string }[] = [
+  /** Folders with their categories are drawn only as rings. */
+  protected readonly groupings = computed<readonly { value: CardGrouping; label: string }[]>(() => [
     { value: 'Categories', label: $localize`:@@dash.groupCategories:By categories` },
     { value: 'Folders', label: $localize`:@@dash.groupFolders:By folders` },
-  ];
+    ...(this.model().view === 'Pie'
+      ? [
+          {
+            value: 'FoldersAndCategories' as const,
+            label: $localize`:@@dash.groupFoldersCategories:By folders and categories`,
+          },
+        ]
+      : []),
+  ]);
+  protected readonly twoLevels = computed(() => this.model().groupBy === 'FoldersAndCategories');
+  protected readonly twoLevelsHint = $localize`:@@dash.twoLevelsHint:The inner ring is the folders, the outer one the categories in each of them.`;
+  protected readonly foldersLimitHint = $localize`:@@dash.foldersLimitHint:The number of folders. A folder shows up to 5 categories, each at least 2 % of the whole.`;
 
   protected readonly allocationGroupings = allocationGroupings;
   protected readonly isAllocation = computed(() => this.model().type === 'Allocation');
@@ -415,7 +426,7 @@ export class CardEditor {
   }
 
   protected setGrouping(groupBy: CardGrouping): void {
-    this.model.update((m) => ({ ...m, groupBy }));
+    this.model.update((m) => this.sized({ ...m, groupBy }));
   }
 
   protected choose(selection: CheckSelection): void {
