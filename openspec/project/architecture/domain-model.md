@@ -673,9 +673,10 @@ rows) and its `content`, told apart by `type`:
 - `Balances` — `accounts`, `folders`, `currency` (optional, to value the lines in);
 - `IncomeExpenses` — `filter`, `compare` (`Previous` or `None`), `currency` (optional): income, expenses and result, all in
   the currency, or per asset without one;
-- `TopCategories` — `filter`, `side` (`Expenses` or `Income`), `groupBy` (`Categories` or top-level
-  `Folders`), `limit` (3–10, and 3–8 with `Pie`), `currency` (optional), `view` (optional: `Bars`, the default, or
-  `Pie`): the largest rows with their shares, in the currency or per asset, as a list or a ring;
+- `TopCategories` — `filter`, `side` (`Expenses` or `Income`), `groupBy` (`Categories`, top-level
+  `Folders` or, only with `Pie`, `FoldersAndCategories`), `limit` (3–10, and 3–8 with `Pie`), `currency` (optional),
+  `view` (optional: `Bars`, the default, or `Pie`): the largest rows with their shares, in the currency or per asset, as
+  a list, a ring, or two rings of folders and the categories of each;
 - `Entries` — `filter`, `limit` (3–20): the newest entries that match;
 - `Unsorted` — no settings: the number and the balance of the unsorted entries;
 - `UpcomingPayments` — `subjects`, `folders`, `days` (30, 90, 180 or 365), `limit` (3–20): what is due

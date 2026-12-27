@@ -36,7 +36,7 @@ card (**Cards this version cannot read**); it is never stored.
 | `NetWorth` | `accounts`, `folders`; `currencies`: 0–3 distinct asset ids, none meaning the wallet's reporting currency; `prices` |
 | `Balances` | `accounts`, `folders`; `currency`: an optional asset id to value the lines in |
 | `IncomeExpenses` | `filter` (**Saved ledger filter of a card**); `compare`: `Previous` or `None`; `currency`: an optional asset id, none meaning each asset on its own |
-| `TopCategories` | `filter`; `side`: `Expenses` or `Income`; `groupBy`: `Categories` or `Folders`; `limit`: 3–10; `currency`: as of `IncomeExpenses`; `view`: optional, `Bars` or `Pie`, none meaning `Bars`; with `Pie` the `limit` is 3–8 |
+| `TopCategories` | `filter`; `side`: `Expenses` or `Income`; `groupBy`: `Categories`, `Folders` or, only with `view` `Pie`, `FoldersAndCategories`; `limit`: 3–10; `currency`: as of `IncomeExpenses`; `view`: optional, `Bars` or `Pie`, none meaning `Bars`; with `Pie` the `limit` is 3–8 |
 | `Entries` | `filter`, whose period is optional; `limit`: 3–20 |
 | `Unsorted` | none |
 | `UpcomingPayments` | `subjects`, `folders`; `days`: `30`, `90`, `180` or `365`; `limit`: 3–20 |
@@ -131,6 +131,10 @@ stored cards.
 #### Scenario: Unknown side of a chart
 - **WHEN** a member saves an `IncomeExpensesTrend` card with `show` `Profit`
 - **THEN** the response is `400` and nothing is stored
+
+#### Scenario: Two levels in a list
+- **WHEN** a member saves a `TopCategories` card with `groupBy` `FoldersAndCategories` and without `view`
+- **THEN** the response is `400` with `ValidationFailed` naming `cards[0].content.groupBy`, and nothing is stored
 
 ### Requirement: List dashboards
 `GET /api/dashboards` (wallet route) SHALL return every dashboard of the current wallet with its
@@ -316,7 +320,8 @@ their folders, and those chosen before that are neither any more; a new card cov
 days ahead, with 5 rows. «Нерозібране» has no settings besides the title and the size.
 
 For «Топ категорій» the editor SHALL offer the view «Список» or «Кругова діаграма»; a new card is «Список». With «Кругова діаграма»
-it offers 3–8 rows, and a card that had more takes 8; a new card whose size the member did not choose becomes 6 columns wide.
+it offers 3–8 rows, and a card that had more takes 8; a new card whose size the member did not choose becomes 6 columns wide, and 5 rows high with «За папками й категоріями». Only with «Кругова діаграма» it offers the grouping «За папками й категоріями»;
+choosing «Список» then takes «За папками».
 
 A card of sums SHALL offer the wallet's currencies and «Кожна окремо»; a chart the wallet's currencies and the
 steps that give at most 400 points for its period, the chosen one always among them. «Чиста вартість у часі» offers only the period
@@ -402,6 +407,16 @@ saved. The card SHALL NOT be saved while a date or an amount range of the filter
 - **GIVEN** the editor of a «Чиста вартість» card of the folder «Банки» in USD and EUR with «Ринкові ціни»
 - **WHEN** a member changes the type to «Розподіл балансу»
 - **THEN** it splits «Банки» in USD by market prices, and on returning to «Чиста вартість» both currencies are there
+
+#### Scenario: From one ring to two
+- **GIVEN** the editor of a «Топ категорій» card with «Кругова діаграма» «За папками» and the period «Минулий місяць»
+- **WHEN** a member chooses «За папками й категоріями», then «Готово» and «Зберегти», and reloads the page
+- **THEN** the card shows the same folders of the last month in the inner ring and their categories in the outer one
+
+#### Scenario: Two levels only as a ring
+- **GIVEN** the editor of a «Топ категорій» card with «За папками й категоріями»
+- **WHEN** a member chooses «Список»
+- **THEN** the preview lists the folders, «За папками» is chosen, and «За папками й категоріями» is not offered
 
 ### Requirement: Net worth card
 «Чиста вартість» SHALL show, for each chosen currency in the chosen order, the sum of the valuation
@@ -601,7 +616,7 @@ share; the card names it and its sum apart. The asset's heading shows the total 
 the negative ones included, as «Аналітика» does. Rows with a sum of zero are left out. A retired
 category is marked «архів».
 
-The rows are a list with bars, or with `view` `Pie` a ring (**Top categories as a ring**).
+The rows are a list with bars, or with `view` `Pie` a ring (**Top categories as a ring**). `FoldersAndCategories` ranks as **Folders with their categories** says.
 
 With a `currency` the sums SHALL be those of the query with `in`: one ranking in that currency, whose total and shares cover only
 what has a price. What has none SHALL be listed per asset as «не враховано».
@@ -838,7 +853,7 @@ Cards that ask the same question SHALL share one request.
 - **THEN** it is drawn without scrolling sideways, some labels of the months are left out, and every month can still be marked
 
 ### Requirement: Top categories as a ring
-With `view` `Pie` «Топ категорій» SHALL draw, for each asset on its own, a ring whose slices are the rows of **Top categories card** with
+With `view` `Pie` and `groupBy` `Categories` or `Folders` «Топ категорій» SHALL draw, for each asset on its own, a ring whose slices are the rows of **Top categories card** with
 their shares, «Решта» included, clockwise from the top in the order of the list, per the approved mockups
 (`design/dashboard-category-pie-card/`). The rows stay beside or under the ring as its legend: each with the colour of its slice, its name, amount and
 share. The figures, the total, the rows below zero and what is «не враховано» SHALL be those of the list view. A row below zero is not a slice; without
@@ -1108,3 +1123,80 @@ say that the other side is not counted; the card can still be saved.
 - **GIVEN** the editor of a card with «Доходи» filtered by the category «Дивіденди»
 - **WHEN** a member chooses «Результат»
 - **THEN** the editor says that expenses are not counted because of the chosen categories, and says it no more after the category is removed
+
+### Requirement: Folders with their categories
+With `groupBy` `FoldersAndCategories` «Топ категорій» SHALL split the expenses or the income (`side`) of the card's filter, for each asset on its own, into **groups** and the categories of each. A group is a
+top-level folder with every category in it and in its sub-folders, or a category outside folders, which has no categories of its own.
+
+A category with a sum above zero is a **sector**. A group's amount SHALL be the sum of its sectors, and a **share**, of a group and of a category alike, its part of all sectors of the asset, in whole percent («<1 %» for a
+smaller one). Groups, and categories in a group, are ordered by amount, largest first; equal sums keep the wallet's order. A category with a sum below zero (refunds above spending) SHALL NOT be a sector: it is
+named under the split with its folder and sum, without a share, together with the sum of all sectors. The total SHALL be the sectors less what is below zero, the same as with the other groupings.
+
+At most `limit` groups are shown and the others as one row «Решта» with their number, sum and share. In a group a category is shown when it is among its five largest and its share is at least 2 %, and the largest always; the
+others are one row «Решта» of the group with their number, except that a single one is shown itself. A retired category is marked «архів». What has no price in the card's `currency` SHALL be listed as «не враховано».
+
+A category SHALL link to its entries and a folder to those of its categories, with the filter and the period of the card, a folder of more than 50 categories excepted; «Решта» has no link. A preview has no links.
+
+#### Scenario: Folders and their categories
+- **GIVEN** this month Продукти 5 000 UAH and Кафе 1 000 UAH in the folder «Їжа», Оренда 3 000 UAH in «Дім», and Таксі 1 000 UAH outside folders
+- **WHEN** a member opens a card with `groupBy` `FoldersAndCategories`
+- **THEN** it shows «Їжа» 6 000 ₴ 60 % with Продукти 50 % and Кафе 10 %, «Дім» 30 % with Оренда, Таксі 10 % without categories, and the total 10 000 ₴
+
+#### Scenario: Sub-folders
+- **GIVEN** the folder «Машина» with the category Пальне and the sub-folder «Сервіс» with the category Шини, both with expenses
+- **WHEN** a member opens the card
+- **THEN** «Машина» is one group with Пальне and Шини, and «Сервіс» is not shown
+
+#### Scenario: Small categories of a folder
+- **GIVEN** Оренда 9 000 UAH in «Дім», and in «Їжа» Продукти 800 UAH, Кафе 150 UAH and Доставка 50 UAH
+- **WHEN** a member opens the card
+- **THEN** «Їжа» 10 % has Продукти 8 % and «Решта» with 2 categories and 2 %
+
+#### Scenario: More folders than the limit
+- **GIVEN** expenses in ten folders and a card with `limit` 8
+- **WHEN** a member opens the card
+- **THEN** it shows the eight largest with their categories and «Решта» with the number 2, and all shares are of the ten together
+
+#### Scenario: Refund in a folder
+- **GIVEN** in «Речі» Техніка 2 000 UAH and Одяг −500 UAH, and in «Їжа» Продукти 2 000 UAH
+- **WHEN** a member opens the card
+- **THEN** «Речі» and «Їжа» have 2 000 ₴ and 50 % each, «Речі · Одяг» is named with −500 ₴ and without a share, the sum of the sectors is 4 000 ₴ and the total 3 500 ₴
+
+#### Scenario: Only refunds in the rings
+- **GIVEN** the only sum of the period is Одяг −500 UAH
+- **WHEN** a member opens the card
+- **THEN** no ring is drawn, and the card shows the total −500 ₴ and names Одяг
+
+#### Scenario: The same total as by folders
+- **GIVEN** two cards of the same filter, side and currency, one with `Folders` and one with `FoldersAndCategories`
+- **WHEN** a member opens the dashboard
+- **THEN** both show the same total
+
+#### Scenario: Two assets in rings
+- **GIVEN** a card without a currency, and expenses in UAH and in EUR
+- **WHEN** a member opens the card
+- **THEN** UAH and EUR each have their own two rings, total and shares
+
+#### Scenario: Income on two levels
+- **GIVEN** a card with `side` `Income` and income in two categories of the folder «Інвестиції»
+- **WHEN** a member opens the card
+- **THEN** «Інвестиції» is a group with the two categories
+
+#### Scenario: From the legend of the rings
+- **GIVEN** a card of «Минулий місяць» filtered by the account «Mono Black»
+- **WHEN** a member follows «Їжа», returns and follows Кафе
+- **THEN** «Операції» lists first the entries of every category of «Їжа», then those of Кафе, both of the last month and of «Mono Black»
+
+### Requirement: Folders with their categories as rings
+The split of **Folders with their categories** SHALL be drawn as two rings by the rules of **Allocation as rings**: the groups inside and their categories outside with the same edges, shades of the colour of the group, the exact
+total above the rings and a short one in the middle, the rows beside or under them as the legend on two levels, the marking of both, any width, a phone and the dark theme, per the approved mockups
+(`design/dashboard-category-rings/`). A category outside folders is one sector on both rings and one row.
+
+#### Scenario: Marking a folder
+- **GIVEN** a card where «Їжа» has 60 % in two categories
+- **WHEN** a member moves the keyboard focus to the row «Їжа»
+- **THEN** its inner sector and both outer ones are marked, and 60 % and «Їжа» are shown
+
+#### Scenario: Marking a category
+- **WHEN** a member points at the outer sector Кафе
+- **THEN** it, its row and the inner sector «Їжа» are marked, and 10 % and Кафе are shown
