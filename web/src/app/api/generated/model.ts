@@ -2219,7 +2219,8 @@ export type CardSide =
 
 export type CardGrouping =
   | 'Categories'
-  | 'Folders';
+  | 'Folders'
+  | 'FoldersAndCategories';
 
 export type TopView =
   | 'Bars'

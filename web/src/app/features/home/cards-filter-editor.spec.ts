@@ -74,8 +74,8 @@ describe('the editor of cards with a filter', () => {
     expect(all('.segmented button.on').map((e) => e.textContent?.trim())).toEqual([
       'Список',
       'Витрати',
-      'За категоріями',
     ]);
+    expect($<HTMLSelectElement>('#card-top-group').value).toBe('Categories');
     const open = all('.filter-section-head')
       .filter((s) => s.getAttribute('aria-expanded') === 'true')
       .map((s) => s.textContent?.trim());
@@ -170,6 +170,61 @@ describe('the editor of cards with a filter', () => {
       width: 8,
       height: 4,
       content: { type: 'TopCategories', view: 'Pie', limit: 8 },
+    });
+  });
+
+  it('From one ring to two: folders with their categories only as a ring, and «Список» takes the folders', async () => {
+    const b = books();
+    b.state.entries.push(
+      entry(
+        [
+          [b.monoBlack, b.uah.id, '-700'],
+          [b.groceries, b.uah.id, '700'],
+        ],
+        { kind: 'Spending', datetime: '2026-11-05T10:00:00Z' },
+      ),
+    );
+    await openWith(b, []);
+    await edit();
+    await click(button('Додати картку'));
+    await pickType('Топ категорій');
+    await period('Минулий місяць');
+    const group = () => $<HTMLSelectElement>('#card-top-group');
+    const options = () => Array.from(group().options, (o) => o.textContent?.trim());
+    const choose = async (value: string) => {
+      group().value = value;
+      group().dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    };
+    const size = () =>
+      ['#card-width', '#card-height'].map((s) => $<HTMLSelectElement>(s).value).join(' × ');
+    expect(options()).toEqual(['За категоріями', 'За папками']);
+    await click(button('Кругова діаграма'));
+    expect(options()).toEqual(['За категоріями', 'За папками', 'За папками й категоріями']);
+    await choose('FoldersAndCategories');
+    expect(size()).toBe('6 × 5');
+    expect(all('.dash-preview .ring.is-double')).toHaveLength(1);
+    expect(all('.dash-preview .ring-slice.is-link, .dash-preview a')).toHaveLength(0);
+    await click(button('Список'));
+    expect(options()).toEqual(['За категоріями', 'За папками']);
+    expect(group().value).toBe('Folders');
+    expect(size()).toBe('4 × 4');
+    expect(all('.dash-preview .ring')).toHaveLength(0);
+    expect(text(all('.dash-preview .dash-top-name'))).toEqual(['Їжа']);
+    await click(button('Кругова діаграма'));
+    await choose('FoldersAndCategories');
+    await click(button('Готово'));
+    await click(button('Зберегти'));
+    expect(b.state.dashboards![0]!.cards[0]).toMatchObject({
+      width: 6,
+      height: 5,
+      content: {
+        type: 'TopCategories',
+        view: 'Pie',
+        groupBy: 'FoldersAndCategories',
+        limit: 5,
+        filter: { period: 'last-month' },
+      },
     });
   });
 

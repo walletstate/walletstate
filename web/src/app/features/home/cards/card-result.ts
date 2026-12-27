@@ -17,6 +17,7 @@ import type { AmountAsset } from '../../../core/format/amount';
 import type { ApiFailure } from '../../../core/http/api-failure';
 import type { IconName } from '../../../ui/icon/icons';
 import type { Split } from './allocation/split';
+import type { LevelGroup } from './two-levels/levels';
 
 export interface Money {
   readonly amount: string;
@@ -153,6 +154,14 @@ export interface TopGroup {
   readonly rows: readonly TopRow[];
   readonly rest: TopRest | null;
   readonly below: readonly TopBelow[];
+  /** Set for folders with their categories, which are drawn as two rings instead of the rows. */
+  readonly levels: TopLevels | null;
+}
+
+/** Folders and categories outside them with a sum above zero, and the categories of each. */
+export interface TopLevels {
+  readonly groups: readonly LevelGroup[];
+  readonly sectors: string;
 }
 
 /** What a card shows, decided from its settings and the wallet's data; the frame draws it. */

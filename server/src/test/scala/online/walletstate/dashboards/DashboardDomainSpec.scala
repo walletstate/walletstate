@@ -269,6 +269,14 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           limits(10, TopView.Bars).isEmpty
         )
       },
+      test("Two levels in a list: folders and their categories are taken only as a pie") {
+        def found(view: Option[TopView]) = {
+          val content = TopCategoriesBody(filterBody(), CardSide.Expenses, CardGrouping.FoldersAndCategories, 8, None, view)
+          failures(CreateDashboardBody("Огляд", List(card(content = content))))
+        }
+        val refused = List(FieldViolation("cards[0].content.groupBy", Rule.OneOf(List("Categories", "Folders"))))
+        assertTrue(found(None) == refused, found(Some(TopView.Bars)) == refused, found(Some(TopView.Pie)).isEmpty)
+      },
       test("the filter and the limit are reported together under their paths") {
         val body = CreateDashboardBody("Огляд", List(card(content = top(filterBody(period = None, kind = RequiredList.omitted), limit = 1))))
         assertTrue(
@@ -448,6 +456,7 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           s"""{"title":null,"width":4,"height":3,"content":{"type":"IncomeExpenses",$filter,"compare":"None","currency":"3"}}""",
           s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":5,"currency":null,"view":null}}""",
           s"""{"title":null,"width":6,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Folders","limit":8,"currency":"3","view":"Pie"}}""",
+          s"""{"title":null,"width":6,"height":5,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"FoldersAndCategories","limit":5,"currency":"3","view":"Pie"}}""",
           """{"title":null,"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[],"prices":null}}"""
         )
         val stored = s"[${cards.mkString(",")}]"

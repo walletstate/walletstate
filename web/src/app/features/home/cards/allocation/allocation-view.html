@@ -16,23 +16,29 @@
     <div class="dash-ring">
       <ws-ring-chart
         [slices]="slices()"
-        [marked]="ringMarked()"
-        (markedChange)="pointRing($event)"
-        (opened)="openSlice($event)"
+        [marked]="marked()"
+        (markedChange)="pointed.set($event)"
+        (opened)="open($event)"
       >
-        <ng-container *ngTemplateOutlet="centre; context: { amountClass: 'amount' }" />
+        @if (middle(); as m) {
+          <b>{{ m.share }}</b><span>{{ m.name }}</span>
+        } @else {
+          <b class="amount" [style.--chars]="short().length">{{ short() }}</b><span>{{
+            totalLabel
+          }}</span>
+        }
       </ws-ring-chart>
       <ol class="dash-top" role="list">
         @for (row of split().groups; track row.key; let i = $index) {
           <li
-            [class.is-marked]="isMarked(row.key, null)"
-            (pointerenter)="pointRing(row.key)"
-            (pointerleave)="pointRing(null)"
-            (focusin)="focused.set({ group: row.key, part: null })"
+            [class.is-marked]="marked() === row.key"
+            (pointerenter)="pointed.set(row.key)"
+            (pointerleave)="pointed.set(null)"
+            (focusin)="focused.set(row.key)"
             (focusout)="focused.set(null)"
           >
             <i [class]="'ring-key ' + colour(row, i)" aria-hidden="true"></i>
-            <ng-container *ngTemplateOutlet="name; context: { row: row, css: 'dash-top-name' }" />
+            <ws-level-name [row]="row" css="dash-top-name" restOf="assets" [links]="links()" />
             <ws-amount [value]="row.amount" [asset]="asset()" [exact]="false" />
             <span class="dash-share">{{ row.share }}</span>
           </li>
@@ -40,72 +46,15 @@
       </ol>
     </div>
   } @else {
-    <div class="dash-ring is-double">
-      <ws-double-ring
-        [groups]="rings()"
-        [marked]="marked()"
-        (markedChange)="pointed.set($event)"
-        (opened)="open($event)"
-      >
-        <ng-container *ngTemplateOutlet="centre; context: { amountClass: '' }" />
-      </ws-double-ring>
-      <ol class="dash-alloc" role="list">
-        @for (group of split().groups; track group.key; let i = $index) {
-          <li>
-            <div
-              class="alloc-row"
-              [class.is-marked]="marked()?.group === group.key"
-              (pointerenter)="pointed.set({ group: group.key, part: null })"
-              (pointerleave)="pointed.set(null)"
-              (focusin)="focused.set({ group: group.key, part: null })"
-              (focusout)="focused.set(null)"
-            >
-              <i [class]="'ring-key ' + colour(group, i)" aria-hidden="true"></i>
-              <span class="alloc-names">
-                <ng-container
-                  *ngTemplateOutlet="name; context: { row: group, css: 'dash-top-name' }"
-                />
-                @if (group.parts.length === 1) {
-                  <ng-container
-                    *ngTemplateOutlet="name; context: { row: group.parts[0], css: 'alloc-part' }"
-                  />
-                }
-              </span>
-              <ws-amount [value]="group.amount" [asset]="asset()" [exact]="false" />
-              <span class="dash-share">{{ group.share }}</span>
-            </div>
-            @if (group.parts.length > 1) {
-              <ol role="list">
-                @for (part of group.parts; track part.key; let j = $index) {
-                  <li>
-                    <div
-                      class="alloc-row is-part"
-                      [class.is-marked]="isMarked(group.key, part.key)"
-                      (pointerenter)="pointed.set({ group: group.key, part: part.key })"
-                      (pointerleave)="pointed.set(null)"
-                      (focusin)="focused.set({ group: group.key, part: part.key })"
-                      (focusout)="focused.set(null)"
-                    >
-                      <i
-                        [class]="'ring-key ' + colour(group, i) + ' is-shade-' + (j + 1)"
-                        aria-hidden="true"
-                      ></i>
-                      <span class="alloc-names">
-                        <ng-container
-                          *ngTemplateOutlet="name; context: { row: part, css: 'alloc-part' }"
-                        />
-                      </span>
-                      <ws-amount [value]="part.amount" [asset]="asset()" [exact]="false" />
-                      <span class="dash-share">{{ part.share }}</span>
-                    </div>
-                  </li>
-                }
-              </ol>
-            }
-          </li>
-        }
-      </ol>
-    </div>
+    <ws-two-level-rings
+      [groups]="split().groups"
+      [asset]="asset()"
+      [total]="split().total"
+      [caption]="totalLabel"
+      [restOfGroups]="restOfGroups()"
+      restOfParts="assets"
+      [links]="links()"
+    />
   }
 }
 
@@ -143,54 +92,3 @@
     }
   </p>
 }
-
-<ng-template #centre let-amountClass="amountClass">
-  @if (middle(); as m) {
-    <b>{{ m.share }}</b><span>{{ m.name }}</span>
-  } @else {
-    <b [class]="amountClass" [style.--chars]="short().length">{{ short() }}</b><span
-      i18n="@@dash.alloc.total"
-      >Total</span
-    >
-  }
-</ng-template>
-
-<ng-template #name let-row="row" let-css="css">
-  @if (row.rest !== null) {
-    <span [class]="css + ' is-rest'">
-      @if (css === 'alloc-part' || groupBy() === 'Assets') {
-        <ng-container i18n="@@dash.alloc.restAssets"
-          >Rest:
-          {row.rest, plural, one {{{ row.rest }} asset} other {{{ row.rest }} assets}}</ng-container
-        >
-      } @else if (groupBy() === 'Accounts') {
-        <ng-container i18n="@@dash.alloc.restAccounts"
-          >Rest:
-          {row.rest, plural,
-            one {{{ row.rest }} account}
-            other {{{ row.rest }} accounts}
-          }</ng-container
-        >
-      } @else {
-        <ng-container i18n="@@dash.restFolders"
-          >Rest:
-          {row.rest, plural, one {{{ row.rest }} item} other {{{ row.rest }} items}}</ng-container
-        >
-      }
-    </span>
-  } @else if (row.link && links()) {
-    <a [class]="css" [routerLink]="row.link"
-      >{{ row.name }}
-      @if (row.retired) {
-        <span class="pill" i18n="@@dash.archived">archived</span>
-      }
-    </a>
-  } @else {
-    <span [class]="css"
-      >{{ row.name }}
-      @if (row.retired) {
-        <span class="pill" i18n="@@dash.archived">archived</span>
-      }
-    </span>
-  }
-</ng-template>
