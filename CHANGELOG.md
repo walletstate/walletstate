@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/walletstate/walletstate/compare/v0.4.0...v0.5.0) (2026-12-28)
+
+
+### Features
+
+* choose a common period, step and currency for a dashboard ([#44](https://github.com/walletstate/walletstate/issues/44)) ([2c51bff](https://github.com/walletstate/walletstate/commit/2c51bffa90038bc811d93f24f8f2cc4076d757b9821f026727ad3563924d5073))
+* show folders with their categories on two rings ([#42](https://github.com/walletstate/walletstate/issues/42)) ([f153c64](https://github.com/walletstate/walletstate/commit/f153c64be7403ecf21442d58a75d45c41e4673fcef5c5a29b7d89d4217a0e3af))
+
+
+### Bug Fixes
+
+* **web:** keep the ring in place while its rows scroll ([#45](https://github.com/walletstate/walletstate/issues/45)) ([9d62298](https://github.com/walletstate/walletstate/commit/9d622988280780a4ad6a8c9f95495c76713f6bad23a7d43adc9aba9b725e33b3))
+
 ## [0.4.0](https://github.com/walletstate/walletstate/compare/v0.3.1...v0.4.0) (2026-12-26)
 
 
