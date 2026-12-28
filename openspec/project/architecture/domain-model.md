@@ -690,6 +690,11 @@ rows) and its `content`, told apart by `type`:
 
 A chart without a `currency` is in the reporting one, and without a `step` the server picks it.
 
+The five types with a period (`IncomeExpenses`, `TopCategories`, `Entries`, `NetWorthTrend`, `IncomeExpensesTrend`) also
+take `ownPeriod` (optional boolean). A member may look at a dashboard with a common period, step and currency, kept only in
+the web address and never stored: they replace those of the cards that have them. A card with `ownPeriod` keeps its period
+and step, and still takes the currency; `Entries` without a period stays on all dates.
+
 `filter` is the **saved ledger filter**: the parameters of the ledger filter under their names, checked
 by the same validator and stored normalised. A period is required in the cards of sums and in charts, and optional in
 `Entries`, where none means all dates; a relative one stays relative.
