@@ -96,7 +96,10 @@ object AllocationGrouping extends EnumCompanion[AllocationGrouping] {
   given Schema[AllocationGrouping] = DeriveSchema.gen[AllocationGrouping]
 }
 
-/** What a card shows, told apart by `type`; a new type is a new case, with no change to stored cards. */
+/**
+ * What a card shows, told apart by `type`; a new type is a new case, with no change to stored cards. A card with `ownPeriod` keeps its own period and
+ * step when a member chooses common ones for the dashboard; none means it takes the common ones.
+ */
 @discriminatorName("type")
 sealed trait CardContent
 
@@ -114,7 +117,8 @@ object CardContent {
   /**
    * Income, expenses and result of the filter's period per asset, or all in `currency`; `filter` is stored normalised and here always has a period.
    */
-  final case class IncomeExpenses(filter: LedgerFilterQuery, compare: Comparison, currency: Option[AssetId]) extends CardContent
+  final case class IncomeExpenses(filter: LedgerFilterQuery, compare: Comparison, currency: Option[AssetId], ownPeriod: Option[Boolean])
+      extends CardContent
 
   /**
    * The largest expense or income categories (or top-level folders) of the filter's period, `limit` rows per asset or in `currency`; no view means
@@ -126,11 +130,12 @@ object CardContent {
       groupBy: CardGrouping,
       limit: Int,
       currency: Option[AssetId],
-      view: Option[TopView]
+      view: Option[TopView],
+      ownPeriod: Option[Boolean]
   ) extends CardContent
 
   /** The `limit` newest entries that match the filter; without a period, of all dates. */
-  final case class Entries(filter: LedgerFilterQuery, limit: Int) extends CardContent
+  final case class Entries(filter: LedgerFilterQuery, limit: Int, ownPeriod: Option[Boolean]) extends CardContent
 
   /** The queue of unsorted entries: their number and balance. */
   final case class Unsorted() extends CardContent
@@ -150,12 +155,18 @@ object CardContent {
       to: Option[String],
       step: Option[SeriesStep],
       currency: Option[AssetId],
-      prices: Option[PriceScope]
+      prices: Option[PriceScope],
+      ownPeriod: Option[Boolean]
   ) extends CardContent
 
   /** Income and expenses of the filter's period per step in one currency (none: the reporting one); `filter` always has a period. */
-  final case class IncomeExpensesTrend(filter: LedgerFilterQuery, show: TrendShow, step: Option[SeriesStep], currency: Option[AssetId])
-      extends CardContent
+  final case class IncomeExpensesTrend(
+      filter: LedgerFilterQuery,
+      show: TrendShow,
+      step: Option[SeriesStep],
+      currency: Option[AssetId],
+      ownPeriod: Option[Boolean]
+  ) extends CardContent
 
   /** What the net worth of the chosen accounts consists of now, in one currency (none: the reporting one): groups and the assets of each. */
   final case class Allocation(

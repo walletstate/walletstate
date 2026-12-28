@@ -27,6 +27,16 @@ export interface PeriodValue {
       i18n-aria-label="@@ledgerFilter.section.period"
       aria-label="Period"
     >
+      @if (noneLabel(); as none) {
+        <button
+          type="button"
+          class="period-opt"
+          [attr.aria-pressed]="period() === null && !custom()"
+          (click)="pickNone()"
+        >
+          {{ none }}
+        </button>
+      }
       @for (preset of presets; track preset) {
         <button
           type="button"
@@ -85,6 +95,8 @@ export class PeriodChoice {
   readonly period = input<PeriodPreset | null>(null);
   readonly from = input<string | null>(null);
   readonly to = input<string | null>(null);
+  /** A first option that chooses no period, where a screen offers one. */
+  readonly noneLabel = input<string | null>(null);
   readonly changed = output<PeriodValue>();
 
   private readonly uid = nextId++;
@@ -111,6 +123,17 @@ export class PeriodChoice {
     this.picked.set(false);
     this.outOfOrder.set(false);
     this.changed.emit({ period, from: null, to: null });
+  }
+
+  /** Forgets «Custom period» picked with no date typed yet. */
+  clear(): void {
+    this.picked.set(false);
+    this.outOfOrder.set(false);
+  }
+
+  protected pickNone(): void {
+    this.clear();
+    this.changed.emit({ period: null, from: null, to: null });
   }
 
   protected pickCustom(): void {

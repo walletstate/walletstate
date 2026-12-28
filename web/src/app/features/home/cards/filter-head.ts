@@ -22,6 +22,9 @@ import type { ChartHead, FilterHead } from './card-result';
         @if (h.market) {
           {{ dot }}<ng-container i18n="@@analytics.byMarket">at market prices</ng-container>
         }
+        @if (own()) {
+          <span class="pill" i18n="@@dash.ownPeriod">own period</span>
+        }
       </p>
       @if (links()) {
         <p class="dash-links">
@@ -51,6 +54,8 @@ import type { ChartHead, FilterHead } from './card-result';
 })
 export class DashFilter {
   readonly head = input.required<FilterHead | ChartHead>();
+  /** The card keeps its own period while a common one is chosen. */
+  readonly own = input(false);
   /** A preview has no links. */
   readonly links = input(true);
   protected readonly dot = '· ';

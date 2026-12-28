@@ -17,7 +17,7 @@ import { currencyOptions, stepOptions } from '../../core/analytics/currency-opti
 import { periodDays } from '../../core/analytics/period-span';
 import { stepsFor } from '../../core/analytics/series-points';
 import { dayKey } from '../../core/entries/entry-time';
-import { periodName } from '../../core/ledger-filter/ledger-chips';
+import { periodName, periodText } from '../../core/ledger-filter/ledger-chips';
 import { accountName } from '../../core/entries/entry-lookups';
 import { ruleText } from '../../core/errors/rule-text';
 import {
@@ -43,6 +43,7 @@ import {
   defaultPeriod,
   editorModel,
   hasFilter,
+  isChart,
   needsOneCurrency,
   newSize,
   requiresPeriod,
@@ -279,6 +280,26 @@ export class CardEditor {
   protected readonly defaultPeriodName = computed(() =>
     periodName(defaultPeriod(this.model().type)),
   );
+  /** A card with a period can keep it; «Операції» once one is chosen. */
+  protected readonly canKeepPeriod = computed(() => {
+    const { type, filter } = this.model();
+    return (
+      requiresPeriod(type) || (type === 'Entries' && !!(filter.period || filter.from || filter.to))
+    );
+  });
+  protected readonly keepLabel = computed(() =>
+    isChart(this.model().type)
+      ? $localize`:@@dash.keepPeriodAndStep:Keep its own period and step`
+      : $localize`:@@dash.keepPeriod:Keep its own period`,
+  );
+  protected readonly keepHint = computed(() => {
+    const { type, filter } = this.model();
+    const has = filter.period || filter.from || filter.to;
+    const period = periodText(
+      has ? filter : { ...filter, period: defaultPeriod(type) },
+    ).toLocaleLowerCase();
+    return $localize`:@@dash.keepPeriodHint:The card will show ${period}:period: even when another period is chosen for the dashboard.`;
+  });
   /** The days of the period the chart would cover now, for the steps that fit it. */
   protected readonly stepChoices = computed(() => {
     const m = this.model();
@@ -383,6 +404,10 @@ export class CardEditor {
     this.model.update((m) =>
       m.type === 'NetWorthTrend' ? withTrendFilter(m, filter) : withFilter(m, filter),
     );
+  }
+
+  protected setOwnPeriod(ownPeriod: boolean): void {
+    this.model.update((m) => ({ ...m, ownPeriod }));
   }
 
   protected setShow(show: TrendShow): void {

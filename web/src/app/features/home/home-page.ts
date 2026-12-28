@@ -16,6 +16,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import type { Card, DashboardView, WalletId } from '../../api/generated';
+import { currencyOptions } from '../../core/analytics/currency-options';
 import { SessionStore } from '../../core/auth/session';
 import { errorText } from '../../core/errors/error-text';
 import { ruleText } from '../../core/errors/rule-text';
@@ -41,6 +42,8 @@ import {
 } from './dashboard-name-dialog';
 import { DashboardDraft, type Slot } from './dashboard-draft';
 import { DashboardsStore } from './dashboards-store';
+import { ViewButton } from './view-choice-button';
+import { ViewChoiceRoute } from './view-choice-route';
 
 /** What the edit mode learned from a refused save. */
 type Conflict = 'changed' | 'deleted';
@@ -62,7 +65,9 @@ type Conflict = 'changed' | 'deleted';
     Icon,
     IconButton,
     Input,
+    ViewButton,
   ],
+  providers: [ViewChoiceRoute],
   templateUrl: './home-page.html',
   host: {
     class: 'page page-list',
@@ -81,6 +86,7 @@ export class HomePage {
   private readonly announcer = inject(LiveAnnouncer);
   private readonly unsaved = inject(UnsavedChanges);
   private readonly grid = viewChild(CardGrid);
+  private readonly viewRoute = inject(ViewChoiceRoute);
 
   /** `:dashboardId` of the address. */
   readonly dashboardId = input<string>();
@@ -112,6 +118,9 @@ export class HomePage {
     () => this.draft()?.slots() ?? this.current()?.cards.map((card, key) => ({ key, card })) ?? [],
   );
 
+  /** The common choice over the cards; the edit mode shows them as they are stored. */
+  protected readonly view = computed(() => (this.draft() ? null : this.viewRoute.choice()));
+
   protected readonly menuLabel = computed(() => {
     const name = this.current()?.name ?? '';
     return $localize`:@@dash.menuLabel:Actions for dashboard “${name}:name:”`;
@@ -140,11 +149,19 @@ export class HomePage {
         if (seenWallet !== undefined && wallet !== seenWallet) {
           this.cancel();
           this.store.startEditing.set(null);
+          this.viewRoute.leave();
         }
         seenWallet = wallet;
         this.store.enter(wallet);
         this.data.enter(wallet);
       });
+    });
+    effect(() => {
+      const { currency } = this.viewRoute.choice();
+      if (!currency || this.data.walletAssets.status() !== 'ready') return;
+      const offered = currencyOptions(this.data.walletAssets.active(), this.data.reporting());
+      if (offered.length < 2 || !offered.some((o) => o.id === currency))
+        untracked(() => this.viewRoute.dropCurrency());
     });
     effect(() => {
       const ready = this.store.status() === 'ready';
@@ -192,7 +209,11 @@ export class HomePage {
   protected open(event: MouseEvent, id: string): void {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
-    if (!this.dragged) void this.router.navigate(['/home', id]);
+    // Another dashboard starts without a common choice; the shown one keeps it.
+    if (!this.dragged)
+      void this.router.navigate(['/home', id], {
+        queryParamsHandling: id === this.current()?.id ? 'preserve' : '',
+      });
   }
 
   protected dragStarted(): void {
@@ -218,7 +239,10 @@ export class HomePage {
     // On `/home` the first dashboard is shown: when the move changes which one is first, the address pins the shown one.
     const shown = this.current();
     if (this.dashboardId() === undefined && shown && (dashboard.idx === 0 || index === 0))
-      void this.router.navigate(['/home', shown.id], { replaceUrl: true });
+      void this.router.navigate(['/home', shown.id], {
+        replaceUrl: true,
+        queryParamsHandling: 'preserve',
+      });
     const r = await this.store.move(dashboard.id, index);
     if (!r.ok)
       this.toasts.show(

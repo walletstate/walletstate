@@ -145,6 +145,7 @@
           } @else {
             <h2>{{ current()?.name }}</h2>
           }
+          <ws-view-button [cards]="current()?.cards ?? []" />
           <button
             type="button"
             wsIconButton
@@ -219,6 +220,7 @@
         <ws-card-grid
           [slots]="slots()"
           [editing]="!!draft()"
+          [view]="view()"
           (configure)="setUp($event)"
           (remove)="removeCard($event)"
           (add)="addCard()"

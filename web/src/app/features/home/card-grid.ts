@@ -17,6 +17,7 @@ import type { CardSize } from './card-resize';
 import { kindOf } from './cards/card-kinds';
 import { MaxHeight } from './cards/card-model';
 import { type Slot, clamp, stepWidth } from './dashboard-draft';
+import type { ViewChoice } from './dashboard-view';
 
 /** Dragging and resizing by a corner need a page this wide; narrower ones use the menu and the editor. */
 const DragFrom = 640;
@@ -40,6 +41,7 @@ const DragFrom = 640;
           cdkDrag
           [cdkDragDisabled]="!draggable() || !known(slot.card)"
           [card]="slot.card"
+          [view]="view()"
           [editing]="editing()"
           [first]="i === 0"
           [last]="i === slots().length - 1"
@@ -72,6 +74,7 @@ const DragFrom = 640;
 export class CardGrid {
   readonly slots = input.required<readonly Slot[]>();
   readonly editing = input(false, { transform: booleanAttribute });
+  readonly view = input<ViewChoice | null>(null);
 
   readonly configure = output<number>();
   readonly remove = output<number>();

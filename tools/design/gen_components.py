@@ -15,6 +15,7 @@ P = {
     "x": '<path d="M6 6l12 12M18 6 6 18"/>',
     "alert": '<path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>',
     "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+    "calendar": '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
     "caret": '<path d="m6 9 6 6 6-6"/>',
     "folder": '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     "card": '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>',
@@ -902,6 +903,17 @@ def dashboard_parts():
     fail = '<div class="dash-message" role="alert"><p>Не вдалося завантажити.</p><button class="btn btn-ghost btn-sm" type="button">Спробувати ще раз</button></div>'
     gone = '<div class="dash-message"><p>Вибраних рахунків і папок більше немає.</p><button class="btn btn-ghost btn-sm" type="button">Налаштувати</button></div>'
     load = '<div class="skeleton" style="height:28px;width:60%"></div><div class="skeleton skeleton-sub"></div>'
+    chosen = lambda items, on, label: (f'<div class="period-choice" role="group" aria-label="{label}">' + "".join(
+        f'<button class="period-opt" type="button" aria-pressed="{"true" if o == on else "false"}">{o}</button>' for o in items) + '</div>')
+    view_btn = lambda text, on=False: (
+        f'<button class="btn btn-ghost dash-view-btn{" is-chosen" if on else ""}" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Період, крок і валюта: {text}">'
+        f'{icon("calendar", 16)}<span>{text}</span>{icon("caret", 14)}</button>')
+    view = (view_btn("Як у картках") + view_btn("Минулий місяць · Тижні · USD", True)
+            + '<div class="menu dash-view-pop"><div class="dash-view-choice"><section><h3>Період<small>4 з 7 карток</small></h3>'
+            + chosen(["Як у картках", "Цей місяць", "Минулий місяць", "Свій період"], "Минулий місяць", "Період") + '</section><section><h3>Крок графіків<small>1 з 7 карток</small></h3>'
+            + chosen(["Автоматично", "Дні", "Тижні"], "Тижні", "Крок графіків") + '</section>'
+            + '<section><h3>Валюта<small>5 з 7 карток</small></h3>' + chosen(["Як у картках", "UAH, ₴", "USD, $"], "USD, $", "Валюта") + '</section>'
+            + '<p class="dash-view-foot"><button class="btn btn-ghost btn-sm" type="button">Скинути</button></p></div></div>')
     types = (f'<div class="dash-types" role="radiogroup" aria-label="Тип картки"><button class="dash-type" type="button" role="radio" aria-checked="true"><b>{icon("coin", 16)}Чиста вартість</b><span>Сума рахунків в одній чи кількох валютах</span></button>'
              f'<button class="dash-type" type="button" role="radio" aria-checked="false"><b>{icon("wallet", 16)}Баланси</b><span>Рядок на кожну папку чи рахунок</span></button></div>')
     period = ('<div class="dash-sub"><p class="dash-period"><b>Цей місяць</b> · 1–19 грудня 2026</p>'
@@ -933,6 +945,7 @@ def dashboard_parts():
                 + row("Депозит Privat", "завершення строку, пролонгується · 2 лютого 2027", "") + row("ОВДП 231010", "погашення · 10 лютого 2027", amt("15 000,00 ₴")) + '</ul>')
     unsorted = f'<div class="dash-figure">7 операцій</div><div class="dash-figures">{amt("+1 200,00 ₴")}{amt("−50,00 $")}</div><p class="dash-more"><a href="#">Розібрати</a></p>'
     return (group("Вкладки дашбордів з меню", tabs_, "ref-stack")
+            + group("Спільні період, крок і валюта: кнопка поруч із вкладками та її вікно", view, "ref-stack")
             + group("Картки «Чиста вартість» і «Баланси»", frame(card("Чиста вартість", worth, 12, 2) + card("Усі рахунки", lines, 12, 3)), "ref-stack")
             + group("Картки з фільтром: період, звуження, суми з порівнянням, топ із частками", frame(card("Витрати й доходи", period + narrowed + flow, 12, 3) + card("Топ категорій", period + ranked, 12, 4)), "ref-stack")
             + group("Рядки операцій і виплат, черга «Нерозібране»", frame(card("Операції", entries, 12, 5) + card("Найближчі виплати", payments, 12, 5) + card("Нерозібране", unsorted, 12, 2)), "ref-stack")

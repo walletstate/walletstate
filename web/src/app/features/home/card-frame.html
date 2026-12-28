@@ -151,7 +151,7 @@
       }
     </div>
   } @else if (r.kind === 'noSums') {
-    <ws-dash-filter [head]="r.head" [links]="!previewing()">
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()">
       <div class="dash-message">
         @if (r.side === 'Expenses') {
           <p i18n="@@dash.noExpenses">There are no expenses in this period.</p>
@@ -163,7 +163,7 @@
       </div>
     </ws-dash-filter>
   } @else if (r.kind === 'flow') {
-    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
     @if (r.noPrevious) {
       <p class="dash-note" i18n="@@dash.noPrevious">
         A period without a start or an end has no previous one.
@@ -172,12 +172,12 @@
     <ws-dash-flow [groups]="r.groups" />
     <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
   } @else if (r.kind === 'top') {
-    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
     <ws-dash-top [groups]="r.groups" [side]="r.side" [view]="r.view" [links]="!previewing()" />
     <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
   } @else if (r.kind === 'chartLoading') {
     @if (r.head; as head) {
-      <ws-dash-filter [head]="head" [links]="!previewing()" />
+      <ws-dash-filter [head]="head" [own]="ownMark()" [links]="!previewing()" />
       <div class="dash-chart">
         <div
           class="chart-plot"
@@ -193,7 +193,7 @@
       <div class="skeleton skeleton-sub"></div>
     }
   } @else if (r.kind === 'chartNothing') {
-    <ws-dash-filter [head]="r.head" [links]="!previewing()">
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()">
       <div class="dash-message">
         @if (r.started) {
           <p i18n="@@dash.chartNothing">
@@ -205,7 +205,7 @@
       </div>
     </ws-dash-filter>
   } @else if (r.kind === 'netWorthChart') {
-    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
     @if (netWorthChart(); as c) {
       <ws-line-chart
         [framed]="false"
@@ -250,7 +250,7 @@
       </ws-line-chart>
     }
   } @else if (r.kind === 'flowsChart') {
-    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
     @if (flowsChart(); as c) {
       <ws-bar-chart
         [framed]="false"
@@ -304,6 +304,13 @@
         </button>
       }
     </div>
+  } @else if (r.kind === 'stepTooSmall' && dashboardStep()) {
+    <div class="dash-message">
+      <p i18n="@@dash.stepTooSmallDashboard">
+        The step “{{ r.step }}” chosen for the dashboard is too small for the period of this card:
+        it would give more than 400 points.
+      </p>
+    </div>
   } @else if (r.kind === 'stepTooSmall') {
     <div class="dash-message">
       <p i18n="@@dash.stepTooSmall">
@@ -323,7 +330,7 @@
     </div>
   } @else if (r.kind === 'noEntries') {
     @if (r.head; as head) {
-      <ws-dash-filter [head]="head" [links]="!previewing()">
+      <ws-dash-filter [head]="head" [own]="ownMark()" [links]="!previewing()">
         <div class="dash-message">
           <p i18n="@@dash.noEntriesFilter">There are no entries for this filter.</p>
         </div>
@@ -334,7 +341,7 @@
       </div>
     }
   } @else if (r.kind === 'entries') {
-    <ws-dash-filter [head]="r.head" [links]="!previewing()" />
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
     <ws-dash-entries
       [rows]="r.rows"
       [more]="r.more"

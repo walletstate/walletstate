@@ -57,10 +57,10 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       amountMax
     )
 
-  private def incomeExpenses(filter: LedgerFilterBody): CardContentBody = IncomeExpensesBody(filter, Comparison.Previous, None)
+  private def incomeExpenses(filter: LedgerFilterBody): CardContentBody = IncomeExpensesBody(filter, Comparison.Previous, None, None)
 
   private def top(filter: LedgerFilterBody = filterBody(), limit: Int = 5, view: Option[TopView] = None): CardContentBody =
-    TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit, None, view)
+    TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit, None, view, None)
 
   private def stored(filter: LedgerFilterBody): Either[Any, LedgerFilterQuery] =
     DashboardsValidation.create
@@ -68,8 +68,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       .toEither
       .map(_.cards.head.content)
       .flatMap {
-        case CardContent.IncomeExpenses(f, _, _) => Right(f)
-        case other                               => Left(other)
+        case CardContent.IncomeExpenses(f, _, _, _) => Right(f)
+        case other                                  => Left(other)
       }
 
   private def dashboard(n: Long, idx: Int): Dashboard =
@@ -82,7 +82,7 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       step: Option[String] = None,
       accounts: RequiredList[AccountId] = RequiredList.of(Nil),
       folders: RequiredList[FolderId] = RequiredList.of(Nil)
-  ): CardContentBody                  = NetWorthTrendBody(accounts, folders, period, from, to, step, None, None)
+  ): CardContentBody                  = NetWorthTrendBody(accounts, folders, period, from, to, step, None, None, None)
   def found(content: CardContentBody) = violations(CreateDashboardBody("Огляд", List(card(content = content))))
   def saved(content: CardContentBody) =
     DashboardsValidation.create.run(CreateDashboardBody("Огляд", List(card(content = content)))).toEither.map(_.cards.head.content)
@@ -161,12 +161,12 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       test("The period and the step of a chart are stored normalised") {
         assertTrue(
           saved(trend(period = None, from = Some(" 2026-01-01"), step = Some("month"))) ==
-            Right(CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None, None)),
-          saved(trend(step = None)) == Right(CardContent.NetWorthTrend(Nil, Nil, Some("last-12-months"), None, None, None, None, None))
+            Right(CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None, None, None)),
+          saved(trend(step = None)) == Right(CardContent.NetWorthTrend(Nil, Nil, Some("last-12-months"), None, None, None, None, None, None))
         )
       },
       test("Bars of income and expenses need a filter with a period and know their step") {
-        def bars(filter: LedgerFilterBody, step: Option[String] = None) = IncomeExpensesTrendBody(filter, TrendShow.Both, step, None)
+        def bars(filter: LedgerFilterBody, step: Option[String] = None) = IncomeExpensesTrendBody(filter, TrendShow.Both, step, None, None)
         assertTrue(
           found(bars(filterBody(period = None))) == List("cards[0].content.filter.period"),
           found(bars(filterBody(), Some("decade"))) == List("cards[0].content.step"),
@@ -177,15 +177,15 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       test("Unknown price source") {
         def figure(prices: Option[String]) = NetWorthBody(RequiredList.of(Nil), RequiredList.of(Nil), RequiredList.of(Nil), prices)
         def line(prices: Option[String])   =
-          NetWorthTrendBody(RequiredList.of(Nil), RequiredList.of(Nil), Some("this-year"), None, None, None, None, prices)
+          NetWorthTrendBody(RequiredList.of(Nil), RequiredList.of(Nil), Some("this-year"), None, None, None, None, prices, None)
         assertTrue(
           found(line(Some("Manual"))) == List("cards[0].content.prices"),
           found(figure(Some("market"))) == List("cards[0].content.prices"),
-          found(NetWorthTrendBody(RequiredList.of(Nil), RequiredList.of(Nil), None, None, None, None, None, Some("Manual"))) ==
+          found(NetWorthTrendBody(RequiredList.of(Nil), RequiredList.of(Nil), None, None, None, None, None, Some("Manual"), None)) ==
             List("cards[0].content.period", "cards[0].content.prices"),
           saved(figure(Some("Market"))) == Right(CardContent.NetWorth(Nil, Nil, Nil, Some(PriceScope.Market))),
           saved(line(Some("All"))) ==
-            Right(CardContent.NetWorthTrend(Nil, Nil, Some("this-year"), None, None, None, None, Some(PriceScope.All)))
+            Right(CardContent.NetWorthTrend(Nil, Nil, Some("this-year"), None, None, None, None, Some(PriceScope.All), None))
         )
       },
       test("Unknown grouping") {
@@ -216,11 +216,12 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         assertTrue(codec.decodeJson(json).isLeft)
       },
       test("A currency of a card is not checked against the wallet") {
-        val sums = IncomeExpensesBody(filterBody(), Comparison.Previous, Some(asset(99)))
+        val sums = IncomeExpensesBody(filterBody(), Comparison.Previous, Some(asset(99)), None)
         assertTrue(saved(sums) == Right(CardContent.IncomeExpenses(
-          saved(sums).toOption.collect { case CardContent.IncomeExpenses(f, _, _) => f }.get,
+          saved(sums).toOption.collect { case CardContent.IncomeExpenses(f, _, _, _) => f }.get,
           Comparison.Previous,
-          Some(asset(99))
+          Some(asset(99)),
+          None
         )))
       }
     ),
@@ -247,8 +248,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         assertTrue(violations(body) == List("cards[0].content.filter.period"), violations(open).isEmpty)
       },
       test("Entries of all dates") {
-        val none = CreateDashboardBody("Огляд", List(card(content = EntriesBody(filterBody(period = None), 5))))
-        val bad  = CreateDashboardBody("Огляд", List(card(content = EntriesBody(filterBody(period = None, tag = RequiredList.omitted), 21))))
+        val none = CreateDashboardBody("Огляд", List(card(content = EntriesBody(filterBody(period = None), 5, None))))
+        val bad  = CreateDashboardBody("Огляд", List(card(content = EntriesBody(filterBody(period = None, tag = RequiredList.omitted), 21, None))))
         assertTrue(violations(none).isEmpty, violations(bad) == List("cards[0].content.filter.tag", "cards[0].content.limit"))
       },
       test("Limit out of range") {
@@ -271,7 +272,7 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       },
       test("Two levels in a list: folders and their categories are taken only as a pie") {
         def found(view: Option[TopView]) = {
-          val content = TopCategoriesBody(filterBody(), CardSide.Expenses, CardGrouping.FoldersAndCategories, 8, None, view)
+          val content = TopCategoriesBody(filterBody(), CardSide.Expenses, CardGrouping.FoldersAndCategories, 8, None, view, None)
           failures(CreateDashboardBody("Огляд", List(card(content = content))))
         }
         val refused = List(FieldViolation("cards[0].content.groupBy", Rule.OneOf(List("Categories", "Folders"))))
@@ -401,13 +402,13 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val samples = List(
           CardContent.NetWorth(Nil, Nil, List(asset(3)), Some(PriceScope.Market)),
           CardContent.Balances(List(account(1)), List(folder(2)), None),
-          CardContent.IncomeExpenses(filter, Comparison.Previous, None),
-          CardContent.TopCategories(filter, CardSide.Expenses, CardGrouping.Categories, 5, None, Some(TopView.Pie)),
-          CardContent.Entries(filter.copy(period = None), 5),
+          CardContent.IncomeExpenses(filter, Comparison.Previous, None, Some(true)),
+          CardContent.TopCategories(filter, CardSide.Expenses, CardGrouping.Categories, 5, None, Some(TopView.Pie), None),
+          CardContent.Entries(filter.copy(period = None), 5, None),
           CardContent.Unsorted(),
           CardContent.UpcomingPayments(Nil, Nil, 90, 5),
-          CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None, None),
-          CardContent.IncomeExpensesTrend(filter, TrendShow.Both, None, None),
+          CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None, None, None),
+          CardContent.IncomeExpensesTrend(filter, TrendShow.Both, None, None, Some(false)),
           CardContent.Allocation(Nil, Nil, AllocationGrouping.Types, None, None)
         )
         assertTrue(samples.flatMap(CardContent.typeOf).toSet == CardContent.types.toSet, samples.forall(DashboardsValidation.accepts))
@@ -438,12 +439,12 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val read   = codec.decodeJson(stored)
         assertTrue(
           read.map(_.map(_.content.getClass.getSimpleName)) == Right(List("IncomeExpenses", "TopCategories", "NetWorth")),
-          read.map(_.collect { case Card(_, _, _, CardContent.IncomeExpenses(_, _, c)) => c }) == Right(List(None)),
-          read.map(_.collect { case Card(_, _, _, CardContent.TopCategories(_, _, _, _, c, _)) => c }) == Right(List(None)),
+          read.map(_.collect { case Card(_, _, _, CardContent.IncomeExpenses(_, _, c, _)) => c }) == Right(List(None)),
+          read.map(_.collect { case Card(_, _, _, CardContent.TopCategories(_, _, _, _, c, _, _)) => c }) == Right(List(None)),
           read.map(c => codec.encodeJson(c, None).toString) == Right(
             stored
-              .replace(""""compare":"Previous"}""", """"compare":"Previous","currency":null}""")
-              .replace(""""limit":10}""", """"limit":10,"currency":null,"view":null}""")
+              .replace(""""compare":"Previous"}""", """"compare":"Previous","currency":null,"ownPeriod":null}""")
+              .replace(""""limit":10}""", """"limit":10,"currency":null,"view":null,"ownPeriod":null}""")
               .replace(""""currencies":[]}""", """"currencies":[],"prices":null}""")
           )
         )
@@ -453,10 +454,10 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val filter =
           """"filter":{"q":null,"period":"last-12-months","from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
         val cards = List(
-          s"""{"title":null,"width":4,"height":3,"content":{"type":"IncomeExpenses",$filter,"compare":"None","currency":"3"}}""",
-          s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":5,"currency":null,"view":null}}""",
-          s"""{"title":null,"width":6,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Folders","limit":8,"currency":"3","view":"Pie"}}""",
-          s"""{"title":null,"width":6,"height":5,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"FoldersAndCategories","limit":5,"currency":"3","view":"Pie"}}""",
+          s"""{"title":null,"width":4,"height":3,"content":{"type":"IncomeExpenses",$filter,"compare":"None","currency":"3","ownPeriod":true}}""",
+          s"""{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":5,"currency":null,"view":null,"ownPeriod":false}}""",
+          s"""{"title":null,"width":6,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Folders","limit":8,"currency":"3","view":"Pie","ownPeriod":null}}""",
+          s"""{"title":null,"width":6,"height":5,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"FoldersAndCategories","limit":5,"currency":"3","view":"Pie","ownPeriod":true}}""",
           """{"title":null,"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[],"prices":null}}"""
         )
         val stored = s"[${cards.mkString(",")}]"
@@ -473,7 +474,7 @@ object DashboardDomainSpec extends ZIOSpecDefault {
             .decodeJson(
               s"""[{"title":null,"width":4,"height":4,"content":{"type":"TopCategories",$filter,"side":"Expenses","groupBy":"Categories","limit":10,"currency":null$more}}]"""
             )
-            .map(_.map(_.content).collect { case CardContent.TopCategories(_, _, _, limit, _, view) => (limit, view) })
+            .map(_.map(_.content).collect { case CardContent.TopCategories(_, _, _, limit, _, view, _) => (limit, view) })
         assertTrue(
           read("") == Right(List((10, None))),
           read(""","view":"Pie","later":"x"""") == Right(List((10, Some(TopView.Pie))))
@@ -487,8 +488,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
               s"""[{"title":null,"width":4,"height":2,"content":{"type":"NetWorth","accounts":[],"folders":[],"currencies":[]$more}},{"title":null,"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":"this-year","from":null,"to":null,"step":null,"currency":null$more}}]"""
             )
             .map(_.map(_.content).collect {
-              case CardContent.NetWorth(_, _, _, prices)                  => prices
-              case CardContent.NetWorthTrend(_, _, _, _, _, _, _, prices) => prices
+              case CardContent.NetWorth(_, _, _, prices)                     => prices
+              case CardContent.NetWorthTrend(_, _, _, _, _, _, _, prices, _) => prices
             })
         assertTrue(
           read("") == Right(List(None, None)),
@@ -500,10 +501,10 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val filter =
           """"filter":{"q":null,"period":null,"from":"2026-10-01","to":"2026-12-31","kind":[],"account":[],"category":["9"],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
         val cards = List(
-          """{"title":null,"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":["1"],"folders":["2"],"period":"last-12-months","from":null,"to":null,"step":"month","currency":"3","prices":null}}""",
-          """{"title":"Дні","width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":null,"from":"2026-01-01","to":null,"step":null,"currency":null,"prices":"All"}}""",
-          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Expenses","step":"week","currency":null}}""",
-          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Result","step":"month","currency":null}}"""
+          """{"title":null,"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":["1"],"folders":["2"],"period":"last-12-months","from":null,"to":null,"step":"month","currency":"3","prices":null,"ownPeriod":true}}""",
+          """{"title":"Дні","width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":null,"from":"2026-01-01","to":null,"step":null,"currency":null,"prices":"All","ownPeriod":null}}""",
+          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Expenses","step":"week","currency":null,"ownPeriod":true}}""",
+          s"""{"title":null,"width":6,"height":4,"content":{"type":"IncomeExpensesTrend",$filter,"show":"Result","step":"month","currency":null,"ownPeriod":null}}"""
         )
         val stored = s"[${cards.mkString(",")}]"
         val read   = codec.decodeJson(stored)
@@ -520,7 +521,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
               None,
               Some(SeriesStep.Month),
               Some(asset(3)),
-              None
+              None,
+              Some(true)
             )
           )
         )
@@ -538,7 +540,7 @@ object DashboardDomainSpec extends ZIOSpecDefault {
       test("entries, unsorted and payments are pinned: literal stored JSON decodes and encodes to itself") {
         val codec = JsonCodec.jsonCodec(Schema[List[Card]])
         val cards = List(
-          """{"title":null,"width":4,"height":5,"content":{"type":"Entries","filter":{"q":null,"period":null,"from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null},"limit":5}}""",
+          """{"title":null,"width":4,"height":5,"content":{"type":"Entries","filter":{"q":null,"period":null,"from":null,"to":null,"kind":[],"account":["7"],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null},"limit":5,"ownPeriod":null}}""",
           """{"title":null,"width":3,"height":2,"content":{"type":"Unsorted"}}""",
           """{"title":"Виплати","width":4,"height":5,"content":{"type":"UpcomingPayments","subjects":["1"],"folders":["2"],"days":90,"limit":20}}"""
         )
@@ -574,8 +576,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val json  = """{"type":"TopCategories","filter":{"period":"this-month","kind":[]},"side":"Expenses","groupBy":"Categories","limit":5}"""
         assertTrue(
           codec.decodeJson(json).map {
-            case TopCategoriesBody(f, _, _, _, _, _) => (f.kind.values, f.account.values)
-            case _                                   => (None, None)
+            case TopCategoriesBody(f, _, _, _, _, _, _) => (f.kind.values, f.account.values)
+            case _                                      => (None, None)
           } == Right((Some(Nil), None))
         )
       },

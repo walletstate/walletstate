@@ -438,6 +438,39 @@ object DashboardsSpec extends ZIOSpecDefault {
             content(read, 3, "prices").contains(Json.Str("All"))
           )
         },
+        test("Own period saved: every type with a period keeps the setting") {
+          val trend = """{"width":6,"height":4,"content":{"type":"NetWorthTrend","accounts":[],"folders":[],"period":"this-year","ownPeriod":true}}"""
+          val bars  =
+            s"""{"width":6,"height":4,"content":{"type":"IncomeExpensesTrend","filter":${filterJson()},"show":"Both","ownPeriod":true}}"""
+          val sums =
+            s"""{"width":4,"height":3,"content":{"type":"IncomeExpenses","filter":${filterJson()},"compare":"None","ownPeriod":true}}"""
+          val top =
+            s"""{"width":4,"height":4,"content":{"type":"TopCategories","filter":${filterJson()},"side":"Expenses","groupBy":"Categories","limit":5,"ownPeriod":true}}"""
+          val entries = s"""{"width":4,"height":4,"content":{"type":"Entries","filter":${filterJson()},"limit":5,"ownPeriod":true}}"""
+          for {
+            routes  <- TestApp.routes()
+            (c, _)  <- member(routes, "alice")
+            created <- create(c, "Огляд", trend, bars, sums, top, entries)
+            read    <- list(c)
+          } yield assertTrue(
+            created.status == Status.Created,
+            (0 to 4).forall(content(read, _, "ownPeriod").contains(Json.Bool(true)))
+          )
+        },
+        test("Cards stored without the setting: they are listed without an own period") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            _      <- create(c, "Огляд", incomeExpenses("A"))
+            _      <- TestSql.execute("UPDATE dashboards SET cards = cards #- '{0,content,ownPeriod}'")
+            stored <- storedCards
+            read   <- list(c)
+          } yield assertTrue(
+            stored.flatMap(_.get("content")).collect { case o: Json.Obj => o.get("ownPeriod") } == List(None),
+            content(read, 0, "type").contains(Json.Str("IncomeExpenses")),
+            content(read, 0, "ownPeriod").contains(Json.Null)
+          )
+        },
         test("An allocation card is saved and listed; an unknown grouping is refused") {
           def allocation(groupBy: String) =
             s"""{"width":6,"height":5,"content":{"type":"Allocation","accounts":["7"],"folders":[],"groupBy":"$groupBy","prices":"Market"}}"""
