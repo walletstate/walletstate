@@ -2182,6 +2182,7 @@ export interface IncomeExpenses {
   readonly filter: LedgerFilterQuery;
   readonly compare: Comparison;
   readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface LedgerFilterQuery {
@@ -2211,6 +2212,7 @@ export interface TopCategories {
   readonly limit: number;
   readonly currency?: AssetId | null;
   readonly view?: TopView | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export type CardSide =
@@ -2229,6 +2231,7 @@ export type TopView =
 export interface Entries {
   readonly filter: LedgerFilterQuery;
   readonly limit: number;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface UpcomingPayments {
@@ -2247,6 +2250,7 @@ export interface NetWorthTrend {
   readonly step?: SeriesStep | null;
   readonly currency?: AssetId | null;
   readonly prices?: PriceScope | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface IncomeExpensesTrend {
@@ -2254,6 +2258,7 @@ export interface IncomeExpensesTrend {
   readonly show: TrendShow;
   readonly step?: SeriesStep | null;
   readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export type TrendShow =
@@ -2323,6 +2328,7 @@ export interface IncomeExpensesBody {
   readonly filter: LedgerFilterBody;
   readonly compare: Comparison;
   readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface LedgerFilterBody {
@@ -2348,11 +2354,13 @@ export interface TopCategoriesBody {
   readonly limit: number;
   readonly currency?: AssetId | null;
   readonly view?: TopView | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface EntriesBody {
   readonly filter: LedgerFilterBody;
   readonly limit: number;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface UpcomingPaymentsBody {
@@ -2371,6 +2379,7 @@ export interface NetWorthTrendBody {
   readonly step?: string | null;
   readonly currency?: AssetId | null;
   readonly prices?: string | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface IncomeExpensesTrendBody {
@@ -2378,6 +2387,7 @@ export interface IncomeExpensesTrendBody {
   readonly show: TrendShow;
   readonly step?: string | null;
   readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface AllocationBody {

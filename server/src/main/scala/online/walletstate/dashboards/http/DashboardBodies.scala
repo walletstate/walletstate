@@ -58,8 +58,12 @@ object CardContentBody {
       currency: Option[AssetId]
   ) extends CardContentBody
 
-  @caseName("IncomeExpenses") final case class IncomeExpensesBody(filter: LedgerFilterBody, compare: Comparison, currency: Option[AssetId])
-      extends CardContentBody
+  @caseName("IncomeExpenses") final case class IncomeExpensesBody(
+      filter: LedgerFilterBody,
+      compare: Comparison,
+      currency: Option[AssetId],
+      ownPeriod: Option[Boolean]
+  ) extends CardContentBody
 
   @caseName("TopCategories") final case class TopCategoriesBody(
       filter: LedgerFilterBody,
@@ -67,10 +71,11 @@ object CardContentBody {
       groupBy: CardGrouping,
       limit: Int,
       currency: Option[AssetId],
-      view: Option[TopView]
+      view: Option[TopView],
+      ownPeriod: Option[Boolean]
   ) extends CardContentBody
 
-  @caseName("Entries") final case class EntriesBody(filter: LedgerFilterBody, limit: Int) extends CardContentBody
+  @caseName("Entries") final case class EntriesBody(filter: LedgerFilterBody, limit: Int, ownPeriod: Option[Boolean]) extends CardContentBody
 
   @caseName("Unsorted") final case class UnsortedBody() extends CardContentBody
 
@@ -89,14 +94,16 @@ object CardContentBody {
       to: Option[String],
       step: Option[String],
       currency: Option[AssetId],
-      prices: Option[String]
+      prices: Option[String],
+      ownPeriod: Option[Boolean]
   ) extends CardContentBody
 
   @caseName("IncomeExpensesTrend") final case class IncomeExpensesTrendBody(
       filter: LedgerFilterBody,
       show: TrendShow,
       step: Option[String],
-      currency: Option[AssetId]
+      currency: Option[AssetId],
+      ownPeriod: Option[Boolean]
   ) extends CardContentBody
 
   @caseName("Allocation") final case class AllocationBody(
