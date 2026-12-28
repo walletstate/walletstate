@@ -13,10 +13,10 @@ const card = (page: Page, title: string): Locator =>
     .locator('ws-dash-card')
     .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
-const top = (title: string, more: object = {}, width = 6) => ({
+const top = (title: string, more: object = {}, width = 6, height = 4) => ({
   title,
   width,
-  height: 4,
+  height,
   content: {
     type: 'TopCategories',
     filter: {
@@ -42,7 +42,7 @@ async function dashboard(page: Page, cards: object[]): Promise<void> {
 }
 
 /** Spending of this month: Їжа (Продукти 4 000 and Кафе 1 000) and ten categories outside folders, 1 000 to 100. */
-async function spendings(page: Page): Promise<void> {
+async function spendings(page: Page) {
   const books = await seedBooks(page, 2);
   const food = await createFolder(page, 'Їжа', undefined, 'Expense');
   const groceries = await createAccount(page, {
@@ -65,6 +65,7 @@ async function spendings(page: Page): Promise<void> {
     const other = await createAccount(page, { name: `Категорія ${i}`, type: 'Expense' });
     await spend(other, String(1100 - 100 * i), `Покупка ${i}`);
   }
+  return { books, cafe, groceries };
 }
 
 const fits = async (of: Locator) => {
@@ -76,9 +77,11 @@ const fits = async (of: Locator) => {
   expect(Math.max(...over)).toBeLessThanOrEqual(0);
 };
 
+let shop: Awaited<ReturnType<typeof spendings>>;
+
 test.beforeEach(async ({ page }) => {
   await registerWithWallet(page);
-  await spendings(page);
+  shop = await spendings(page);
 });
 
 test('From a list to a ring: 8 folders of 10 and «Решта», shown again after a reload', async ({
@@ -228,5 +231,119 @@ test('two rings fit every width of the grid', async ({ page }) => {
     await rings.scrollIntoViewIfNeeded();
     await expect(rings.locator('.ring.is-double')).toHaveCount(1);
     await fits(rings);
+  }
+});
+
+/** How far from the top of the page the head of the card is. */
+const head = (of: Locator) =>
+  of
+    .locator('.dash-period, .dash-links')
+    .evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
+
+/** How far from the top of the card its diagrams are, and whether each is seen whole in the scrolling region. */
+const rings = (of: Locator) =>
+  of.evaluate((el) => {
+    const region = el.querySelector('.dash-scroll')!.getBoundingClientRect();
+    return [...el.querySelectorAll('.ring')].map((ring) => {
+      const box = ring.getBoundingClientRect();
+      return {
+        top: Math.round(box.top - el.getBoundingClientRect().top),
+        whole: box.top >= region.top && box.bottom <= region.bottom,
+      };
+    });
+  });
+
+test('Beside its rows a ring stays while they scroll, by the wheel and by the keyboard', async ({
+  page,
+}, { project }) => {
+  test.skip(project.name === 'phone', 'on a phone a card is as tall as its content');
+  await dashboard(page, [
+    top('Одне', { view: 'Pie', groupBy: 'Folders', limit: 8 }, 6, 3),
+    top('Два', { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 8 }, 6, 3),
+  ]);
+  await page.goto('/home');
+  for (const title of ['Одне', 'Два']) {
+    const shown = card(page, title);
+    const region = shown.getByRole('group', { name: title, exact: true });
+    // The keys scroll smoothly; the next one waits for the end of it.
+    const left = () =>
+      region.evaluate((el) => ({
+        above: Math.round(el.scrollTop),
+        below: Math.max(0, Math.floor(el.scrollHeight - el.clientHeight - el.scrollTop)),
+      }));
+    const last = region.getByText(/^\s*Решта/).last();
+    await expect(shown.locator('.ring')).toBeVisible();
+    await shown.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expect(last).not.toBeInViewport();
+    const before = await rings(shown);
+    const headBefore = await head(shown);
+    expect(headBefore).toHaveLength(2);
+    expect(before).toEqual([{ top: expect.any(Number), whole: true }]);
+
+    await region.focus();
+    await page.keyboard.press('End');
+    await expect.poll(async () => (await left()).below).toBe(0);
+    await expect(last).toBeInViewport();
+    expect(await rings(shown)).toEqual(before);
+    expect(await head(shown)).toEqual(headBefore);
+    await page.keyboard.press('Home');
+    await expect.poll(async () => (await left()).above).toBe(0);
+    await expect(last).not.toBeInViewport();
+
+    await shown.locator('.ring').hover();
+    await page.mouse.wheel(0, 2000);
+    await expect(last).toBeInViewport();
+    expect(await rings(shown)).toEqual(before);
+    expect(await head(shown)).toEqual(headBefore);
+    await expect(shown.locator('[tabindex="0"]')).toHaveCount(1);
+  }
+});
+
+test('The rings of an asset give way to those of the next one', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'on a phone a card is as tall as its content');
+  const { books, cafe, groceries } = shop;
+  for (const [category, amount] of [
+    [cafe, '30'],
+    [groceries, '20'],
+  ] as const)
+    await createSpending(page, {
+      account: books.monoBlack,
+      category,
+      asset: books.usd,
+      amount,
+      description: 'У відпустці',
+    });
+  await dashboard(page, [
+    top('Валюти', { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 8 }),
+  ]);
+  await page.goto('/home');
+  const shown = card(page, 'Валюти');
+  await expect(shown.locator('.ring')).toHaveCount(2);
+  await shown.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const [first, second] = await rings(shown);
+  expect(first!.whole).toBe(true);
+  expect(second!.whole).toBe(false);
+  await shown.getByRole('group', { name: 'Валюти', exact: true }).focus();
+  await page.keyboard.press('End');
+  await expect.poll(async () => (await rings(shown))[1]!.whole).toBe(true);
+  expect((await rings(shown))[0]!.top).toBeLessThan(first!.top);
+});
+
+test('With the rows under it, or in the lowest card, a ring scrolls away with the card', async ({
+  page,
+}, { project }) => {
+  const pie = { view: 'Pie', limit: 8 };
+  await dashboard(page, [top('Вузька', pie, 3), top('Низька', pie, 6, 2)]);
+  await page.goto('/home');
+  for (const title of ['Вузька', 'Низька']) {
+    const shown = card(page, title);
+    await expect(shown.locator('.ring-slice')).toHaveCount(9);
+    await expect(shown.getByRole('group')).toHaveCount(0);
+    const scrolls = await shown.locator('.dash-card-body').evaluate((body) => {
+      body.scrollTop = 9999;
+      return body.scrollTop > 0;
+    });
+    // On a tablet a card of width 3 takes half the row, still with the rows under the ring.
+    expect(scrolls).toBe(project.name !== 'phone');
   }
 });

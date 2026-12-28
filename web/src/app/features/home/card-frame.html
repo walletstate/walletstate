@@ -102,9 +102,8 @@
   }
 </div>
 <div
-  #body
   class="dash-card-body"
-  [attr.tabindex]="overflows() ? 0 : null"
+  [wsScrollRegion]="result()"
   [attr.aria-busy]="result().kind === 'loading' ? true : null"
 >
   @let r = result();
@@ -173,8 +172,14 @@
     <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
   } @else if (r.kind === 'top') {
     <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
-    <ws-dash-top [groups]="r.groups" [side]="r.side" [view]="r.view" [links]="!previewing()" />
-    <ws-chart-unpriced card [links]="!previewing()" [label]="unpricedLabel" [items]="r.unpriced" />
+    <ws-dash-top
+      [name]="name()"
+      [groups]="r.groups"
+      [side]="r.side"
+      [view]="r.view"
+      [unpriced]="r.unpriced"
+      [links]="!previewing()"
+    />
   } @else if (r.kind === 'chartLoading') {
     @if (r.head; as head) {
       <ws-dash-filter [head]="head" [own]="ownMark()" [links]="!previewing()" />
@@ -446,6 +451,7 @@
     </div>
   } @else if (r.kind === 'allocation') {
     <ws-dash-alloc
+      [name]="name()"
       [split]="r.split"
       [asset]="r.asset"
       [groupBy]="r.groupBy"

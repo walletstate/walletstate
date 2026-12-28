@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -8,22 +9,34 @@ import { type AmountAsset, shortAmount } from '../../../../core/format/amount';
 import { Amount } from '../../../../ui/amount/amount';
 import { OwnPricedNote } from '../../../../ui/chart/own-priced-note';
 import { RingChart, type RingSlice } from '../../../../ui/chart/ring-chart';
+import { ScrollRegion } from '../../../../ui/scroll-region/scroll-region';
 import type { Money } from '../card-result';
 import { allocationGroupings } from './allocation';
 import { LevelName, type RestOf } from '../two-levels/level-name';
 import { TwoLevelRings } from '../two-levels/two-level-rings';
 import type { Split, SplitGroup } from './split';
 
-/** The split as its rings with the legend beside them, and what has no sector under them. */
+/** The split as its rings with the legend beside them, and what has no sector under the legend. */
 @Component({
   selector: 'ws-dash-alloc',
-  imports: [Amount, LevelName, OwnPricedNote, RingChart, RouterLink, TwoLevelRings],
+  imports: [
+    Amount,
+    LevelName,
+    NgTemplateOutlet,
+    OwnPricedNote,
+    RingChart,
+    RouterLink,
+    ScrollRegion,
+    TwoLevelRings,
+  ],
   templateUrl: './allocation-view.html',
   host: { style: 'display: contents' },
 })
 export class AllocationView {
   private readonly router = inject(Router);
 
+  /** The name of the card, for the region that scrolls. */
+  readonly name = input.required<string>();
   readonly split = input.required<Split>();
   readonly asset = input.required<AmountAsset>();
   readonly groupBy = input.required<AllocationGrouping>();

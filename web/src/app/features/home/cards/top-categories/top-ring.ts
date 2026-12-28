@@ -6,7 +6,7 @@ import { RingChart, type RingSlice } from '../../../../ui/chart/ring-chart';
 import type { TopGroup } from '../card-result';
 import { RestId, TopRows } from './top-rows';
 
-/** The rows of one asset as a ring with its legend; pointing at a slice or a row, or focusing a row, marks both. */
+/** The rows of one asset as a ring with its legend and what is put inside under it; pointing at a slice or a row, or focusing a row, marks both. */
 @Component({
   selector: 'ws-dash-ring',
   imports: [RingChart, TopRows],
@@ -25,15 +25,18 @@ import { RestId, TopRows } from './top-rows';
         }}</span>
       }
     </ws-ring-chart>
-    <ws-dash-top-rows
-      [label]="heading() + ' ' + total()"
-      [group]="group()"
-      [links]="links()"
-      [legend]="true"
-      [marked]="marked()"
-      (pointed)="pointed.set($event)"
-      (focused)="focused.set($event)"
-    />
+    <div class="dash-legend">
+      <ws-dash-top-rows
+        [label]="heading() + ' ' + total()"
+        [group]="group()"
+        [links]="links()"
+        [legend]="true"
+        [marked]="marked()"
+        (pointed)="pointed.set($event)"
+        (focused)="focused.set($event)"
+      />
+      <ng-content />
+    </div>
   `,
   host: { class: 'dash-ring' },
 })

@@ -138,7 +138,7 @@ describe('«Топ категорій» as a ring', () => {
     await openWith(b, [topCategories(pie, { title: 'Топ' })]);
     expect(slices()).toHaveLength(2);
     expect(middles()).toEqual(['1 500,00 ₴Витрати']);
-    expect(plain($('.dash-ring + .dash-note'))).toContain('Одяг −500,00 ₴');
+    expect(plain($('.dash-ring .dash-legend > .dash-note'))).toContain('Одяг −500,00 ₴');
   });
 
   it('Only refunds: no ring, the heading with the total and the category', async () => {
@@ -160,6 +160,19 @@ describe('«Топ категорій» as a ring', () => {
     all('.dash-top li')[1]!.dispatchEvent(new Event('pointerenter'));
     await settle();
     expect(middles()).toEqual(['4 000,00 ₴Витрати · UAH', '100 %Житло']);
+  });
+
+  it('Refunds of one asset beside spending of another: each heading and note stays with its own asset', async () => {
+    const b = books();
+    const { clothes, home } = withCategories(b);
+    b.state.entries.push(refund(b, clothes, '500'), spend(b, home, '120', b.usd.id));
+    await openWith(b, [topCategories(pie, { title: 'Топ' })]);
+    const parts = all('.dash-part');
+    expect(parts).toHaveLength(2);
+    const refunds = parts.find((p) => p.querySelector('.dash-asset'))!;
+    expect(plain(refunds)).toContain('Одяг −500,00 ₴');
+    expect(refunds.querySelector('.ring')).toBeNull();
+    expect(parts.find((p) => p !== refunds)!.querySelector('.ring')).not.toBeNull();
   });
 
   it('Marking a slice: by focus on its row, by pointing at the row or the slice, and back to the total', async () => {

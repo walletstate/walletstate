@@ -7,7 +7,7 @@ import { DoubleRing, type RingGroup, type RingMark } from '../../../../ui/chart/
 import { LevelName, type RestOf } from './level-name';
 import type { LevelGroup, LevelRow } from './levels';
 
-/** Groups inside and their parts outside, with the legend on two levels; pointing at a sector or a row, or focusing a row, marks both. */
+/** Groups inside and their parts outside, with the legend on two levels and what is put inside under it; pointing at a sector or a row, or focusing a row, marks both. */
 @Component({
   selector: 'ws-two-level-rings',
   imports: [Amount, DoubleRing, LevelName],
