@@ -83,6 +83,17 @@ describe('cards of sums in one currency', () => {
     expect(text).toContain('Не враховано');
   });
 
+  it.each(['Bars', 'Pie'] as const)(
+    'Nothing has a price (%s): what is not counted is still named',
+    async (view) => {
+      const b = books();
+      b.state.entries.push(spend(b, b.groceries, '50', b.usd.id));
+      await openWith(b, [topCategories({ currency: b.uah.id, view, limit: 5 }, { title: 'Топ' })]);
+      expect(words('Топ')).toContain('Не враховано: 50,00 $');
+      expect(all('.dash-note')).toHaveLength(1);
+    },
+  );
+
   it('Without a currency: each asset on its own, as before, and the question carries no currency', async () => {
     const b = books();
     b.state.entries.push(spend(b, b.groceries, '3000'), spend(b, b.groceries, '120', b.usd.id));

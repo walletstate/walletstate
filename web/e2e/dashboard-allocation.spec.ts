@@ -142,3 +142,50 @@ test('Marking a group by the keyboard, and from the legend to the account and th
   await split.getByRole('link', { name: 'USD', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/assets/${books.usd}$`));
 });
+
+test('Long rows beside two rings: the head and the rings stay at the last row', async ({ page }, {
+  project,
+}) => {
+  test.skip(project.name === 'phone', 'on a phone a card is as tall as its content');
+  const books = await allocationBooks(page);
+  for (let i = 1; i <= 4; i++) {
+    const account = await createAccount(page, {
+      name: `Рахунок ${i}`,
+      supportedAssets: [books.uah, books.usd],
+    });
+    for (const asset of [books.uah, books.usd])
+      await createIncome(page, { account, category: books.salary, asset, amount: `${900 - i}` });
+  }
+  const created = await page.request.post('/api/dashboards', {
+    data: {
+      name: 'Огляд',
+      cards: [
+        {
+          title: 'Поділ',
+          width: 6,
+          height: 4,
+          content: { type: 'Allocation', accounts: [], folders: [], groupBy: 'Accounts' },
+        },
+      ],
+    },
+  });
+  expect(created.ok()).toBe(true);
+  await page.goto('/home');
+  const split = card(page, 'Поділ');
+  const last = split.locator('.alloc-row').last();
+  await expect(split.locator('.ring')).toBeVisible();
+  await split.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(last).not.toBeInViewport();
+  const places = () =>
+    split.evaluate((el) =>
+      ['.dash-period', '.dash-total', '.ring'].map((css) =>
+        Math.round(el.querySelector(css)!.getBoundingClientRect().top),
+      ),
+    );
+  const before = await places();
+  await split.locator('.ring').hover();
+  await page.mouse.wheel(0, 2000);
+  await expect(last).toBeInViewport();
+  expect(await places()).toEqual(before);
+  await fits(split);
+});

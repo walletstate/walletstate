@@ -1,7 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 
 import type { TopView } from '../../../../api/generated';
+import type { UnpricedItem } from '../../../../core/analytics/unpriced';
 import { Amount } from '../../../../ui/amount/amount';
+import { ChartUnpriced } from '../../../../ui/chart/chart-unpriced';
+import { ScrollRegion } from '../../../../ui/scroll-region/scroll-region';
 import type { TopGroup } from '../card-result';
 import { TwoLevelRings } from '../two-levels/two-level-rings';
 import { DashRing } from './top-ring';
@@ -10,32 +14,53 @@ import { TopRows } from './top-rows';
 /** The ranked rows of «Топ категорій» per asset with their shares, as a list with bars or a ring with its legend. */
 @Component({
   selector: 'ws-dash-top',
-  imports: [Amount, DashRing, TopRows, TwoLevelRings],
+  imports: [
+    Amount,
+    ChartUnpriced,
+    DashRing,
+    NgTemplateOutlet,
+    ScrollRegion,
+    TopRows,
+    TwoLevelRings,
+  ],
   template: `
-    @for (group of groups(); track group.asset.ticker) {
-      @if (view() === 'Pie' && group.rows.length > 0) {
-        <ws-dash-ring [group]="group" [heading]="heading(group)" [links]="links()" />
-      } @else {
-        <p class="dash-asset">
-          <span>{{ heading(group) }}</span>
-          <ws-amount [value]="group.total" [asset]="group.asset" [exact]="false" />
-        </p>
-        @if (group.levels; as levels) {
-          @if (levels.groups.length > 0) {
-            <ws-two-level-rings
-              [groups]="levels.groups"
-              [asset]="group.asset"
-              [total]="group.total"
-              [caption]="sideName()"
-              restOfGroups="items"
-              restOfParts="categories"
-              [links]="links()"
-            />
+    <div [class.dash-scroll]="view() === 'Pie'" [wsScrollRegion]="groups()" [regionName]="name()">
+      @for (group of groups(); track group.asset.ticker; let last = $last) {
+        <div class="dash-part">
+          @if (view() === 'Pie' && group.rows.length > 0) {
+            <ws-dash-ring [group]="group" [heading]="heading(group)" [links]="links()">
+              <ng-container *ngTemplateOutlet="notes; context: { group, last }" />
+            </ws-dash-ring>
+          } @else {
+            <p class="dash-asset">
+              <span>{{ heading(group) }}</span>
+              <ws-amount [value]="group.total" [asset]="group.asset" [exact]="false" />
+            </p>
+            @if (group.levels?.groups?.length) {
+              <ws-two-level-rings
+                [groups]="group.levels!.groups"
+                [asset]="group.asset"
+                [total]="group.total"
+                [caption]="sideName()"
+                restOfGroups="items"
+                restOfParts="categories"
+                [links]="links()"
+              >
+                <ng-container *ngTemplateOutlet="notes; context: { group, last }" />
+              </ws-two-level-rings>
+            } @else {
+              @if (!group.levels) {
+                <ws-dash-top-rows [group]="group" [links]="links()" />
+              }
+              <ng-container *ngTemplateOutlet="notes; context: { group, last }" />
+            }
           }
-        } @else {
-          <ws-dash-top-rows [group]="group" [links]="links()" />
-        }
+        </div>
+      } @empty {
+        <ws-chart-unpriced card [links]="links()" [label]="unpricedLabel" [items]="unpriced()" />
       }
+    </div>
+    <ng-template #notes let-group="group" let-last="last">
       @if (group.below.length > 0) {
         <p class="dash-note">
           {{ belowText() }}
@@ -53,17 +78,24 @@ import { TopRows } from './top-rows';
           </p>
         }
       }
-    }
+      @if (last) {
+        <ws-chart-unpriced card [links]="links()" [label]="unpricedLabel" [items]="unpriced()" />
+      }
+    </ng-template>
   `,
   host: { style: 'display: contents' },
 })
 export class DashTop {
+  /** The name of the card, for the region that scrolls. */
+  readonly name = input.required<string>();
   readonly groups = input.required<readonly TopGroup[]>();
   readonly side = input.required<'Expenses' | 'Income'>();
   readonly view = input<TopView>('Bars');
+  readonly unpriced = input<readonly UnpricedItem[]>([]);
   /** A preview has no links. */
   readonly links = input(true);
 
+  protected readonly unpricedLabel = $localize`:@@dash.unpriced:Not counted:`;
   private readonly several = computed(() => this.groups().length > 1);
 
   protected readonly sideName = computed(() =>

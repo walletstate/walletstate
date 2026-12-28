@@ -10,68 +10,71 @@
     <b [style.--chars]="short().length">{{ short() }}</b><span>{{ caption() }}</span>
   }
 </ws-double-ring>
-<ol class="dash-alloc" role="list">
-  @for (group of groups(); track group.key; let i = $index) {
-    <li>
-      <div
-        class="alloc-row"
-        [class.is-marked]="marked()?.group === group.key"
-        (pointerenter)="pointed.set({ group: group.key, part: null })"
-        (pointerleave)="pointed.set(null)"
-        (focusin)="focused.set({ group: group.key, part: null })"
-        (focusout)="focused.set(null)"
-      >
-        <i [class]="'ring-key ' + colour(group, i)" aria-hidden="true"></i>
-        <span class="alloc-names">
-          <ws-level-name
-            [row]="group"
-            css="dash-top-name"
-            [restOf]="restOfGroups()"
-            [links]="links()"
-          />
-          @if (group.parts.length === 1) {
+<div class="dash-legend">
+  <ol class="dash-alloc" role="list">
+    @for (group of groups(); track group.key; let i = $index) {
+      <li>
+        <div
+          class="alloc-row"
+          [class.is-marked]="marked()?.group === group.key"
+          (pointerenter)="pointed.set({ group: group.key, part: null })"
+          (pointerleave)="pointed.set(null)"
+          (focusin)="focused.set({ group: group.key, part: null })"
+          (focusout)="focused.set(null)"
+        >
+          <i [class]="'ring-key ' + colour(group, i)" aria-hidden="true"></i>
+          <span class="alloc-names">
             <ws-level-name
-              [row]="group.parts[0]!"
-              css="alloc-part"
-              [restOf]="restOfParts()"
+              [row]="group"
+              css="dash-top-name"
+              [restOf]="restOfGroups()"
               [links]="links()"
             />
-          }
-        </span>
-        <ws-amount [value]="group.amount" [asset]="asset()" [exact]="false" />
-        <span class="dash-share">{{ group.share }}</span>
-      </div>
-      @if (group.parts.length > 1) {
-        <ol role="list">
-          @for (part of group.parts; track part.key; let j = $index) {
-            <li>
-              <div
-                class="alloc-row is-part"
-                [class.is-marked]="isMarked(group.key, part.key)"
-                (pointerenter)="pointed.set({ group: group.key, part: part.key })"
-                (pointerleave)="pointed.set(null)"
-                (focusin)="focused.set({ group: group.key, part: part.key })"
-                (focusout)="focused.set(null)"
-              >
-                <i
-                  [class]="'ring-key ' + colour(group, i) + ' is-shade-' + (j + 1)"
-                  aria-hidden="true"
-                ></i>
-                <span class="alloc-names">
-                  <ws-level-name
-                    [row]="part"
-                    css="alloc-part"
-                    [restOf]="restOfParts()"
-                    [links]="links()"
-                  />
-                </span>
-                <ws-amount [value]="part.amount" [asset]="asset()" [exact]="false" />
-                <span class="dash-share">{{ part.share }}</span>
-              </div>
-            </li>
-          }
-        </ol>
-      }
-    </li>
-  }
-</ol>
+            @if (group.parts.length === 1) {
+              <ws-level-name
+                [row]="group.parts[0]!"
+                css="alloc-part"
+                [restOf]="restOfParts()"
+                [links]="links()"
+              />
+            }
+          </span>
+          <ws-amount [value]="group.amount" [asset]="asset()" [exact]="false" />
+          <span class="dash-share">{{ group.share }}</span>
+        </div>
+        @if (group.parts.length > 1) {
+          <ol role="list">
+            @for (part of group.parts; track part.key; let j = $index) {
+              <li>
+                <div
+                  class="alloc-row is-part"
+                  [class.is-marked]="isMarked(group.key, part.key)"
+                  (pointerenter)="pointed.set({ group: group.key, part: part.key })"
+                  (pointerleave)="pointed.set(null)"
+                  (focusin)="focused.set({ group: group.key, part: part.key })"
+                  (focusout)="focused.set(null)"
+                >
+                  <i
+                    [class]="'ring-key ' + colour(group, i) + ' is-shade-' + (j + 1)"
+                    aria-hidden="true"
+                  ></i>
+                  <span class="alloc-names">
+                    <ws-level-name
+                      [row]="part"
+                      css="alloc-part"
+                      [restOf]="restOfParts()"
+                      [links]="links()"
+                    />
+                  </span>
+                  <ws-amount [value]="part.amount" [asset]="asset()" [exact]="false" />
+                  <span class="dash-share">{{ part.share }}</span>
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      </li>
+    }
+  </ol>
+  <ng-content />
+</div>

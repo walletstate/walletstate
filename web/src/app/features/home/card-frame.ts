@@ -3,7 +3,6 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import {
   Component,
   ElementRef,
-  afterRenderEffect,
   booleanAttribute,
   computed,
   effect,
@@ -26,6 +25,7 @@ import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
 import { OwnPricedNote } from '../../ui/chart/own-priced-note';
 import { LineChart } from '../../ui/chart/line-chart';
 import { Icon } from '../../ui/icon/icon';
+import { ScrollRegion } from '../../ui/scroll-region/scroll-region';
 import { CardData } from './card-data';
 import { AllocationView } from './cards/allocation/allocation-view';
 import { type CardSize, measure, sizeAfterDrag } from './card-resize';
@@ -71,6 +71,7 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     IconButton,
     LineChart,
     RouterLink,
+    ScrollRegion,
   ],
   templateUrl: './card-frame.html',
   host: {
@@ -104,7 +105,6 @@ export class CardFrame {
   readonly step = output<ResizeStep>();
   readonly resized = output<CardSize>();
 
-  private readonly body = viewChild<ElementRef<HTMLElement>>('body');
   private readonly menuButton = viewChild<ElementRef<HTMLElement>>('menuButton');
 
   protected readonly kind = computed(() => kindOf(this.card()));
@@ -112,7 +112,6 @@ export class CardFrame {
   protected readonly live = signal<CardSize | null>(null);
   protected readonly shown = computed(() => this.live() ?? this.card());
   protected readonly classes = computed(() => `card dash-card dash-w-${this.shown().width}`);
-  protected readonly overflows = signal(false);
   protected readonly dot = ' · ';
   protected readonly approx = '≈ ';
 
@@ -186,20 +185,6 @@ export class CardFrame {
       const needs = kind.needs(this.content());
       const releases = untracked(() => needs.map((n) => this.data.ensure(n)));
       onCleanup(() => releases.forEach((release) => release()));
-    });
-    afterRenderEffect(() => {
-      this.result();
-      const body = this.body()?.nativeElement;
-      if (body) this.overflows.set(body.scrollHeight > body.clientHeight + 1);
-    });
-    afterRenderEffect(() => {
-      const body = this.body()?.nativeElement;
-      if (!body || typeof ResizeObserver === 'undefined') return undefined;
-      const observer = new ResizeObserver(() =>
-        this.overflows.set(body.scrollHeight > body.clientHeight + 1),
-      );
-      observer.observe(body);
-      return () => observer.disconnect();
     });
   }
 
