@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
@@ -38,6 +39,7 @@ import { DashTop } from './cards/top-categories/top-view';
 import { DashPayments } from './cards/upcoming-payments/payments-view';
 import { MaxHeight, Widths, isPlaceholder } from './cards/card-model';
 import type { CardResult } from './cards/card-result';
+import { type ViewChoice, followsStep, keepsOwnPeriod, shownContent } from './dashboard-view';
 
 /** What the menu of a card asks for besides moving and setting up. */
 export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
@@ -82,7 +84,10 @@ export class CardFrame {
   private readonly data = inject(CardData);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  /** The stored card: its size, title and settings. */
   readonly card = input.required<Card>();
+  /** What the dashboard is looked at with; none shows the card as it is stored. */
+  readonly view = input<ViewChoice | null>(null);
   readonly editing = input(false, { transform: booleanAttribute });
   readonly first = input(false, { transform: booleanAttribute });
   readonly last = input(false, { transform: booleanAttribute });
@@ -117,16 +122,30 @@ export class CardFrame {
 
   readonly name = computed(() => cardName(this.card()));
 
+  /** What the card shows: its content with the common choice over it. */
+  private readonly content = computed(() => shownContent(this.card().content, this.view()));
+  /** Marked while a period or a step is chosen that the card does not take. */
+  protected readonly ownMark = computed(() => {
+    const view = this.view();
+    return !!(view && (view.period || view.step)) && keepsOwnPeriod(this.card().content);
+  });
+  /** The step shown is the dashboard's, not one of the card's settings. */
+  protected readonly dashboardStep = computed(
+    () => !!this.view()?.step && followsStep(this.card().content),
+  );
+
   protected readonly result = computed<CardResult>(() => {
-    const card = this.card();
     const kind = this.kind();
-    if (kind) return kind.present(card.content, this.data);
+    if (kind) return kind.present(this.content(), this.data);
     return { kind: this.placeholder() ? 'unsupported' : 'unknown' };
   });
 
   /** The table and the marked point of a chart belong to the card on the screen; they are not saved. */
   protected readonly table = signal(false);
-  protected readonly marked = signal<number | null>(null);
+  protected readonly marked = linkedSignal<unknown, number | null>({
+    source: () => this.content(),
+    computation: () => null,
+  });
   protected readonly netWorthChart = computed(() => {
     const r = this.result();
     return r.kind === 'netWorthChart' ? netWorthChartView(r.series, r.unitOf, r.nameOf) : null;
@@ -164,7 +183,7 @@ export class CardFrame {
     effect((onCleanup) => {
       const kind = this.kind();
       if (!kind) return;
-      const needs = kind.needs(this.card().content);
+      const needs = kind.needs(this.content());
       const releases = untracked(() => needs.map((n) => this.data.ensure(n)));
       onCleanup(() => releases.forEach((release) => release()));
     });

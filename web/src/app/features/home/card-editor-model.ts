@@ -71,6 +71,8 @@ export interface EditorModel {
   /** The deposits and holdings of «Найближчі виплати», and the folders of subjects. */
   readonly subjects: readonly string[];
   readonly subjectFolders: readonly string[];
+  /** The card keeps its own period and step when a member chooses common ones. */
+  readonly ownPeriod: boolean;
   /** The saved filter could not be read, and the model holds this month instead. */
   readonly unreadable: boolean;
 }
@@ -166,6 +168,7 @@ export function editorModel(
     days: String(content.type === 'UpcomingPayments' ? content.days : DefaultDays),
     subjects: content.type === 'UpcomingPayments' ? content.subjects : [],
     subjectFolders: content.type === 'UpcomingPayments' ? content.folders : [],
+    ownPeriod: 'ownPeriod' in content && content.ownPeriod === true,
     unreadable: saved && read === null,
   };
 }
@@ -330,6 +333,7 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
   const currency = m.sumsCurrency ? { currency: m.sumsCurrency as AssetId } : {};
   const step = m.step ? { step: m.step as SeriesStep } : {};
   const prices = m.prices === 'Market' ? { prices: m.prices } : {};
+  const own = m.ownPeriod ? { ownPeriod: true } : {};
   // What the editor sets is written afresh; what it leaves unset must not stay from the original.
   const rest = <T extends object>(from: T | null, ...unset: readonly string[]): Partial<T> =>
     Object.fromEntries(
@@ -347,7 +351,7 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
   else if (m.type === 'NetWorthTrend') {
     const filter = withPeriod(m.filter, m.type);
     content = {
-      ...rest(kept, 'period', 'from', 'to', 'step', 'currency', 'prices'),
+      ...rest(kept, 'period', 'from', 'to', 'step', 'currency', 'prices', 'ownPeriod'),
       type: 'NetWorthTrend',
       ...choice,
       ...(filter.period ? { period: filter.period } : {}),
@@ -356,15 +360,17 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       ...step,
       ...currency,
       ...prices,
+      ...own,
     };
   } else if (m.type === 'IncomeExpensesTrend')
     content = {
-      ...rest(kept, 'step', 'currency'),
+      ...rest(kept, 'step', 'currency', 'ownPeriod'),
       type: 'IncomeExpensesTrend',
       filter: savedFilter(withPeriod(m.filter, m.type)),
       show: m.show,
       ...step,
       ...currency,
+      ...own,
     };
   else if (m.type === 'Allocation')
     content = {
@@ -377,15 +383,16 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
     };
   else if (m.type === 'IncomeExpenses')
     content = {
-      ...rest(kept, 'currency'),
+      ...rest(kept, 'currency', 'ownPeriod'),
       type: 'IncomeExpenses',
       filter: savedFilter(withPeriod(m.filter, m.type)),
       compare: m.compare as Comparison,
       ...currency,
+      ...own,
     };
   else if (m.type === 'TopCategories')
     content = {
-      ...rest(kept, 'currency', 'view'),
+      ...rest(kept, 'currency', 'view', 'ownPeriod'),
       type: 'TopCategories',
       filter: savedFilter(withPeriod(m.filter, m.type)),
       side: m.side,
@@ -393,9 +400,17 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       limit: Number(m.limit),
       ...currency,
       ...(m.view === 'Pie' ? { view: m.view } : {}),
+      ...own,
     };
   else if (m.type === 'Entries')
-    content = { ...kept, type: 'Entries', filter: savedFilter(m.filter), limit: Number(m.rows) };
+    content = {
+      ...rest(kept, 'ownPeriod'),
+      type: 'Entries',
+      filter: savedFilter(m.filter),
+      limit: Number(m.rows),
+      // Without a period there is nothing of its own to keep.
+      ...(m.filter.period || m.filter.from || m.filter.to ? own : {}),
+    };
   else if (m.type === 'Unsorted') content = { type: 'Unsorted' };
   else if (m.type === 'UpcomingPayments')
     content = {

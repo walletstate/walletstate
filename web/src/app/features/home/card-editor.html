@@ -380,6 +380,27 @@
           <ng-container *ngTemplateOutlet="panelTemplate" />
         }
 
+        @if (canKeepPeriod()) {
+          <div class="field">
+            <label class="check-row">
+              <input
+                type="checkbox"
+                class="visually-hidden"
+                aria-describedby="card-own-period-hint"
+                [checked]="model().ownPeriod"
+                (change)="setOwnPeriod($any($event.target).checked)"
+              />
+              <span class="checkbox" [class.on]="model().ownPeriod">
+                @if (model().ownPeriod) {
+                  <ws-icon name="check" [size]="12" [stroke]="3" />
+                }
+              </span>
+              <span>{{ keepLabel() }}</span>
+            </label>
+            <p class="form-note" id="card-own-period-hint">{{ keepHint() }}</p>
+          </div>
+        }
+
         <ws-field
           i18n-label="@@dash.title"
           label="Title"
