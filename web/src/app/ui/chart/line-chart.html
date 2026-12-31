@@ -1,4 +1,4 @@
-@if (framed()) {
+@if (framed() && !bare()) {
   <div class="chart-head">
     <h2>{{ heading() }}</h2>
     <ng-content select="[chartControls]" />
@@ -15,9 +15,46 @@
     }
   </div>
 }
-@if (!blank()) {
+@if (!blank() || bare()) {
   <ng-content select="[chartValue]" />
 }
+<ng-template #priceReadout>
+  @let now = current();
+  <p class="chart-readout" [class.is-legend]="!table() && !now" aria-live="polite">
+    @if (table()) {
+      <!-- the table has the figures -->
+    } @else if (now) {
+      <span>
+        <span class="chart-when">{{ now.when }}</span>
+        @for (note of now.notes; track note) {
+          <span [class]="'pill ' + now.tone">{{ note }}</span>
+        }
+      </span>
+      <span
+        ><span class="amount">{{ now.text }}</span></span
+      >
+    } @else {
+      @if (legend().manual) {
+        <span
+          ><i class="chart-key is-manual"></i
+          ><ng-container i18n="@@price.source.Manual">manual</ng-container></span
+        >
+      }
+      @if (legend().exchange) {
+        <span
+          ><i class="chart-key is-exchange"></i
+          ><ng-container i18n="@@price.source.Derived">from an exchange</ng-container></span
+        >
+      }
+      @if (legend().gap) {
+        <span
+          ><i class="chart-key is-gap"></i
+          ><ng-container i18n="@@price.chart.gap">no new price</ng-container></span
+        >
+      }
+    }
+  </p>
+</ng-template>
 <ng-template #readout>
   @let now = current();
   <p class="chart-readout is-legend" aria-live="polite">
@@ -33,7 +70,13 @@
           <span class="pill">{{ note }}</span>
         }
       </span>
-      <span><ws-amount [value]="now.total" [asset]="asset()" [exact]="false" /></span>
+      <span>
+        @if (now.text !== null) {
+          <span class="amount">{{ now.text }}</span>
+        } @else {
+          <ws-amount [value]="now.total" [asset]="asset()" [exact]="false" />
+        }
+      </span>
     } @else if (hasPartial()) {
       <span
         ><i class="chart-key is-partial is-dot"></i
@@ -45,9 +88,9 @@
 @if (blank()) {
   <ng-content select="[chartBlank]" />
 } @else {
-  @if (!framed()) {
-    <div class="dash-chart-bar">
-      <ng-container *ngTemplateOutlet="readout" />
+  @if (!framed() || bare()) {
+    <div [class]="bare() ? 'price-chart-bar' : 'dash-chart-bar'">
+      <ng-container *ngTemplateOutlet="bare() ? priceReadout : readout" />
       <button
         type="button"
         wsIconButton
@@ -63,8 +106,14 @@
     <table class="chart-table">
       <thead>
         <tr>
-          <th scope="col">{{ stepHeading() }}</th>
-          <th scope="col" i18n="@@chart.valueAtEnd">At the end of the step</th>
+          @if (bare()) {
+            <th scope="col" i18n="@@price.col.date">Date</th>
+            <th scope="col" i18n="@@price.col.source">Source</th>
+            <th scope="col" i18n="@@price.col.price">Price</th>
+          } @else {
+            <th scope="col">{{ stepHeading() }}</th>
+            <th scope="col" i18n="@@chart.valueAtEnd">At the end of the step</th>
+          }
         </tr>
       </thead>
       <tbody>
@@ -75,17 +124,32 @@
               @if (row.partial) {
                 <span class="pill" i18n="@@chart.partial">incomplete</span>
               }
-              @for (note of row.notes; track note) {
-                <span class="pill">{{ note }}</span>
+              @if (!bare()) {
+                @for (note of row.notes; track note) {
+                  <span class="pill">{{ note }}</span>
+                }
               }
             </th>
-            <td><ws-amount [value]="row.total" [asset]="asset()" [exact]="false" /></td>
+            @if (bare()) {
+              <td>
+                @for (note of row.notes; track note) {
+                  <span [class]="'pill ' + row.tone">{{ note }}</span>
+                }
+              </td>
+            }
+            <td>
+              @if (row.text !== null) {
+                <span class="amount">{{ row.text }}</span>
+              } @else {
+                <ws-amount [value]="row.total" [asset]="asset()" [exact]="false" />
+              }
+            </td>
           </tr>
         }
       </tbody>
     </table>
   } @else {
-    @if (framed()) {
+    @if (framed() && !bare()) {
       <ng-container *ngTemplateOutlet="readout" />
     }
     <div
@@ -135,7 +199,30 @@
             [attr.y2]="l.height - 24"
           />
         }
+        @if (l.gap) {
+          <path class="chart-gap" [attr.d]="l.gap" />
+        }
         <path class="chart-line" [attr.d]="l.line" />
+        @for (dot of l.alone; track dot.index) {
+          <circle class="chart-point" [attr.cx]="dot.x" [attr.cy]="dot.y" r="3" />
+        }
+        @for (mark of l.marks; track mark.index) {
+          @if (mark.kind === 'manual') {
+            <path
+              class="chart-mark is-manual"
+              [class.is-marked]="mark.marked"
+              [attr.d]="mark.path"
+            />
+          } @else {
+            <circle
+              class="chart-mark is-exchange"
+              [class.is-marked]="mark.marked"
+              [attr.cx]="mark.x"
+              [attr.cy]="mark.y"
+              [attr.r]="mark.r"
+            />
+          }
+        }
         @for (dot of l.dots; track dot.index) {
           <circle
             class="chart-dot"

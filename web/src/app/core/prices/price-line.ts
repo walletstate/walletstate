@@ -1,4 +1,4 @@
-import type { AssetId, PriceView } from '../../api/generated';
+import type { AssetId, PriceSource, PriceView } from '../../api/generated';
 import { atLeastOne, reciprocalAmount, roundAmount } from '../entries/decimal';
 import { dateTimeOf } from '../entries/entry-time';
 import { type AmountAsset, formatAmount } from '../format/amount';
@@ -40,4 +40,15 @@ export function priceText(line: PriceLine, unit: AmountAsset, counter: AmountAss
 /** `20.11.2026 12:00` in a zone. */
 export function priceTime(instant: string, zone: string): string {
   return dateTimeOf(instant, zone).replace(',', '');
+}
+
+export function sourceLabel(source: PriceSource): string {
+  switch (source) {
+    case 'Market':
+      return $localize`:@@price.source.Market:market`;
+    case 'Manual':
+      return $localize`:@@price.source.Manual:manual`;
+    case 'Derived':
+      return $localize`:@@price.source.Derived:from an exchange`;
+  }
 }
