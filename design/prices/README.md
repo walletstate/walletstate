@@ -32,13 +32,13 @@
 - Without a reporting currency the card does not show a total and links to settings. In the web app it links to the «Активи» screen instead, where the reporting currency is set (decided after approval).
 - Admin market prices live on a new admin page per global asset (`admin/assets/:id`).
 - On the phone the price table becomes a list.
-- No chart (owner decision).
+- No chart (owner decision). Replaced on 2026-12-31: the chart is in [asset-price-chart](../asset-price-chart/README.md).
 
 ## Gaps
 
 - Not drawn: the edit and delete dialogs of a manual price. They reuse the price dialog and the standard destructive confirmation (`design/patterns/destructive.html`).
 - Not drawn: loading and error states. They follow `design/patterns` (`errors-states.html`).
-- No chart of price history (owner decision).
+- No chart of price history (owner decision, replaced on 2026-12-31, see above).
 - Static screens: dialogs are drawn open over their pages; no interaction, focus or keyboard behaviour is shown. Behaviour is in the spec.
 - The dialog artboard (`price-dialog.html`) carries a copy of the «Актив» markup behind it. The Artifact embeds it as a live component (`<dc-import name="Main">`); in the snapshot it is inlined, so a later change to `main.html` does not reach that page by itself.
 - Helper styles that are not in `design/styles.css` are kept inline in each page's `<style>`: `.prices` (table cell alignment), `.approx` and `.folder-sum` (small grey value labels), and `.stack` (right-aligned value column on phone). In the web app `.prices` became the design-system class `.report-table-records`; the others are expressed with existing classes (`tree-balance`, `row-balance`, `balance-list`), and on the phone the `≈` value sits inline next to the balance.

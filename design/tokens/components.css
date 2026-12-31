@@ -67,6 +67,13 @@
 .pill-filter[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-2); }
 .pill-filter:focus-visible { outline: none; box-shadow: var(--ring); }
 
+/* A switch among pills where several may be on: a tick tells it apart from a choice of one. */
+.pill-switch { gap: 5px; }
+.pill-switch > svg { width: 12px; height: 12px; display: none; }
+.pill-switch[aria-pressed="true"] > svg { display: block; }
+.pill-switch[aria-disabled="true"] { cursor: default; }
+.pill-switch[aria-disabled="true"]:hover { background: var(--accent-soft); color: var(--accent-2); }
+
 /* ---- Tag (key=value) ---- */
 .tag {
   display: inline-flex; align-items: center; gap: 4px;
@@ -1496,6 +1503,32 @@ a.alloc-part:hover { color: var(--accent-2); }
 .chart-cross { stroke: var(--text-3); stroke-width: 1; }
 .chart-dot { fill: var(--chart-line); stroke: var(--surface); stroke-width: 2; }
 .chart-dot.is-partial { fill: var(--surface); stroke: var(--chart-line); }
+/* A price over time: days without a price at the last known one, and the marks of the wallet's own prices. */
+.chart-gap { fill: none; stroke: var(--chart-line); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.chart-point { fill: var(--chart-line); }
+.chart-mark { stroke-width: 2; }
+.chart-mark.is-exchange { fill: var(--surface); stroke: var(--chart-line); }
+.chart-mark.is-manual { fill: var(--chart-line); stroke: var(--surface); }
+.chart-mark.is-exchange.is-marked { fill: var(--chart-line); stroke: var(--surface); }
+.chart-key.is-exchange { border-radius: 99px; background: none; border: 2px solid var(--chart-line); }
+.chart-key.is-manual { --key: var(--chart-line); border-radius: 1px; transform: rotate(45deg) scale(0.85); }
+.chart-key.is-gap { width: 16px; height: 0; border-radius: 0; background: none; border-top: 2px dotted var(--chart-line); }
+.price-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-3) var(--sp-5); }
+.price-filters > .pill-group { align-items: center; }
+.price-filters-label { font-size: 13px; color: var(--text-2); }
+.price-chart { display: flex; flex-direction: column; gap: var(--sp-3); padding: 0 var(--sp-6) var(--sp-4); }
+.price-chart-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-3); }
+.price-chart-name { margin: 0 0 2px; font-size: 13px; color: var(--text-2); }
+.price-chart-bar { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; }
+.price-chart-bar > .chart-readout { flex: 1; min-width: 0; }
+.price-chart-bar > .icon-btn { flex: none; border-color: transparent; background: transparent; }
+.price-chart .chart-message { min-height: 160px; }
+@media (max-width: 767px) {
+  .price-chart-bar > .chart-readout { display: flex; min-height: 44px; align-content: center; }
+  .price-chart-bar > .chart-readout > span { justify-content: flex-start; }
+  .price-chart-head > .segmented { display: flex; flex: 1 0 100%; }
+  .price-chart-head > .segmented button { flex: 1; padding-inline: 4px; white-space: nowrap; }
+}
 .chart-left { margin: 0; font-size: 13px; color: var(--text-2); }
 .chart-left a { color: var(--accent-2); }
 .chart-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3); }
