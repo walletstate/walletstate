@@ -47,8 +47,8 @@ object PriceDomainSpec extends ZIOSpecDefault {
     },
     test("a list request needs an asset and bounds the page") {
       for {
-        bad  <- PriceBodyValidation.list.validate(PriceQuery("x", Some("y"), Some(0), Some("z"))).flip
-        good <- PriceBodyValidation.list.validate(PriceQuery("12", None, None, None))
+        bad  <- PriceBodyValidation.list.validate(PriceQuery("x", Some("y"), Nil, Some(0), Some("z"))).flip
+        good <- PriceBodyValidation.list.validate(PriceQuery("12", None, Nil, None, None))
       } yield assertTrue(bad.fields.map(_.field).sorted == List("asset", "counter", "cursor", "limit"), good.page.limit == 50)
     },
     test("an admin list request is optional everywhere, and reports invalid parameters together") {

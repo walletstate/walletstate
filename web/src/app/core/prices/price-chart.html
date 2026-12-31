@@ -1,0 +1,112 @@
+@let current = view();
+<ws-line-chart
+  bare
+  [heading]="pair()"
+  [qualifier]="sources()"
+  [points]="current?.points ?? []"
+  [opening]="current?.opening ?? null"
+  [step]="current?.step ?? 'day'"
+  [asset]="current?.counterAsset ?? { ticker: '' }"
+  [blank]="state() !== 'line'"
+  [(table)]="table"
+  [(marked)]="marked"
+>
+  <div class="price-chart-head" chartValue>
+    @if (state() === 'loading') {
+      <div class="skeleton" style="width: 180px; height: 44px"></div>
+    } @else if (current?.latest && (state() === 'line' || state() === 'few')) {
+      <div>
+        <p class="price-chart-name">{{ pair() }} · {{ current!.latest!.date }}</p>
+        <div class="chart-value">
+          <span class="amount">{{ current!.latest!.text }}</span>
+          @if (current!.change; as change) {
+            <p>
+              <span class="amount">{{ change.amount }}</span> · {{ change.percent }}
+              <ng-container i18n="@@price.chart.since">since</ng-container> {{ change.since }}
+            </p>
+          }
+        </div>
+      </div>
+    } @else {
+      <p class="price-chart-name">{{ pair() }}</p>
+    }
+    @if (periodShown()) {
+      <div
+        class="segmented"
+        role="group"
+        i18n-aria-label="@@price.chart.period"
+        aria-label="Period of the chart"
+      >
+        @for (p of periods; track p.id) {
+          <button
+            type="button"
+            [class.on]="series.period() === p.id"
+            [attr.aria-pressed]="series.period() === p.id"
+            (click)="store.setPeriod(p.id)"
+          >
+            {{ p.label }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+  <div chartBlank>
+    @switch (state()) {
+      @case ('loading') {
+        <div
+          class="chart-plot"
+          aria-busy="true"
+          i18n-aria-label="@@state.loading"
+          aria-label="Loading"
+        >
+          <div class="skeleton"></div>
+        </div>
+      }
+      @case ('failed') {
+        <div class="chart-message" role="alert">
+          <h3 i18n="@@analytics.chartFailed">Could not load the chart</h3>
+          @if (failure(); as text) {
+            <p>{{ text.message }}</p>
+            @if (text.requestId) {
+              <p><span i18n="@@state.requestId">Request:</span> {{ text.requestId }}</p>
+            }
+          }
+          <button
+            type="button"
+            wsButton="ghost"
+            size="sm"
+            (click)="store.retryChart()"
+            i18n="@@state.retry"
+          >
+            Try again
+          </button>
+        </div>
+      }
+      @case ('noSources') {
+        <div class="chart-message">
+          <h3 i18n="@@price.chart.noSources">No prices from the chosen sources</h3>
+          <p i18n="@@price.chart.noSourcesText">Turn another source on or choose another asset.</p>
+        </div>
+      }
+      @case ('few') {
+        <div class="chart-message">
+          @if (periodShown()) {
+            <h3 i18n="@@price.chart.few">Not enough prices in this period for a chart</h3>
+          } @else {
+            <h3 i18n="@@price.chart.single">A chart needs at least two prices</h3>
+          }
+          @if (current?.latest; as latest) {
+            <p>
+              <span i18n="@@price.chart.lastKnown"
+                >The last known price is of {{ latest.date }}.</span
+              >
+              @if (periodShown()) {
+                <ng-container i18n="@@price.chart.longer"> Choose a longer period.</ng-container>
+              }
+            </p>
+          }
+        </div>
+      }
+    }
+  </div>
+</ws-line-chart>

@@ -479,6 +479,11 @@ its asset is **own-priced**: counted, and named apart from the unconverted ones.
 by the same rule; today and later days use the time of the request, so no price from the future
 counts. The prices of the whole span are read once.
 
+**Price series** (`GET /api/prices/series`): how the price of an asset in one other asset changed, as
+the last price of each step (a day at the shortest, at most 400 steps) by step 2 of the conversion,
+stored the other way round or not, never through a pivot. It may be of chosen sources only. A step
+without a price has no point; nothing is stored or interpolated.
+
 **Valuation** converts the balances of `Asset` and `Liability` accounts at an instant into the
 reporting currency (or a requested asset): per account and in total (net worth), with
 unconverted amounts summed per asset; an asset whose balances cancel out is not listed. Each account also lists its assets,

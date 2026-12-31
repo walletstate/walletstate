@@ -30,14 +30,14 @@ def thinned(labels, centers, marked, room=27):
     return [label if i % every == last else "" for i, label in enumerate(labels)]
 
 
-def frame(width, height, values, labels, centers, marked, left):
+def frame(width, height, values, labels, centers, marked, left, text=short):
     top, bottom = 10, height - 24
     y = lambda v: bottom - (v - values[0]) / (values[-1] - values[0]) * (bottom - top)
     out = []
     for v in values:
         cls = "chart-zero" if v == 0 or (v == values[0] and values[0] > 0) else "chart-grid"
         out.append(f'<line class="{cls}" x1="{left}" x2="{width}" y1="{y(v):.1f}" y2="{y(v):.1f}"/>'
-                   f'<text class="chart-tick" x="{left - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{short(v, values[1] - values[0])}</text>')
+                   f'<text class="chart-tick" x="{left - 8}" y="{y(v) + 4:.1f}" text-anchor="end">{text(v, values[1] - values[0])}</text>')
     for i, (label, x) in enumerate(zip(thinned(labels, centers, marked), centers)):
         if label:
             cls = "chart-tick is-marked" if i == marked else "chart-tick"
@@ -100,6 +100,62 @@ def line(width, height, labels, opening, points, partial=(), marked=None, name="
     body += f'<path class="chart-line" d="{d}"/>'
     for i in sorted({len(points) - 1} | ({marked} if marked is not None else set())):
         body += f'<circle class="chart-dot{" is-partial" if i in partial else ""}" cx="{xs[i]:.1f}" cy="{y(points[i]):.1f}" r="5"/>'
+    return svg(width, height, name, body)
+
+
+def whole(v, step):
+    """A tick of a price: written out below a million, since «1,05 тис.» does not read as a price."""
+    if not 1000 <= abs(v) < 1_000_000:
+        return short(v, step)
+    return f"{v:,.2f}".rstrip("0").rstrip(".").replace(",", "\u00a0").replace(".", ",")
+
+
+def price_line(width, height, labels, opening, points, steps, marked=None, name="Ціна", left=58):
+    """A price over `steps` steps: points are {step: (value, source)} with source "market", "manual" or "exchange", labels {step: text}. A step
+    without a point is a dashed level line at the last known price; `opening` is the price before the period."""
+    at = sorted(points)
+    every = [points[i][0] for i in at] + ([opening] if opening is not None else [])
+    values = ticks(min(every), max(every))
+    x = lambda i: left + (width - left - 8) / steps * (i + 1)
+    y, axis = frame(width, height, values, [""], [left], None, left, whole)
+    axis += "".join(f'<text class="chart-tick" x="{x(i):.1f}" y="{height - 6}" text-anchor="{"end" if x(i) > width - 14 else "middle"}">{text}</text>'
+                    for i, text in labels.items())
+    solid, gaps, outline = "", "", []
+    before = (-1, opening) if opening is not None else None
+    if before:
+        outline.append((left, y(opening)))
+    for i in at:
+        v = points[i][0]
+        if before is None or i - before[0] > 1:
+            if before:
+                gaps += f"M{x(before[0]):.1f} {y(before[1]):.1f}H{x(i):.1f}V{y(v):.1f}"
+                outline.append((x(i), y(before[1])))
+            solid += f"M{x(i):.1f} {y(v):.1f}"
+        else:
+            solid += ("" if solid and before[0] >= 0 else f"M{x(before[0]):.1f} {y(before[1]):.1f}") + f"L{x(i):.1f} {y(v):.1f}"
+        outline.append((x(i), y(v)))
+        before = (i, v)
+    if before[0] < steps - 1:
+        gaps += f"M{x(before[0]):.1f} {y(before[1]):.1f}H{x(steps - 1):.1f}"
+        outline.append((x(steps - 1), y(before[1])))
+    base = y(max(0, values[0]))
+    area = "M" + "L".join(f"{a:.1f} {b:.1f}" for a, b in outline)
+    body = axis + f'<path class="chart-area" d="{area}L{outline[-1][0]:.1f} {base:.1f}L{outline[0][0]:.1f} {base:.1f}Z"/>'
+    if marked is not None:
+        body += f'<line class="chart-cross" x1="{x(marked):.1f}" x2="{x(marked):.1f}" y1="4" y2="{height - 24}"/>'
+    body += f'<path class="chart-gap" d="{gaps}"/><path class="chart-line" d="{solid}"/>'
+    for i in at:
+        v, source = points[i]
+        cx, cy, big = x(i), y(v), i == marked
+        if source == "manual":
+            r = 7 if big else 5.5
+            body += f'<path class="chart-mark is-manual{" is-marked" if big else ""}" d="M{cx:.1f} {cy - r:.1f}l{r} {r}l-{r} {r}l-{r} -{r}Z"/>'
+        elif source == "exchange":
+            body += f'<circle class="chart-mark is-exchange{" is-marked" if big else ""}" cx="{cx:.1f}" cy="{cy:.1f}" r="{6 if big else 4.5}"/>'
+        elif big or i == at[-1]:
+            body += f'<circle class="chart-dot" cx="{cx:.1f}" cy="{cy:.1f}" r="5"/>'
+        elif i - 1 not in points and i + 1 not in points:
+            body += f'<circle class="chart-point" cx="{cx:.1f}" cy="{cy:.1f}" r="3"/>'
     return svg(width, height, name, body)
 
 

@@ -153,6 +153,11 @@ export interface FakeState {
   createdZones: string[];
   /** The prices of every source (market ones are shared); derived ones are placed by the test. */
   prices: PriceView[];
+  /** The price series answers with a failure, and the queries it was asked with. */
+  priceSeriesFails?: boolean;
+  priceSeriesQueries?: string[];
+  /** How long the answer to a price series query waits, in ms. */
+  priceSeriesDelay?: (query: string) => number;
   /** What `GET /api/valuation` answers (with a reporting currency); a test changes it to see a refresh. */
   valuation: Valuation | null;
   /** What `GET /api/valuation?in=` answers, by the asset asked for; one not listed here answers `valuation`. */

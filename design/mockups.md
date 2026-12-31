@@ -58,7 +58,7 @@ is missing here or a link is broken.
 | Screen | Start from | Also |
 | --- | --- | --- |
 | Активи | [real-data-fixes/assets](real-data-fixes/mockup/assets.html) | icons: [fiat-currencies/tree](fiat-currencies/mockup/tree.html); dialogs: [wallet-assets/catalogue-dialog](wallet-assets/mockup/catalogue-dialog.html), [fiat-currencies/catalogue](fiat-currencies/mockup/catalogue.html), [wallet-assets/move-dialog](wallet-assets/mockup/move-dialog.html); phone: [real-data-fixes/assets-phone](real-data-fixes/mockup/assets-phone.html) |
-| Asset page | [prices/main](prices/mockup/main.html) | two columns as [holding-payments/main](holding-payments/mockup/main.html); bond terms, distributions: [bonds/asset-bond-page](bonds/mockup/asset-bond-page.html), [distributions/asset-fund-page](distributions/mockup/asset-fund-page.html); no price: [prices/asset-custom](prices/mockup/asset-custom.html); phone: [prices/asset-phone-dark](prices/mockup/asset-phone-dark.html) |
+| Asset page | [asset-price-chart/asset-1600](asset-price-chart/mockup/asset-1600.html) | states of the card «Ціни»: [asset-price-chart/states-1280](asset-price-chart/mockup/states-1280.html); price dialog: [prices/main](prices/mockup/main.html); two columns as [holding-payments/main](holding-payments/mockup/main.html); bond terms, distributions: [bonds/asset-bond-page](bonds/mockup/asset-bond-page.html), [distributions/asset-fund-page](distributions/mockup/asset-fund-page.html); no price: [prices/asset-custom](prices/mockup/asset-custom.html); phone: [asset-price-chart/asset-phone-dark](asset-price-chart/mockup/asset-phone-dark.html) |
 
 ## Import
 

@@ -22,8 +22,10 @@ import { PhoneWidth } from '../page/breakpoints';
 import { Wallets } from '../wallet/wallets';
 import { WalletAssetsStore } from '../wallet-assets/wallet-assets-store';
 import { type DeletePriceData, DeletePriceDialog } from './delete-price-dialog';
+import { PriceChart } from './price-chart';
 import { type PriceChoice, PriceDialog, type PriceDialogData } from './price-dialog';
-import { priceLine, priceText, priceTime } from './price-line';
+import { priceLine, priceText, priceTime, sourceLabel } from './price-line';
+import { PriceSeriesStore } from './price-series-store';
 import { type PricesScope, PricesStore } from './prices-store';
 
 interface Row {
@@ -42,8 +44,8 @@ interface Row {
 
 /**
  * The prices of one asset: a table (a list on a phone) newest first, a filter by the other asset, «Show more», and
- * add, edit and delete for the prices that can be written here. The asset page shows the wallet's view; the
- * administration page of a global asset shows the market prices.
+ * add, edit and delete for the prices that can be written here. The asset page shows the wallet's view, with a chart
+ * of the price and a choice of sources; the administration page of a global asset shows the market prices.
  */
 @Component({
   selector: 'ws-price-card',
@@ -55,11 +57,12 @@ interface Row {
     ErrorState,
     Icon,
     IconButton,
+    PriceChart,
     RouterLink,
     SkeletonRows,
   ],
   templateUrl: './price-card.html',
-  providers: [PricesStore],
+  providers: [PriceSeriesStore, PricesStore],
 })
 export class PriceCard {
   readonly asset = input.required<AssetView>();
@@ -70,12 +73,14 @@ export class PriceCard {
   readonly candidates = input<readonly AssetView[] | null>(null);
 
   protected readonly store = inject(PricesStore);
+  private readonly series = inject(PriceSeriesStore);
   private readonly walletAssets = inject(WalletAssetsStore);
   private readonly wallets = inject(Wallets);
   private readonly dialogs = inject(Dialogs);
   private readonly toasts = inject(Toasts);
   private readonly zone = this.wallets.zone;
 
+  protected readonly sourceLabel = sourceLabel;
   protected readonly phone = signal(false);
   protected readonly market = computed(() => this.scope() === 'market');
   /** A custom asset that has never been priced explains what that means. */
@@ -85,8 +90,26 @@ export class PriceCard {
       this.asset().scope === 'Wallet' &&
       this.store.status() === 'ready' &&
       this.store.items().length === 0 &&
-      this.store.counter() === null,
+      this.store.counter() === null &&
+      !this.store.filtered(),
   );
+  /** A chart of an asset that has a price, in a wallet. */
+  protected readonly charted = computed(() => {
+    if (this.market()) return false;
+    const answer = this.series.answer();
+    return answer ? answer.sources.length > 0 : this.store.items().length > 0;
+  });
+  protected readonly switches = computed(() => {
+    const sources = this.store.sources();
+    if (this.market() || sources.length < 2) return [];
+    const on = this.store.on();
+    return sources.map((source) => ({
+      source,
+      label: sourceLabel(source),
+      pressed: on.includes(source),
+      last: on.length === 1 && on[0] === source,
+    }));
+  });
   protected readonly nothing = computed(
     () => this.store.status() === 'ready' && this.store.items().length === 0,
   );
@@ -176,17 +199,6 @@ export class PriceCard {
   protected async more(): Promise<void> {
     const failure = await this.store.more();
     if (failure) this.toasts.show('err', errorText(failure).message);
-  }
-
-  protected sourceLabel(source: Row['source']): string {
-    switch (source) {
-      case 'Market':
-        return $localize`:@@price.source.Market:market`;
-      case 'Manual':
-        return $localize`:@@price.source.Manual:manual`;
-      case 'Derived':
-        return $localize`:@@price.source.Derived:from an exchange`;
-    }
   }
 
   private open(data: Pick<PriceDialogData, 'choices' | 'price'>): void {

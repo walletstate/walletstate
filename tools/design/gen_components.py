@@ -149,8 +149,15 @@ def chips():
         cell("звичайна", '<button class="pill pill-filter" aria-pressed="false">Криптовалюта</button>'),
         cell("фокус", '<button class="pill pill-filter is-focus" aria-pressed="false" style="box-shadow:var(--ring)">Облігація</button>'),
     ])
+    tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>'
+    switches = "".join([
+        cell(f'<button class="pill pill-filter pill-switch" aria-pressed="true">{tick}ринкова</button>', "увімкнена"),
+        cell(f'<button class="pill pill-filter pill-switch" aria-pressed="false">{tick}ручна</button>', "вимкнена"),
+        cell(f'<button class="pill pill-filter pill-switch" aria-pressed="true" aria-disabled="true">{tick}з обміну</button>', "остання ввімкнена"),
+    ])
     return (group("Чипи (іконка сутності)", ch) + group("Пігулки (статус, зміна)", pills)
-            + group("Фільтри-пігулки (кнопки, aria-pressed)", filters))
+            + group("Фільтри-пігулки (кнопки, aria-pressed)", filters)
+            + group("Перемикачі-пігулки (можна кілька; остання ввімкнена не вимикається)", switches))
 
 
 def tags():
@@ -1006,6 +1013,12 @@ def chart_parts():
             + wide("Позначена точка: дати й точні суми над графіком", card("Доходи й витрати", readout + charts.bars(430, 220, months, flows, {5}, 5)))
             + wide("Лінія з площею; позначена точка, остання неповна", card("Чиста вартість", worth
                    + charts.line(430, 220, months, 462900, [447300, 441850, 452480, 461200, 470050, 476580], {5}, 2) + left))
+            + wide("Ціна: пунктир на рівні останньої відомої, поки нової немає; власні ціни мають свої позначки", card("Ціна фонду",
+                   '<p class="chart-readout is-legend"><span><i class="chart-key is-exchange"></i>з обміну</span><span><i class="chart-key is-manual"></i>ручна</span>'
+                   '<span><i class="chart-key is-gap"></i>нової ціни немає</span></p>'
+                   + charts.price_line(430, 220, {1: "2.12", 7: "8.12", 13: "14.12", 19: "20.12"}, 100.0,
+                                       {3: (100.4, "market"), 4: (100.6, "market"), 5: (101.5, "exchange"), 6: (100.9, "market"), 7: (101.0, "market"),
+                                        11: (101.4, "market"), 15: (102.2, "manual"), 16: (102.0, "market"), 17: (102.3, "market")}, 20)))
             + wide("Ті самі числа таблицею", card("Доходи й витрати", table))
             + wide("Графіка немає: причина й дія", message)
             + wide("Завантаження", card("Доходи й витрати", '<div class="chart-plot" aria-busy="true" aria-label="Завантаження"><div class="skeleton"></div></div>'))

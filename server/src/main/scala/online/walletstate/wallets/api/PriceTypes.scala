@@ -8,7 +8,7 @@ import online.walletstate.common.validation.Rule
 import online.walletstate.common.values.{DecimalCompanion, EnumCompanion}
 import zio.schema.{DeriveSchema, Schema}
 
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 import java.time.temporal.ChronoUnit
 
 opaque type PriceId = Long
@@ -84,13 +84,22 @@ object PriceKey {
   }
 }
 
-/** A valid list request: the prices of `asset`, optionally only those against `counter`. */
-final case class PriceFilter(asset: AssetId, counter: Option[AssetId], page: PageRequest[PriceKey])
+/** A valid list request: the prices of `asset` from `sources`, optionally only those against `counter`. */
+final case class PriceFilter(asset: AssetId, counter: Option[AssetId], sources: Set[PriceSource], page: PageRequest[PriceKey])
 
 object PriceFilter {
   val DefaultLimit: Int = 50
   val MaxLimit: Int     = 100
 }
+
+/** A valid series request. */
+final case class PriceSeriesFilter(
+    asset: AssetId,
+    counter: Option[AssetId],
+    sources: Set[PriceSource],
+    from: Option[LocalDate],
+    to: Option[LocalDate]
+)
 
 /** A valid request for the market price list: every given condition holds, `[from, to)` bounds the instant. */
 final case class MarketPriceFilter(

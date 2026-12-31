@@ -16,6 +16,9 @@ final case class PriceRecord(at: Instant, sourceRank: Int, ref: Long, baseId: As
   def key: PriceKey = PriceKey(at, sourceRank, ref)
 }
 
+/** The stored prices of an asset against `other`, of one owner: the first and the newest instant so far. */
+final case class StoredPair(other: AssetId, market: Boolean, firstAt: Option[Instant], newestAt: Option[Instant])
+
 /** The latest stored price of a pair and owner, as the conversion reads it. */
 final case class StoredQuote(baseId: AssetId, quoteId: AssetId, at: Instant, market: Boolean, value: PriceValue)
 
@@ -46,7 +49,13 @@ trait PricesQueries {
     run(quote(sql"SELECT 1 FROM (SELECT pg_advisory_xact_lock(${lift(PricesQueries.MarketLockKey)})) AS locked".as[Query[Int]])).unit
 
   /** Up to `limit + 1` stored prices of the asset past the cursor in its direction, newest first for `Forward`. */
-  protected def storedRecords(asset: AssetId, counter: Option[AssetId], page: PageRequest[PriceKey]): IO[SQLException, List[PriceRecord]] = {
+  protected def storedRecords(
+      asset: AssetId,
+      counter: Option[AssetId],
+      market: Boolean,
+      manual: Boolean,
+      page: PageRequest[PriceKey]
+  ): IO[SQLException, List[PriceRecord]] = {
     val fetch      = page.limit + 1
     val key        = page.cursor.map(_.key)
     val hasKey     = key.isDefined
@@ -61,8 +70,9 @@ trait PricesQueries {
     inline def ranked = quote(
       query[Price]
         .filter(p =>
-          (p.baseId == lift(asset) && (!lift(hasCounter) || p.quoteId == lift(other))) ||
-            (p.quoteId == lift(asset) && (!lift(hasCounter) || p.baseId == lift(other)))
+          ((p.baseId == lift(asset) && (!lift(hasCounter) || p.quoteId == lift(other))) ||
+            (p.quoteId == lift(asset) && (!lift(hasCounter) || p.baseId == lift(other)))) &&
+            ((lift(market) && p.walletId.isEmpty) || (lift(manual) && p.walletId.isDefined))
         )
         .map(p => (p.at, if (p.walletId.isEmpty) lift(marketRank) else lift(manualRank), p.id, p.baseId, p.quoteId, p.value))
     )
@@ -146,6 +156,24 @@ trait PricesQueries {
         )
     rows.map(_.map((at, id, base, quote, value) => PriceRecord(at, rank, id.toLong, base, quote, value)))
   }
+
+  /** For each asset that `asset` has a stored price against and each owner, the first and newest instants at or before `until`, if any. */
+  protected def storedPairs(asset: AssetId, until: Instant): IO[SQLException, List[StoredPair]] =
+    run(
+      quote(
+        sql"""SELECT t.other, t.market,
+                     min(t."at") FILTER (WHERE t."at" <= ${lift(until)}::timestamptz) AS first_at,
+                     max(t."at") FILTER (WHERE t."at" <= ${lift(until)}::timestamptz) AS newest_at
+              FROM (
+                SELECT p.quote_id AS other, p.wallet_id IS NULL AS market, p."at"
+                FROM prices p WHERE p.base_id = ${lift(asset)}
+                UNION ALL
+                SELECT p.base_id AS other, p.wallet_id IS NULL AS market, p."at"
+                FROM prices p WHERE p.quote_id = ${lift(asset)}
+              ) t
+              GROUP BY t.other, t.market""".as[Query[StoredPair]]
+      )
+    )
 
   /** For each directed pair and owner (market or the wallet's own), the latest stored price at or before `at`. */
   protected def latestStored(at: Instant, pairs: List[(AssetId, AssetId)]): IO[SQLException, List[StoredQuote]] =

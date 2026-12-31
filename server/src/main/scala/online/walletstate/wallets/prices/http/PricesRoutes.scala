@@ -15,6 +15,12 @@ final case class PricesRoutes(prices: PricesService) extends WalletStateRoutes, 
         page   <- prices.list(filter)
       } yield page
     },
+    getPriceSeries.implement { query =>
+      for {
+        filter <- PriceBodyValidation.series.validate(query)
+        series <- prices.series(filter)
+      } yield series
+    },
     createPrice.implement { body =>
       for {
         data  <- PriceBodyValidation.price.validate(body)

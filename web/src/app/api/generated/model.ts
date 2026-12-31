@@ -1051,6 +1051,33 @@ export type PriceSource =
   | 'Manual'
   | 'Derived';
 
+export interface PriceSeriesView {
+  readonly asset: AssetId;
+  readonly counter?: AssetId | null;
+  readonly counters: readonly AssetId[];
+  readonly sources: readonly PriceSource[];
+  readonly step: SeriesStep;
+  readonly period?: SeriesPeriod | null;
+  readonly opening?: PriceOpening | null;
+  readonly points: readonly PricePoint[];
+}
+
+export interface PriceOpening {
+  readonly at: string;
+  readonly value: string;
+  readonly source: PriceSource;
+  readonly entry?: EntryId | null;
+}
+
+export interface PricePoint {
+  readonly from: string;
+  readonly to: string;
+  readonly at: string;
+  readonly value: string;
+  readonly source: PriceSource;
+  readonly entry?: EntryId | null;
+}
+
 export interface PriceBody {
   readonly base: AssetId;
   readonly quote: AssetId;

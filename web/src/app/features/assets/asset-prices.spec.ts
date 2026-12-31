@@ -92,12 +92,12 @@ describe('prices on the asset page', () => {
 
   it('narrows the list to one other asset', async () => {
     await startApp(member(), `/assets/${usd.id}`);
-    expect(text(all('.pill-filter'))).toEqual(['Усі', 'UAH', 'EUR', 'BTC']);
-    all('.pill-filter')[2]!.click();
+    expect(text(all('.pill-filter:not(.pill-switch)'))).toEqual(['Усі', 'UAH', 'EUR', 'BTC']);
+    all('.pill-filter:not(.pill-switch)')[2]!.click();
     await settle();
     expect(priceTexts()).toEqual(['1 € = 1,0412 $']);
-    expect(all('.pill-filter')[2]!.getAttribute('aria-pressed')).toBe('true');
-    expect(text(all('.pill-filter'))).toEqual(['Усі', 'UAH', 'EUR', 'BTC']);
+    expect(all('.pill-filter:not(.pill-switch)')[2]!.getAttribute('aria-pressed')).toBe('true');
+    expect(text(all('.pill-filter:not(.pill-switch)'))).toEqual(['Усі', 'UAH', 'EUR', 'BTC']);
   });
 
   it('loads more on demand', async () => {

@@ -14,7 +14,8 @@ import type {
   PriceSource,
   PriceView,
 } from '../app/api/generated';
-import { signOf } from '../app/core/entries/decimal';
+import { reciprocalAmount, signOf } from '../app/core/entries/decimal';
+import { dayKey } from '../app/core/entries/entry-time';
 import type { FakeState } from './fake-api';
 
 let nextPrice = 20000;
@@ -44,6 +45,82 @@ const fail = (status: number, error: string, details: object = {}) =>
 
 const newestFirst = (a: PriceView, b: PriceView) => Date.parse(b.at) - Date.parse(a.at);
 
+/**
+ * `GET /api/prices/series`: the last price of each day (of each week past 400 days) of one pair, seen from `asset`, as
+ * the server answers it. `state.priceSeriesFails` makes it fail; `state.priceSeriesQueries` records what was asked.
+ */
+function series(
+  state: FakeState,
+  req: HttpRequest<unknown>,
+  ok: <T>(value: T, status?: number) => Observable<HttpEvent<unknown>>,
+): Observable<HttpEvent<unknown>> {
+  (state.priceSeriesQueries ??= []).push(req.params.toString());
+  if (state.priceSeriesFails) return fail(500, 'InternalError');
+  const asset = req.params.get('asset') as AssetId;
+  const asked = req.params.get('counter') as AssetId | null;
+  const sources = req.params.getAll('source') ?? [];
+  const from = req.params.get('from');
+  const now = Date.now();
+  const today = dayKey(now, state.zone);
+  const all = state.prices.filter((p) => p.base === asset || p.quote === asset).sort(newestFirst);
+  const other = (p: PriceView) => (p.base === asset ? p.quote : p.base);
+  const past = (p: PriceView) => Date.parse(p.at) <= now;
+  const counters = [...new Set([...all.filter(past), ...all].map(other))];
+  const chosen = all.filter((p) => sources.length === 0 || sources.includes(p.source));
+  const priced = counters.filter((c) => chosen.some((p) => past(p) && other(p) === c));
+  const pool = priced.length ? priced : counters;
+  const counter =
+    asked ??
+    pool.find((c) => c === state.displayAsset) ??
+    pool.find((c) => state.assets.find((a) => a.id === c)?.ticker === 'USD') ??
+    pool[0] ??
+    null;
+  const pair = chosen
+    .filter((p) => counter && other(p) === counter && past(p))
+    .reverse()
+    .map((p) => ({
+      at: p.at,
+      day: dayKey(p.at, state.zone),
+      value: p.base === asset ? p.value : reciprocalAmount(p.value, 30),
+      source: p.source,
+      entry: p.entry ?? null,
+    }));
+  const start = from ?? pair[0]?.day ?? null;
+  const span = start ? (Date.parse(today) - Date.parse(start)) / 86_400_000 + 1 : 0;
+  const step = span > 400 ? 'week' : 'day';
+  const monday = (day: string) => {
+    const at = new Date(`${day}T00:00:00Z`);
+    at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
+    return at.toISOString().slice(0, 10);
+  };
+  const steps = new Map<string, (typeof pair)[number]>();
+  for (const p of pair) {
+    if (start && p.day < start) continue;
+    const key = step === 'week' ? monday(p.day) : p.day;
+    steps.set(start && key < start ? start : key, p);
+  }
+  const before = from ? pair.filter((p) => p.day < from).at(-1) : undefined;
+  return ok({
+    asset,
+    counter,
+    counters,
+    sources: [...new Set(all.map((p) => p.source))],
+    step,
+    period: start ? { from: start, to: today } : null,
+    opening: before
+      ? { at: before.at, value: before.value, source: before.source, entry: before.entry }
+      : null,
+    points: [...steps].map(([first, p]) => ({
+      from: first,
+      to: first,
+      at: p.at,
+      value: p.value,
+      source: p.source,
+      entry: p.entry,
+    })),
+  });
+}
+
 /** The price and valuation endpoints, wallet and admin: sources, filter, paging, uniqueness and asset checks. */
 export function pricesApi(
   state: FakeState,
@@ -54,6 +131,11 @@ export function pricesApi(
   const ok = <T>(value: T, status = 200) => of(new HttpResponse({ status, body: value }));
   const one = /^(PUT|DELETE) \/api\/(admin\/)?prices\/([^/]+)$/.exec(key);
   const list = /^(GET|POST) \/api\/(admin\/)?prices$/.exec(key);
+  if (key === 'GET /api/prices/series') {
+    const wait = state.priceSeriesDelay?.(req.params.toString()) ?? 0;
+    const answer = series(state, req, ok);
+    return wait > 0 ? answer.pipe(delay(wait)) : answer;
+  }
   if (key === 'GET /api/valuation') {
     const asked = req.params.get('in');
     if (asked && !state.assets.some((a) => a.id === asked))
@@ -88,10 +170,12 @@ export function pricesApi(
     const quotes = req.params.getAll('quote') ?? [];
     const from = req.params.get('from');
     const to = req.params.get('to');
+    const sources = req.params.getAll('source') ?? [];
     const rows = state.prices
       .filter((p) => (admin ? p.source === 'Market' : true))
       .filter((p) => !asset || p.base === asset || p.quote === asset)
       .filter((p) => !counter || p.base === counter || p.quote === counter)
+      .filter((p) => sources.length === 0 || sources.includes(p.source))
       .filter((p) => bases.length === 0 || bases.includes(p.base))
       .filter((p) => quotes.length === 0 || quotes.includes(p.quote))
       .filter((p) => !from || Date.parse(p.at) >= Date.parse(from))

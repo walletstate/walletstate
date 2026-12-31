@@ -328,3 +328,41 @@ describe('charts', () => {
     });
   });
 });
+
+describe('a line with steps without a value', () => {
+  @Component({
+    imports: [LineChart],
+    template: `<ws-line-chart heading="Ціна" [points]="days" step="day" [asset]="asset" />`,
+  })
+  class Gappy {
+    protected readonly asset = uah;
+    protected readonly days: LinePoint[] = [
+      { from: '2026-12-07', to: '2026-12-07', complete: true, total: '100' },
+      { from: '2026-12-08', to: '2026-12-08', complete: true, total: null },
+      { from: '2026-12-09', to: '2026-12-09', complete: true, total: null },
+      { from: '2026-12-10', to: '2026-12-10', complete: true, total: '110' },
+    ];
+  }
+
+  it('Steps without a value: dashed at the last one, skipped by the arrows and left out of the table', () => {
+    const fixture = TestBed.createComponent(Gappy);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const plot = () => document.querySelector<HTMLElement>('ws-line-chart .chart-plot')!;
+    const read = () => document.querySelector('ws-line-chart .chart-readout')!.textContent!;
+    const gap = document.querySelector('ws-line-chart .chart-gap')!.getAttribute('d')!;
+    expect(gap).toMatch(/^M[\d.]+ ([\d.]+)H[\d.]+V[\d.]+$/);
+
+    press(plot(), 'Home');
+    fixture.detectChanges();
+    expect(read()).toContain('7 грудня');
+    press(plot(), 'ArrowRight');
+    fixture.detectChanges();
+    expect(read()).toContain('10 грудня');
+
+    document.querySelector<HTMLButtonElement>('ws-line-chart .chart-head button')!.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('ws-line-chart .chart-table tbody tr')).toHaveLength(2);
+    fixture.nativeElement.remove();
+  });
+});

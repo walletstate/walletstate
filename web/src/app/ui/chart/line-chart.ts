@@ -20,7 +20,7 @@ import { Button, IconButton } from '../button/button';
 import { Icon } from '../icon/icon';
 import { DefaultCardHeight, DefaultWidth, measuredBox, movedMark, plotX } from './chart-support';
 import { axisText, byStep, manyYears, rowText, stepName, whenText } from './chart-text';
-import { lineLayout, position } from './scale';
+import { type MarkKind, lineLayout, position, priceAxisLabel } from './scale';
 
 /** The value at the end of the days `from`..`to`, as a decimal string. */
 export interface LinePoint {
@@ -28,25 +28,41 @@ export interface LinePoint {
   readonly to: string;
   /** False while the step is cut by the period or not over yet. */
   readonly complete: boolean;
-  readonly total: string;
+  /** Null for a step without a value: it is not marked and has no row. */
+  readonly total: string | null;
   /** Short texts about the point that the readout and the table show beside its dates. */
   readonly notes?: readonly string[];
+  /** The mark of the point on the line, in a shape of its own. */
+  readonly mark?: MarkKind;
+  /** The value as a text, when it is not written as an amount of the asset. */
+  readonly text?: string;
+  /** What the readout and the table call the point, instead of the dates of the step. */
+  readonly when?: string;
+  /** The label of the axis under the step, on a bare chart. */
+  readonly axis?: string;
 }
+
+/** The colour of a point's notes: a price of the wallet's own stands out from a market one. */
+const toneOf = (p: LinePoint): string =>
+  p.mark === 'manual' ? 'pill-pos' : p.mark === 'exchange' ? 'pill-accent' : '';
 
 /**
  * A value over time as a line with its area: one point at the end of each step, standing at the step's label, and the
  * opening value (before the first step) at the start edge. Marking, keyboard, readout and table work as in
  * `ws-bar-chart`; a summary of the line goes into `chartValue`, controls into `chartControls`, a note into `chartFoot`.
- * `framed` false is the chart of a card, as in `ws-bar-chart`.
+ * `framed` false is the chart of a card, as in `ws-bar-chart`. `bare` is the chart of prices inside a card of its own
+ * page: no heading or frame, the projected `[chartValue]` is its head and stays when the figures are blank, the labels
+ * of the axis come with the points.
  */
 @Component({
   selector: 'ws-line-chart',
   imports: [Amount, Button, Icon, IconButton, NgTemplateOutlet],
   templateUrl: './line-chart.html',
   host: {
-    '[class.card]': 'framed()',
-    '[class.chart-card]': 'framed()',
-    '[class.dash-chart]': '!framed()',
+    '[class.card]': 'framed() && !bare()',
+    '[class.chart-card]': 'framed() && !bare()',
+    '[class.dash-chart]': '!framed() && !bare()',
+    '[class.price-chart]': 'bare()',
   },
 })
 export class LineChart {
@@ -62,6 +78,7 @@ export class LineChart {
   readonly marked = model<number | null>(null);
   /** The chart draws its own heading and frame; a card gives it neither. */
   readonly framed = input(true, { transform: booleanAttribute });
+  readonly bare = input(false, { transform: booleanAttribute });
 
   private readonly plot = viewChild<ElementRef<HTMLElement>>('plot');
   private readonly measured = measuredBox(() => this.plot());
@@ -73,21 +90,37 @@ export class LineChart {
 
   protected readonly width = computed(() => this.measured().width || DefaultWidth);
   protected readonly height = computed(() =>
-    this.framed() ? (this.width() < 500 ? 240 : 320) : this.measured().height || DefaultCardHeight,
+    this.framed() || this.bare()
+      ? this.width() < 500
+        ? 240
+        : 320
+      : this.measured().height || DefaultCardHeight,
+  );
+  /** The steps that have a value: the only ones that are marked. */
+  private readonly valued = computed(() =>
+    this.points().flatMap((p, i) => (p.total === null ? [] : [i])),
   );
 
   private readonly spans = computed(() => this.points().map((p) => ({ from: p.from, to: p.to })));
   protected readonly layout = computed(() => {
     const spans = this.spans();
+    const bare = this.bare();
     const many = manyYears(spans);
     const opening = this.opening();
     return lineLayout(
       this.width(),
       this.height(),
-      spans.map((span, i) => axisText(this.step(), span, many, i === 0)),
+      bare
+        ? this.points().map((p) => p.axis ?? '')
+        : spans.map((span, i) => axisText(this.step(), span, many, i === 0)),
       opening === null ? null : position(opening),
-      this.points().map((p) => position(p.total)),
+      this.points().map((p) => (p.total === null ? null : position(p.total))),
       this.marked(),
+      {
+        marks: this.points().map((p) => p.mark ?? null),
+        fixedLabels: bare,
+        ...(bare ? { tickText: priceAxisLabel } : {}),
+      },
     );
   });
 
@@ -96,6 +129,7 @@ export class LineChart {
     const first = spans[0];
     const last = spans[spans.length - 1];
     const range = first && last ? spanText({ from: first.from, to: last.to }) : '';
+    if (this.bare()) return [this.heading(), this.qualifier(), range].filter(Boolean).join(', ');
     const what = [this.heading(), byStep(this.step()), this.qualifier()].filter(Boolean).join(' ');
     return `${what}, ${range}`;
   });
@@ -103,23 +137,39 @@ export class LineChart {
   protected readonly current = computed(() => {
     const index = this.marked();
     const point = index === null ? undefined : this.points()[index];
-    return point
+    return point && point.total !== null
       ? {
-          when: whenText({ from: point.to, to: point.to }),
+          when: point.when ?? whenText({ from: point.to, to: point.to }),
           partial: !point.complete,
           notes: point.notes ?? [],
           total: point.total,
+          text: point.text ?? null,
+          tone: toneOf(point),
         }
       : null;
   });
-  protected readonly rows = computed(() =>
-    this.points().map((p) => ({
-      when: rowText(this.step(), p),
-      partial: !p.complete,
-      notes: p.notes ?? [],
-      total: p.total,
-    })),
-  );
+  protected readonly rows = computed(() => {
+    const rows = this.points().flatMap((p) =>
+      p.total === null
+        ? []
+        : [
+            {
+              when: p.when ?? rowText(this.step(), p),
+              partial: !p.complete,
+              notes: p.notes ?? [],
+              total: p.total,
+              text: p.text ?? null,
+              tone: toneOf(p),
+            },
+          ],
+    );
+    return this.bare() ? rows.reverse() : rows;
+  });
+  protected readonly legend = computed(() => ({
+    manual: this.points().some((p) => p.mark === 'manual'),
+    exchange: this.points().some((p) => p.mark === 'exchange'),
+    gap: this.layout().gap !== '',
+  }));
   protected readonly hasPartial = computed(() => this.points().some((p) => !p.complete));
   protected readonly stepHeading = computed(() => stepName(this.step()));
   protected readonly toggleLabel = computed(() =>
@@ -130,10 +180,15 @@ export class LineChart {
 
   constructor() {
     effect(() => {
-      const count = this.points().length;
+      const valued = this.valued();
       untracked(() => {
-        if ((this.marked() ?? -1) >= count) this.setMark(null, true);
+        const marked = this.marked();
+        if (marked !== null && !valued.includes(marked)) this.setMark(null, true);
       });
+    });
+    // The mark cleared from outside, for other data, takes the pin with it.
+    effect(() => {
+      if (this.marked() === null) this.pinned.set(null);
     });
   }
 
@@ -147,19 +202,25 @@ export class LineChart {
   }
 
   protected press(event: KeyboardEvent): void {
-    const next = movedMark(event.key, this.marked(), this.points().length);
+    const valued = this.valued();
+    const marked = this.marked();
+    const next = movedMark(
+      event.key,
+      marked === null ? null : valued.indexOf(marked),
+      valued.length,
+    );
     if (next === undefined) return;
     event.preventDefault();
-    this.setMark(next, true);
+    this.setMark(next === null ? null : (valued[next] ?? null), true);
   }
 
   protected focusPlot(): void {
-    const count = this.points().length;
-    if (this.marked() === null && count > 0) this.setMark(count - 1, true);
+    const last = this.valued().at(-1);
+    if (this.marked() === null && last !== undefined) this.setMark(last, true);
   }
 
   protected hover(event: PointerEvent): void {
-    if (event.pointerType === 'touch' || this.points().length === 0) return;
+    if (event.pointerType === 'touch' || this.valued().length === 0) return;
     this.setMark(this.layout().at(this.at(event)));
   }
 
@@ -168,7 +229,7 @@ export class LineChart {
   }
 
   protected tap(event: MouseEvent): void {
-    if (this.points().length === 0) return;
+    if (this.valued().length === 0) return;
     this.setMark(this.layout().at(this.at(event)), true);
   }
 

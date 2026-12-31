@@ -4,10 +4,13 @@ import online.walletstate.common.context.{WalletContext, WalletIO}
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
 import online.walletstate.common.paging.Page
+import online.walletstate.common.time.WalletStateClock
 import online.walletstate.wallets.accounts.service.AccountsService
 import online.walletstate.wallets.api.*
 import online.walletstate.wallets.assets.service.{AssetsService, WalletAssetsService}
-import online.walletstate.wallets.prices.db.{DerivedPricesQueries, PriceRecord, PricesQueries}
+import online.walletstate.wallets.management.service.{DisplayAssets, WalletZones}
+import online.walletstate.wallets.prices.db.{DerivedPricesQueries, DerivedRow, PriceRecord, PricesQueries, StoredQuote}
+import online.walletstate.wallets.prices.domain.*
 import zio.*
 
 import java.sql.SQLException
@@ -17,6 +20,7 @@ import java.time.temporal.ChronoUnit
 /** The prices of the current wallet: its manual prices, and the read of all sources. */
 trait PricesService {
   def list(filter: PriceFilter): WalletIO[AssetNotFound, Page[PriceView]]
+  def series(filter: PriceSeriesFilter): WalletIO[AssetNotFound, PriceSeriesView]
   def create(data: PriceData): WalletIO[PriceAssetNotEnabled | PriceTaken, Price]
   def update(id: PriceId, data: PriceData): WalletIO[PriceNotFound | PriceAssetNotEnabled | PriceTaken, Price]
   def delete(id: PriceId): WalletIO[PriceNotFound, Unit]
@@ -27,7 +31,10 @@ final case class PricesServiceLive(
     ids: IdGenerator,
     assets: AssetsService,
     walletAssets: WalletAssetsService,
-    accounts: AccountsService
+    accounts: AccountsService,
+    zones: WalletZones,
+    displayAssets: DisplayAssets,
+    pivots: PivotAssets
 ) extends PricesService,
       PricesQueries,
       DerivedPricesQueries {
@@ -38,10 +45,83 @@ final case class PricesServiceLive(
         visible    <- assets.visibleInTransaction(List(filter.asset) ++ filter.counter)
         _          <- ZIO.foreachDiscard(List(filter.asset) ++ filter.counter)(a => ZIO.fail(AssetNotFound(a)).unless(visible.contains(a)))
         conversion <- accounts.conversionAccountInTransaction
-        stored     <- storedRecords(filter.asset, filter.counter, filter.page).orDie
-        derived    <- derivedRecords(conversion, filter.asset, filter.counter, filter.page).orDie
+        market = filter.sources.contains(PriceSource.Market)
+        manual = filter.sources.contains(PriceSource.Manual)
+        stored <-
+          if (market || manual) storedRecords(filter.asset, filter.counter, market, manual, filter.page).orDie else ZIO.succeed(Nil)
+        derived <-
+          if (filter.sources.contains(PriceSource.Derived)) derivedRecords(conversion, filter.asset, filter.counter, filter.page).orDie
+          else ZIO.succeed(Nil)
       } yield merged(stored ++ derived, filter)
     ).map(rows => Page.of(rows, filter.page)(_.key).map(view))
+
+  def series(filter: PriceSeriesFilter): WalletIO[AssetNotFound, PriceSeriesView] =
+    quill.inWallet[WalletContext, AssetNotFound, PriceSeriesView](
+      for {
+        named      <- ZIO.succeed(filter.asset :: filter.counter.toList)
+        visible    <- assets.visibleInTransaction(named)
+        _          <- ZIO.foreachDiscard(named)(a => ZIO.fail(AssetNotFound(a)).unless(visible.contains(a)))
+        now        <- WalletStateClock.now
+        zone       <- zones.inTransaction
+        conversion <- accounts.conversionAccountInTransaction
+        pairs      <- pricedPairs(conversion, filter.asset, now)
+        counter    <- filter.counter.fold(defaultCounter(pairs, filter.sources))(c => ZIO.some(c))
+        today = now.atZone(zone.zoneId).toLocalDate
+        to    = filter.to.filter(_.isBefore(today)).getOrElse(today)
+        from  = filter.from.orElse(
+          pairs
+            .filter(p => counter.contains(p.counter) && filter.sources.contains(p.source))
+            .flatMap(_.firstAt.map(_.atZone(zone.zoneId).toLocalDate))
+            .minByOption(_.toEpochDay)
+        )
+        period = from.filterNot(_.isAfter(to)).map(SeriesPeriod(_, to))
+        step   = PriceHistory.step(period)
+        found <- counter.zip(period).fold(ZIO.succeed((Option.empty[PriceOpening], List.empty[PricePoint]))) { (c, p) =>
+          val start = p.from.atStartOfDay(zone.zoneId).toInstant.minus(1, ChronoUnit.MICROS)
+          val until = DayEnd.instant(p.to, zone.zoneId, now)
+          val both  = List((filter.asset, c), (c, filter.asset))
+          for {
+            before <-
+              if (filter.from.isEmpty) ZIO.succeed(Nil)
+              else observed(latestStored(start, both), latestDerived(conversion, start, both))
+            inside <- observed(storedInSpan(start, until, zone, both), derivedInSpan(conversion, start, until, zone, both))
+          } yield (
+            PriceHistory.opening(filter.asset, filter.sources, before),
+            PriceHistory.points(filter.asset, filter.sources, step, p, zone.zoneId, inside)
+          )
+        }
+      } yield PriceSeriesView(
+        filter.asset,
+        counter,
+        PriceHistory.counters(pairs),
+        PriceHistory.sources(pairs),
+        step,
+        period,
+        found._1,
+        found._2
+      )
+    )
+
+  private def pricedPairs(conversion: AccountId, asset: AssetId, until: Instant): UIO[List[PricedPair]] =
+    for {
+      stored  <- storedPairs(asset, until).orDie
+      derived <- derivedPairs(conversion, asset, until).orDie
+    } yield stored.map(s => PricedPair(s.other, if (s.market) PriceSource.Market else PriceSource.Manual, s.firstAt, s.newestAt)) ++
+      derived.map(d => PricedPair(d.other, PriceSource.Derived, d.firstAt, d.newestAt))
+
+  private def defaultCounter(pairs: List[PricedPair], sources: Set[PriceSource]): WalletIO[Nothing, Option[AssetId]] =
+    if (pairs.isEmpty) ZIO.none
+    else
+      for {
+        reporting <- displayAssets.currentInTransaction
+        pivot     <- pivots.inTransaction
+      } yield PriceHistory.defaultCounter(pairs, sources, reporting.toList ++ pivot)
+
+  private def observed(stored: IO[SQLException, List[StoredQuote]], derived: IO[SQLException, List[DerivedRow]]): UIO[List[Observation]] =
+    stored.zip(derived).orDie.map { (s, d) =>
+      s.map(q => Observation(Quote(q.baseId, q.quoteId, q.at, if (q.market) PriceSource.Market else PriceSource.Manual, q.value.value), None)) ++
+        d.map(r => Observation(Quote(r.baseId, r.quoteId, r.at, PriceSource.Derived, r.value.value), Some(r.entryId)))
+    }
 
   def create(data: PriceData): WalletIO[PriceAssetNotEnabled | PriceTaken, Price] =
     for {

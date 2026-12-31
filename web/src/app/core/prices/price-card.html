@@ -38,33 +38,71 @@
         </button>
       }
     </div>
-    @if (filters().length > 0) {
-      <div
-        class="card-pad pill-group"
-        role="group"
-        i18n-aria-label="@@price.filter"
-        aria-label="Other asset"
-      >
-        <button
-          type="button"
-          class="pill pill-filter"
-          [attr.aria-pressed]="store.counter() === null"
-          (click)="store.filter(null)"
-          i18n="@@price.filterAll"
+    @if (filters().length > 0 || switches().length > 0) {
+      <div class="card-pad price-filters">
+        <div
+          class="pill-group"
+          role="group"
+          i18n-aria-label="@@price.filter"
+          aria-label="Other asset"
         >
-          All
-        </button>
-        @for (f of filters(); track f.id) {
           <button
             type="button"
             class="pill pill-filter"
-            [attr.aria-pressed]="store.counter() === f.id"
-            (click)="store.filter(f.id)"
+            [attr.aria-pressed]="store.counter() === null"
+            (click)="store.filter(null)"
+            i18n="@@price.filterAll"
           >
-            {{ f.ticker }}
+            All
           </button>
+          @for (f of filters(); track f.id) {
+            <button
+              type="button"
+              class="pill pill-filter"
+              [attr.aria-pressed]="store.counter() === f.id"
+              (click)="store.filter(f.id)"
+            >
+              {{ f.ticker }}
+            </button>
+          }
+        </div>
+        @if (switches().length > 0) {
+          <div
+            class="pill-group"
+            role="group"
+            i18n-aria-label="@@price.sourcesLabel"
+            aria-label="Price sources"
+          >
+            <span class="price-filters-label" aria-hidden="true" i18n="@@price.sources"
+              >Sources</span
+            >
+            @for (s of switches(); track s.source) {
+              <button
+                type="button"
+                class="pill pill-filter pill-switch"
+                [attr.aria-pressed]="s.pressed"
+                [attr.aria-disabled]="s.last ? 'true' : null"
+                (click)="store.toggle(s.source)"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12l5 5L20 7" /></svg
+                >{{ s.label }}
+              </button>
+            }
+          </div>
         }
       </div>
+    }
+    @if (charted()) {
+      <ws-price-chart />
     }
     @switch (store.status()) {
       @case ('failed') {
@@ -80,7 +118,11 @@
       @case ('ready') {
         @if (nothing()) {
           <p class="form-note report-empty">
-            @if (store.counter() !== null) {
+            @if (store.filtered()) {
+              <span i18n="@@price.noneForSources"
+                >There are no prices from the chosen sources.</span
+              >
+            } @else if (store.counter() !== null) {
               <span i18n="@@price.noneForPair">There are no prices for this pair.</span>
             } @else if (market()) {
               <span i18n="@@price.noneMarket">There are no market prices yet.</span>

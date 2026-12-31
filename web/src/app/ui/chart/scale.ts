@@ -56,6 +56,36 @@ export function thinLabels(
   return labels.map((label, i) => (i % every === keep ? label : ''));
 }
 
+const written = new Intl.NumberFormat('uk-UA', {
+  useGrouping: 'always',
+  maximumFractionDigits: 10,
+});
+
+/** A tick of a price: written out below a million, since «1,05 тис.» does not read as a price. */
+export function priceAxisLabel(value: number, step = 1): string {
+  const abs = Math.abs(value);
+  return abs >= 1000 && abs < 1_000_000
+    ? written.format(value).replace('-', '−')
+    : axisLabel(value, step);
+}
+
+/**
+ * The labels that fit when only some steps have one: every n-th of them, counted back from the last one. They do not
+ * move when a point is marked.
+ */
+export function thinFixed(labels: readonly string[], centers: readonly number[]): string[] {
+  const named = labels.flatMap((l, i) => (l ? [i] : []));
+  const widest = Math.max(0, ...labels.map((l) => l.length));
+  const room = Math.max(27, widest * 7 + 8);
+  const first = named[0] ?? 0;
+  const last = named[named.length - 1] ?? 0;
+  const gap =
+    named.length > 1 ? ((centers[last] ?? 0) - (centers[first] ?? 0)) / (named.length - 1) : room;
+  const every = Math.max(1, Math.ceil(room / gap));
+  const kept = new Set(named.filter((_, n) => (named.length - 1 - n) % every === 0));
+  return labels.map((label, i) => (kept.has(i) ? label : ''));
+}
+
 export interface Tick {
   readonly value: number;
   readonly y: number;
@@ -89,9 +119,9 @@ interface Axis {
 }
 
 /** The texts of the ticks and the start margin that holds the widest of them. */
-function axisOf(ticks: readonly number[]): Axis {
+function axisOf(ticks: readonly number[], label = axisLabel): Axis {
   const step = ticks.length > 1 ? (ticks[1] ?? 0) - (ticks[0] ?? 0) : 1;
-  const texts = ticks.map((v) => axisLabel(v, step));
+  const texts = ticks.map((v) => label(v, step));
   return { texts, left: Math.max(AxisWidth, Math.max(...texts.map((t) => t.length)) * 7 + 14) };
 }
 
@@ -103,6 +133,7 @@ function frame(
   centers: readonly number[],
   marked: number | null,
   axis: Axis,
+  fixed = false,
 ): Frame {
   const { left, texts: tickTexts } = axis;
   const bottom = height - LabelRoom;
@@ -115,7 +146,8 @@ function frame(
     text: tickTexts[values.indexOf(value)] ?? '',
     zero: value === 0 || (value === first && first > 0),
   }));
-  const labels = thinLabels(texts, centers, marked).flatMap((text, index) => {
+  const shown = fixed ? thinFixed(texts, centers) : thinLabels(texts, centers, marked);
+  const labels = shown.flatMap((text, index) => {
     if (!text) return [];
     const x = centers[index] ?? 0;
     const edge = x > width - 14;
@@ -208,57 +240,146 @@ export function barsLayout(
   };
 }
 
+/** A mark of its own on the line: what kind of price a point is. */
+export type MarkKind = 'manual' | 'exchange';
+
+export interface Dot {
+  readonly index: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+export interface Mark extends Dot {
+  readonly kind: MarkKind;
+  readonly marked: boolean;
+  /** The radius of an exchange's circle, or the path of a manual price's diamond. */
+  readonly r: number;
+  readonly path: string;
+}
+
 export interface LineLayout extends Frame {
   readonly xs: readonly number[];
   readonly area: string;
   readonly line: string;
+  /** The dashed level line over the steps without a value; empty when there are none. */
+  readonly gap: string;
   /** The vertical line through the marked point. */
   readonly cross: number | null;
-  readonly dots: readonly { readonly index: number; readonly x: number; readonly y: number }[];
-  /** The point nearest to a horizontal position. */
+  readonly dots: readonly Dot[];
+  /** Values with no neighbour, drawn as small dots. */
+  readonly alone: readonly Dot[];
+  readonly marks: readonly Mark[];
+  /** The step with a value nearest to a horizontal position. */
   readonly at: (x: number) => number;
+}
+
+export interface LineOptions {
+  /** A mark per step, for the steps that have one. */
+  readonly marks?: readonly (MarkKind | null)[];
+  /** The labels are given for chosen steps only and stay where they are. */
+  readonly fixedLabels?: boolean;
+  readonly tickText?: (value: number, step?: number) => string;
 }
 
 /**
  * A line through the value at the end of each step, standing at its label; the opening value, when there is one, is
- * drawn at the start edge. The axis need not start at zero.
+ * drawn at the start edge. A step without a value (null) is a dashed level line at the last known one. The axis need
+ * not start at zero.
  */
 export function lineLayout(
   width: number,
   height: number,
   texts: readonly string[],
   opening: number | null,
-  values: readonly number[],
+  values: readonly (number | null)[],
   marked: number | null,
+  options: LineOptions = {},
 ): LineLayout {
-  const every = opening === null ? values : [opening, ...values];
+  const known = values.flatMap((v, index) => (v === null ? [] : [{ index, value: v }]));
+  const every = [...known.map((k) => k.value), ...(opening === null ? [] : [opening])];
   const ticks = niceTicks(Math.min(...every), Math.max(...every));
-  const axis = axisOf(ticks);
+  const axis = axisOf(ticks, options.tickText);
   const left = axis.left;
   const band = (width - left - LineMargin) / Math.max(1, values.length);
   const xs = values.map((_, i) => left + band * (i + 1));
-  const f = frame(width, height, ticks, texts, xs, marked, axis);
+  const f = frame(width, height, ticks, texts, xs, marked, axis, options.fixedLabels);
   const first = ticks[0] ?? 0;
   const top = ticks[ticks.length - 1] ?? 0;
   const base = f.y(top > 0 ? Math.max(0, first) : top);
-  const path: [number, number][] = [
-    ...(opening === null ? [] : [[left, f.y(opening)] as [number, number]]),
-    ...values.map((v, i) => [xs[i] ?? 0, f.y(v)] as [number, number]),
-  ];
   const n = (v: number) => v.toFixed(1);
-  const line = `M${path.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}`;
-  const [startX = left] = path[0] ?? [];
-  const [endX = left] = path[path.length - 1] ?? [];
-  const dotAt = (index: number) => ({ index, x: xs[index] ?? 0, y: f.y(values[index] ?? 0) });
-  const shown = new Set([values.length - 1, ...(marked === null ? [] : [marked])]);
+  const x = (i: number) => (i < 0 ? left : (xs[i] ?? 0));
+  const to = (i: number, v: number) => `${n(x(i))} ${n(f.y(v))}`;
+
+  let line = '';
+  let gap = '';
+  const outline: string[] = [];
+  const edges: number[] = [];
+  const corner = (i: number, v: number) => {
+    outline.push(to(i, v));
+    edges.push(x(i));
+  };
+  let before = opening === null ? null : { index: -1, value: opening };
+  if (before) corner(-1, before.value);
+  for (const point of known) {
+    if (!before || point.index - before.index > 1) {
+      if (before) {
+        gap += `M${to(before.index, before.value)}H${n(x(point.index))}V${n(f.y(point.value))}`;
+        corner(point.index, before.value);
+      }
+      line += `M${to(point.index, point.value)}`;
+    } else {
+      if (!line || before.index < 0) line += `M${to(before.index, before.value)}`;
+      line += `L${to(point.index, point.value)}`;
+    }
+    corner(point.index, point.value);
+    before = point;
+  }
+  if (before && before.index < values.length - 1) {
+    gap += `M${to(before.index, before.value)}H${n(x(values.length - 1))}`;
+    corner(values.length - 1, before.value);
+  }
+  const area = `M${outline.join('L')}L${n(edges[edges.length - 1] ?? left)} ${n(base)}L${n(edges[0] ?? left)} ${n(base)}Z`;
+
+  const marks = known.flatMap(({ index, value }): Mark[] => {
+    const kind = options.marks?.[index];
+    if (!kind) return [];
+    const cx = x(index);
+    const cy = f.y(value);
+    const big = index === marked;
+    const r = kind === 'manual' ? (big ? 7 : 5.5) : big ? 6 : 4.5;
+    const path =
+      kind === 'manual' ? `M${n(cx)} ${n(cy - r)}l${r} ${r}l-${r} ${r}l-${r} -${r}Z` : '';
+    return [{ index, x: cx, y: cy, kind, marked: big, r, path }];
+  });
+  const plain = known.filter(({ index }) => !options.marks?.[index]);
+  const last = known[known.length - 1]?.index;
+  const dot = ({ index, value }: { index: number; value: number }): Dot => ({
+    index,
+    x: x(index),
+    y: f.y(value),
+  });
+  const big = (index: number) => index === last || index === marked;
   return {
     ...f,
     xs,
     line,
-    area: `${line}L${n(endX)} ${n(base)}L${n(startX)} ${n(base)}Z`,
+    gap,
+    area,
     cross: marked === null ? null : (xs[marked] ?? null),
-    dots: [...shown].sort((a, b) => a - b).map(dotAt),
-    at: (x) =>
-      xs.reduce((best, px, i) => (Math.abs(px - x) < Math.abs((xs[best] ?? 0) - x) ? i : best), 0),
+    dots: plain.filter((p) => big(p.index)).map(dot),
+    alone: plain
+      .filter(
+        (p) =>
+          !big(p.index) &&
+          (values[p.index - 1] ?? null) === null &&
+          (values[p.index + 1] ?? null) === null,
+      )
+      .map(dot),
+    marks,
+    at: (px) =>
+      known.reduce(
+        (best, k) => (Math.abs(x(k.index) - px) < Math.abs(x(best) - px) ? k.index : best),
+        known[0]?.index ?? 0,
+      ),
   };
 }

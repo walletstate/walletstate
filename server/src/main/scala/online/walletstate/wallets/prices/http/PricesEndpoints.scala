@@ -6,6 +6,7 @@ import online.walletstate.common.http.ApiOperation.*
 import online.walletstate.common.http.WalletStateEndpoints
 import online.walletstate.common.paging.Page
 import online.walletstate.wallets.api.*
+import online.walletstate.wallets.prices.domain.PriceSeriesView
 import zio.http.*
 import zio.http.codec.HttpCodec
 import zio.http.endpoint.Endpoint
@@ -18,12 +19,24 @@ trait PricesEndpoints extends WalletStateEndpoints {
       .walletStateEndpoint(Tag)
       .summary("List prices of an asset")
       .description(
-        "Returns the prices of an asset (the asset parameter), optionally against one counter asset, newest first, one page at a time: global market prices, the wallet's manual prices and prices derived from its exchanges."
+        "Returns the prices of an asset (the asset parameter), optionally against one counter asset, newest first, one page at a time: global market prices, the wallet's manual prices and prices derived from its exchanges. The repeated source parameter (Market, Manual, Derived) keeps only the prices of these sources."
       )
       .query(HttpCodec.query[PriceQuery])
       .out[Page[PriceView]]
       .errors[AssetNotFound]
       .validates(PriceBodyValidation.list)
+
+  val getPriceSeries =
+    Endpoint(RoutePattern.GET / "api" / "prices" / "series")
+      .walletStateEndpoint(Tag)
+      .summary("Price of an asset over time")
+      .description(
+        "Returns how the price of one unit of asset in counter changed: the last price of each day, week or longer step (at most 400 points) between from and to, both local days of the wallet; steps without a price have no point. Without counter the reporting currency is preferred and counters lists every asset there is a price against; opening is the last price before from. The repeated source parameter (Market, Manual, Derived) keeps only these sources; values are decimal strings, prices stored the other way round are inverted and prices are never chained through a third asset."
+      )
+      .query(HttpCodec.query[PriceSeriesQuery])
+      .out[PriceSeriesView]
+      .errors[AssetNotFound]
+      .validates(PriceBodyValidation.series)
 
   val createPrice =
     Endpoint(RoutePattern.POST / "api" / "prices")
@@ -61,6 +74,7 @@ trait PricesEndpoints extends WalletStateEndpoints {
 
   val endpoints: List[ApiOperation] = List(
     listPrices.operation("listPrices", ApiLevel.Wallet),
+    getPriceSeries.operation("getPriceSeries", ApiLevel.Wallet),
     createPrice.operation("createPrice", ApiLevel.Wallet),
     updatePrice.operation("updatePrice", ApiLevel.Wallet),
     deletePrice.operation("deletePrice", ApiLevel.Wallet)

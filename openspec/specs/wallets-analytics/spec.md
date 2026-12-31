@@ -406,7 +406,8 @@ expenses in pairs, one of them alone, or their result alone, below the zero line
 - mark a point with `complete` false apart from the others, not by colour alone;
 - show the dates and exact amounts of a point on hover, tap, and the arrow keys, `Home` and `End` when focused,
   and read them out to screen readers;
-- have a legend when it has more than one series, and tell the series apart not by colour alone;
+- have a legend when it has more than one series or marked points, and tell them apart not by colour alone;
+- on a line, draw a step without a value as a dashed level line at the last known one, never as a value of its own: marking skips it and the table has no row for it;
 - have a text name and a table of the same figures, opened by «Показати таблицею»;
 - fit a phone without sideways scrolling, and work in the light and the dark theme.
 
@@ -430,6 +431,11 @@ Amounts in the readout and the table SHALL be formatted from the exact decimals,
 - **GIVEN** a chart of only the result of a year by months, one month of it negative
 - **WHEN** a member marks that month and then chooses «Показати таблицею»
 - **THEN** the readout shows its dates and the result with a minus, and the table the income, the expenses and the result of every month
+
+#### Scenario: Steps without a value
+- **GIVEN** a line by days with values on Monday and Thursday only
+- **WHEN** a member marks Monday and presses the right arrow
+- **THEN** Thursday is marked, and between the two the line is dashed at Monday's value
 
 ### Requirement: Income and expenses chart
 «Доходи й витрати» SHALL show the income and expenses of the screen's filter and currency as pairs of bars, with
