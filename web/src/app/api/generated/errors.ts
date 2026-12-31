@@ -1019,6 +1019,7 @@ export type GetLookupError = LookupNotFoundError | CommonError;
 export type GetMapperError = MapperNotFoundError | CommonError;
 export type GetNetWorthError = ValidationFailedError | SeriesTooLongError | AssetNotFoundError | ValuationAssetRequiredError | CommonError;
 export type GetPriceRunError = PriceRunNotFoundError | CommonError;
+export type GetPriceSeriesError = ValidationFailedError | AssetNotFoundError | CommonError;
 export type GetSessionError = CommonError;
 export type GetSourceError = SourceNotFoundError | CommonError;
 export type GetSubjectReportError = ValidationFailedError | SubjectNotFoundError | CommonError;

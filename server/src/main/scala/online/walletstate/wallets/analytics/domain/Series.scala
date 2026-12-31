@@ -1,6 +1,6 @@
 package online.walletstate.wallets.analytics.domain
 
-import online.walletstate.wallets.api.{AccountId, AssetId, SeriesStep}
+import online.walletstate.wallets.api.{AccountId, AssetId, SeriesPeriod, SeriesStep}
 import online.walletstate.wallets.entries.domain.{CategoryTotal, GroupTotal}
 import online.walletstate.wallets.entries.domain.Total
 import online.walletstate.wallets.prices.domain.UnconvertedAmount
@@ -8,13 +8,6 @@ import zio.schema.{DeriveSchema, Schema}
 
 import java.math.BigDecimal as JBigDecimal
 import java.time.LocalDate
-
-/** The dates a series covers, both inclusive. */
-final case class SeriesPeriod(from: LocalDate, to: LocalDate)
-
-object SeriesPeriod {
-  given Schema[SeriesPeriod] = DeriveSchema.gen[SeriesPeriod]
-}
 
 /** What of a step's income and expenses has no price, in its own asset. */
 final case class UnconvertedFlow(asset: AssetId, income: Total, expenses: Total)

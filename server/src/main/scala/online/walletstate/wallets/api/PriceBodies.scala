@@ -12,10 +12,17 @@ object PriceBody {
 }
 
 /** The query of `GET /api/prices`. */
-final case class PriceQuery(asset: String, counter: Option[String], limit: Option[Int], cursor: Option[String])
+final case class PriceQuery(asset: String, counter: Option[String], source: List[String], limit: Option[Int], cursor: Option[String])
 
 object PriceQuery {
   given Schema[PriceQuery] = DeriveSchema.gen[PriceQuery]
+}
+
+/** The query of `GET /api/prices/series`: `source` is repeated, `from` and `to` are local days of the wallet, both inclusive. */
+final case class PriceSeriesQuery(asset: String, counter: Option[String], source: List[String], from: Option[String], to: Option[String])
+
+object PriceSeriesQuery {
+  given Schema[PriceSeriesQuery] = DeriveSchema.gen[PriceSeriesQuery]
 }
 
 /**

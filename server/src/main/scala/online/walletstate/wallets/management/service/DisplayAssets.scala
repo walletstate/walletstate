@@ -17,14 +17,19 @@ trait DisplayAssets {
 
   /** The reporting currency of the current wallet, if it has one. */
   def current: WalletIO[Nothing, Option[AssetId]]
+
+  /** As `current`. Opens no transaction: it must run inside the caller's wallet transaction. */
+  def currentInTransaction: WalletIO[Nothing, Option[AssetId]]
 }
 
 final case class DisplayAssetsLive(quill: WalletStateQuill) extends DisplayAssets, WalletsQueries {
   def lockInTransaction: WalletIO[Nothing, Option[AssetId]] =
     ZIO.serviceWithZIO[WalletContext](ctx => lockDisplayAsset(ctx.wallet).orDie)
 
-  def current: WalletIO[Nothing, Option[AssetId]] =
-    ZIO.serviceWithZIO[WalletContext](ctx => quill.inWallet(walletById(ctx.wallet)).orDie.map(_.flatMap(_.displayAssetId)))
+  def current: WalletIO[Nothing, Option[AssetId]] = quill.inWallet(currentInTransaction)
+
+  def currentInTransaction: WalletIO[Nothing, Option[AssetId]] =
+    ZIO.serviceWithZIO[WalletContext](ctx => walletById(ctx.wallet).orDie.map(_.flatMap(_.displayAssetId)))
 }
 
 object DisplayAssetsLive {

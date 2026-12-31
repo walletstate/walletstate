@@ -19,6 +19,9 @@ final case class DerivedRow(entryId: EntryId, at: Instant, baseId: AssetId, quot
   def record: PriceRecord = PriceRecord(at, PriceKey.rankOf(PriceSource.Derived), entryId.toLong, baseId, quoteId, value)
 }
 
+/** The derived prices of an asset against `other`: the first and the newest instant so far. */
+final case class DerivedPair(other: AssetId, firstAt: Option[Instant], newestAt: Option[Instant])
+
 /**
  * Derived prices: the entries whose `Conversion` postings are in exactly two assets, one given and one got. A leg that nets to zero does not count as
  * involved.
@@ -82,6 +85,26 @@ trait DerivedPricesQueries {
         )
       ).map(_.map(_.record))
   }
+
+  /** For each asset that `asset` has a derived price against, the first and newest instants at or before `until`, if any. */
+  protected def derivedPairs(conversion: AccountId, asset: AssetId, until: Instant): IO[SQLException, List[DerivedPair]] =
+    run(
+      quote(
+        sql"""WITH grouped AS (
+                SELECT p.entry_id, p.datetime, p.asset_id, sum(p.amount) AS amount
+                FROM postings p WHERE p.account_id = ${lift(conversion)}::bigint
+                GROUP BY p.entry_id, p.datetime, p.asset_id HAVING sum(p.amount) <> 0
+              ), legs AS (
+                SELECT g.*, count(*) OVER (PARTITION BY g.entry_id) AS leg_count FROM grouped g
+              )
+              SELECT o.asset_id AS other,
+                     min(o.datetime) FILTER (WHERE o.datetime <= ${lift(until)}::timestamptz) AS first_at,
+                     max(o.datetime) FILTER (WHERE o.datetime <= ${lift(until)}::timestamptz) AS newest_at
+              FROM legs a JOIN legs o ON o.entry_id = a.entry_id AND o.asset_id <> a.asset_id AND sign(o.amount) <> sign(a.amount)
+              WHERE a.asset_id = ${lift(asset)}::bigint AND a.leg_count = 2
+              GROUP BY o.asset_id""".as[Query[DerivedPair]]
+      )
+    )
 
   /** For each directed pair, the latest derived price at or before `at`. */
   protected def latestDerived(conversion: AccountId, at: Instant, pairs: List[(AssetId, AssetId)]): IO[SQLException, List[DerivedRow]] =

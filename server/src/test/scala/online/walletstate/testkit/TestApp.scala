@@ -160,7 +160,7 @@ object TestApp {
       invites       = InvitesServiceLive(quill, ids, WalletEntry(tokens))
       pivot         = PivotAssets(PricesConfig(List("USD", "UAH")), assets, found)
       conversion    = ConversionServiceLive(quill, assets, accounts, pivot)
-      prices        = PricesServiceLive(quill, ids, assets, walletAssets, accounts)
+      prices        = PricesServiceLive(quill, ids, assets, walletAssets, accounts, zones, displayAssets, pivot)
       market        = MarketPricesLive(quill, ids, assets)
       valuation     = ValuationServiceLive(displayAssets, accounts, entries, assets, conversion)
       deposits      = DepositsServiceLive(quill, subjects, accounts, walletAssets, assets, entries, zones)

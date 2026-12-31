@@ -7,6 +7,13 @@ import zio.schema.{DeriveSchema, Schema}
 import java.time.temporal.{ChronoUnit, TemporalAdjusters}
 import java.time.{DayOfWeek, LocalDate}
 
+/** The dates a series covers, both inclusive. */
+final case class SeriesPeriod(from: LocalDate, to: LocalDate)
+
+object SeriesPeriod {
+  given Schema[SeriesPeriod] = DeriveSchema.gen[SeriesPeriod]
+}
+
 /** The calendar step of a series, in the wallet's zone; the week starts on Monday. */
 enum SeriesStep {
   @caseName("day") case Day
