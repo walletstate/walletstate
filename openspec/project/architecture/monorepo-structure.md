@@ -161,7 +161,7 @@ and 5.
     (next version and `CHANGELOG.md` from the Conventional Commits titles). Runs for the
     bot's pull request wait until the owner approves them ("Approve and run"). Merging it
     creates the `vX.Y.Z` tag and GitHub Release, and the same run publishes both images
-    to `ghcr.io/walletstate` as `X.Y.Z` and `latest` (private packages).
+    to `ghcr.io/walletstate` as `X.Y.Z` and `latest` (public packages).
 - `0.x`: the API carries no compatibility guarantee; a release upgrades the
   database of an older one (constitution §VIII).
 

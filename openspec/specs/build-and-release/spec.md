@@ -77,8 +77,8 @@ notes. Nothing else creates a version.
 When a release is created, the server image and the web image SHALL be built for
 `linux/amd64` and `linux/arm64` and published as `ghcr.io/walletstate/server` and
 `ghcr.io/walletstate/web`, each tagged with the version `X.Y.Z` and `latest`.
-The packages SHALL be private; a host pulls them after logging in to `ghcr.io` with a
-read-only token. The server reports the same version at `/version`.
+The packages SHALL be public: a host pulls them without logging in. The server reports
+the same version at `/version`.
 
 #### Scenario: Release images
 - **WHEN** release `v0.1.0` is created
@@ -88,9 +88,9 @@ read-only token. The server reports the same version at `/version`.
 - **WHEN** the released server image runs
 - **THEN** `/version` answers `0.1.0`
 
-#### Scenario: Private packages
+#### Scenario: Public packages
 - **WHEN** someone pulls a release image without logging in
-- **THEN** the pull is refused
+- **THEN** the image is pulled
 
 ### Requirement: Pinned actions
 Every third-party action a workflow uses SHALL be pinned to a full commit SHA with its
