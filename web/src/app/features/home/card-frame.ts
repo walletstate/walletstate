@@ -33,6 +33,7 @@ import { cardName, kindOf } from './cards/card-kinds';
 import { DashEntries } from './cards/entries/entries-view';
 import { DashFilter } from './cards/filter-head';
 import { DashFlow } from './cards/income-expenses/flow-view';
+import { DashMoneyFlow } from './cards/money-flow/money-flow-view';
 import { flowsChartView } from './cards/income-expenses-trend/income-expenses-trend-view';
 import { netWorthChartView } from './cards/net-worth-trend/net-worth-trend-view';
 import { DashTop } from './cards/top-categories/top-view';
@@ -63,6 +64,7 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     DashEntries,
     DashFilter,
     DashFlow,
+    DashMoneyFlow,
     DashPayments,
     DashTop,
     ChartUnpriced,
@@ -182,7 +184,7 @@ export class CardFrame {
     effect((onCleanup) => {
       const kind = this.kind();
       if (!kind) return;
-      const needs = kind.needs(this.content());
+      const needs = kind.needs(this.content(), this.data);
       const releases = untracked(() => needs.map((n) => this.data.ensure(n)));
       onCleanup(() => releases.forEach((release) => release()));
     });

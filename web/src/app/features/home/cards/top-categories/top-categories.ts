@@ -30,7 +30,7 @@ function ranked(side: Side, byFolders: boolean): readonly TreeRow[] {
 }
 
 /** The categories a folder row sums in an asset: the leaf rows below it in tree order that have a sum there. */
-function categoriesOf(side: Side, folder: TreeRow, asset: AssetId): readonly TreeRow[] {
+export function categoriesOf(side: Side, folder: TreeRow, asset: AssetId): readonly TreeRow[] {
   const at = side.rows.indexOf(folder);
   const rows: TreeRow[] = [];
   for (const row of side.rows.slice(at + 1)) {

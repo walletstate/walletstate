@@ -268,3 +268,13 @@ export function valueAssets(b: Books): void {
   b.state.valuation = valued(must(b.state.valuation));
   b.state.valuations = { ...b.state.valuations, [b.uah.id]: b.state.valuation };
 }
+
+export const moneyFlow = (
+  more: Partial<Extract<CardContent, { type: 'MoneyFlow' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 8,
+  height: 6,
+  content: { type: 'MoneyFlow', filter: savedFilter(), groupBy: 'Folders', limit: 5, ...more },
+  ...card,
+});

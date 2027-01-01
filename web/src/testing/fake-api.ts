@@ -28,6 +28,7 @@ import { tagsApi } from './fake-tags';
 import { accessTokensApi } from './fake-access-tokens';
 import { usersApi } from './fake-users';
 import type {
+  PlacementRow,
   AccessTokenView,
   AccountId,
   AccountRole,
@@ -189,6 +190,10 @@ export interface FakeState {
   rates?: Record<string, string>;
   /** How long (ms) the answer to an analytics request takes, by its query string; none answers at once. */
   analyticsDelay?: (query: string) => number;
+  /** What `GET /api/analytics/placements` answers: the rows are given, not derived from the entries. */
+  placements?: (query: HttpParams) => readonly PlacementRow[];
+  /** The queries of `GET /api/analytics/placements`. */
+  placementQueries?: string[];
   /** Requests (`GET /api/wallet-assets`) the server fails with a 500, to see error states. */
   failing?: string[];
   /** Requests (`METHOD /path`) that never reach the server: the network fails and no answer comes. */

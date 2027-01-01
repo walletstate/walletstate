@@ -21,17 +21,17 @@
 
 ## 4. Web
 
-- [ ] 4.1 The figures as a pure function; unit tests «Month with money spent, invested, deposited and left», «Spent and invested above income», «Sold for more than was bought», «Deposit returned in the period», «Refund above spending», «More rows than the limit», «By categories and assets», «The same figures as the card beside it»
-- [ ] 4.2 The drawing as a pure function and a component of `ui/chart`; unit tests of the heights, the least width and that both sides of the middle are equal
-- [ ] 4.3 The card: both lists, marking, links and notes; unit tests «Marking a row», «From a row to the entries», «Transfers and exchanges of money», «Narrowed flow», «Flow without a price», «Nothing to draw», «One of the reads fails», «Flow without a currency»
-- [ ] 4.4 Editor; unit tests «Adding a flow», «From top categories to a flow», «Flow of one side»
-- [ ] 4.5 The common period and currency; unit test «Flow follows the dashboard»
-- [ ] 4.6 Ukrainian translations of every new text
+- [x] 4.1 The figures as a pure function; unit tests «Month with money spent, invested, deposited and left», «Spent and invested above income», «Sold for more than was bought», «Deposit returned in the period», «Refund above spending», «More rows than the limit», «By categories and assets», «The same figures as the card beside it»
+- [x] 4.2 The drawing as a pure function and a component of `ui/chart`; unit tests of the heights, the least width and that both sides of the middle are equal
+- [x] 4.3 The card: both lists, marking, links and notes; unit tests «Marking a row», «From a row to the entries», «Transfers and exchanges of money», «Narrowed flow», «Flow without a price», «Nothing to draw», «One of the reads fails», «Flow without a currency»
+- [x] 4.4 Editor; unit tests «Adding a flow», «From top categories to a flow», «Flow of one side»
+- [x] 4.5 The common period and currency; unit test «Flow follows the dashboard»
+- [x] 4.6 Ukrainian translations of every new text
 
 ## 5. E2E
 
-- [ ] 5.1 «Adding a flow» with an asset bought and a deposit topped up, on the wide and the phone layout, saved and reloaded; «Flow on a phone» without sideways scrolling
-- [ ] 5.2 «Marking a row» by the keyboard and «From a row to the entries»
+- [x] 5.1 «Adding a flow» with an asset bought and a deposit topped up, on the wide and the phone layout, saved and reloaded; «Flow on a phone» without sideways scrolling
+- [x] 5.2 «Marking a row» by the keyboard and «From a row to the entries»
 
 ## 6. Docs sync
 

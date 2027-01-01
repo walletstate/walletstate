@@ -9,6 +9,7 @@ import {
   type EntryView,
   type IncomeExpensesSeries,
   type NetWorthSeries,
+  type PlacementTotals,
   PricesApi,
   UnsortedApi,
   type UnsortedSummary,
@@ -78,6 +79,9 @@ export type Need =
   | { readonly kind: 'totals'; readonly query: TotalsQuery }
   | { readonly kind: 'netWorth'; readonly query: NetWorthQuery }
   | { readonly kind: 'flows'; readonly query: FlowsQuery }
+  | { readonly kind: 'placements'; readonly query: TotalsQuery }
+  /** Only the names the filter is told with. */
+  | { readonly kind: 'ledger' }
   | ({ readonly kind: 'entries' } & EntriesAsk)
   | { readonly kind: 'unsorted' }
   | { readonly kind: 'payments' };
@@ -151,6 +155,10 @@ export class CardData {
   private readonly flowSeries = new Answers<FlowsQuery, IncomeExpensesSeries>((query) =>
     request(this.analytics.getIncomeExpenses(query)),
   );
+  /** What was put into assets and on deposits, asked beside the totals of the same filter. */
+  private readonly placed = new Answers<TotalsQuery, PlacementTotals>((query) =>
+    request(this.analytics.getPlacementTotals(query)),
+  );
   /** The unknown categories and assets the lookups were last reloaded for: once for each set, never in a loop. */
   private reloadedFor = '';
 
@@ -180,6 +188,7 @@ export class CardData {
         this.queue.refresh();
         this.netWorthSeries.refresh();
         this.flowSeries.refresh();
+        this.placed.refresh();
       });
     });
     effect(() => {
@@ -208,6 +217,12 @@ export class CardData {
         if (!this.walletAssets.of(row.asset)) missing.add(`a${row.asset}`);
       }
     }
+    for (const answer of this.placed.values())
+      for (const r of answer.rows) {
+        if (r.deposit && !accounts.has(r.deposit)) missing.add(`c${r.deposit}`);
+        for (const asset of [r.asset, ...(r.placed ? [r.placed] : [])])
+          if (!this.walletAssets.of(asset)) missing.add(`a${asset}`);
+      }
     for (const answer of this.newest.values())
       for (const e of answer.items)
         for (const p of e.postings) {
@@ -254,6 +269,7 @@ export class CardData {
     this.queue.clear();
     this.netWorthSeries.clear();
     this.flowSeries.clear();
+    this.placed.clear();
     this.reloadedFor = '';
     this.wallet = wallet;
     this.ledgerFor = undefined;
@@ -269,6 +285,10 @@ export class CardData {
 
   totals(query: TotalsQuery): TotalsEntry | undefined {
     return this.answers().get(totalsKey(query));
+  }
+
+  placements(query: TotalsQuery): Answer<PlacementTotals> | undefined {
+    return this.placed.get(totalsKey(query));
   }
 
   newestEntries(ask: EntriesAsk): Answer<EntriesAnswer> | undefined {
@@ -311,6 +331,14 @@ export class CardData {
     if (need.kind === 'flows') {
       this.ensureLedger();
       return this.flowSeries.watch(queryKey(need.query), need.query);
+    }
+    if (need.kind === 'ledger') {
+      this.ensureLedger();
+      return () => undefined;
+    }
+    if (need.kind === 'placements') {
+      this.ensureLedger();
+      return this.placed.watch(totalsKey(need.query), need.query);
     }
     if (need.kind === 'payments') {
       this.ensureLedger();
@@ -373,6 +401,7 @@ export class CardData {
     this.queue.retry();
     this.netWorthSeries.retry();
     this.flowSeries.retry();
+    this.placed.retry();
     for (const key of this.asked.values())
       if (this.valuation(key)?.status === 'failed') void this.fetch(key);
     for (const [key, entry] of this.answers())

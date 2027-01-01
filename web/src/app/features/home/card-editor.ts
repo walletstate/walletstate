@@ -219,6 +219,23 @@ export class CardEditor {
   protected readonly isTop = computed(() => this.model().type === 'TopCategories');
   protected readonly isFlow = computed(() => this.model().type === 'IncomeExpenses');
   protected readonly isFlowsTrend = computed(() => this.model().type === 'IncomeExpensesTrend');
+  protected readonly isMoneyFlow = computed(() => this.model().type === 'MoneyFlow');
+  protected readonly flowGroupings: readonly { value: CardGrouping; label: string }[] = [
+    { value: 'Folders', label: $localize`:@@dash.groupFolders:By folders` },
+    { value: 'Categories', label: $localize`:@@dash.flow.noFolders:Without folders` },
+  ];
+  protected readonly flowLimits = Array.from(
+    { length: MaxLimit - MinLimit + 1 },
+    (_, i) => MinLimit + i,
+  );
+  /** Which of the income and expense categories the filter names; they decide what a flow leaves out. */
+  protected readonly flowSides = computed(() => {
+    if (!this.isMoneyFlow()) return null;
+    const found = this.categoryKinds();
+    const income = found.includes('Income');
+    const expenses = found.includes('Expense');
+    return income && expenses ? 'Both' : income ? 'Income' : expenses ? 'Expenses' : null;
+  });
   protected readonly isNetWorthTrend = computed(() => this.model().type === 'NetWorthTrend');
   protected readonly isEntries = computed(() => this.model().type === 'Entries');
   protected readonly isPayments = computed(() => this.model().type === 'UpcomingPayments');
@@ -241,16 +258,21 @@ export class CardEditor {
     { value: 'Income', label: $localize`:@@dash.sideIncome:Income` },
     { value: 'Result', label: $localize`:@@chart.result:Result` },
   ];
+  /** The kinds of the filter's categories and folders. */
+  private readonly categoryKinds = computed(() => {
+    const { categories, folders } = this.model().filter;
+    const names = this.data.ledger.names();
+    const types = new Map(this.data.lookups.accounts().map((a) => [a.id as string, a.type]));
+    return [
+      ...categories.map((id) => types.get(id)),
+      ...folders.map((id) => names.folder(id)?.kind),
+    ];
+  });
   /** The only side the chosen categories have while the result is shown: it lacks the other one. */
   protected readonly resultOfOneSide = computed(() => {
     const m = this.model();
     if (!this.isFlowsTrend() || m.show !== 'Result') return null;
-    const names = this.data.ledger.names();
-    const types = new Map(this.data.lookups.accounts().map((a) => [a.id as string, a.type]));
-    const found = [
-      ...m.filter.categories.map((id) => types.get(id)),
-      ...m.filter.folders.map((id) => names.folder(id)?.kind),
-    ];
+    const found = this.categoryKinds();
     const income = found.includes('Income');
     const expenses = found.includes('Expense');
     return income === expenses ? null : income ? 'Income' : 'Expenses';

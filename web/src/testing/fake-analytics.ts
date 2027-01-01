@@ -104,6 +104,19 @@ export function analyticsApi(
 ): Observable<HttpEvent<unknown>> | undefined {
   if (key === 'GET /api/analytics/income-expenses' || key === 'GET /api/analytics/net-worth')
     return seriesApi(state, req, key);
+  if (key === 'GET /api/analytics/placements') {
+    (state.placementQueries ??= []).push(req.params.toString());
+    return of(
+      new HttpResponse({
+        status: 200,
+        body: {
+          period: { from: null, to: null },
+          compared: null,
+          rows: state.placements?.(req.params) ?? [],
+        },
+      }),
+    );
+  }
   const grouping =
     key === 'GET /api/analytics/categories'
       ? 'categories'
