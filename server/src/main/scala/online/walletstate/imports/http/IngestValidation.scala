@@ -36,15 +36,14 @@ object IngestValidation {
       }
     )
 
-  private def passThrough[In, A](get: In => A): Validator[In, A] = Validator[In, A](Nil, in => Validation.succeed(get(in)))
-
   val source: Validator[SourceBody, SourceData] =
     Validator(
       Validator.field("name", (b: SourceBody) => b.name, SourceName.constraint),
-      passThrough[SourceBody, (MapperId, Boolean)](b => (b.mapper, b.isActive)),
+      Validator.pass[SourceBody, MapperId](_.mapper),
       Validator.nested("dedup", (b: SourceBody) => b.dedup, dedup),
-      Validator.field("commitMode", (b: SourceBody) => b.commitMode, CommitMode.constraint)
-    )((name, rest, key, mode) => SourceData(name, rest._1, key, mode, rest._2))
+      Validator.field("commitMode", (b: SourceBody) => b.commitMode, CommitMode.constraint),
+      Validator.pass[SourceBody, Boolean](_.isActive)
+    )(SourceData.apply)
 
   val newSource: Validator[NewSourceBody, NewSource] =
     Validator(

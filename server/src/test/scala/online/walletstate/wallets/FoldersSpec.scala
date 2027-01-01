@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{field, id, member, objects, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -9,24 +10,9 @@ import zio.test.*
 
 object FoldersSpec extends ZIOSpecDefault {
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(r: TestResponse): List[Json.Obj] = r.json match {
-    case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
-    case _            => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
   private def names(r: TestResponse): List[String] = objects(r).flatMap(field(_, "name"))
 
   private def idxs(r: TestResponse): List[Int] = objects(r).flatMap(_.get("idx").collect { case Json.Num(n) => n.intValue })
-
-  private def violated(r: TestResponse): List[String] =
-    r.at("details", "fields").toList.flatMap {
-      case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => field(o, "field").getOrElse("") }
-      case _            => Nil
-    }
 
   private def create(c: TestApp.Caller, name: String, parent: Option[String] = None, kind: String = "Accounts") = {
     val p = parent.fold("")(p => s""","parent":"$p"""")
@@ -39,13 +25,6 @@ object FoldersSpec extends ZIOSpecDefault {
   private def rename(c: TestApp.Caller, folder: String, name: String) = c.put(s"/api/folders/$folder", s"""{"name":"$name"}""")
 
   private def list(c: TestApp.Caller, kind: String = "Accounts") = c.get(s"/api/folders?kind=$kind")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
 
   private def fixture = TestApp.routes()
 

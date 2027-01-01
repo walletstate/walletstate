@@ -2,7 +2,7 @@ package online.walletstate.wallets.deposits.http
 
 import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
 
-import online.walletstate.wallets.api.{AccountId, AssetId, EntryDescription}
+import online.walletstate.wallets.api.{AccountId, ApiDates, AssetId, EntryDescription}
 import online.walletstate.wallets.deposits.domain.*
 import online.walletstate.wallets.entries.domain.PositiveAmount
 import online.walletstate.wallets.instruments.domain.{TaxAmount, WithheldTax}
@@ -10,28 +10,10 @@ import online.walletstate.wallets.instruments.http.WithheldTaxValidation
 import zio.prelude.Validation
 
 import java.time.LocalDate
-import scala.util.Try
+
 object DepositsValidation {
 
-  private val Date = Rule.Pattern("date")
-
-  private val date: Constraint[String, LocalDate] = new Constraint[String, LocalDate] {
-    val rules: List[Rule] = List(Date)
-
-    def validate(raw: String): Validation[Rule, LocalDate] =
-      Try(LocalDate.parse(raw.trim)).fold(_ => Validation.fail(Date), Validation.succeed(_))
-  }
-
-  private def pass[In, A](get: In => A): Validator[In, A] = Validator[In, A](Nil, in => Validation.succeed(get(in)))
-
-  private def under(prefix: String)(v: FieldViolation): FieldViolation = v.copy(field = s"$prefix.${v.field}")
-
-  private def optionalNested[In, A, B](name: String, get: In => Option[A], inner: Validator[A, B]): Validator[In, Option[B]] =
-    Validator(
-      inner.fields.map(under(name)),
-      in =>
-        get(in).fold[Validation[FieldViolation, Option[B]]](Validation.succeed(None))(a => inner.run(a).map(Some(_)).mapError(under(name)))
-    )
+  private val date = ApiDates.constraint
 
   // The count's upper limit depends on the unit.
   private val term: Validator[TermBody, Term] =
@@ -62,9 +44,9 @@ object DepositsValidation {
       List(FieldViolation("rates[].from", Rule.Matches("openedOn"))),
       b => {
         val early = for {
-          opened <- Try(LocalDate.parse(b.openedOn.trim)).toOption.toList
+          opened <- ApiDates.parsed(b.openedOn).toList
           (r, i) <- b.rates.zipWithIndex
-          from   <- Try(LocalDate.parse(r.from.trim)).toOption.toList if from.isBefore(opened)
+          from   <- ApiDates.parsed(r.from).toList if from.isBefore(opened)
         } yield FieldViolation(s"rates[$i].from", Rule.Matches("openedOn"))
         Validation.validateAll(early.map(Validation.fail(_))).unit
       }
@@ -84,10 +66,10 @@ object DepositsValidation {
   val terms: Validator[DepositTermsBody, DepositTermsData] =
     Validator(
       Validator(
-        pass[DepositTermsBody, AssetId](_.asset),
+        Validator.pass[DepositTermsBody, AssetId](_.asset),
         Validator.field("openedOn", (b: DepositTermsBody) => b.openedOn, date),
-        optionalNested("term", (b: DepositTermsBody) => b.term, term),
-        pass[DepositTermsBody, Boolean](_.autoRenew)
+        Validator.nestedOption("term", (b: DepositTermsBody) => b.term, term),
+        Validator.pass[DepositTermsBody, Boolean](_.autoRenew)
       )((asset, opened, t, renew) => (asset, opened, t, renew)),
       Validator(
         rates,
@@ -96,8 +78,8 @@ object DepositsValidation {
         Validator.field("interestTo", (b: DepositTermsBody) => b.interestTo, InterestTo.constraint)
       )((r, d, p, t) => (r, d, p, t)),
       Validator(
-        pass[DepositTermsBody, Option[AccountId]](_.payoutAccount),
-        pass[DepositTermsBody, AccountId](_.incomeAccount),
+        Validator.pass[DepositTermsBody, Option[AccountId]](_.payoutAccount),
+        Validator.pass[DepositTermsBody, AccountId](_.incomeAccount),
         taxes
       )((payout, income, ts) => (payout, income, ts))
     ) { case ((asset, opened, t, renew), (r, d, p, to), (payout, income, ts)) =>
@@ -124,7 +106,7 @@ object DepositsValidation {
       Validator.field("gross", (b: AccrualBody) => b.gross, Constraint.optional(PositiveAmount.constraint)),
       Validator(
         Validator.eachValue("taxes", (b: AccrualBody) => b.taxes.getOrElse(Nil), TaxAmount.constraint),
-        pass[AccrualBody, Boolean](_.taxes.isDefined)
+        Validator.pass[AccrualBody, Boolean](_.taxes.isDefined)
       )((list, present) => Option.when(present)(list)),
       description
     )(AccrualData.apply)

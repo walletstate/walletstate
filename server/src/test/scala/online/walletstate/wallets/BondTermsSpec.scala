@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{admin, member, violated}
+import online.walletstate.wallets.AssetFixtures.{assetBody, custom, global}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -8,39 +10,6 @@ import zio.json.ast.Json
 import zio.test.*
 
 object BondTermsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def violated(r: TestResponse): List[String] =
-    r.at("details", "fields").toList.flatMap {
-      case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o.get("field").collect { case Json.Str(f) => f }.getOrElse("") }
-      case _            => Nil
-    }.sorted
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
-
-  private def admin(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- TestSql.execute(s"UPDATE users SET role = 'Admin' WHERE username = '$username'")
-    } yield c
-
-  private def assetBody(tpe: String, ticker: String, scale: Option[Int] = None, isActive: Option[Boolean] = None): String =
-    s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[]${scale.fold("")(s => s""","scale":$s""")}${isActive.fold("")(a =>
-        s""","isActive":$a"""
-      )}}"""
-
-  private def custom(c: TestApp.Caller, tpe: String, ticker: String, scale: Option[Int] = None) =
-    c.post("/api/assets", assetBody(tpe, ticker, scale)).map(id)
-
-  private def global(a: TestApp.Caller, tpe: String, ticker: String, scale: Option[Int] = None) =
-    a.post("/api/admin/assets", assetBody(tpe, ticker, scale)).map(id)
 
   private def coupon(date: String, amount: String) = s"""{"date":"$date","amount":"$amount"}"""
 
@@ -290,7 +259,7 @@ object BondTermsSpec extends ZIOSpecDefault {
         } yield assertTrue(
           r.status == Status.BadRequest,
           r.str("error").contains("ValidationFailed"),
-          violated(r) == List("coupons[1].date", "faceValue", "maturesOn"),
+          violated(r).sorted == List("coupons[1].date", "faceValue", "maturesOn"),
           bad.status == Status.BadRequest,
           rows == 0
         )

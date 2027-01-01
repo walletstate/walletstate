@@ -1,34 +1,21 @@
 package online.walletstate.wallets.entries.http
 
 import online.walletstate.wallets.api.LedgerFilterValidation
-import online.walletstate.common.ids.IdCompanion
 import online.walletstate.common.paging.{Cursor, PageRequest}
-import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
+import online.walletstate.common.validation.{Constraint, Rule, Validator}
 import online.walletstate.common.values.Tags
 
-import online.walletstate.wallets.api.{AccountId, Amount, AssetId, EntryDescription, EntryKind}
+import online.walletstate.wallets.api.{AccountId, Amount, ApiInstants, AssetId, EntryDescription, EntryKind}
 import online.walletstate.wallets.entries.domain.*
 import online.walletstate.wallets.entries.http.SimpleFormBody.*
 import online.walletstate.wallets.api.SubjectId
-import zio.prelude.Validation
 
 import java.time.Instant
-import scala.util.Try
+
 object EntriesValidation {
 
   val DefaultLimit: Int = 50
   val MaxLimit: Int     = 100
-
-  private def pass[In, A](get: In => A): Validator[In, A] = Validator[In, A](Nil, in => Validation.succeed(get(in)))
-
-  private def idOf[T](companion: IdCompanion[T]): Constraint[String, T] = LedgerFilterValidation.idOf(companion)
-
-  private val instant: Constraint[String, Instant] = new Constraint[String, Instant] {
-    val rules: List[Rule] = List(Rule.Pattern("instant"))
-
-    def validate(raw: String): Validation[Rule, Instant] =
-      Try(Instant.parse(raw.trim)).fold(_ => Validation.fail(Rule.Pattern("instant")), Validation.succeed(_))
-  }
 
   // A blank description is no description.
   private def description[In](get: In => Option[String]): Validator[In, Option[EntryDescription]] =
@@ -36,11 +23,12 @@ object EntriesValidation {
 
   private val posting: Validator[PostingBody, Posting] =
     Validator(
-      Validator(pass[PostingBody, AccountId](_.account), pass[PostingBody, AssetId](_.asset))((_, _)),
+      Validator.pass[PostingBody, AccountId](_.account),
+      Validator.pass[PostingBody, AssetId](_.asset),
       Validator.field("amount", (p: PostingBody) => p.amount, Amount.constraint),
-      pass[PostingBody, Option[SubjectId]](_.subject),
+      Validator.pass[PostingBody, Option[SubjectId]](_.subject),
       Tags.validator((p: PostingBody) => p.tags)
-    ) { case ((account, asset), amount, subject, tags) => Posting(account, asset, amount, subject, tags) }
+    )(Posting.apply)
 
   private final case class Header(datetime: Instant, description: Option[EntryDescription], tags: Tags)
 
@@ -50,7 +38,7 @@ object EntriesValidation {
       tags: In => List[online.walletstate.common.values.TagInput]
   ): Validator[In, Header] =
     Validator(
-      pass[In, Instant](datetime),
+      Validator.pass[In, Instant](datetime),
       description(desc),
       Tags.validator(tags)
     )(Header.apply)
@@ -82,57 +70,49 @@ object EntriesValidation {
       entry[UpdateEntryBody](_.datetime, _.description, _.kind, _.tags, _.postings)
     )((v, data) => (v, data))
 
-  private def prefixed(name: String)(v: FieldViolation): FieldViolation = v.copy(field = s"$name.${v.field}")
-
   private def fee: Validator[FeeBody, Fee] =
     Validator(
-      pass[FeeBody, AccountId](_.category),
+      Validator.pass[FeeBody, AccountId](_.category),
       Validator.field("amount", (f: FeeBody) => f.amount, PositiveAmount.constraint)
     )(Fee.apply)
 
   private def leg: Validator[LegBody, Leg] =
     Validator(
-      pass[LegBody, AccountId](_.account),
-      pass[LegBody, AssetId](_.asset),
+      Validator.pass[LegBody, AccountId](_.account),
+      Validator.pass[LegBody, AssetId](_.asset),
       Validator.field("amount", (l: LegBody) => l.amount, PositiveAmount.constraint)
     )(Leg.apply)
 
   private def optionalFee[In](get: In => Option[FeeBody]): Validator[In, Option[Fee]] =
-    Validator(
-      fee.fields.map(prefixed("fee")),
-      in => get(in).fold[Validation[FieldViolation, Option[Fee]]](Validation.succeed(None))(f => fee.run(f).map(Some(_)).mapError(prefixed("fee")))
-    )
+    Validator.nestedOption("fee", get, fee)
 
   private val spending: Validator[SpendingForm, SimpleForm] =
     Validator(
-      Validator(pass[SpendingForm, AccountId](_.account), pass[SpendingForm, AccountId](_.category))((_, _)),
-      Validator(
-        pass[SpendingForm, AssetId](_.asset),
-        Validator.field("amount", (f: SpendingForm) => f.amount, PositiveAmount.constraint)
-      )((_, _)),
-      pass[SpendingForm, Option[SubjectId]](_.subject)
-    ) { case ((account, category), (asset, amount), subject) => SimpleForm.Spending(account, category, asset, amount, subject) }
+      Validator.pass[SpendingForm, AccountId](_.account),
+      Validator.pass[SpendingForm, AccountId](_.category),
+      Validator.pass[SpendingForm, AssetId](_.asset),
+      Validator.field("amount", (f: SpendingForm) => f.amount, PositiveAmount.constraint),
+      Validator.pass[SpendingForm, Option[SubjectId]](_.subject)
+    )(SimpleForm.Spending.apply)
 
   private val income: Validator[IncomeForm, SimpleForm] =
     Validator(
-      Validator(pass[IncomeForm, AccountId](_.account), pass[IncomeForm, AccountId](_.category))((_, _)),
-      Validator(
-        pass[IncomeForm, AssetId](_.asset),
-        Validator.field("amount", (f: IncomeForm) => f.amount, PositiveAmount.constraint)
-      )((_, _)),
-      pass[IncomeForm, Option[SubjectId]](_.subject)
-    ) { case ((account, category), (asset, amount), subject) => SimpleForm.Income(account, category, asset, amount, subject) }
+      Validator.pass[IncomeForm, AccountId](_.account),
+      Validator.pass[IncomeForm, AccountId](_.category),
+      Validator.pass[IncomeForm, AssetId](_.asset),
+      Validator.field("amount", (f: IncomeForm) => f.amount, PositiveAmount.constraint),
+      Validator.pass[IncomeForm, Option[SubjectId]](_.subject)
+    )(SimpleForm.Income.apply)
 
   private val transfer: Validator[TransferForm, SimpleForm] =
     Validator(
-      Validator(pass[TransferForm, AccountId](_.from), pass[TransferForm, AccountId](_.to))((_, _)),
-      Validator(
-        pass[TransferForm, AssetId](_.asset),
-        Validator.field("amount", (f: TransferForm) => f.amount, PositiveAmount.constraint)
-      )((_, _)),
+      Validator.pass[TransferForm, AccountId](_.from),
+      Validator.pass[TransferForm, AccountId](_.to),
+      Validator.pass[TransferForm, AssetId](_.asset),
+      Validator.field("amount", (f: TransferForm) => f.amount, PositiveAmount.constraint),
       optionalFee[TransferForm](_.fee),
-      pass[TransferForm, Option[SubjectId]](_.subject)
-    ) { case ((from, to), (asset, amount), fee, subject) => SimpleForm.Transfer(from, to, asset, amount, fee, subject) }
+      Validator.pass[TransferForm, Option[SubjectId]](_.subject)
+    )(SimpleForm.Transfer.apply)
       .ensure[TransferForm]("to", Rule.Unique)(f => f.from != f.to)
 
   private val exchange: Validator[ExchangeForm, SimpleForm] =
@@ -140,7 +120,7 @@ object EntriesValidation {
       Validator.nested("from", (f: ExchangeForm) => f.from, leg),
       Validator.nested("to", (f: ExchangeForm) => f.to, leg),
       optionalFee[ExchangeForm](_.fee),
-      pass[ExchangeForm, Option[SubjectId]](_.subject)
+      Validator.pass[ExchangeForm, Option[SubjectId]](_.subject)
     )(SimpleForm.Exchange.apply).ensure[ExchangeForm]("to.asset", Rule.Unique)(f => f.from.asset != f.to.asset)
 
   /** The form by its `kind`; the violations a form can produce are all listed for the documentation. */
@@ -183,8 +163,8 @@ object EntriesValidation {
 
   val balances: Validator[BalancesQuery, BalancesFilter] =
     Validator(
-      Validator.field("at", (q: BalancesQuery) => q.at, Constraint.optional(instant)),
-      Validator.field("account", (q: BalancesQuery) => q.account, Constraint.optional(idOf(AccountId)))
+      Validator.field("at", (q: BalancesQuery) => q.at, Constraint.optional(ApiInstants.constraint)),
+      Validator.field("account", (q: BalancesQuery) => q.account, Constraint.optional(AccountId.constraint))
     )(BalancesFilter.apply)
 
   val register: Validator[RegisterQuery, RegisterFilter] =

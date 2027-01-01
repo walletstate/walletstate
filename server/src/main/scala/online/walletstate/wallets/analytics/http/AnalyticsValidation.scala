@@ -29,15 +29,13 @@ object AnalyticsValidation {
         } yield !f.isAfter(t)).getOrElse(true)
       )
 
-  private val asset: Constraint[String, AssetId] = LedgerFilterValidation.idOf(AssetId)
-
   private val currency: Validator[CurrencyQuery, Option[AssetId]] =
-    Validator.field("in", (q: CurrencyQuery) => q.in, Constraint.optional(asset))
+    Validator.field("in", (q: CurrencyQuery) => q.in, Constraint.optional(AssetId.constraint))
 
   private val series: Validator[SeriesQuery, (Option[SeriesStep], Option[AssetId])] =
     Validator(
       Validator.field("step", (q: SeriesQuery) => q.step, Constraint.optional(SeriesStep.constraint)),
-      Validator.field("in", (q: SeriesQuery) => q.in, Constraint.optional(asset))
+      Validator.field("in", (q: SeriesQuery) => q.in, Constraint.optional(AssetId.constraint))
     )((step, in) => (step, in))
 
   /** The ledger filter, the comparison and the currency, every violation of all together. */

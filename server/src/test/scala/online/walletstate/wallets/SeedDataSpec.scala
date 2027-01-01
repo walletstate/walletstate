@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{admin, memberCaller, objects}
 import online.walletstate.testkit.{SeedScripts, TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -15,11 +16,6 @@ import java.net.URLEncoder
  * the API.
  */
 object SeedDataSpec extends ZIOSpecDefault {
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
 
   // A scalar field as text, whether the API sends it as a string or a number.
   private def text(o: Json.Obj, name: String): Option[String] = o.get(name).collect {
@@ -48,20 +44,6 @@ object SeedDataSpec extends ZIOSpecDefault {
   private def fixture =
     SeedScripts.seed *> TestApp.server().map(_.app)
 
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
-    } yield c
-
-  private def admin(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- TestSql.execute(s"UPDATE users SET role = 'Admin' WHERE username = '$username'")
-    } yield c
-
   private val CategoryGroups = List(
     "Повсякденні витрати",
     "Покупки",
@@ -88,7 +70,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("a member lists the 155 active global fiat currencies, each with an icon") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           fiat   <- c.get(Fiat)
           uah  = byTicker(fiat, "UAH")
           list = rows(fiat)
@@ -110,7 +92,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("every global asset is a seeded one") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           all    <- allPages(c, "scope=Global&includeRetired=true&limit=100")
           seeded <- TestSql.strings(
             "SELECT count(*) FROM assets WHERE scope = 'Global' AND icon_id IS NOT NULL AND (identifiers ? 'iso4217' OR id BETWEEN 1001 AND 1100)"
@@ -121,7 +103,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("a member lists the 100 active global cryptocurrencies, each with an icon") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           crypto <- c.get(Crypto)
           mapped <- TestSql.strings(
             "SELECT a.ticker || ':' || j.key FROM job_assets j JOIN assets a ON a.id = j.asset_id WHERE j.job = 'CoinGecko' AND a.ticker = 'BTC'"
@@ -152,7 +134,7 @@ object SeedDataSpec extends ZIOSpecDefault {
         val common = List("BTC", "ETH", "USDT", "USDC", "BNB", "XRP", "SOL", "TRX", "ADA", "DOT", "NEAR", "LTC", "ATOM", "KAS", "PEPE", "POL")
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           crypto <- c.get(Crypto)
           tickers = rows(crypto).flatMap(text(_, "ticker"))
         } yield assertTrue(common.forall(tickers.contains))
@@ -160,7 +142,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("the excluded tokens are not seeded, tokenised gold is") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           buidl  <- c.get("/api/assets?q=BUIDL")
           ustb   <- c.get("/api/assets?q=USTB")
           a7a5   <- c.get("/api/assets?q=A7A5")
@@ -189,7 +171,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("the hryvnia icon is served as an SVG of at most 4 KiB") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           fiat   <- c.get(Fiat)
           icon = text(byTicker(fiat, "UAH"), "icon").getOrElse("")
           r <- c.get(s"/api/icons/$icon")
@@ -206,7 +188,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("the Bitcoin icon is served as an SVG of at most 4 KiB") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           crypto <- c.get(Crypto)
           icon = text(byTicker(crypto, "BTC"), "icon").getOrElse("")
           r <- c.get(s"/api/icons/$icon")
@@ -242,7 +224,7 @@ object SeedDataSpec extends ZIOSpecDefault {
         for {
           routes <- fixture
           a      <- admin(routes, "root")
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           listed <- a.get("/api/admin/icons")
           icons = objects(Some(listed.json))
           crypto <- c.get(Crypto)
@@ -292,7 +274,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("the café icon is served as an SVG of at most 4 KiB") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           ids    <- TestSql.strings("SELECT id FROM icons WHERE 'кафе' = ANY(keywords)")
           r      <- c.get(s"/api/icons/${ids.headOption.getOrElse("")}")
         } yield assertTrue(
@@ -309,7 +291,7 @@ object SeedDataSpec extends ZIOSpecDefault {
       test("a member enables the seeded UAH") {
         for {
           routes <- fixture
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           r      <- c.post("/api/wallet-assets", """{"asset":"980"}""")
           listed <- c.get("/api/wallet-assets")
         } yield assertTrue(
@@ -324,7 +306,7 @@ object SeedDataSpec extends ZIOSpecDefault {
         for {
           routes <- fixture
           a      <- admin(routes, "root")
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           found  <- a.get("/api/admin/assets?q=ZWG")
           zwg     = byTicker(found, "ZWG")
           id      = text(zwg, "id").getOrElse("")

@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{field, globalAsset, id, member, objects, quoted, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -11,15 +12,6 @@ object AccountsSpec extends ZIOSpecDefault {
 
   private val Hash = "a" * 64
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(r: TestResponse): List[Json.Obj] = r.json match {
-    case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
-    case _            => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
   private def names(r: TestResponse): List[String] = objects(r).flatMap(field(_, "name"))
 
   // The user's accounts of one folder (None: top level) in list order.
@@ -28,14 +20,6 @@ object AccountsSpec extends ZIOSpecDefault {
 
   private def idxsIn(r: TestResponse, folder: Option[String]): List[Int] =
     objects(r).filter(o => field(o, "role").isEmpty && field(o, "folder") == folder).flatMap(_.get("idx").collect { case Json.Num(n) => n.intValue })
-
-  private def violated(r: TestResponse): List[String] =
-    r.at("details", "fields").toList.flatMap {
-      case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => field(o, "field").getOrElse("") }
-      case _            => Nil
-    }
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
 
   private def folder(c: TestApp.Caller, name: String, kind: String = "Accounts") =
     c.post("/api/folders", s"""{"kind":"$kind","name":"$name"}""")
@@ -74,13 +58,6 @@ object AccountsSpec extends ZIOSpecDefault {
 
   private def list(c: TestApp.Caller) = c.get("/api/accounts")
 
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
-
   private def fixture = TestApp.routes()
 
   private def systemId(c: TestApp.Caller, role: String): Task[String] =
@@ -88,13 +65,6 @@ object AccountsSpec extends ZIOSpecDefault {
 
   private def insertAccount(wallet: String, n: Long, tpe: String, name: String, idx: Int, folder: String = "NULL", role: String = "NULL") =
     s"INSERT INTO accounts (wallet_id, id, type, role, folder_id, name, idx, is_active) VALUES ($wallet, $n, '$tpe', $role, $folder, '$name', $idx, true)"
-
-  private def globalAsset(n: Long, ticker: String): Task[String] =
-    TestSql
-      .execute(
-        s"INSERT INTO assets (id, scope, wallet_id, type, ticker, name, is_active) VALUES ($n, 'Global', NULL, 'Fiat', '$ticker', '$ticker', true)"
-      )
-      .as(n.toString)
 
   def spec =
     (suite("Accounts")(

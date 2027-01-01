@@ -1,5 +1,6 @@
 package online.walletstate.wallets
 
+import online.walletstate.testkit.ApiFixtures.{field, id, objects, quoted}
 import online.walletstate.testkit.{TestApp, TestResponse}
 import zio.*
 import zio.http.*
@@ -7,19 +8,6 @@ import zio.json.ast.Json
 
 /** A wallet with two cards, a third bank, a category and the system accounts, and the calls the unsorted specs share. */
 object UnsortedFixtures {
-
-  def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
-  def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
 
   def dec(s: String): BigDecimal = BigDecimal(s)
 

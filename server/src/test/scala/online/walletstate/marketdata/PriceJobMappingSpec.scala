@@ -2,6 +2,7 @@ package online.walletstate.marketdata
 
 import online.walletstate.common.ids.Snowflake
 import online.walletstate.marketdata.MarketDataFixtures.*
+import online.walletstate.testkit.ApiFixtures.{field, id, memberCaller, objects, violated}
 import online.walletstate.testkit.{StubServer, TestApp, TestPostgres}
 import zio.*
 import zio.http.*
@@ -49,9 +50,9 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
           } yield assertTrue(
             none.status == Status.BadRequest,
             error(none).contains("ValidationFailed"),
-            violated(none) == List("key"),
-            violated(blank) == List("key"),
-            violated(long) == List("key"),
+            violated(none).sorted == List("key"),
+            violated(blank).sorted == List("key"),
+            violated(long).sorted == List("key"),
             padded.str("key").contains("the-open-network")
           )
         },
@@ -99,7 +100,7 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
         test("an asset that is custom, retired, missing or of another type is refused") {
           for {
             (s, a)    <- fixture
-            m         <- member(s.app, "alice")
+            m         <- memberCaller(s.app, "alice")
             custom    <- m.post("/api/assets", """{"type":"Crypto","ticker":"MINE","name":"Mine","identifiers":[]}""").map(id)
             retired   <- globalAsset(a, "Crypto", "OLD")
             _         <- a.put(s"/api/admin/assets/$retired", """{"type":"Crypto","ticker":"OLD","name":"OLD","identifiers":[],"isActive":false}""")
@@ -112,7 +113,7 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
           } yield assertTrue(
             List(byCustom, byRetired, byFiat, byMissing).forall(r => r.status == Status.Conflict && error(r).contains("PriceJobAssetInvalid")),
             notAnId.status == Status.BadRequest,
-            violated(notAnId) == List("asset")
+            violated(notAnId).sorted == List("asset")
           )
         },
         test("BondAccrual takes bonds only, without a key") {
@@ -127,7 +128,7 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
             added.status == Status.Created,
             added.at("key").exists(_.toString == "null") || added.at("key").isEmpty,
             error(wrong).contains("PriceJobAssetInvalid"),
-            list(listed).size == 1
+            objects(listed).size == 1
           )
         },
         test("the list is ordered by ticker and shows each asset's name and type") {
@@ -139,9 +140,9 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
             _      <- ZIO.foreach(List(sol -> "solana", btc -> "bitcoin", eth -> "ethereum"))((x, k) => map(a, "CoinGecko", x, Some(k)))
             listed <- a.get("/api/admin/price-jobs/CoinGecko/assets")
           } yield assertTrue(
-            list(listed).flatMap(str(_, "ticker")) == List("btc", "ETH", "SOL"),
-            list(listed).flatMap(str(_, "key")) == List("bitcoin", "ethereum", "solana"),
-            list(listed).forall(o => str(o, "type").contains("Crypto") && str(o, "name").isDefined)
+            objects(listed).flatMap(field(_, "ticker")) == List("btc", "ETH", "SOL"),
+            objects(listed).flatMap(field(_, "key")) == List("bitcoin", "ethereum", "solana"),
+            objects(listed).forall(o => field(o, "type").contains("Crypto") && field(o, "name").isDefined)
           )
         },
         test("an admin changes the key and removes an asset; the prices already written stay") {
@@ -172,12 +173,12 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
               taken.at("details", "field").exists(_.toString == "\"key\""),
               same.status == Status.Ok,
               empty.status == Status.BadRequest,
-              violated(empty) == List("key"),
+              violated(empty).sorted == List("key"),
               unknown.status == Status.NotFound,
               error(unknown).contains("PriceJobAssetNotFound"),
               removed.status == Status.NoContent,
               again.status == Status.NotFound,
-              list(listed).flatMap(str(_, "ticker")) == List("ETH"),
+              objects(listed).flatMap(field(_, "ticker")) == List("ETH"),
               rows == List("BTC>USD 2026-12-01T22:00Z 45061")
             )
           }
@@ -194,7 +195,7 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
         test("a caller that is not an administrator gets 403") {
           for {
             (s, a) <- fixture
-            m      <- member(s.app, "alice")
+            m      <- memberCaller(s.app, "alice")
             btc    <- globalAsset(a, "Crypto", "BTC")
             calls  <- ZIO.foreach(
               List(
@@ -218,9 +219,9 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
             a      <- admin(s.app)
             listed <- a.get("/api/admin/price-jobs")
             jobs  = jobsOf(listed)
-            byKey = jobs.map(o => str(o, "key").getOrElse("") -> o).toMap
+            byKey = jobs.map(o => field(o, "key").getOrElse("") -> o).toMap
           } yield assertTrue(
-            jobs.flatMap(str(_, "key")) == List("NbuRates", "CoinGecko", "Inzhur", "BondAccrual"),
+            jobs.flatMap(field(_, "key")) == List("NbuRates", "CoinGecko", "Inzhur", "BondAccrual"),
             byKey("NbuRates").get("hasMapping").exists(_.toString == "false"),
             byKey("CoinGecko").get("hasKey").exists(_.toString == "true"),
             byKey("CoinGecko").get("historyDays").exists(_.toString == "365"),
@@ -260,10 +261,10 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
             gone    <- a.get("/api/admin/price-runs/1")
             tooMany <- a.get("/api/admin/price-jobs/BondAccrual/runs?limit=101")
           } yield assertTrue(
-            items(page1).flatMap(str(_, "id")) == List(id(third), id(second)),
+            items(page1).flatMap(field(_, "id")) == List(id(third), id(second)),
             page1.at("prev").exists(_.toString == "null"),
-            items(page2).flatMap(str(_, "id")) == List(id(first)),
-            items(back).flatMap(str(_, "id")) == List(id(third), id(second)),
+            items(page2).flatMap(field(_, "id")) == List(id(first)),
+            items(back).flatMap(field(_, "id")) == List(id(third), id(second)),
             items(other).isEmpty,
             detail.str("status").contains("Failed"),
             problems(detail).map(p => (p._1, p._3)) == List((Some(bond), "no bond terms")),
@@ -271,7 +272,7 @@ object PriceJobMappingSpec extends ZIOSpecDefault {
             gone.status == Status.NotFound,
             error(gone).contains("PriceRunNotFound"),
             tooMany.status == Status.BadRequest,
-            violated(tooMany) == List("limit")
+            violated(tooMany).sorted == List("limit")
           )
         }
       )

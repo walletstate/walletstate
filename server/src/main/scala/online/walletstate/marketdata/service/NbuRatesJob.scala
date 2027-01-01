@@ -66,8 +66,6 @@ final case class NbuRatesJob(client: NbuClient, config: MarketDataConfig) extend
           }
     }
 
-  private def priced(rows: List[(Asset, LocalDate, BigDecimal)], uah: Asset): JobOutcome = {
-    val results = rows.map((asset, date, rate) => price(asset, uah, config.startOf(date), rate).left.map(_.copy(date = Some(date))))
-    JobOutcome(results.collect { case Right(p) => p }, results.collect { case Left(p) => p })
-  }
+  private def priced(rows: List[(Asset, LocalDate, BigDecimal)], uah: Asset): JobOutcome =
+    JobOutcome.of(rows.map((asset, date, rate) => price(asset, uah, config.startOf(date), rate).left.map(_.copy(date = Some(date)))))
 }

@@ -2,6 +2,7 @@ package online.walletstate.wallets.folders.service
 
 import online.walletstate.wallets.api.FolderId
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
 import online.walletstate.wallets.folders.db.FoldersQueries
@@ -45,13 +46,13 @@ final case class FoldersServiceLive(quill: WalletStateQuill, ids: IdGenerator) e
           tree <- loadTree(data.kind).orDie
           idx  <- ZIO.fromEither[ParentFolderNotFound | FolderLimitReached | FolderTooDeep, Int](tree.placeNew(data.parent))
           folder = Folder(id, ctx.wallet, data.kind, data.parent, data.name, idx)
-          _ <- nameTaken(data.name)(insertFolder(folder))
+          _ <- insertFolder(folder).failOnDuplicate(FolderNameTaken(data.name))
         } yield folder
       )
     } yield folder
 
   def rename(id: FolderId, name: FolderName): WalletIO[FolderNotFound | FolderNameTaken, Folder] =
-    quill.inWallet(nameTaken(name)(renameFolderRow(id, name)).someOrFail(FolderNotFound(id)))
+    quill.inWallet(renameFolderRow(id, name).failOnDuplicate(FolderNameTaken(name)).someOrFail(FolderNotFound(id)))
 
   def move(
       id: FolderId,
@@ -65,7 +66,7 @@ final case class FoldersServiceLive(quill: WalletStateQuill, ids: IdGenerator) e
         after  <- ZIO.fromEither(before.moved(id, to.parent, to.index))
         moved  <- ZIO.fromOption(after.get(id)).orElseFail(FolderNotFound(id))
         // Only the moved folder can meet a sibling with its name; the renumbered rows keep theirs.
-        _ <- nameTaken(moved.name)(placeFolderRow(moved))
+        _ <- placeFolderRow(moved).failOnDuplicate(FolderNameTaken(moved.name))
         _ <- ZIO.foreachDiscard(after.changesFrom(before).filter(_.id != id))(f => placeFolderRow(f).orDie)
       } yield moved
     )
@@ -78,7 +79,7 @@ final case class FoldersServiceLive(quill: WalletStateQuill, ids: IdGenerator) e
         before <- loadTree(kind).orDie
         after  <- ZIO.fromEither(before.removed(id))
         // The foreign keys of accounts and wallet_assets know whether the folder still holds any, retired and disabled ones included.
-        _ <- deleteFolderRow(id).catchAll(e => if (e.getSQLState == "23503") ZIO.fail(FolderNotEmpty(id)) else ZIO.die(e))
+        _ <- deleteFolderRow(id).catchAll(e => if (e.isForeignKeyViolation) ZIO.fail(FolderNotEmpty(id)) else ZIO.die(e))
         _ <- ZIO.foreachDiscard(after.changesFrom(before))(f => placeFolderRow(f).orDie)
       } yield ()
     )
@@ -94,9 +95,6 @@ final case class FoldersServiceLive(quill: WalletStateQuill, ids: IdGenerator) e
   // The kind is needed to take the lock before the tree is read; a folder RLS hides is not found.
   private def kindOf(id: FolderId): IO[FolderNotFound, FolderKind] =
     folderKind(id).orDie.someOrFail(FolderNotFound(id))
-
-  private def nameTaken[A](name: FolderName)(io: IO[SQLException, A]): IO[FolderNameTaken, A] =
-    io.catchAll(e => if (e.getSQLState == "23505") ZIO.fail(FolderNameTaken(name)) else ZIO.die(e))
 }
 
 object FoldersServiceLive {

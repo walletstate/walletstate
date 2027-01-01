@@ -3,6 +3,7 @@ package online.walletstate.wallets
 import online.walletstate.common.context.{TokenType, WalletContext}
 import online.walletstate.common.ids.{Snowflake, UserId, WalletId}
 import online.walletstate.common.values.Zone
+import online.walletstate.testkit.ApiFixtures.id
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.api.*
 import online.walletstate.wallets.prices.domain.DayEnd
@@ -12,8 +13,6 @@ import zio.test.*
 import java.time.{Instant, LocalDate}
 
 object ConversionDaysSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
 
   private def ctx(wallet: String) =
     ZLayer.succeed(WalletContext(UserId.fromLong(1L), WalletId.parse(wallet).toOption.get, TokenType.Cookie, Instant.EPOCH, Instant.EPOCH))

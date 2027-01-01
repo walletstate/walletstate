@@ -28,7 +28,7 @@ final case class InzhurJob(client: InzhurClient, config: MarketDataConfig) exten
                   )
                 )
             }
-            JobOutcome(results.collect { case Right(p) => p }, invalid ++ results.collect { case Left(p) => p })
+            JobOutcome(Nil, invalid) ++ JobOutcome.of(results)
           }
         )
     }

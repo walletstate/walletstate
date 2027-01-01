@@ -54,6 +54,9 @@ final case class EffectfulValidator[-R, -In, +Out](fields: List[FieldViolation],
 
 object Validator {
 
+  /** A value taken from the input as it is. */
+  def pass[In, A](get: In => A): Validator[In, A] = Validator(Nil, in => Validation.succeed(get(in)))
+
   def field[In, A, B](name: String, get: In => A, constraint: Constraint[A, B]): Validator[In, B] =
     Validator(constraint.rules.map(FieldViolation(name, _)), in => constraint.validate(get(in)).mapError(FieldViolation(name, _)))
 
@@ -103,6 +106,60 @@ object Validator {
       f: (A, B, C, D) => Out
   ): Validator[In, Out] =
     Validator(a.fields ++ b.fields ++ c.fields ++ d.fields, in => Validation.validateWith(a.run(in), b.run(in), c.run(in), d.run(in))(f))
+
+  def apply[In, A, B, C, D, E, Out](
+      a: Validator[In, A],
+      b: Validator[In, B],
+      c: Validator[In, C],
+      d: Validator[In, D],
+      e: Validator[In, E]
+  )(build: (A, B, C, D, E) => Out): Validator[In, Out] =
+    Validator(
+      a.fields ++ b.fields ++ c.fields ++ d.fields ++ e.fields,
+      in => Validation.validateWith(a.run(in), b.run(in), c.run(in), d.run(in), e.run(in))(build)
+    )
+
+  def apply[In, A, B, C, D, E, F, Out](
+      a: Validator[In, A],
+      b: Validator[In, B],
+      c: Validator[In, C],
+      d: Validator[In, D],
+      e: Validator[In, E],
+      f: Validator[In, F]
+  )(build: (A, B, C, D, E, F) => Out): Validator[In, Out] =
+    Validator(
+      a.fields ++ b.fields ++ c.fields ++ d.fields ++ e.fields ++ f.fields,
+      in => Validation.validateWith(a.run(in), b.run(in), c.run(in), d.run(in), e.run(in), f.run(in))(build)
+    )
+
+  def apply[In, A, B, C, D, E, F, G, Out](
+      a: Validator[In, A],
+      b: Validator[In, B],
+      c: Validator[In, C],
+      d: Validator[In, D],
+      e: Validator[In, E],
+      f: Validator[In, F],
+      g: Validator[In, G]
+  )(build: (A, B, C, D, E, F, G) => Out): Validator[In, Out] =
+    Validator(
+      a.fields ++ b.fields ++ c.fields ++ d.fields ++ e.fields ++ f.fields ++ g.fields,
+      in => Validation.validateWith(a.run(in), b.run(in), c.run(in), d.run(in), e.run(in), f.run(in), g.run(in))(build)
+    )
+
+  def apply[In, A, B, C, D, E, F, G, H, Out](
+      a: Validator[In, A],
+      b: Validator[In, B],
+      c: Validator[In, C],
+      d: Validator[In, D],
+      e: Validator[In, E],
+      f: Validator[In, F],
+      g: Validator[In, G],
+      h: Validator[In, H]
+  )(build: (A, B, C, D, E, F, G, H) => Out): Validator[In, Out] =
+    Validator(
+      a.fields ++ b.fields ++ c.fields ++ d.fields ++ e.fields ++ f.fields ++ g.fields ++ h.fields,
+      in => Validation.validateWith(a.run(in), b.run(in), c.run(in), d.run(in), e.run(in), f.run(in), g.run(in), h.run(in))(build)
+    )
 
   private[validation] def check(ok: Boolean, field: String, rule: Rule): Validation[FieldViolation, Unit] =
     if (ok) Validation.unit else Validation.fail(FieldViolation(field, rule))

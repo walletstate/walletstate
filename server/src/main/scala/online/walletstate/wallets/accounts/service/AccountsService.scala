@@ -1,6 +1,7 @@
 package online.walletstate.wallets.accounts.service
 
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.{IdGenerator, WalletId}
 import online.walletstate.common.values.Tags
@@ -13,8 +14,6 @@ import online.walletstate.wallets.assets.service.WalletAssetsService
 import online.walletstate.wallets.folders.domain.{FolderKind, Positions}
 import online.walletstate.wallets.folders.service.FoldersService
 import zio.*
-
-import java.sql.SQLException
 
 trait AccountsService {
   def list: WalletIO[Nothing, List[Account]]
@@ -83,7 +82,7 @@ final case class AccountsServiceLive(
             rows.count(_.folderId == data.folder),
             isActive = true
           )
-          _ <- nameTaken(data.name)(insertAccountRow(row))
+          _ <- insertAccountRow(row).failOnDuplicate(AccountNameTaken(data.name))
           _ <- replaceAccountAssets(ctx.wallet, id, data.supportedAssets).orDie
         } yield row.toAccount(data.supportedAssets)
       }
@@ -114,7 +113,7 @@ final case class AccountsServiceLive(
             tags = edit.tags,
             idx = if (moved) rows.count(_.folderId == edit.folder) else row.idx
           )
-          _ <- nameTaken(edit.name)(updateAccountRow(placed))
+          _ <- updateAccountRow(placed).failOnDuplicate(AccountNameTaken(edit.name))
           _ <- replaceAccountAssets(row.walletId, id, edit.supportedAssets).orDie
           before = rows.map(r => r.id -> r.idx).toMap
           _ <- ZIO.foreachDiscard(departing(rows, row).filter(r => !before.get(r.id).contains(r.idx)))(placeAccountRow(_).orDie).when(moved)
@@ -204,9 +203,6 @@ final case class AccountsServiceLive(
     walletAssets.enabledInTransaction(wanted).flatMap(found =>
       ZIO.foreachDiscard(wanted)(a => ZIO.fail(SupportedAssetNotFound(a)).unless(found.contains(a)))
     )
-
-  private def nameTaken[A](name: AccountName)(io: IO[SQLException, A]): IO[AccountNameTaken, A] =
-    io.catchAll(e => if (e.getSQLState == "23505") ZIO.fail(AccountNameTaken(name)) else ZIO.die(e))
 }
 
 object AccountsServiceLive {

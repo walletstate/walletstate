@@ -1,5 +1,6 @@
 package online.walletstate.wallets.prices.service
 
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
 import online.walletstate.common.paging.Page
@@ -8,7 +9,6 @@ import online.walletstate.wallets.assets.service.AssetsService
 import online.walletstate.wallets.prices.db.{PriceRecord, PricesQueries}
 import zio.*
 
-import java.sql.SQLException
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -35,7 +35,7 @@ final case class MarketPricesLive(quill: WalletStateQuill, ids: IdGenerator, ass
       id <- ids.next[PriceId]
       price = Price(id, None, data.base, data.quote, micros(data.at), data.value)
       _ <- quill.global[Any, PriceAssetNotGlobal | PriceTaken, Unit](
-        lockMarketPrices.orDie *> checkGlobal(List(data.base, data.quote)) *> taken(price)(insertPrice(price))
+        lockMarketPrices.orDie *> checkGlobal(List(data.base, data.quote)) *> insertPrice(price).failOnDuplicate(taken(price))
       )
     } yield price
 
@@ -47,7 +47,7 @@ final case class MarketPricesLive(quill: WalletStateQuill, ids: IdGenerator, ass
         changed = List(data.base, data.quote).filterNot(a => a == current.baseId || a == current.quoteId)
         _ <- checkGlobal(changed)
         next = current.copy(baseId = data.base, quoteId = data.quote, at = micros(data.at), value = data.value)
-        _ <- taken(next)(updatePrice(next))
+        _ <- updatePrice(next).failOnDuplicate(taken(next))
       } yield next
     )
 
@@ -82,8 +82,7 @@ final case class MarketPricesLive(quill: WalletStateQuill, ids: IdGenerator, ass
       ZIO.foreachDiscard(wanted)(a => ZIO.fail(PriceAssetNotGlobal(a)).unless(found.contains(a)))
     )
 
-  private def taken[A](p: Price)(io: IO[SQLException, A]): IO[PriceTaken, A] =
-    io.catchAll(e => if (e.getSQLState == "23505") ZIO.fail(PriceTaken(p.baseId, p.quoteId, p.at)) else ZIO.die(e))
+  private def taken(p: Price): PriceTaken = PriceTaken(p.baseId, p.quoteId, p.at)
 
   private def micros(at: Instant): Instant = at.truncatedTo(ChronoUnit.MICROS)
 }

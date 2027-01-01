@@ -2,6 +2,7 @@ package online.walletstate.wallets
 
 import online.walletstate.common.context.{TokenType, WalletContext}
 import online.walletstate.common.ids.{Snowflake, UserId, WalletId}
+import online.walletstate.testkit.ApiFixtures.{field, id}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.UnsortedFixtures.*
 import online.walletstate.wallets.api.{EntryId, EntryRevision, TransferCandidate, TransferPairs}

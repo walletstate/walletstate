@@ -1,45 +1,28 @@
 package online.walletstate.wallets.holdings.http
 
-import online.walletstate.common.validation.{Constraint, Rule, Validator}
+import online.walletstate.common.validation.{Constraint, Validator}
 
-import online.walletstate.wallets.api.{AccountId, EntryDescription, EntryId}
+import online.walletstate.wallets.api.{AccountId, ApiDates, EntryDescription, EntryId}
 import online.walletstate.wallets.entries.domain.PositiveAmount
 import online.walletstate.wallets.holdings.domain.*
 import online.walletstate.wallets.instruments.domain.{TaxAmount, WithheldTax}
 import online.walletstate.wallets.instruments.http.WithheldTaxValidation
-import zio.prelude.Validation
 
 import java.time.LocalDate
-import scala.util.Try
+
 object HoldingsValidation {
 
   val MaxPayouts: Int = 50
 
-  private val Date = Rule.Pattern("date")
-
-  private val date: Constraint[String, LocalDate] = new Constraint[String, LocalDate] {
-    val rules: List[Rule] = List(Date)
-
-    def validate(raw: String): Validation[Rule, LocalDate] =
-      Try(LocalDate.parse(raw.trim)).fold(_ => Validation.fail(Date), Validation.succeed(_))
-  }
-
-  private val accountId: Constraint[String, AccountId] = new Constraint[String, AccountId] {
-    val rules: List[Rule] = List(Rule.Pattern("id"))
-
-    def validate(raw: String): Validation[Rule, AccountId] =
-      AccountId.parse(raw.trim).fold(_ => Validation.fail(Rule.Pattern("id")), Validation.succeed(_))
-  }
-
-  private def pass[In, A](get: In => A): Validator[In, A] = Validator[In, A](Nil, in => Validation.succeed(get(in)))
+  private val date = ApiDates.constraint
 
   private val taxes: Validator[HoldingSettingsBody, List[WithheldTax]] =
     WithheldTaxValidation.list("taxes", (b: HoldingSettingsBody) => b.taxes)
 
   private val rule: Validator[PayoutRuleBody, PayoutRule] =
     Validator(
-      pass[PayoutRuleBody, AccountId](_.account),
-      pass[PayoutRuleBody, AccountId](_.payoutAccount)
+      Validator.pass[PayoutRuleBody, AccountId](_.account),
+      Validator.pass[PayoutRuleBody, AccountId](_.payoutAccount)
     )(PayoutRule.apply)
 
   // At most `MaxPayouts` rules, none for an account twice.
@@ -53,7 +36,7 @@ object HoldingsValidation {
   val settings: Validator[HoldingSettingsBody, HoldingSettingsData] =
     Validator(
       payouts,
-      pass[HoldingSettingsBody, AccountId](_.incomeAccount),
+      Validator.pass[HoldingSettingsBody, AccountId](_.incomeAccount),
       taxes
     )(HoldingSettingsData.apply)
 
@@ -64,7 +47,7 @@ object HoldingsValidation {
       Validator(
         Validator.field("units", (r: ReinvestBody) => r.units, PositiveAmount.constraint),
         Validator.field("cost", (r: ReinvestBody) => r.cost, Constraint.optional(PositiveAmount.constraint)),
-        pass[ReinvestBody, AccountId](_.account)
+        Validator.pass[ReinvestBody, AccountId](_.account)
       )(ReinvestData.apply)
     )
 
@@ -79,37 +62,34 @@ object HoldingsValidation {
   private def taxAmounts[B](get: B => Option[List[String]]): Validator[B, Option[List[TaxAmount]]] =
     Validator(
       Validator.eachValue("taxes", (b: B) => get(b).getOrElse(Nil), TaxAmount.constraint),
-      pass[B, Boolean](b => get(b).isDefined)
+      Validator.pass[B, Boolean](b => get(b).isDefined)
     )((list, present) => Option.when(present)(list))
 
   private def key[B](dateOf: B => String, typeOf: B => String, accountOf: B => AccountId): Validator[B, PartKey] =
     Validator(
       Validator.field("date", dateOf, date),
       Validator.field("type", typeOf, PaymentType.constraint),
-      pass[B, AccountId](accountOf)
+      Validator.pass[B, AccountId](accountOf)
     )(PartKey.apply)
-
-  private def amounts[B](
-      grossOf: B => Option[String],
-      taxesOf: B => Option[List[String]]
-  ): Validator[B, (Option[PositiveAmount], Option[List[TaxAmount]])] =
-    Validator(gross(grossOf), taxAmounts(taxesOf))((g, ts) => (g, ts))
 
   val payment: Validator[PaymentBody, PaymentData] =
     Validator(
       key[PaymentBody](_.date, _.`type`, _.account),
-      amounts[PaymentBody](_.gross, _.taxes),
+      gross[PaymentBody](_.gross),
+      taxAmounts[PaymentBody](_.taxes),
       reinvest,
       description[PaymentBody](_.description)
-    ) { case (k, (g, ts), re, desc) => PaymentData(k, g, ts, re, desc) }
+    )(PaymentData.apply)
 
   val link: Validator[LinkBody, LinkData] =
     Validator(
       key[LinkBody](_.date, _.`type`, _.account),
-      Validator(pass[LinkBody, EntryId](_.entry), pass[LinkBody, Int](_.version))((e, v) => (e, v)),
-      amounts[LinkBody](_.gross, _.taxes),
+      Validator.pass[LinkBody, EntryId](_.entry),
+      Validator.pass[LinkBody, Int](_.version),
+      gross[LinkBody](_.gross),
+      taxAmounts[LinkBody](_.taxes),
       description[LinkBody](_.description)
-    ) { case (k, (e, v), (g, ts), desc) => LinkData(k, e, v, g, ts, desc) }
+    )(LinkData.apply)
 
   val partKey: Validator[PartKeyBody, PartKey] = key[PartKeyBody](_.date, _.`type`, _.account)
 
@@ -117,7 +97,7 @@ object HoldingsValidation {
     Validator(
       Validator.field("date", (q: CandidatesQuery) => q.date, date),
       Validator.field("type", (q: CandidatesQuery) => q.`type`, PaymentType.constraint),
-      Validator.field("account", (q: CandidatesQuery) => q.account, accountId),
+      Validator.field("account", (q: CandidatesQuery) => q.account, AccountId.constraint),
       Validator.field("q", (q: CandidatesQuery) => q.q, Constraint.optional(Constraint.text(maxLength = 200)))
     )((d, t, a, q) => CandidatesFilter(PartKey(d, t, a), q))
 }

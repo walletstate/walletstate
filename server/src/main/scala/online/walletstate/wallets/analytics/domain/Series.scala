@@ -1,12 +1,10 @@
 package online.walletstate.wallets.analytics.domain
 
 import online.walletstate.wallets.api.{AccountId, AssetId, SeriesPeriod, SeriesStep}
-import online.walletstate.wallets.entries.domain.{CategoryTotal, GroupTotal}
-import online.walletstate.wallets.entries.domain.Total
+import online.walletstate.wallets.entries.domain.{CategoryTotal, GroupTotal, Ledger, Total}
 import online.walletstate.wallets.prices.domain.UnconvertedAmount
 import zio.schema.{DeriveSchema, Schema}
 
-import java.math.BigDecimal as JBigDecimal
 import java.time.LocalDate
 
 /** What of a step's income and expenses has no price, in its own asset. */
@@ -66,19 +64,15 @@ final case class Converted(day: LocalDate, asset: AssetId, amount: BigDecimal, v
 /** The pure part of the series: the days put into steps, and the balances carried from day to day. */
 object Series {
 
-  private def add(a: BigDecimal, b: BigDecimal): BigDecimal = BigDecimal(a.bigDecimal.add(b.bigDecimal))
-
-  private def sum(values: Iterable[BigDecimal]): BigDecimal = values.foldLeft(BigDecimal(JBigDecimal.ZERO))(add)
-
   private def unconverted(items: List[Converted]): List[UnconvertedAmount] =
     items
       .filter(_.value.isEmpty)
       .groupBy(_.asset)
       .toList
       .sortBy(_._1.toLong)
-      .map((asset, xs) => UnconvertedAmount(asset, Total.unchecked(sum(xs.map(_.amount)))))
+      .map((asset, xs) => UnconvertedAmount(asset, Total.unchecked(Ledger.sum(xs.map(_.amount)))))
 
-  private def total(items: List[Converted]): Total = Total.unchecked(sum(items.flatMap(_.value)))
+  private def total(items: List[Converted]): Total = Total.unchecked(Ledger.sum(items.flatMap(_.value)))
 
   private def ownPriced(items: List[Converted]): List[AssetId] = items.filter(_.ownPriced).map(_.asset).distinct.sortBy(_.toLong)
 
@@ -93,7 +87,7 @@ object Series {
       val in   = earned.getOrElse(key, Nil)
       val out  = spent.getOrElse(key, Nil)
       val rows = (unconverted(in) ++ unconverted(out)).map(_.asset).distinct.sortBy(_.toLong).map { asset =>
-        val of = (items: List[Converted]) => Total.unchecked(sum(items.filter(i => i.asset == asset && i.value.isEmpty).map(_.amount)))
+        val of = (items: List[Converted]) => Total.unchecked(Ledger.sum(items.filter(i => i.asset == asset && i.value.isEmpty).map(_.amount)))
         UnconvertedFlow(asset, of(in), of(out))
       }.filterNot(r => r.income.isZero && r.expenses.isZero)
       FlowPoint(b.from, b.to, b.complete, total(in), total(out), rows)
@@ -115,7 +109,7 @@ object Series {
   def grouped[K](into: AssetId, items: List[(K, Converted)]): List[GroupTotal[K]] = {
     val priced = items.collect { case (group, c) if c.value.isDefined => (group, into) -> c.value.get }
     val apart  = items.collect { case (group, c) if c.value.isEmpty => (group, c.asset) -> c.amount }
-    (priced ++ apart).groupMap(_._1)(_._2).toList.map { case ((group, asset), xs) => GroupTotal(group, asset, Total.unchecked(sum(xs))) }
+    (priced ++ apart).groupMap(_._1)(_._2).toList.map { case ((group, asset), xs) => GroupTotal(group, asset, Total.unchecked(Ledger.sum(xs))) }
   }
 
   def value(items: List[Converted]): NetWorthValue = NetWorthValue(total(items), unconverted(items), ownPriced(items))
@@ -128,7 +122,7 @@ object Series {
     days.map { day =>
       while (pending.hasNext && !pending.head._1.isAfter(day)) {
         val (_, asset, delta) = pending.next()
-        held = held.updated(asset, add(held.getOrElse(asset, BigDecimal(JBigDecimal.ZERO)), delta))
+        held = held.updated(asset, Ledger.add(held.getOrElse(asset, BigDecimal(0)), delta))
       }
       held.filter(_._2.signum != 0)
     }

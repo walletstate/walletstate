@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{admin, id, member, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -11,8 +12,6 @@ import java.net.URLEncoder
 import java.util.Base64
 
 object AssetsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
 
   private def items(r: TestResponse, field: String): List[String] = r.at("items") match {
     case Some(Json.Arr(xs)) => xs.toList.flatMap { case o: Json.Obj => o.get(field).collect { case Json.Str(s) => s }; case _ => None }
@@ -25,12 +24,6 @@ object AssetsSpec extends ZIOSpecDefault {
   }
 
   private def tickers(r: TestResponse): List[String] = items(r, "ticker")
-
-  private def violated(r: TestResponse): List[String] =
-    r.at("details", "fields").toList.flatMap {
-      case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o.get("field").collect { case Json.Str(f) => f }.getOrElse("") }
-      case _            => Nil
-    }
 
   private def body(
       ticker: String,
@@ -55,20 +48,6 @@ object AssetsSpec extends ZIOSpecDefault {
       .toString
 
   private def enc(s: String): String = URLEncoder.encode(s, "UTF-8")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
-
-  private def admin(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- TestSql.execute(s"UPDATE users SET role = 'Admin' WHERE username = '$username'")
-    } yield c
 
   private def global(c: TestApp.Caller, ticker: String, name: String, tpe: String = "Fiat", ids: Iterable[(String, String)] = Nil) =
     c.post("/api/admin/assets", body(ticker, name, tpe, identifiers = ids))

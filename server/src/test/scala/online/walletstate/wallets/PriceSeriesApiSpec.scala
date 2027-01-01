@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{field, id, memberCaller, objects, strings, violated}
+import online.walletstate.wallets.PriceFixtures.{customAsset, enable, manual, market}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -10,22 +12,6 @@ import zio.test.*
 import java.time.{Instant, LocalDate}
 
 object PriceSeriesApiSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def strings(j: Option[Json]): List[String] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case Json.Str(s) => s }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
 
   private def plain(s: String): String = BigDecimal(s).bigDecimal.stripTrailingZeros.toPlainString
 
@@ -47,13 +33,6 @@ object PriceSeriesApiSpec extends ZIOSpecDefault {
   private def listed(r: TestResponse): List[(String, String)] =
     objects(r.at("items")).map(o => field(o, "source").get -> plain(field(o, "value").get))
 
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
-    } yield c
-
   private def admin(routes: Routes[Any, Response]) =
     for {
       c <- TestApp.caller(routes)
@@ -65,20 +44,6 @@ object PriceSeriesApiSpec extends ZIOSpecDefault {
     val ids = iso.fold("")(v => s"""{"key":"iso4217","value":"$v"}""")
     a.post("/api/admin/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[$ids]}""").map(id)
   }
-
-  private def customAsset(c: TestApp.Caller, ticker: String): Task[String] =
-    c.post("/api/assets", s"""{"type":"RealEstate","ticker":"$ticker","name":"$ticker","identifiers":[]}""").map(id)
-
-  private def enable(c: TestApp.Caller, asset: String) = c.post("/api/wallet-assets", s"""{"asset":"$asset"}""")
-
-  private def priceBody(base: String, quote: String, at: String, value: String) =
-    s"""{"base":"$base","quote":"$quote","at":"$at","value":"$value"}"""
-
-  private def manual(c: TestApp.Caller, base: String, quote: String, at: String, value: String) =
-    c.post("/api/prices", priceBody(base, quote, at, value))
-
-  private def market(a: TestApp.Caller, base: String, quote: String, at: String, value: String) =
-    a.post("/api/admin/prices", priceBody(base, quote, at, value))
 
   private final case class World(
       routes: Routes[Any, Response],
@@ -107,7 +72,7 @@ object PriceSeriesApiSpec extends ZIOSpecDefault {
       uah    <- globalAsset(a, "UAH", iso = Some("UAH"))
       usd    <- globalAsset(a, "USD", iso = Some("USD"))
       fund   <- globalAsset(a, "FND", tpe = "Fund")
-      c      <- member(routes, "alice")
+      c      <- memberCaller(routes, "alice")
       _      <- ZIO.foreachDiscard(List(uah, usd, fund))(enable(c, _))
       mono   <- account(c, "Mono Black", List(uah, usd, fund))
       open   <- openingAccount(c)
@@ -340,7 +305,7 @@ object PriceSeriesApiSpec extends ZIOSpecDefault {
       test("An asset or a counter the wallet cannot see is AssetNotFound") {
         for {
           w       <- world
-          bob     <- member(w.routes, "bob")
+          bob     <- memberCaller(w.routes, "bob")
           theirs  <- customAsset(bob, "THEIRS")
           asset   <- series(w.c, theirs)
           counter <- series(w.c, w.fund, s"&counter=$theirs")
@@ -352,7 +317,7 @@ object PriceSeriesApiSpec extends ZIOSpecDefault {
       test("Prices of another wallet") {
         for {
           w     <- world
-          bob   <- member(w.routes, "bob")
+          bob   <- memberCaller(w.routes, "bob")
           _     <- ZIO.foreachDiscard(List(w.uah, w.usd, w.fund))(enable(bob, _))
           bank  <- account(bob, "Bank", List(w.uah, w.fund))
           _     <- manual(bob, w.fund, w.uah, "2026-11-20T10:00:00Z", "90")

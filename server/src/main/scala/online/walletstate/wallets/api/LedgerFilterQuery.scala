@@ -1,6 +1,5 @@
 package online.walletstate.wallets.api
 
-import online.walletstate.common.ids.IdCompanion
 import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
 import online.walletstate.common.values.{TagFilter, TagKey, TagValue}
 
@@ -123,9 +122,9 @@ object LedgerFilterValidation {
   private val dimensions: Validator[LedgerFilterQuery, (List[EntryKind], List[AccountId], List[AccountId], List[AssetId])] =
     Validator(
       ids("kind", _.kind, EntryKind.constraint, LedgerFilter.MaxIds),
-      ids("account", _.account, idOf(AccountId), LedgerFilter.MaxIds),
-      ids("category", _.category, idOf(AccountId), LedgerFilter.MaxIds),
-      ids("asset", _.asset, idOf(AssetId), LedgerFilter.MaxIds)
+      ids("account", _.account, AccountId.constraint, LedgerFilter.MaxIds),
+      ids("category", _.category, AccountId.constraint, LedgerFilter.MaxIds),
+      ids("asset", _.asset, AssetId.constraint, LedgerFilter.MaxIds)
     )((_, _, _, _))
 
   /** Every violation of the ledger filter parameters, together; repeated values are de-duplicated. */
@@ -134,19 +133,12 @@ object LedgerFilterValidation {
       Validator(search, period)((_, _)),
       dimensions,
       Validator(
-        ids("subject", _.subject, idOf(SubjectId), LedgerFilter.MaxIds),
-        ids("folder", _.folder, idOf(FolderId), LedgerFilter.MaxIds),
+        ids("subject", _.subject, SubjectId.constraint, LedgerFilter.MaxIds),
+        ids("folder", _.folder, FolderId.constraint, LedgerFilter.MaxIds),
         tags
       )((_, _, _)),
       amount
     ) { case ((q, p), (kinds, accounts, categories, assets), (subjects, folders, tagFilters), range) =>
       LedgerFilter(q, p, kinds, accounts, categories, assets, subjects, folders, tagFilters, range)
     }
-
-  private[wallets] def idOf[T](companion: IdCompanion[T]): Constraint[String, T] = new Constraint[String, T] {
-    val rules: List[Rule] = List(Rule.Pattern("id"))
-
-    def validate(raw: String): Validation[Rule, T] =
-      companion.parse(raw.trim).fold(_ => Validation.fail(Rule.Pattern("id")), Validation.succeed(_))
-  }
 }

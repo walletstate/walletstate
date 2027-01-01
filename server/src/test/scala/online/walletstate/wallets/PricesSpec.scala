@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{admin, field, id, member, objects, quoted, violated}
+import online.walletstate.wallets.PriceFixtures.{customAsset, enable, manual, market, priceBody}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.api.{AssetId, PriceData, PriceValue}
 import zio.*
@@ -12,57 +14,16 @@ import java.time.Instant
 
 object PricesSpec extends ZIOSpecDefault {
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
   private def items(r: TestResponse): List[Json.Obj] = objects(r.at("items"))
 
   private def dec(s: String): BigDecimal = BigDecimal(s)
 
   private def near(a: BigDecimal, b: BigDecimal): Boolean = (a - b).abs < BigDecimal("1e-25")
 
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
-
-  private def admin(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- TestSql.execute(s"UPDATE users SET role = 'Admin' WHERE username = '$username'")
-    } yield c
-
   private def globalAsset(a: TestApp.Caller, ticker: String, iso: Option[String] = None, tpe: String = "Fiat"): Task[String] = {
     val ids = iso.fold("")(v => s"""{"key":"iso4217","value":"$v"}""")
     a.post("/api/admin/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[$ids]}""").map(id)
   }
-
-  private def customAsset(c: TestApp.Caller, ticker: String): Task[String] =
-    c.post("/api/assets", s"""{"type":"RealEstate","ticker":"$ticker","name":"$ticker","identifiers":[]}""").map(id)
-
-  private def enable(c: TestApp.Caller, asset: String) = c.post("/api/wallet-assets", s"""{"asset":"$asset"}""")
-
-  private def priceBody(base: String, quote: String, at: String, value: String) =
-    s"""{"base":"$base","quote":"$quote","at":"$at","value":"$value"}"""
-
-  private def manual(c: TestApp.Caller, base: String, quote: String, at: String, value: String) =
-    c.post("/api/prices", priceBody(base, quote, at, value))
-
-  private def market(a: TestApp.Caller, base: String, quote: String, at: String, value: String) =
-    a.post("/api/admin/prices", priceBody(base, quote, at, value))
 
   private def prices(c: TestApp.Caller, asset: String, query: String = "") = c.get(s"/api/prices?asset=$asset$query")
 

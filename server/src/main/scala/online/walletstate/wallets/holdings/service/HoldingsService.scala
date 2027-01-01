@@ -2,6 +2,7 @@ package online.walletstate.wallets.holdings.service
 
 import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.time.WalletStateClock
 import online.walletstate.common.values.{Tags, Zone}
@@ -94,7 +95,7 @@ final case class HoldingsServiceLive(
           settings = HoldingSettings.make(subject, asset, data, now)
           _ <- deleteSettings(subject).orDie
           _ <- insertSettings(SettingsRows.of(ctx.wallet, settings)).catchAll(e =>
-            if (e.getSQLState == "23505" || e.getSQLState == "23503") ZIO.fail(HoldingSubjectInvalid(subject)) else ZIO.die(e)
+            if (e.isUniqueViolation || e.isForeignKeyViolation) ZIO.fail(HoldingSubjectInvalid(subject)) else ZIO.die(e)
           )
         } yield settings
       )
@@ -413,7 +414,7 @@ final case class HoldingsServiceLive(
       _      <- ZIO.fail(HoldingPartClosed(row.payDate, row.`type`, row.accountId, stored.fold(row.status)(_.status))).when(stored.isDefined)
       _      <- ZIO.foreachDiscard(row.entryId)(id => partOfEntry(id).orDie.flatMap(p => ZIO.fail(HoldingEntryLinked(id)).when(p.isDefined)))
       _      <- insertPart(row).catchAll[Any, HoldingPartClosed | HoldingEntryLinked, Unit] {
-        case e: PSQLException if e.getSQLState == "23505" =>
+        case e: PSQLException if e.isUniqueViolation =>
           val byEntry = Option(e.getServerErrorMessage).flatMap(m => Option(m.getConstraint)).exists(_ != "holding_payments_pkey")
           row.entryId match {
             case Some(id) if byEntry => ZIO.fail(HoldingEntryLinked(id): HoldingPartClosed | HoldingEntryLinked)

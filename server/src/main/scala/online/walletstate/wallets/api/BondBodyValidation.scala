@@ -43,13 +43,11 @@ object BondBodyValidation {
   val terms: Validator[BondTermsBody, BondTermsData] =
     Validator(
       Validator.field("faceValue", (b: BondTermsBody) => b.faceValue, BondAmount.constraint),
-      Validator[BondTermsBody, AssetId](Nil, b => Validation.succeed(b.faceAsset)),
-      Validator(
-        Validator.field("issuedOn", (b: BondTermsBody) => b.issuedOn, date),
-        Validator.field("maturesOn", (b: BondTermsBody) => b.maturesOn, date)
-      )((issued, matures) => (issued, matures)),
+      Validator.pass[BondTermsBody, AssetId](_.faceAsset),
+      Validator.field("issuedOn", (b: BondTermsBody) => b.issuedOn, date),
+      Validator.field("maturesOn", (b: BondTermsBody) => b.maturesOn, date),
       coupons
-    ) { case (value, asset, (issued, matures), cs) => BondTermsData(value, asset, issued, matures, cs) }
+    )(BondTermsData.apply)
       .ensure[BondTermsBody]("maturesOn", Rule.Matches("issuedOn"))(b =>
         (for { i <- parsed(b.issuedOn); m <- parsed(b.maturesOn) } yield i.isBefore(m)).getOrElse(true)
       )

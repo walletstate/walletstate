@@ -3,7 +3,6 @@ package online.walletstate.wallets.management.http
 import online.walletstate.common.validation.Validator
 import online.walletstate.common.values.Zone
 import online.walletstate.wallets.management.domain.*
-import zio.prelude.Validation
 
 object WalletsValidation {
 
@@ -17,6 +16,6 @@ object WalletsValidation {
     Validator(
       Validator.field("name", (r: UpdateWallet) => r.name, WalletName.constraint),
       Validator.field("zone", (r: UpdateWallet) => r.zone, Zone.constraint),
-      Validator(Nil, (r: UpdateWallet) => Validation.succeed(r.displayAsset))
+      Validator.pass((r: UpdateWallet) => r.displayAsset)
     )(WalletUpdate.apply)
 }

@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.wallets.AnalyticsFixtures.{account, enc, post, totals}
+import online.walletstate.testkit.ApiFixtures.{field, id, memberCaller, objects, tagJson, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse}
 import zio.*
 import zio.http.*
@@ -8,34 +10,9 @@ import zio.json.*
 import zio.json.ast.Json
 import zio.test.*
 
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 object AnalyticsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
-  private def enc(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8)
-
-  private def tagJson(pairs: List[String]): String =
-    pairs.map(_.split("=", 2)).map(p => s"""{"key":${Json.Str(p(0)).toJson},"value":${Json.Str(p(1)).toJson}}""").mkString("[", ",", "]")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
-    } yield c
 
   private final case class World(
       uah: String,
@@ -56,15 +33,6 @@ object AnalyticsSpec extends ZIOSpecDefault {
       flat: String,
       unsorted: String
   )
-
-  private def post(c: TestApp.Caller, path: String, body: String): Task[String] = c.post(path, body).map(id)
-
-  private def account(c: TestApp.Caller, tpe: String, name: String, folder: Option[String] = None): Task[String] =
-    post(
-      c,
-      "/api/accounts",
-      s"""{"type":"$tpe","folder":${folder.fold("null")(f => s"\"$f\"")},"name":"$name","supportedAssets":[],"tags":[]}"""
-    )
 
   private def world(c: TestApp.Caller): Task[World] =
     for {
@@ -112,8 +80,6 @@ object AnalyticsSpec extends ZIOSpecDefault {
     entry(c, List(P(w.mono, a, s"-$amount"), P(category, a, amount)), at)
   }
 
-  private def totals(c: TestApp.Caller, params: String) = c.get(s"/api/analytics/categories?$params")
-
   // The rows as "category:asset:amount[:compared]" over the names of the world, in the response order.
   private def rows(r: TestResponse, w: World): List[String] = {
     val names = Map(
@@ -156,7 +122,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Spending and income of a month") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "800")
             _      <- spend(c, w, w.groceries, "200", "2026-11-20T10:00:00Z")
@@ -174,7 +140,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Assets are never added together") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.travel, "3000")
             _      <- spend(c, w, w.travel, "120", asset = Some(w.eur))
@@ -184,7 +150,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Fee of a transfer is spending") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-1010"), P(w.privat, w.uah, "1000"), P(w.fees, w.uah, "10")))
             r      <- totals(c, Nov)
@@ -193,7 +159,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Refund reduces its category") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.clothes, "2000")
             _      <- entry(c, List(P(w.mono, w.uah, "500"), P(w.clothes, w.uah, "-500")), "2026-11-12T10:00:00Z")
@@ -203,7 +169,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("A category that nets to zero is left out") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.clothes, "500")
             _      <- entry(c, List(P(w.mono, w.uah, "500"), P(w.clothes, w.uah, "-500")), "2026-11-12T10:00:00Z")
@@ -213,7 +179,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Deleted and changed entries") {
           for {
             routes  <- TestApp.routes()
-            c       <- member(routes, "alice")
+            c       <- memberCaller(routes, "alice")
             w       <- world(c)
             changed <- spend(c, w, w.cafe, "300")
             gone    <- spend(c, w, w.cafe, "999")
@@ -230,7 +196,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Local date decides the period") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "10", "2026-11-30T22:30:00Z")
             dec    <- totals(c, "from=2026-12-01&to=2026-12-31")
@@ -240,7 +206,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("A period holds its first instant and not the one after its last") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "1", "2026-10-31T21:59:59Z")
             _      <- spend(c, w, w.groceries, "10", "2026-10-31T22:00:00Z")
@@ -252,7 +218,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("The wallet's zone decides, not Kyiv") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             _      <- c.setZone("America/New_York")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "10", "2026-12-01T03:00:00Z")
@@ -263,7 +229,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Retired categories and folders of categories") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.cafe, "40")
             _      <- spend(c, w, w.groceries, "60")
@@ -279,7 +245,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Unsorted and other system accounts are not categories") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-100"), P(w.unsorted, w.uah, "100")))
             plain  <- totals(c, Nov)
@@ -289,8 +255,8 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Other wallets") {
           for {
             routes       <- TestApp.routes()
-            alice        <- member(routes, "alice")
-            bob          <- member(routes, "bob")
+            alice        <- memberCaller(routes, "alice")
+            bob          <- memberCaller(routes, "bob")
             wa           <- world(alice)
             wb           <- world(bob)
             _            <- spend(alice, wa, wa.groceries, "10")
@@ -310,7 +276,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("A filter that matches nothing is an empty answer") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "10")
             r      <- totals(c, s"$Nov&folder=1&compare=previous")
@@ -325,7 +291,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("One line of a split receipt") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-1000"), P(w.groceries, w.uah, "700"), P(w.household, w.uah, "300")))
             r      <- totals(c, s"$Nov&category=${w.household}")
@@ -334,7 +300,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Spending from chosen accounts") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-1000"), P(w.groceries, w.uah, "700"), P(w.household, w.uah, "300")))
             _      <- entry(c, List(P(w.privat, w.uah, "-500"), P(w.groceries, w.uah, "500")))
@@ -344,7 +310,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Subject on one line") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-1000"), P(w.repair, w.uah, "600", Some(w.flat)), P(w.groceries, w.uah, "400")))
             r      <- totals(c, s"$Nov&subject=${w.flat}")
@@ -353,7 +319,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Tag on the entry or on the line") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-2300"), P(w.cafe, w.uah, "300"), P(w.hotel, w.uah, "2000")), tags = List("trip=lviv"))
             _      <- entry(
@@ -367,7 +333,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Assets and amount apply to the posting itself") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(
               c,
@@ -385,7 +351,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Search, kind and period select entries, not lines") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- c.post(
               "/api/entries",
@@ -403,7 +369,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
           for {
             _      <- TestClock.setTime(Instant.parse("2026-12-13T09:00:00Z"))
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "1000", "2026-12-05T10:00:00Z")
             _      <- spend(c, w, w.groceries, "800", "2026-11-12T10:00:00Z")
@@ -419,7 +385,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
           for {
             _      <- TestClock.setTime(Instant.parse("2026-12-13T09:00:00Z"))
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "1000", "2026-02-05T10:00:00Z")
             _      <- spend(c, w, w.groceries, "100", "2025-11-20T10:00:00Z")
@@ -436,7 +402,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
           for {
             _      <- TestClock.setTime(Instant.parse("2026-03-31T09:00:00Z"))
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             _      <- c.setZone("UTC")
             r      <- totals(c, "period=this-month&compare=previous")
           } yield assertTrue(
@@ -448,7 +414,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
           for {
             _      <- TestClock.setTime(Instant.parse("2026-12-13T23:30:00Z"))
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             r      <- totals(c, "period=today&compare=previous")
           } yield assertTrue(
             span(r, "period").contains((Some("2026-12-14"), Some("2026-12-14"))),
@@ -458,7 +424,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Whole months and other ranges") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             months <- totals(c, "from=2026-10-01&to=2026-11-30&compare=previous")
             days   <- totals(c, "from=2026-11-10&to=2026-11-19&compare=previous")
           } yield assertTrue(
@@ -469,7 +435,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Category only in the compared period") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.gifts, "900")
             _      <- spend(c, w, w.groceries, "50", "2026-12-02T10:00:00Z")
@@ -482,7 +448,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("The compared period uses the same filter") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-1000"), P(w.groceries, w.uah, "700"), P(w.household, w.uah, "300")), "2026-11-10T10:00:00Z")
             _      <- entry(c, List(P(w.privat, w.uah, "-500"), P(w.groceries, w.uah, "500")), "2026-11-11T10:00:00Z")
@@ -493,7 +459,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("No period or an open end has no previous period") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "10")
             none   <- totals(c, "compare=previous")
@@ -511,7 +477,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Chosen dates compare with an open period") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.groceries, "10")
             _      <- spend(c, w, w.groceries, "3", "2026-01-10T10:00:00Z")
@@ -521,7 +487,7 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Invalid comparison") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             both   <- totals(c, "compare=previous&compareFrom=2026-11-01&amountMin=-5")
             alone  <- totals(c, "compareTo=2026-11-01")
             order  <- totals(c, "compareFrom=2026-11-02&compareTo=2026-11-01")
@@ -540,14 +506,14 @@ object AnalyticsSpec extends ZIOSpecDefault {
         test("Filter violations are reported with the comparison") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             r      <- totals(c, "period=nope&from=2026-11-01&compare=previous&compareTo=2026-11-01")
           } yield assertTrue(r.status == Status.BadRequest, violated(r).toSet == Set("period", "from", "compareTo", "compareFrom"))
         },
         test("Only members of the wallet are served") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             _      <- c.forget
             r      <- totals(c, Nov)
           } yield assertTrue(r.status == Status.Unauthorized)

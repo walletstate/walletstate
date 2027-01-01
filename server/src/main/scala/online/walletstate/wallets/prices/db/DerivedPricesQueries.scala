@@ -6,6 +6,7 @@ import online.walletstate.common.paging.{Direction, PageRequest}
 import online.walletstate.common.values.Zone
 
 import online.walletstate.wallets.api.*
+import online.walletstate.wallets.prices.domain.Quote
 import zio.*
 
 import java.math.MathContext
@@ -15,6 +16,8 @@ import java.time.Instant
 /** The rate of an exchange entry: what was given (`baseAmount`, positive) and what was got (`quoteAmount`, negative) on `Conversion`. */
 final case class DerivedRow(entryId: EntryId, at: Instant, baseId: AssetId, quoteId: AssetId, baseAmount: BigDecimal, quoteAmount: BigDecimal) {
   def value: PriceValue = PriceValue.unchecked(BigDecimal(quoteAmount.abs.bigDecimal.divide(baseAmount.bigDecimal, MathContext.DECIMAL128)))
+
+  def quote: Quote = Quote(baseId, quoteId, at, PriceSource.Derived, value.value)
 
   def record: PriceRecord = PriceRecord(at, PriceKey.rankOf(PriceSource.Derived), entryId.toLong, baseId, quoteId, value)
 }

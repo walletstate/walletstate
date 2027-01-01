@@ -3,7 +3,6 @@ package online.walletstate.wallets.instruments.http
 import online.walletstate.common.validation.{Constraint, Validator}
 
 import online.walletstate.wallets.instruments.domain.*
-import zio.prelude.Validation
 import online.walletstate.wallets.api.AccountId
 
 object WithheldTaxValidation {
@@ -12,7 +11,7 @@ object WithheldTaxValidation {
     Validator(
       Validator.field("name", (t: TaxBody) => t.name, TaxName.constraint),
       Validator.field("rate", (t: TaxBody) => t.rate, TaxRate.constraint),
-      Validator[TaxBody, AccountId](Nil, t => Validation.succeed(t.account))
+      Validator.pass[TaxBody, AccountId](_.account)
     )(WithheldTax.apply)
 
   /** The taxes list of a body: at most `WithheldTax.Max`, each valid, names unique case-insensitively. */

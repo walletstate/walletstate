@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{field, globalAsset, id, member, objects, violated}
+import online.walletstate.wallets.InstrumentFixtures.account
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -8,15 +10,6 @@ import zio.json.ast.Json
 import zio.test.*
 
 object SubjectsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
 
   private def names(r: TestResponse): List[String] = objects(Some(r.json)).flatMap(field(_, "name"))
 
@@ -26,18 +19,11 @@ object SubjectsSpec extends ZIOSpecDefault {
   private def idxsIn(r: TestResponse, folder: Option[String]): List[Int] =
     objects(Some(r.json)).filter(field(_, "folder") == folder).flatMap(_.get("idx").collect { case Json.Num(n) => n.intValue })
 
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
-
   private def folder(c: TestApp.Caller, name: String, kind: String = "Subjects") =
     c.post("/api/folders", s"""{"kind":"$kind","name":"$name"}""")
 
   private def asset(c: TestApp.Caller, ticker: String) =
     c.post("/api/assets", s"""{"type":"Fiat","ticker":"$ticker","name":"$ticker","identifiers":[]}""")
-
-  private def account(c: TestApp.Caller, tpe: String, name: String, assets: List[String] = Nil) =
-    c.post("/api/accounts", s"""{"type":"$tpe","name":"$name","supportedAssets":${quoted(assets)},"tags":[]}""")
 
   private def assetLink(a: String)   = s"""{"type":"Asset","asset":"$a"}"""
   private def accountLink(a: String) = s"""{"type":"Account","account":"$a"}"""
@@ -57,13 +43,6 @@ object SubjectsSpec extends ZIOSpecDefault {
     c.post(s"/api/subjects/$subject/move", s"""{"folder":${to.fold("null")(f => s"\"$f\"")},"index":$index}""")
 
   private def list(c: TestApp.Caller) = c.get("/api/subjects")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
 
   private def fixture = TestApp.routes()
 
@@ -105,13 +84,6 @@ object SubjectsSpec extends ZIOSpecDefault {
     objects(r.at("rows")).map(o =>
       s"${field(o, "period").get} ${field(o, "account").get} ${field(o, "asset").get} ${BigDecimal(field(o, "amount").get).bigDecimal.toPlainString}"
     )
-
-  private def globalAsset(n: Long, ticker: String): Task[String] =
-    TestSql
-      .execute(
-        s"INSERT INTO assets (id, scope, wallet_id, type, ticker, name, is_active) VALUES ($n, 'Global', NULL, 'Fiat', '$ticker', '$ticker', true)"
-      )
-      .as(n.toString)
 
   def spec =
     (suite("Subjects")(

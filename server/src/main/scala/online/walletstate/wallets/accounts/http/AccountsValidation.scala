@@ -5,14 +5,12 @@ import online.walletstate.common.values.{TagInput, Tags}
 import online.walletstate.icons.api.IconId
 import online.walletstate.wallets.accounts.domain.*
 import online.walletstate.wallets.api.{AccountName, AccountType, AssetId, FolderId}
-import zio.prelude.Validation
+
 object AccountsValidation {
 
   val MaxSupportedAssets: Int = 50
 
   private final case class Content(name: AccountName, assets: List[AssetId], icon: Option[IconId], tags: Tags)
-
-  private def passThrough[In, A](get: In => A): Validator[In, A] = Validator[In, A](Nil, in => Validation.succeed(get(in)))
 
   private def content[In](
       name: In => String,
@@ -33,19 +31,19 @@ object AccountsValidation {
   val create: Validator[CreateAccountBody, NewAccount] =
     Validator(
       Validator.field("type", (b: CreateAccountBody) => b.`type`, AccountType.constraint),
-      passThrough[CreateAccountBody, Option[FolderId]](_.folder),
+      Validator.pass[CreateAccountBody, Option[FolderId]](_.folder),
       content[CreateAccountBody](_.name, _.supportedAssets, _.icon, _.tags)
     )((tpe, folder, c) => NewAccount(tpe, folder, c.name, c.assets, c.icon, c.tags))
 
   val update: Validator[UpdateAccountBody, AccountEdit] =
     Validator(
-      passThrough[UpdateAccountBody, Option[FolderId]](_.folder),
+      Validator.pass[UpdateAccountBody, Option[FolderId]](_.folder),
       content[UpdateAccountBody](_.name, _.supportedAssets, _.icon, _.tags)
     )((folder, c) => AccountEdit(folder, c.name, c.assets, c.icon, c.tags))
 
   val move: Validator[MoveAccountBody, AccountMove] =
     Validator(
       Validator.field("index", (b: MoveAccountBody) => b.index, Constraint.range(0, Int.MaxValue)),
-      passThrough[MoveAccountBody, Option[FolderId]](_.folder)
+      Validator.pass[MoveAccountBody, Option[FolderId]](_.folder)
     )((index, folder) => AccountMove(folder, index))
 }

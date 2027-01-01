@@ -145,8 +145,9 @@ online/walletstate/<module>/
   endpoints do not declare them and the web client lists them from `AuthError.codes`.
   Defects → 500 without details, logged once with request id.
 - Expected DB outcomes (unique violation, no row) are translated into domain errors
-  in the service right where the query runs; any other DB failure is a defect
-  (`orDie`).
+  in the service right where the query runs (`common.db.SqlErrors`:
+  `insertAccountRow(row).failOnDuplicate(AccountNameTaken(name))`); any other DB failure
+  is a defect (`orDie`).
 - Error codes are part of the API contract: the generated web client lists every code
   (declared errors, auth and kernel codes), so adding, renaming or removing an error class
   shows in its diff. The probe OpenAPI snapshot checks the error schemas and examples.
@@ -347,7 +348,8 @@ online/walletstate/<module>/
   several fields (`Rule.Matches`, `Rule.Conflicts`, `Rule.NotBefore`), `.ensureZIO` one that needs an effect (a lookup; it
   makes an `EffectfulValidator` needing that environment). Kernel constraints:
   `Constraint.text`, `size` (lists), `range` (numbers, `Rule.Min` / `Rule.Max`),
-  `optional`, `positive` / `negative` / `nonZero`, `oneOf`; `Rule.Unique` reports a
+  `optional`, `positive` / `negative` / `nonZero`, `oneOf`, every id's own
+  (`AccountId.constraint`); `Validator.pass(_.folder)` takes a value as it is; `Rule.Unique` reports a
   repeated key in a list on the later duplicate. Keyed collections whose items carry
   per-item errors are sent as ordered lists (`[{ key, value }]`), not JSON objects, so
   error paths follow the order the client sent.

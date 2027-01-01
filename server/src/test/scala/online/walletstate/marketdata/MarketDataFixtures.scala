@@ -2,6 +2,7 @@ package online.walletstate.marketdata
 
 import online.walletstate.WalletStateServer
 import online.walletstate.marketdata.service.MarketDataConfig
+import online.walletstate.testkit.ApiFixtures.{field, id, objects}
 import online.walletstate.testkit.{TestApp, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -18,8 +19,6 @@ object MarketDataFixtures {
 
   val setNow: UIO[Unit] = TestClock.setTime(Now)
 
-  def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
   def configAt(url: String): MarketDataConfig =
     TestApp.marketDataConfig.copy(nbuUrl = url, coinGeckoUrl = url, inzhurUrl = url)
 
@@ -31,13 +30,6 @@ object MarketDataFixtures {
       c <- TestApp.caller(routes)
       _ <- c.register(username)
       _ <- TestSql.execute(s"UPDATE users SET role = 'Admin' WHERE username = '$username'")
-    } yield c
-
-  def member(routes: Routes[Any, Response], username: String): Task[TestApp.Caller] =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
     } yield c
 
   def globalAsset(
@@ -88,39 +80,10 @@ object MarketDataFixtures {
     )
 
   def problems(r: TestResponse): List[(Option[String], Option[String], String)] =
-    r.at("problems").toList.flatMap {
-      case Json.Arr(xs) =>
-        xs.toList.collect { case o: Json.Obj =>
-          (
-            o.get("asset").collect { case Json.Str(s) => s },
-            o.get("date").collect { case Json.Str(s) => s },
-            o.get("message").collect { case Json.Str(s) => s }.getOrElse("")
-          )
-        }
-      case _ => Nil
-    }
+    objects(r.at("problems")).map(o => (field(o, "asset"), field(o, "date"), field(o, "message").getOrElse("")))
 
-  def items(r: TestResponse): List[Json.Obj] = r.at("items").toList.flatMap {
-    case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
-    case _            => Nil
-  }
+  def items(r: TestResponse): List[Json.Obj] = objects(r.at("items"))
 
   /** The jobs of `GET /api/admin/price-jobs`. */
-  def jobsOf(r: TestResponse): List[Json.Obj] = r.at("jobs").toList.flatMap {
-    case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
-    case _            => Nil
-  }
-
-  def list(r: TestResponse): List[Json.Obj] = r.json match {
-    case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
-    case _            => Nil
-  }
-
-  def str(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  def violated(r: TestResponse): List[String] =
-    r.at("details", "fields").toList.flatMap {
-      case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => str(o, "field").getOrElse("") }
-      case _            => Nil
-    }.sorted
+  def jobsOf(r: TestResponse): List[Json.Obj] = objects(r.at("jobs"))
 }

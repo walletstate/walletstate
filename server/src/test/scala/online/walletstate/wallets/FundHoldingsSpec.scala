@@ -1,35 +1,15 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiFixtures.{field, id, member, objects}
+import online.walletstate.wallets.InstrumentFixtures.{account, amountsOf, balanceOf, entry, on, parts, payments, postingsOf}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
 import zio.json.ast.Json
 import zio.test.*
 
-import java.time.Instant
-
 object FundHoldingsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
-
-  private def on(date: String): UIO[Unit] = TestClock.setTime(Instant.parse(s"${date}T10:00:00Z"))
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
 
   private def asset(c: TestApp.Caller, tpe: String, ticker: String, scale: Option[Int] = None) =
     c.post(
@@ -37,16 +17,8 @@ object FundHoldingsSpec extends ZIOSpecDefault {
       s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[]${scale.fold("")(s => s""","scale":$s""")}}"""
     )
 
-  private def account(c: TestApp.Caller, tpe: String, name: String, assets: List[String] = Nil) =
-    c.post("/api/accounts", s"""{"type":"$tpe","name":"$name","supportedAssets":${quoted(assets)},"tags":[]}""")
-
   private def subject(c: TestApp.Caller, name: String, link: String) =
     c.post("/api/subjects", s"""{"name":"$name","link":{"type":"Asset","asset":"$link"},"tags":[]}""")
-
-  private def entry(c: TestApp.Caller, at: String, postings: List[(String, String, String)]) = {
-    val ps = postings.map((a, s, amount) => s"""{"account":"$a","asset":"$s","amount":"$amount","tags":[]}""").mkString(",")
-    c.post("/api/entries", s"""{"datetime":"$at","tags":[],"postings":[$ps]}""")
-  }
 
   private final case class World(
       uah: String,
@@ -99,23 +71,6 @@ object FundHoldingsSpec extends ZIOSpecDefault {
   // The part of the account `mono` of the world.
   private def record(c: TestApp.Caller, w: World, body: String) =
     c.post(s"/api/subjects/${w.subject}/holding/payments", body.replaceFirst("\\{", s"""{"account":"${w.mono}","""))
-
-  private def payments(r: TestResponse): List[Json.Obj] = objects(r.at("payments"))
-
-  private def parts(p: Json.Obj): List[Json.Obj] = objects(p.get("parts"))
-
-  private def amountsOf(p: Json.Obj): List[String] =
-    (p.get("gross").toList ++ p.get("taxes").toList.flatMap { case Json.Arr(xs) => xs.toList; case _ => Nil } ++ p.get("net").toList).collect {
-      case Json.Str(s) => s
-    }
-
-  private def postingsOf(r: TestResponse): List[(String, String, String, Option[String])] =
-    objects(r.at("postings")).map(p => (field(p, "account").get, field(p, "asset").get, field(p, "amount").get, field(p, "subject")))
-
-  private def balanceOf(c: TestApp.Caller, account: String, asset: String): Task[String] =
-    c.get(s"/api/balances?account=$account").map(r =>
-      objects(Some(r.json)).find(field(_, "asset").contains(asset)).flatMap(field(_, "amount")).getOrElse("0")
-    )
 
   private def fixture = TestApp.routes()
 

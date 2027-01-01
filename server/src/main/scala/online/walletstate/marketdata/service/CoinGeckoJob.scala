@@ -4,7 +4,7 @@ import online.walletstate.marketdata.api.{PriceJobKey, RunProblem}
 import online.walletstate.marketdata.domain.JobOutcome
 import online.walletstate.marketdata.service.PriceJobImpl.*
 import online.walletstate.marketdata.sources.CoinGeckoClient
-import online.walletstate.wallets.api.{Asset, PriceData}
+import online.walletstate.wallets.api.Asset
 import zio.*
 
 import java.time.LocalDate
@@ -39,7 +39,7 @@ final case class CoinGeckoJob(client: CoinGeckoClient, config: MarketDataConfig)
                 price(asset, usd, config.startOf(today), raw).left.map(_.copy(date = Some(today)))
               )
             )
-            JobOutcome(results.collect { case Right(p) => p }, results.collect { case Left(p) => p })
+            JobOutcome.of(results)
           }
         )
         .map(acc ++ _)
@@ -78,7 +78,7 @@ final case class CoinGeckoJob(client: CoinGeckoClient, config: MarketDataConfig)
                 .toRight(RunProblem(Some(asset.id), Some(date), s"no price for $id"))
                 .flatMap((_, raw) => price(asset, usd, lo, raw).left.map(_.copy(date = Some(date))))
             }
-            JobOutcome(results.collect { case Right(p) => p }, results.collect { case Left(p) => p })
+            JobOutcome.of(results)
           }
         )
         .map(acc ++ _)

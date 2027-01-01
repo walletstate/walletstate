@@ -1,49 +1,15 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.wallets.AnalyticsFixtures.{account, enc, post}
+import online.walletstate.testkit.ApiFixtures.{field, memberCaller, objects, tagJson, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse}
 import zio.*
 import zio.http.*
-import zio.json.*
 import zio.json.ast.Json
 import zio.test.*
 
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
-
 object AnalyticsGroupingsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
-  private def enc(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8)
-
-  private def tagJson(pairs: List[String]): String =
-    pairs.map(_.split("=", 2)).map(p => s"""{"key":${Json.Str(p(0)).toJson},"value":${Json.Str(p(1)).toJson}}""").mkString("[", ",", "]")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
-    } yield c
-
-  private def post(c: TestApp.Caller, path: String, body: String): Task[String] = c.post(path, body).map(id)
-
-  private def account(c: TestApp.Caller, tpe: String, name: String, folder: Option[String] = None): Task[String] =
-    post(
-      c,
-      "/api/accounts",
-      s"""{"type":"$tpe","folder":${folder.fold("null")(f => s"\"$f\"")},"name":"$name","supportedAssets":[],"tags":[]}"""
-    )
 
   private final case class W(
       uah: String,
@@ -210,7 +176,7 @@ object AnalyticsGroupingsSpec extends ZIOSpecDefault {
     test(name) {
       for {
         routes <- TestApp.routes()
-        c      <- member(routes, "alice")
+        c      <- memberCaller(routes, "alice")
         w      <- world(c)
         a      <- run(c, w)
       } yield check(a, w)
@@ -386,8 +352,8 @@ object AnalyticsGroupingsSpec extends ZIOSpecDefault {
         test("Totals by account of another wallet") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             wa     <- world(alice)
             wb     <- world(bob)
             _      <- entry(alice, List(P(wa.mono, wa.uah, "-10"), P(wa.cafe, wa.uah, "10")))
@@ -403,8 +369,8 @@ object AnalyticsGroupingsSpec extends ZIOSpecDefault {
         test("Errors are declared and violations are reported together") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             _      <- world(alice)
             wb     <- world(bob)
             bad    <- byAccount(alice, "period=nope&from=2026-11-01&compare=previous&compareTo=2026-11-01&in=abc&amountMin=-1")
@@ -446,8 +412,8 @@ object AnalyticsGroupingsSpec extends ZIOSpecDefault {
         test("Totals by subject of another wallet") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             wa     <- world(alice)
             wb     <- world(bob)
             _      <- entry(alice, List(P(wa.mono, wa.uah, "-10"), P(wa.cafe, wa.uah, "10")))
@@ -458,8 +424,8 @@ object AnalyticsGroupingsSpec extends ZIOSpecDefault {
         test("Errors are declared and violations are reported together") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             _      <- world(alice)
             wb     <- world(bob)
             bad    <- bySubject(alice, "period=nope&compare=previous&compareFrom=2026-11-01&in=abc")

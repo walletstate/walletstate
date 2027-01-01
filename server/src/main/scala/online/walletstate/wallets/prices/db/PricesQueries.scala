@@ -6,6 +6,7 @@ import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.paging.{Direction, PageRequest}
 import online.walletstate.common.values.Zone
 import online.walletstate.wallets.api.*
+import online.walletstate.wallets.prices.domain.Quote
 import zio.*
 
 import java.sql.SQLException
@@ -20,7 +21,9 @@ final case class PriceRecord(at: Instant, sourceRank: Int, ref: Long, baseId: As
 final case class StoredPair(other: AssetId, market: Boolean, firstAt: Option[Instant], newestAt: Option[Instant])
 
 /** The latest stored price of a pair and owner, as the conversion reads it. */
-final case class StoredQuote(baseId: AssetId, quoteId: AssetId, at: Instant, market: Boolean, value: PriceValue)
+final case class StoredQuote(baseId: AssetId, quoteId: AssetId, at: Instant, market: Boolean, value: PriceValue) {
+  def quote: Quote = Quote(baseId, quoteId, at, if (market) PriceSource.Market else PriceSource.Manual, value.value)
+}
 
 trait PricesQueries {
   val quill: WalletStateQuill

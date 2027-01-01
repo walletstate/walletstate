@@ -25,8 +25,6 @@ import zio.schema.codec.JsonCodec
 
 object DashboardsValidation {
 
-  private def passThrough[In, A](get: In => A): Validator[In, A] = Validator[In, A](Nil, in => Validation.succeed(get(in)))
-
   /** The list was sent, even if empty. */
   private def present[In, A](name: String, get: In => RequiredList[A]): Validator[In, Unit] =
     Validator(
@@ -58,7 +56,7 @@ object DashboardsValidation {
     Validator(
       distinct[BalancesBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
       distinct[BalancesBody, FolderId]("folders", _.folders, Dashboard.MaxIds),
-      passThrough[BalancesBody, Option[AssetId]](_.currency)
+      Validator.pass[BalancesBody, Option[AssetId]](_.currency)
     )(CardContent.Balances(_, _, _))
 
   private val lists: List[(String, LedgerFilterBody => RequiredList[String])] =
@@ -79,14 +77,6 @@ object DashboardsValidation {
         Validation
           .validateAll(lists.collect { case (name, get) if get(in).values.isEmpty => Validation.fail(FieldViolation(name, Rule.Required)) })
           .unit
-    )
-
-  private val periodSent: Validator[LedgerFilterBody, Unit] =
-    Validator(
-      List(FieldViolation("period", Rule.Required)),
-      in =>
-        if (in.period.isDefined || in.from.isDefined || in.to.isDefined) Validation.unit
-        else Validation.fail(FieldViolation("period", Rule.Required))
     )
 
   private def query(b: LedgerFilterBody): LedgerFilterQuery =
@@ -133,15 +123,27 @@ object DashboardsValidation {
   private val filter: Validator[LedgerFilterBody, LedgerFilterQuery] =
     Validator(listsSent, LedgerFilterValidation.filter.contramap(query))((_, f) => stored(f))
 
+  /** A filter that must have a period. */
+  private val periodFilter: Validator[LedgerFilterQuery, LedgerFilterQuery] = {
+    val sent: Validator[LedgerFilterQuery, Unit] =
+      Validator(
+        List(FieldViolation("period", Rule.Required)),
+        q =>
+          if (q.period.isDefined || q.from.isDefined || q.to.isDefined) Validation.unit
+          else Validation.fail(FieldViolation("period", Rule.Required))
+      )
+    Validator(sent, LedgerFilterValidation.filter)((_, f) => stored(f))
+  }
+
   private val filterWithPeriod: Validator[LedgerFilterBody, LedgerFilterQuery] =
-    Validator(listsSent, periodSent, LedgerFilterValidation.filter.contramap(query))((_, _, f) => stored(f))
+    Validator(listsSent, periodFilter.contramap(query))((_, f) => f)
 
   private val incomeExpenses: Validator[IncomeExpensesBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: IncomeExpensesBody) => b.filter, filterWithPeriod),
-      passThrough[IncomeExpensesBody, Comparison](_.compare),
-      passThrough[IncomeExpensesBody, Option[AssetId]](_.currency),
-      passThrough[IncomeExpensesBody, Option[Boolean]](_.ownPeriod)
+      Validator.pass[IncomeExpensesBody, Comparison](_.compare),
+      Validator.pass[IncomeExpensesBody, Option[AssetId]](_.currency),
+      Validator.pass[IncomeExpensesBody, Option[Boolean]](_.ownPeriod)
     )(CardContent.IncomeExpenses(_, _, _, _))
 
   private val topLimit: Validator[TopCategoriesBody, Int] = {
@@ -165,16 +167,13 @@ object DashboardsValidation {
   private val topCategories: Validator[TopCategoriesBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: TopCategoriesBody) => b.filter, filterWithPeriod),
-      Validator(passThrough[TopCategoriesBody, CardSide](_.side), topGrouping)((_, _)),
+      Validator.pass[TopCategoriesBody, CardSide](_.side),
+      topGrouping,
       topLimit,
-      Validator(
-        passThrough[TopCategoriesBody, Option[AssetId]](_.currency),
-        passThrough[TopCategoriesBody, Option[TopView]](_.view),
-        passThrough[TopCategoriesBody, Option[Boolean]](_.ownPeriod)
-      )((_, _, _))
-    ) { case (filter, (side, groupBy), limit, (currency, view, ownPeriod)) =>
-      CardContent.TopCategories(filter, side, groupBy, limit, currency, view, ownPeriod)
-    }
+      Validator.pass[TopCategoriesBody, Option[AssetId]](_.currency),
+      Validator.pass[TopCategoriesBody, Option[TopView]](_.view),
+      Validator.pass[TopCategoriesBody, Option[Boolean]](_.ownPeriod)
+    )(CardContent.TopCategories(_, _, _, _, _, _, _))
 
   private val flowGrouping: Validator[MoneyFlowBody, CardGrouping] = {
     val oneLevel = FieldViolation("groupBy", Rule.OneOf(List(CardGrouping.Folders, CardGrouping.Categories).map(_.toString)))
@@ -189,54 +188,35 @@ object DashboardsValidation {
       Validator.nested("filter", (b: MoneyFlowBody) => b.filter, filterWithPeriod),
       flowGrouping,
       Validator.field("limit", (b: MoneyFlowBody) => b.limit, Constraint.range(Dashboard.MinTop, Dashboard.MaxTop)),
-      Validator(
-        passThrough[MoneyFlowBody, Option[AssetId]](_.currency),
-        passThrough[MoneyFlowBody, Option[Boolean]](_.ownPeriod)
-      )((_, _))
-    ) { case (filter, groupBy, limit, (currency, ownPeriod)) => CardContent.MoneyFlow(filter, groupBy, limit, currency, ownPeriod) }
+      Validator.pass[MoneyFlowBody, Option[AssetId]](_.currency),
+      Validator.pass[MoneyFlowBody, Option[Boolean]](_.ownPeriod)
+    )(CardContent.MoneyFlow(_, _, _, _, _))
 
   private val step: Constraint[String, SeriesStep] = SeriesStep.constraint
 
   private val incomeExpensesTrend: Validator[IncomeExpensesTrendBody, CardContent] =
     Validator(
       Validator.nested("filter", (b: IncomeExpensesTrendBody) => b.filter, filterWithPeriod),
-      passThrough[IncomeExpensesTrendBody, TrendShow](_.show),
+      Validator.pass[IncomeExpensesTrendBody, TrendShow](_.show),
       Validator.field("step", (b: IncomeExpensesTrendBody) => b.step, Constraint.optional(step)),
-      Validator(
-        passThrough[IncomeExpensesTrendBody, Option[AssetId]](_.currency),
-        passThrough[IncomeExpensesTrendBody, Option[Boolean]](_.ownPeriod)
-      )((_, _))
-    ) { case (filter, show, chosen, (currency, ownPeriod)) => CardContent.IncomeExpensesTrend(filter, show, chosen, currency, ownPeriod) }
-
-  private def ofPeriod(period: Option[String], from: Option[String], to: Option[String]): LedgerFilterQuery =
-    LedgerFilterQuery(None, period, from, to, Nil, Nil, Nil, Nil, Nil, Nil, Nil, None, None)
+      Validator.pass[IncomeExpensesTrendBody, Option[AssetId]](_.currency),
+      Validator.pass[IncomeExpensesTrendBody, Option[Boolean]](_.ownPeriod)
+    )(CardContent.IncomeExpensesTrend(_, _, _, _, _))
 
   /** The period of a card that has it outside a filter; one is required. */
-  private def cardPeriod[In](get: In => LedgerFilterQuery): Validator[In, LedgerFilterQuery] = {
-    val sent: Validator[LedgerFilterQuery, Unit] =
-      Validator(
-        List(FieldViolation("period", Rule.Required)),
-        q =>
-          if (q.period.isDefined || q.from.isDefined || q.to.isDefined) Validation.unit
-          else Validation.fail(FieldViolation("period", Rule.Required))
-      )
-    Validator(sent, LedgerFilterValidation.filter)((_, f) => stored(f)).contramap(get)
-  }
+  private def cardPeriod[In](period: In => Option[String], from: In => Option[String], to: In => Option[String]): Validator[In, LedgerFilterQuery] =
+    periodFilter.contramap(b => LedgerFilterQuery(None, period(b), from(b), to(b), Nil, Nil, Nil, Nil, Nil, Nil, Nil, None, None))
 
   private val netWorthTrend: Validator[NetWorthTrendBody, CardContent] =
     Validator(
-      Validator(
-        distinct[NetWorthTrendBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
-        distinct[NetWorthTrendBody, FolderId]("folders", _.folders, Dashboard.MaxIds)
-      )((_, _)),
-      cardPeriod[NetWorthTrendBody](b => ofPeriod(b.period, b.from, b.to)),
+      distinct[NetWorthTrendBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
+      distinct[NetWorthTrendBody, FolderId]("folders", _.folders, Dashboard.MaxIds),
+      cardPeriod[NetWorthTrendBody](_.period, _.from, _.to),
       Validator.field("step", (b: NetWorthTrendBody) => b.step, Constraint.optional(step)),
-      Validator(
-        passThrough[NetWorthTrendBody, Option[AssetId]](_.currency),
-        Validator.field("prices", (b: NetWorthTrendBody) => b.prices, priceScope),
-        passThrough[NetWorthTrendBody, Option[Boolean]](_.ownPeriod)
-      )((_, _, _))
-    ) { case ((accounts, folders), period, chosen, (currency, prices, ownPeriod)) =>
+      Validator.pass[NetWorthTrendBody, Option[AssetId]](_.currency),
+      Validator.field("prices", (b: NetWorthTrendBody) => b.prices, priceScope),
+      Validator.pass[NetWorthTrendBody, Option[Boolean]](_.ownPeriod)
+    ) { (accounts, folders, period, chosen, currency, prices, ownPeriod) =>
       CardContent.NetWorthTrend(accounts, folders, period.period, period.from, period.to, chosen, currency, prices, ownPeriod)
     }
 
@@ -244,9 +224,10 @@ object DashboardsValidation {
     Validator(
       distinct[AllocationBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
       distinct[AllocationBody, FolderId]("folders", _.folders, Dashboard.MaxIds),
-      Validator(passThrough[AllocationBody, AllocationGrouping](_.groupBy), passThrough[AllocationBody, Option[AssetId]](_.currency))((_, _)),
+      Validator.pass[AllocationBody, AllocationGrouping](_.groupBy),
+      Validator.pass[AllocationBody, Option[AssetId]](_.currency),
       Validator.field("prices", (b: AllocationBody) => b.prices, priceScope)
-    ) { case (accounts, folders, (groupBy, currency), prices) => CardContent.Allocation(accounts, folders, groupBy, currency, prices) }
+    )(CardContent.Allocation(_, _, _, _, _))
 
   /** The filter of a sum whose period is that of the card. */
   private val filterWithoutPeriod: Validator[LedgerFilterBody, LedgerFilterQuery] =
@@ -260,38 +241,34 @@ object DashboardsValidation {
 
   private val ratioPart: Validator[RatioPartBody, RatioPart] =
     Validator(
-      passThrough[RatioPartBody, RatioShow](_.show),
+      Validator.pass[RatioPartBody, RatioShow](_.show),
       Validator.nested("filter", (b: RatioPartBody) => b.filter, filterWithoutPeriod),
       Validator.field("name", (b: RatioPartBody) => b.name, sumName)
     )(RatioPart(_, _, _))
 
   private val ratioWhole: Validator[RatioWholeBody, RatioWhole] =
     Validator(
-      passThrough[RatioWholeBody, CardSide](_.show),
+      Validator.pass[RatioWholeBody, CardSide](_.show),
       Validator.nested("filter", (b: RatioWholeBody) => b.filter, filterWithoutPeriod),
       Validator.field("name", (b: RatioWholeBody) => b.name, sumName)
     )(RatioWhole(_, _, _))
 
   private val ratioGoal: Validator[RatioGoal, RatioGoal] =
     Validator(
-      passThrough[RatioGoal, GoalKind](_.kind),
+      Validator.pass[RatioGoal, GoalKind](_.kind),
       Validator.field("percent", (g: RatioGoal) => g.percent, Constraint.range(1, Dashboard.MaxGoal))
     )(RatioGoal(_, _))
 
   private val ratio: Validator[RatioBody, CardContent] =
     Validator(
-      Validator(
-        Validator.nested("part", (b: RatioBody) => b.part, ratioPart),
-        Validator.nested("whole", (b: RatioBody) => b.whole, ratioWhole)
-      )((_, _)),
+      Validator.nested("part", (b: RatioBody) => b.part, ratioPart),
+      Validator.nested("whole", (b: RatioBody) => b.whole, ratioWhole),
       Validator.nestedOption("goal", (b: RatioBody) => b.goal, ratioGoal),
-      cardPeriod[RatioBody](b => ofPeriod(b.period, b.from, b.to)),
-      Validator(
-        passThrough[RatioBody, Option[Boolean]](_.withoutPartSubjects),
-        passThrough[RatioBody, Option[AssetId]](_.currency),
-        passThrough[RatioBody, Option[Boolean]](_.ownPeriod)
-      )((_, _, _))
-    ) { case ((part, whole), goal, period, (withoutPartSubjects, currency, ownPeriod)) =>
+      cardPeriod[RatioBody](_.period, _.from, _.to),
+      Validator.pass[RatioBody, Option[Boolean]](_.withoutPartSubjects),
+      Validator.pass[RatioBody, Option[AssetId]](_.currency),
+      Validator.pass[RatioBody, Option[Boolean]](_.ownPeriod)
+    ) { (part, whole, goal, period, withoutPartSubjects, currency, ownPeriod) =>
       CardContent.Ratio(part, whole, withoutPartSubjects, goal, period.period, period.from, period.to, currency, ownPeriod)
     }
 
@@ -299,7 +276,7 @@ object DashboardsValidation {
     Validator(
       Validator.nested("filter", (b: EntriesBody) => b.filter, filter),
       Validator.field("limit", (b: EntriesBody) => b.limit, Constraint.range(Dashboard.MinRows, Dashboard.MaxRows)),
-      passThrough[EntriesBody, Option[Boolean]](_.ownPeriod)
+      Validator.pass[EntriesBody, Option[Boolean]](_.ownPeriod)
     )(CardContent.Entries(_, _, _))
 
   private val upcomingPayments: Validator[UpcomingPaymentsBody, CardContent] =
@@ -403,7 +380,7 @@ object DashboardsValidation {
 
   val update: Validator[UpdateDashboardBody, DashboardEdit] =
     Validator(
-      passThrough[UpdateDashboardBody, Int](_.version),
+      Validator.pass[UpdateDashboardBody, Int](_.version),
       Validator.field("name", (b: UpdateDashboardBody) => b.name, DashboardName.constraint),
       editedCards[UpdateDashboardBody](_.cards)
     )(DashboardEdit(_, _, _))
