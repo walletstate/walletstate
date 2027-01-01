@@ -1410,6 +1410,48 @@ a.flow-name:hover { color: var(--accent-2); }
   .flow-row .dash-share { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .flow-share { position: absolute; left: 50%; top: 50%; translate: -50% -50%; margin: 0; padding: 2px 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border-hi); font-size: 12.5px; font-weight: 600; pointer-events: none; }
+/* A meter: one sum in percent of another. The state of a goal is also said in words and by an icon. */
+.meter-view { display: grid; gap: var(--sp-2) var(--sp-5); align-items: center; margin-top: var(--sp-2); }
+.meter { --meter: var(--chart-line); position: relative; container-type: inline-size; width: min(100%, 220px); margin-inline: auto; }
+.meter.is-met { --meter: var(--pos); }
+.meter.is-missed { --meter: var(--warn); }
+.meter-drawing { position: relative; }
+.meter-drawing svg { display: block; width: 100%; }
+.meter-drawing path { fill: none; }
+.meter-track { stroke: var(--surface-hi); stroke-width: 16; }
+.meter-value { stroke: var(--meter); stroke-width: 16; }
+.meter-hundred { stroke: var(--surface); stroke-width: 3; }
+.meter-goal { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.meter-mark { position: absolute; translate: -100% -100%; font-size: 11px; line-height: 1; color: var(--text-3); white-space: nowrap; }
+.meter-mark.is-end { translate: 0 -100%; }
+.meter-percent { position: absolute; inset: auto 0 4%; margin: 0; text-align: center; line-height: 1; }
+.meter-percent b { font-size: clamp(20px, 15cqi, 32px); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.meter-percent .is-none { color: var(--text-3); }
+.meter-text { min-width: 0; }
+.meter-sums { display: grid; margin: 0; }
+.meter-sums > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding: 4px 0; border-bottom: 1px solid var(--border); }
+.meter-sums > div:last-child { border-bottom: 0; }
+.meter-sums dt { min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.meter-sums dt small { display: block; font-size: 12.5px; color: var(--text-3); }
+.meter-sums dd { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.meter-of { color: var(--text-3); }
+.meter-name { font-weight: 600; color: inherit; text-decoration: none; }
+a.meter-name:hover { color: var(--accent-2); }
+.meter-text .dash-note { margin-top: var(--sp-1); }
+.meter-target { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-3); margin: var(--sp-1) 0 0; font-size: 12.5px; color: var(--text-2); }
+.meter-target b { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.meter-target.is-met b { color: var(--pos); }
+.meter-target.is-missed b { color: var(--warn); }
+@container dash-body (min-width: 400px) {
+  .meter-view { grid-template-columns: clamp(130px, 32%, 220px) minmax(0, 1fr); }
+  .meter { width: 100%; }
+}
+/* No room for the drawing: the percentage and the sums stay. */
+@container dash-body (max-width: 219.98px) {
+  .meter-drawing { display: none; }
+  .meter-percent { position: static; text-align: start; }
+  .meter-sums > div { flex-direction: column; gap: 0; }
+}
 .dash-links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; font-size: 12.5px; }
 .dash-links a { color: var(--accent-2); }
 /* Rows of two lines (an entry, a payment): the name and, under it, what it is and when; a heading over a group of them; what did not fit. */
@@ -1474,6 +1516,16 @@ a.flow-name:hover { color: var(--accent-2); }
 .dash-editor-form .filter-panel { padding: var(--sp-3) var(--sp-4) 0; border-radius: var(--r-sm); }
 .dash-editor-form .filter-panel .check-tree { max-height: 220px; padding: var(--sp-1) var(--sp-2); }
 .dash-editor-form .segmented { align-self: flex-start; }
+/* One of the two sums of a ratio: a section folded to a line that says what is chosen. */
+.ratio-sum { border: 1px solid var(--border); border-radius: var(--r-md); min-width: 0; }
+.ratio-sum-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); align-items: center; width: 100%; min-height: var(--hit-min); padding: var(--sp-3) var(--sp-4); border: 0; border-radius: inherit; background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.ratio-sum-head b { font-size: 14px; }
+.ratio-sum-head span { grid-row: 2; font-size: 12.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.ratio-sum-head > svg, .ratio-sum-head > ws-icon > svg { grid-area: 1 / 2 / span 2; color: var(--text-3); transition: rotate 0.13s; }
+.ratio-sum-head[aria-expanded="true"] > svg, .ratio-sum-head[aria-expanded="true"] > ws-icon > svg { rotate: 180deg; }
+.ratio-sum-head:focus-visible { outline: none; box-shadow: var(--ring); }
+.ratio-sum-body { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-1) var(--sp-4) var(--sp-4); }
+.ratio-sum-body[hidden] { display: none; }
 /* The place of the note stays for screen readers; empty, it takes no gap of the field. */
 .dash-show > [role="status"]:empty { margin-top: -6px; }
 @media (max-width: 767px) {
