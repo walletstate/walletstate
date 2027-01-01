@@ -205,7 +205,6 @@ object HoldingSchedule {
       gross: Option[JBigDecimal],
       taxes: Option[List[JBigDecimal]]
   ): Either[HoldingPaymentAmountsInvalid, LinkedAmounts] = {
-    def fine(value: JBigDecimal): Boolean = value.stripTrailingZeros.scale <= scale
     if (!payment.taxable) {
       if (taxes.exists(_.nonEmpty)) Left(HoldingPaymentAmountsInvalid("taxes"))
       else if (gross.exists(_.compareTo(inflow) != 0)) Left(HoldingPaymentAmountsInvalid("gross"))
@@ -217,9 +216,9 @@ object HoldingSchedule {
       val paid = gross.getOrElse(owed.foldLeft(inflow)(_.add(_)))
       val bad  =
         if (owed.size != settings.taxes.size) Some("taxes")
-        else if (!fine(paid)) Some("gross")
+        else if (!WithheldTax.fits(paid, scale)) Some("gross")
         else
-          owed.indexWhere(!fine(_)) match {
+          owed.indexWhere(!WithheldTax.fits(_, scale)) match {
             case -1 => Option.when(WithheldTax.netOf(paid, owed).compareTo(inflow) != 0)("gross")
             case i  => Some(s"taxes[$i]")
           }
