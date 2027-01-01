@@ -5,22 +5,22 @@ object Dependencies {
   object Versions {
     val scala = "3.9.0"
 
-    val zio        = "2.1.27"
-    val zioHttp    = "3.11.6"
+    val zio        = "2.2.0"
+    val zioHttp    = "3.12.1"
     val zioSchema  = "1.9.2"
     val zioJson    = "1.1.3"
-    val zioConfig  = "4.1.2"
+    val zioConfig  = "4.1.3"
     val zioLogging = "2.5.5"
     val zioPrelude = "1.0.0-RC49"
 
     val quill      = "4.8.6"
     val hikari     = "7.1.0"
     val postgresql = "42.7.15"
-    val flyway     = "13.13.0"
+    val flyway     = "13.15.0"
 
-    val jwt     = "12.0.0"
+    val jwt     = "12.2.1"
     val argon2  = "2.12"
-    val logback = "1.6.8"
+    val logback = "1.6.10"
 
     val testcontainers = "2.0.5"
     val archunit       = "1.5.1"

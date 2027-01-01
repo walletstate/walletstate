@@ -40,21 +40,22 @@ What WalletState uses and why. How the code is shaped on top of it is in
 ## Versions
 
 Libraries are kept on their **latest stable** versions; the exact versions live in
-`project/Dependencies.scala` only. At the time of writing (2026-11): Scala 3.9.0,
-sbt 2.1.0, ZIO 2.1.27, zio-http 3.11.6, zio-schema 1.9.2, zio-json 1.1.3, zio-prelude 1.0.0-RC49 (no final 1.0 yet),
-zio-config 4.1.2, zio-logging 2.5.5, Quill 4.8.6, Flyway 13.13.0, PostgreSQL JDBC
-42.7.15, HikariCP 7.1.0, jwt-scala 12.0.0, argon2-jvm 2.12, logback 1.6.8,
+`project/Dependencies.scala` only. At the time of writing (2027-01): Scala 3.9.0,
+sbt 2.1.4, ZIO 2.2.0, zio-http 3.12.1, zio-schema 1.9.2, zio-json 1.1.3, zio-prelude 1.0.0-RC49 (no final 1.0 yet),
+zio-config 4.1.3, zio-logging 2.5.5, Quill 4.8.6, Flyway 13.15.0, PostgreSQL JDBC
+42.7.15, HikariCP 7.1.0, jwt-scala 12.2.1, argon2-jvm 2.12, logback 1.6.10,
 Testcontainers 2.0.5, ArchUnit 1.5.1; plugins sbt-native-packager 1.13.0, sbt-dynver
 5.2.0, sbt-scalafmt 2.6.2 (scalafmt 3.11.5). Web (versions in `web/package.json`):
-Angular and CDK 22.3.0, TypeScript 6.0, Vitest 4.1, Playwright 1.65, ESLint 10 with
-angular-eslint 22.8 and typescript-eslint 8.73, Prettier 3.8; Node 26 for builds.
+Angular 22.3.4 and CDK 22.3.6, TypeScript 6.0 (Angular 22 does not support 7), Vitest 5.1,
+jsdom 31.2, Playwright 1.66, ESLint 10 with angular-eslint 22.9 and typescript-eslint 8.79,
+Prettier 3.10; Node 26 for builds.
 
 `dependencyOverrides` are allowed only with a comment naming the bug they work
 around.
 
 ## Known constraints
 
-- **zio-http 3.11.x has no union-typed `orOutError`.** Endpoint errors are declared
+- **zio-http 3.12.x has no union-typed `orOutError`.** Endpoint errors are declared
   through the kernel macro `.errors[E1 | E2 | …]`, which builds the union codec,
   status and examples at compile time. Re-check on every zio-http upgrade — a
   built-in replacement would simplify the helper.
@@ -64,6 +65,8 @@ around.
   tracked until fixed upstream.
 - **Quill 4.8.6 depends on zio-json 0.7.x** while zio-http needs 1.x; `build.sbt`
   relaxes the zio-json version scheme (Quill uses it only for its jsonb encoders).
+- **jsdom stays on 31.2.x** until a stable Vitest supports 31.3: Vitest 5.1.2 cannot read a
+  `Blob` of jsdom 31.3.0 (vitest-dev/vitest#12288).
 - **sbt 2 runs as a background server**: several commands go in one argument separated
   by `;` (`sbt "scalafmtCheckAll; test"`); environment variables are fixed when the
   server starts (aliases such as `updateContract` run explicit `runMain`s, not an env
