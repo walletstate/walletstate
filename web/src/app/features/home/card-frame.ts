@@ -34,6 +34,7 @@ import { DashEntries } from './cards/entries/entries-view';
 import { DashFilter } from './cards/filter-head';
 import { DashFlow } from './cards/income-expenses/flow-view';
 import { DashMoneyFlow } from './cards/money-flow/money-flow-view';
+import { DashRatio } from './cards/ratio/ratio-view';
 import { flowsChartView } from './cards/income-expenses-trend/income-expenses-trend-view';
 import { netWorthChartView } from './cards/net-worth-trend/net-worth-trend-view';
 import { DashTop } from './cards/top-categories/top-view';
@@ -66,6 +67,7 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     DashFlow,
     DashMoneyFlow,
     DashPayments,
+    DashRatio,
     DashTop,
     ChartUnpriced,
     OwnPricedNote,

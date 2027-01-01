@@ -189,7 +189,7 @@
       [unpriced]="r.unpriced"
       [links]="!previewing()"
     />
-  } @else if (r.kind === 'moneyFlowNoCurrency') {
+  } @else if (r.kind === 'chooseCurrency') {
     <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()">
       <div class="dash-message">
         <p i18n="@@dash.flow.noCurrency">Choose a currency, and the sums will add up together.</p>
@@ -206,6 +206,9 @@
         }
       </div>
     </ws-dash-filter>
+  } @else if (r.kind === 'ratio') {
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
+    <ws-dash-ratio [ratio]="r" [links]="!previewing()" />
   } @else if (r.kind === 'chartLoading') {
     @if (r.head; as head) {
       <ws-dash-filter [head]="head" [own]="ownMark()" [links]="!previewing()" />

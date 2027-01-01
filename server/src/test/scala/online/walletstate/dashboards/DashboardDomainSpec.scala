@@ -62,6 +62,13 @@ object DashboardDomainSpec extends ZIOSpecDefault {
   private def top(filter: LedgerFilterBody = filterBody(), limit: Int = 5, view: Option[TopView] = None): CardContentBody =
     TopCategoriesBody(filter, CardSide.Expenses, CardGrouping.Categories, limit, None, view, None)
 
+  private def ratio(
+      part: RatioPartBody = RatioPartBody(RatioShow.Expenses, filterBody(period = None), None),
+      whole: RatioWholeBody = RatioWholeBody(CardSide.Income, filterBody(period = None), None),
+      goal: Option[RatioGoal] = None,
+      period: Option[String] = Some("last-12-months")
+  ): CardContentBody = RatioBody(part, whole, None, goal, period, None, None, None, None)
+
   private def stored(filter: LedgerFilterBody): Either[Any, LedgerFilterQuery] =
     DashboardsValidation.create
       .run(CreateDashboardBody("Огляд", List(card(content = incomeExpenses(filter)))))
@@ -376,6 +383,49 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val flow = MoneyFlowBody(filterBody(period = None), CardGrouping.Folders, 5, None, None)
         assertTrue(violations(CreateDashboardBody("Огляд", List(card(content = flow)))) == List("cards[0].content.filter.period"))
       },
+      test("Period inside a sum") {
+        val part  = RatioPartBody(RatioShow.Expenses, filterBody(), None)
+        val whole = RatioWholeBody(CardSide.Income, filterBody(period = None, amountMin = Some("-5")), None)
+        val found = failures(CreateDashboardBody("Огляд", List(card(content = ratio(part = part, whole = whole, period = Some("this-year"))))))
+        assertTrue(
+          found.map(_.field) == List("cards[0].content.part.filter.period", "cards[0].content.whole.filter.amountMin"),
+          found.head.rule == Rule.Conflicts("period")
+        )
+      },
+      test("Dates inside a sum conflict with the period of the card too") {
+        val whole = RatioWholeBody(CardSide.Income, filterBody(period = None, from = Some("2026-01-01"), to = Some("2026-02-01")), None)
+        assertTrue(
+          violations(CreateDashboardBody("Огляд", List(card(content = ratio(whole = whole))))) ==
+            List("cards[0].content.whole.filter.from", "cards[0].content.whole.filter.to")
+        )
+      },
+      test("Ratio without a period") {
+        val found = failures(CreateDashboardBody("Огляд", List(card(content = ratio(period = None)))))
+        assertTrue(found == List(FieldViolation("cards[0].content.period", Rule.Required)))
+      },
+      test("Goal out of range") {
+        val whole                = RatioWholeBody(CardSide.Income, filterBody(period = None), Some("я" * 65))
+        def fields(percent: Int) =
+          violations(CreateDashboardBody("Огляд", List(card(content = ratio(whole = whole, goal = Some(RatioGoal(GoalKind.AtMost, percent)))))))
+        assertTrue(
+          fields(0) == List("cards[0].content.whole.name", "cards[0].content.goal.percent"),
+          fields(1001) == fields(0),
+          fields(1000) == List("cards[0].content.whole.name")
+        )
+      },
+      test("the ratio card is pinned: literal stored JSON decodes and encodes to itself") {
+        val codec  = summon[zio.json.JsonCodec[List[StoredCard]]]
+        val filter =
+          """{"q":null,"period":null,"from":null,"to":null,"kind":[],"account":[],"category":[],"asset":[],"subject":["7"],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
+        val stored =
+          s"""[{"title":"Покриття","width":4,"height":4,"content":{"type":"Ratio","part":{"show":"Result","filter":$filter,"name":"Пасивний дохід"},"whole":{"show":"Expenses","filter":$filter,"name":null},"withoutPartSubjects":true,"goal":{"kind":"AtLeast","percent":50},"period":"last-12-months","from":null,"to":null,"currency":"3","ownPeriod":true}},""" +
+            s"""{"title":null,"width":4,"height":4,"content":{"type":"Ratio","part":{"show":"Expenses","filter":$filter,"name":null},"whole":{"show":"Income","filter":$filter,"name":null},"withoutPartSubjects":null,"goal":null,"period":null,"from":"2026-01-01","to":null,"currency":null,"ownPeriod":null}}]"""
+        val read = codec.decodeJson(stored)
+        assertTrue(
+          read.map(_.collect { case StoredCard.Readable(c) => c.content }.size) == Right(2),
+          read.map(cards => codec.encodeJson(cards, None).toString) == Right(stored)
+        )
+      },
       test("the money flow card is pinned: literal stored JSON decodes and encodes to itself") {
         val codec  = summon[zio.json.JsonCodec[List[StoredCard]]]
         val filter =
@@ -434,7 +484,18 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None, None, None),
           CardContent.IncomeExpensesTrend(filter, TrendShow.Both, None, None, Some(false)),
           CardContent.Allocation(Nil, Nil, AllocationGrouping.Types, None, None),
-          CardContent.MoneyFlow(filter, CardGrouping.Folders, 5, None, None)
+          CardContent.MoneyFlow(filter, CardGrouping.Folders, 5, None, None),
+          CardContent.Ratio(
+            RatioPart(RatioShow.Result, filter.copy(period = None), SumName.from("Пасивний дохід")),
+            RatioWhole(CardSide.Expenses, filter.copy(period = None), None),
+            Some(true),
+            Some(RatioGoal(GoalKind.AtLeast, 50)),
+            None,
+            Some("2026-01-01"),
+            None,
+            None,
+            None
+          )
         )
         assertTrue(samples.flatMap(CardContent.typeOf).toSet == CardContent.types.toSet, samples.forall(DashboardsValidation.accepts))
       },

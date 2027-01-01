@@ -2207,6 +2207,7 @@ export type CardContent =
   | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrend)
   | ({ readonly type: 'Allocation' } & Allocation)
   | ({ readonly type: 'MoneyFlow' } & MoneyFlow)
+  | ({ readonly type: 'Ratio' } & Ratio)
   | ({ readonly type: 'Unsupported' } & Unsupported);
 
 export interface NetWorth {
@@ -2337,6 +2338,44 @@ export interface MoneyFlow {
   readonly ownPeriod?: boolean | null;
 }
 
+export interface Ratio {
+  readonly part: RatioPart;
+  readonly whole: RatioWhole;
+  readonly withoutPartSubjects?: boolean | null;
+  readonly goal?: RatioGoal | null;
+  readonly period?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
+}
+
+export interface RatioPart {
+  readonly show: RatioShow;
+  readonly filter: LedgerFilterQuery;
+  readonly name?: string | null;
+}
+
+export type RatioShow =
+  | 'Income'
+  | 'Expenses'
+  | 'Result';
+
+export interface RatioWhole {
+  readonly show: CardSide;
+  readonly filter: LedgerFilterQuery;
+  readonly name?: string | null;
+}
+
+export interface RatioGoal {
+  readonly kind: GoalKind;
+  readonly percent: number;
+}
+
+export type GoalKind =
+  | 'AtMost'
+  | 'AtLeast';
+
 export interface Unsupported {
   readonly place: number;
   readonly storedType?: string | null;
@@ -2366,6 +2405,7 @@ export type CardContentBody =
   | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrendBody)
   | ({ readonly type: 'Allocation' } & AllocationBody)
   | ({ readonly type: 'MoneyFlow' } & MoneyFlowBody)
+  | ({ readonly type: 'Ratio' } & RatioBody)
   | ({ readonly type: 'Unsupported' } & UnsupportedBody);
 
 export interface NetWorthBody {
@@ -2461,6 +2501,30 @@ export interface MoneyFlowBody {
   readonly limit: number;
   readonly currency?: AssetId | null;
   readonly ownPeriod?: boolean | null;
+}
+
+export interface RatioBody {
+  readonly part: RatioPartBody;
+  readonly whole: RatioWholeBody;
+  readonly withoutPartSubjects?: boolean | null;
+  readonly goal?: RatioGoal | null;
+  readonly period?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
+}
+
+export interface RatioPartBody {
+  readonly show: RatioShow;
+  readonly filter: LedgerFilterBody;
+  readonly name?: string | null;
+}
+
+export interface RatioWholeBody {
+  readonly show: CardSide;
+  readonly filter: LedgerFilterBody;
+  readonly name?: string | null;
 }
 
 export interface UnsupportedBody {

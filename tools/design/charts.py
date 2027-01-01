@@ -375,3 +375,50 @@ def flow_sums(income, expenses, invested, deposits, rest="Залишилось")
     cells = [("income", "Доходи", income), ("expenses", "Витрати", expenses), ("invested", "Інвестовано", invested), ("deposits", "На депозити", deposits), ("rest", rest, -left if rest == "Із залишків" else left)]
     return '<dl class="flow-sums">' + "".join(
         f'<div><dt><i class="flow-key is-flow-{k}" aria-hidden="true"></i>{n}</dt><dd><span class="amount">{money(v)}</span></dd></div>' for k, n, v in cells if v or k not in ("invested", "deposits")) + "</dl>"
+
+
+def meter(value, goal=None, state="", shown=None):
+    """A half-circle meter from 0 to the largest of 100 %, the value and the goal; `value` None is an empty one. `state` is "met" or "missed"."""
+    top = max(100, value or 0, goal or 0)
+    c, r = 100, 80
+    point = lambda radius, v: f"{c - radius * math.cos(math.pi * v / top):.2f} {c - radius * math.sin(math.pi * v / top):.2f}"
+    body = f'<path class="meter-track" d="M{point(r, 0)}A{r} {r} 0 0 1 {point(r, top)}"/>'
+    if value:
+        body += f'<path class="meter-value" d="M{point(r, 0)}A{r} {r} 0 0 1 {point(r, value)}"/>'
+    if top > 100:
+        body += f'<path class="meter-hundred" d="M{point(70, 100)}L{point(90, 100)}"/>'
+    if goal:
+        body += f'<path class="meter-goal" d="M{point(67, goal)}L{point(94, goal)}"/>'
+    middle = f"<b>{shown or f'{value} %'}</b>" if value is not None else '<b class="is-none">—</b>'
+    # A mark is named on the outside of the arc, by its place in percent of the drawing.
+    at = lambda v: f"left:{(c - 97 * math.cos(math.pi * v / top)) / 2:.1f}%;top:{(c - 97 * math.sin(math.pi * v / top)) / 1.12 + 7:.1f}%"
+    hundred = f'<span class="meter-mark{" is-end" if top < 200 else ""}" style="{at(100)}">100 %</span>' if top > 100 else ""
+    return (f'<div class="meter{f" is-{state}" if state else ""}"><div class="meter-drawing" aria-hidden="true">'
+            f'<svg viewBox="0 0 200 112">{body}</svg>{hundred}</div><p class="meter-percent">{middle}</p></div>')
+
+
+def meter_view(first, second, value, goal=None, kind=None, left_out=None, link=True, shown=None, partial=False):
+    """The meter with its two sums, each (name, amount[, narrowing]); `goal` is a percentage and `kind` "AtMost" or "AtLeast"."""
+    state = ""
+    if goal and value is not None:
+        state = "met" if (value <= goal if kind == "AtMost" else value >= goal) else "missed"
+    tag = ('a', ' href="#"') if link else ('span', '')
+
+    def line(s, of):
+        narrowed = f'<small>{s[2]}</small>' if len(s) > 2 and s[2] else ""
+        return (f'<div><dt>{"<span class=\"meter-of\">від</span> " if of else ""}<{tag[0]} class="meter-name"{tag[1]}>{s[0]}</{tag[0]}>{narrowed}</dt>'
+                f'<dd><span class="amount">{s[1]}</span></dd></div>')
+    words = {("AtMost", "met"): "у межах цілі", ("AtMost", "missed"): "більше за ціль", ("AtLeast", "met"): "ціль досягнуто",
+             ("AtLeast", "missed"): "ще не досягнуто", ("AtMost", ""): "", ("AtLeast", ""): ""}
+    icon = {"met": '<path d="m5 12 5 5 9-10"/>', "missed": '<circle cx="12" cy="12" r="9.5"/><path d="M12 7v6M12 16.8h.01"/>'}
+    text = ""
+    if goal:
+        mark = (f'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" '
+                f'stroke-linejoin="round" aria-hidden="true">{icon[state]}</svg>') if state else ""
+        said = words[(kind, state)]
+        text = (f'<p class="meter-target{f" is-{state}" if state else ""}"><span>Ціль: {"не більше" if kind == "AtMost" else "не менше"} {goal} %</span>'
+                + (f'<b>{mark}{said}</b>' if said else "") + "</p>")
+    out = f'<p class="dash-note">{left_out}</p>' if left_out else ""
+    some = '<span class="pill pill-warn">не все враховано</span>' if partial else ""
+    return (f'<div class="meter-view">{meter(value, goal, state, shown)}<div class="meter-text">{some}'
+            f'<dl class="meter-sums">{line(first, False)}{line(second, True)}</dl>{out}{text}</div></div>')

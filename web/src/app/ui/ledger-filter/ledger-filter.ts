@@ -51,7 +51,7 @@ const idDimensions: readonly IdDimension[] = ['accounts', 'categories', 'assets'
   selector: 'ws-ledger-filter',
   imports: [AmountRange, Button, CheckTree, FilterSection, Icon, Input, PeriodChoice, TagChoice],
   template: `
-    <aside class="filter-panel" i18n-aria-label="@@ledgerFilter.title" aria-label="Filters">
+    <aside class="filter-panel" [attr.aria-label]="label() ?? title">
       @if (head()) {
         <div class="filter-panel-head">
           <h2 i18n="@@ledgerFilter.title">Filters</h2>
@@ -123,6 +123,7 @@ const idDimensions: readonly IdDimension[] = ['accounts', 'categories', 'assets'
         <ws-filter-section
           [heading]="section.heading"
           [startOpen]="counts()[section.dimension] > 0"
+          [reveal]="reveal()?.dimension === section.dimension ? reveal()!.turn : 0"
           [count]="counts()[section.dimension]"
         >
           <ws-check-tree
@@ -179,6 +180,11 @@ export class LedgerFilterPanel {
   readonly tagKinds = input<readonly TagKind[]>(['Entry', 'Posting']);
   /** The panel's own heading with «Скинути»; a sheet has its own. */
   readonly head = input(true);
+  /** What a screen with two panels calls this one for a reader that does not see it. */
+  readonly label = input<string | null>(null);
+  /** A section of ids to open, and a number that grows with each time it is asked for. */
+  readonly reveal = input<{ readonly dimension: IdDimension; readonly turn: number } | null>(null);
+  protected readonly title = $localize`:@@ledgerFilter.title:Filters`;
   /** The period shown is the screen's default, not one of its filters: it is not counted and does not offer «Скинути». */
   readonly quietPeriod = input(false);
   readonly filterChange = output<LedgerFilter>();

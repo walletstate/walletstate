@@ -26,7 +26,7 @@ import type { ChartHead, FilterHead } from './card-result';
           <span class="pill" i18n="@@dash.ownPeriod">own period</span>
         }
       </p>
-      @if (links()) {
+      @if (links() && (h.analytics || h.entries)) {
         <p class="dash-links">
           @if (h.analytics; as analytics) {
             <a

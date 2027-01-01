@@ -18,6 +18,7 @@ import {
 import { netWorthTrendNeeds, presentNetWorthTrend } from './net-worth-trend/net-worth-trend';
 import { presentTopCategories, topCategoriesNeeds } from './top-categories/top-categories';
 import { moneyFlowNeeds, presentMoneyFlow } from './money-flow/money-flow';
+import { presentRatio, ratioNeeds } from './ratio/ratio';
 import { presentUnsorted, unsortedNeeds } from './unsorted/unsorted';
 import { paymentsNeeds, presentUpcomingPayments } from './upcoming-payments/upcoming-payments';
 
@@ -164,6 +165,22 @@ export const cardKinds: Record<CardType, CardKind> = {
     }),
     needs: moneyFlowNeeds,
     present: presentMoneyFlow,
+  }),
+  Ratio: kind({
+    type: 'Ratio',
+    name: $localize`:@@dash.type.ratio:Ratio`,
+    summary: $localize`:@@dash.type.ratioText:One sum as a percentage of another`,
+    icon: 'meter',
+    width: 4,
+    height: 4,
+    start: () => ({
+      type: 'Ratio',
+      part: { show: 'Expenses', filter: savedFilter(emptyLedgerFilter) },
+      whole: { show: 'Income', filter: savedFilter(emptyLedgerFilter) },
+      period: ChartPeriod,
+    }),
+    needs: ratioNeeds,
+    present: presentRatio,
   }),
   Entries: kind({
     type: 'Entries',

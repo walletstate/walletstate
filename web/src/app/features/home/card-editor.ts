@@ -1,13 +1,23 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { FormField, form, submit, validate } from '@angular/forms/signals';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import { FormField, applyWhen, form, submit, validate } from '@angular/forms/signals';
 
 import type {
   AllocationGrouping,
   Card,
   CardGrouping,
   CardSide,
+  RatioShow,
   SeriesStep,
   SubjectView,
   TopView,
@@ -34,6 +44,7 @@ import { missingValues, withoutValue } from '../../core/ledger-filter/ledger-chi
 import type { LedgerDimension, LedgerFilter } from '../../core/ledger-filter/ledger-filter';
 import { type CheckSelection, CheckTree } from '../../ui/ledger-filter/check-tree';
 import { LedgerFilterPanel } from '../../ui/ledger-filter/ledger-filter';
+import { PeriodChoice, type PeriodValue } from '../../ui/ledger-filter/period-choice';
 import { Segmented } from '../../ui/segmented/segmented';
 import { ActiveFilters } from '../../ui/tag-filter/active-filters';
 import { CardData } from './card-data';
@@ -42,19 +53,33 @@ import {
   cardOf,
   defaultPeriod,
   editorModel,
+  goalProblem,
   hasFilter,
   isChart,
+  MaxGoal,
   needsOneCurrency,
   newSize,
   requiresPeriod,
+  retitled,
+  sumFilter,
   switchType,
   trendPanelFilter,
   withFilter,
+  withSet,
+  withSumFilter,
   withTrendFilter,
   withView,
 } from './card-editor-model';
 import { CardFrame } from './card-frame';
 import { allocationGroupings } from './cards/allocation/allocation';
+import { narrowingText } from './cards/filter';
+import {
+  leavesOwnOut,
+  narrowedBySubjects,
+  onlyBySubjects,
+  ratioSumName,
+} from './cards/ratio/ratio';
+import { type RatioSet, ratioSets } from './cards/ratio/sets';
 import { cardKinds, cardTypes } from './cards/card-kinds';
 import {
   type CardType,
@@ -70,6 +95,8 @@ import {
 } from './cards/card-model';
 
 export const MaxTitleLength = 64;
+
+type Sum = 'part' | 'whole';
 
 /** `card` null adds a new one of `type`. */
 export interface CardEditorData {
@@ -95,6 +122,7 @@ export interface CardEditorData {
     Input,
     LedgerFilterPanel,
     NgTemplateOutlet,
+    PeriodChoice,
     Segmented,
     Select,
   ],
@@ -127,10 +155,21 @@ export class CardEditor {
     return Array.from({ length: max - MinLimit + 1 }, (_, i) => MinLimit + i);
   });
   protected readonly form = form(this.model, (p) => {
-    validate(p.title, ({ value }) =>
+    const short = ({ value }: { value: () => string }) =>
       value().trim().length > MaxTitleLength
         ? { kind: 'maxLength', message: ruleText({ kind: 'maxLength', maxLength: MaxTitleLength }) }
-        : null,
+        : null;
+    validate(p.title, short);
+    applyWhen(
+      p,
+      ({ value }) => value().type === 'Ratio',
+      (ratio) => {
+        validate(ratio.partName, short);
+        validate(ratio.wholeName, short);
+        validate(ratio.goalPercent, ({ value, valueOf }) =>
+          valueOf(ratio.goalKind) ? goalError(value()) : null,
+        );
+      },
     );
   });
 
@@ -228,6 +267,116 @@ export class CardEditor {
     { length: MaxLimit - MinLimit + 1 },
     (_, i) => MinLimit + i,
   );
+  protected readonly isRatio = computed(() => this.model().type === 'Ratio');
+  protected readonly ratioSets = ratioSets;
+  protected readonly setsLabel = $localize`:@@dash.ratio.sets:Ready sets`;
+  protected readonly sums = ['part', 'whole'] as const;
+  /** The sums whose sections are unfolded. */
+  protected readonly openSums = signal<Readonly<Record<Sum, boolean>>>({
+    part: true,
+    whole: false,
+  });
+  /** A section that was folded keeps its panel, with what is typed in it and not applied. */
+  protected readonly foldedSums = signal<Readonly<Record<Sum, boolean>>>({
+    part: false,
+    whole: false,
+  });
+  /** Asks the panel of the first sum to open its «Об'єкти». */
+  protected readonly revealed = signal<{ dimension: 'subjects'; turn: number } | null>(null);
+  protected readonly sumDimensions: readonly LedgerDimension[] = [
+    'search',
+    'kind',
+    'accounts',
+    'categories',
+    'assets',
+    'subjects',
+    'tags',
+    'amount',
+  ];
+  protected readonly sumTexts: Record<Sum, { title: string; show: string; panel: string }> = {
+    part: {
+      title: $localize`:@@dash.ratio.firstSum:First sum`,
+      show: $localize`:@@dash.ratio.firstShow:What to count in the first sum`,
+      panel: $localize`:@@dash.ratio.firstFilters:Filters: first sum`,
+    },
+    whole: {
+      title: $localize`:@@dash.ratio.secondSum:Second sum, the percentage is of it`,
+      show: $localize`:@@dash.ratio.secondShow:What to count in the second sum`,
+      panel: $localize`:@@dash.ratio.secondFilters:Filters: second sum`,
+    },
+  };
+  private readonly sideShows: readonly { value: RatioShow; label: string }[] = [
+    { value: 'Income', label: $localize`:@@dash.sideIncome:Income` },
+    { value: 'Expenses', label: $localize`:@@dash.sideExpenses:Expenses` },
+  ];
+  protected readonly sumShows: Record<Sum, readonly { value: RatioShow; label: string }[]> = {
+    part: [...this.sideShows, { value: 'Result', label: $localize`:@@chart.result:Result` }],
+    whole: this.sideShows,
+  };
+
+  protected readonly sumViews = computed(() => {
+    const m = this.model();
+    const names = this.data.ledger.names();
+    const ready = this.ledgerReady();
+    const view = (sum: Sum) => {
+      const filter = sumFilter(m, sum);
+      const show = sum === 'part' ? m.partShow : m.wholeShow;
+      const name = sum === 'part' ? m.partName : m.wholeName;
+      const narrowing = ready ? narrowingText(filter, names) : null;
+      return {
+        filter,
+        show,
+        head: [ratioSumName(show, name), ...(narrowing ? [narrowing] : [])].join(' · '),
+        defaultName: ratioSumName(show, ''),
+        missing: ready ? missingValues(filter, names) : [],
+        note: this.sideNote(show, filter),
+      };
+    };
+    return { part: view('part'), whole: view('whole') };
+  });
+
+  /** Leaving out the expenses of the first sum's subjects is offered only where it has an effect. */
+  protected readonly canLeaveOwn = computed(() => {
+    const m = this.model();
+    return (
+      this.ledgerReady() &&
+      leavesOwnOut(
+        m.partShow,
+        m.wholeShow,
+        { part: m.filter, whole: m.wholeFilter },
+        this.data.ledger.names(),
+      )
+    );
+  });
+  /** Whether the first sum surely has those expenses subtracted, which the hint of the checkbox says. */
+  protected readonly ownSubtracted = computed(
+    () => this.canLeaveOwn() && onlyBySubjects(this.model().filter, this.data.ledger.names()),
+  );
+  /** The set of the coverage counts the whole wallet until the subjects of the income are chosen. */
+  protected readonly asksSubjects = computed(() => {
+    const m = this.model();
+    return (
+      this.ledgerReady() &&
+      m.partShow === 'Result' &&
+      m.withoutOwn &&
+      !narrowedBySubjects(m.filter, this.data.ledger.names())
+    );
+  });
+
+  /** What the chosen categories of a sum leave it without. */
+  private sideNote(
+    show: RatioShow,
+    filter: LedgerFilter,
+  ): 'noExpenses' | 'noIncome' | 'onlyIncome' | 'onlyExpenses' | null {
+    const found = this.kindsOf(filter);
+    const income = found.includes('Income');
+    const expenses = found.includes('Expense');
+    if (income === expenses) return null;
+    if (show === 'Result') return income ? 'noExpenses' : 'noIncome';
+    if (show === 'Income') return expenses ? 'onlyExpenses' : null;
+    return income ? 'onlyIncome' : null;
+  }
+
   /** Which of the income and expense categories the filter names; they decide what a flow leaves out. */
   protected readonly flowSides = computed(() => {
     if (!this.isMoneyFlow()) return null;
@@ -259,15 +408,16 @@ export class CardEditor {
     { value: 'Result', label: $localize`:@@chart.result:Result` },
   ];
   /** The kinds of the filter's categories and folders. */
-  private readonly categoryKinds = computed(() => {
-    const { categories, folders } = this.model().filter;
+  private readonly categoryKinds = computed(() => this.kindsOf(this.model().filter));
+
+  private kindsOf({ categories, folders }: LedgerFilter) {
     const names = this.data.ledger.names();
     const types = new Map(this.data.lookups.accounts().map((a) => [a.id as string, a.type]));
     return [
       ...categories.map((id) => types.get(id)),
       ...folders.map((id) => names.folder(id)?.kind),
     ];
-  });
+  }
   /** The only side the chosen categories have while the result is shown: it lacks the other one. */
   protected readonly resultOfOneSide = computed(() => {
     const m = this.model();
@@ -371,10 +521,13 @@ export class CardEditor {
   protected readonly missing = computed(() =>
     this.ledgerReady() ? missingValues(this.panelFilter(), this.data.ledger.names()) : [],
   );
-  private readonly panel = viewChild(LedgerFilterPanel);
+  private readonly panels = viewChildren(LedgerFilterPanel);
+  private readonly period = viewChild(PeriodChoice);
   /** A date or an amount range of the filter is not valid: the card is not saved meanwhile. */
   protected readonly rangeInvalid = computed(
-    () => (this.filtered() || this.isNetWorthTrend()) && !!this.panel()?.invalid(),
+    () =>
+      (this.filtered() || this.isNetWorthTrend()) &&
+      (this.panels().some((p) => p.invalid()) || !!this.period()?.invalid()),
   );
   protected readonly refused = signal(false);
   private readonly sizeChosen = signal(false);
@@ -390,6 +543,8 @@ export class CardEditor {
   }
 
   protected setType(type: CardType): void {
+    // A panel drawn again must not open a section and take the focus by an old request.
+    this.revealed.set(null);
     const names = this.data.ledger.names();
     this.model.update((m) => {
       const next = switchType(
@@ -401,7 +556,7 @@ export class CardEditor {
         },
         this.data.reporting(),
       );
-      return this.sized(next);
+      return this.sized(retitled(next, !this.original));
     });
   }
 
@@ -426,6 +581,43 @@ export class CardEditor {
     this.model.update((m) =>
       m.type === 'NetWorthTrend' ? withTrendFilter(m, filter) : withFilter(m, filter),
     );
+  }
+
+  protected chooseSet(set: RatioSet): void {
+    this.model.update((m) => withSet(m, set));
+  }
+
+  protected setPeriod(value: PeriodValue): void {
+    this.model.update((m) => ({ ...m, filter: { ...m.filter, ...value }, periodAdded: false }));
+  }
+
+  protected toggleSum(sum: Sum): void {
+    this.foldedSums.update((folded) => ({ ...folded, [sum]: true }));
+    this.openSums.update((open) => ({ ...open, [sum]: !open[sum] }));
+  }
+
+  protected setSumShow(sum: Sum, show: RatioShow): void {
+    this.model.update((m) =>
+      sum === 'part' ? { ...m, partShow: show } : { ...m, wholeShow: show as CardSide },
+    );
+  }
+
+  protected setSumFilter(sum: Sum, filter: LedgerFilter): void {
+    this.model.update((m) => withSumFilter(m, sum, filter));
+  }
+
+  protected removeSumMissing(sum: Sum, chipId?: string): void {
+    const ids = chipId ? [chipId] : this.sumViews()[sum].missing.map((c) => c.id);
+    this.setSumFilter(sum, ids.reduce(withoutValue, sumFilter(this.model(), sum)));
+  }
+
+  protected setWithoutOwn(withoutOwn: boolean): void {
+    this.model.update((m) => ({ ...m, withoutOwn }));
+  }
+
+  protected askSubjects(): void {
+    this.openSums.update((open) => ({ ...open, part: true }));
+    this.revealed.update((r) => ({ dimension: 'subjects', turn: (r?.turn ?? 0) + 1 }));
   }
 
   protected setOwnPeriod(ownPeriod: boolean): void {
@@ -507,6 +699,8 @@ export class CardEditor {
 
   protected async done(event: Event): Promise<void> {
     event.preventDefault();
+    // A folded section would keep its error out of sight.
+    if (this.isRatio()) this.openInvalidSums();
     this.refused.set(this.rangeInvalid());
     if (this.refused()) return;
     await submit(this.form, () => {
@@ -514,4 +708,31 @@ export class CardEditor {
       return Promise.resolve(undefined);
     });
   }
+
+  private openInvalidSums(): void {
+    const ranges = this.panels()
+      .filter((p) => p.invalid())
+      .map((p) => p.label());
+    this.openSums.update((open) => ({
+      part:
+        open.part || this.form.partName().invalid() || ranges.includes(this.sumTexts.part.panel),
+      whole:
+        open.whole || this.form.wholeName().invalid() || ranges.includes(this.sumTexts.whole.panel),
+    }));
+  }
+}
+
+function goalError(percent: string) {
+  const problem = goalProblem(percent);
+  if (!problem) return null;
+  const message = ruleText(
+    problem === 'required'
+      ? { kind: 'required' }
+      : problem === 'pattern'
+        ? { kind: 'pattern', format: 'percent' }
+        : problem === 'min'
+          ? { kind: 'min', min: 1 }
+          : { kind: 'max', max: MaxGoal },
+  );
+  return { kind: 'goal', message };
 }

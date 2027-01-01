@@ -24,6 +24,13 @@ object CardTitle extends ValueCompanion[String, CardTitle](Constraint.text(maxLe
   given Example[CardTitle] = Example.of("Чиста вартість")
 }
 
+/** What a member calls one of the two sums of a ratio. */
+opaque type SumName = String
+
+object SumName extends ValueCompanion[String, SumName](Constraint.text(maxLength = 64)) {
+  given Example[SumName] = Example.of("Пасивний дохід")
+}
+
 private[dashboards] final class OneOfNumbers(allowed: Int*) extends Constraint[Int, Int] {
   private val rule: Rule                        = Rule.OneOf(allowed.map(_.toString).toList)
   val rules: List[Rule]                         = List(rule)
@@ -94,6 +101,44 @@ enum AllocationGrouping {
 
 object AllocationGrouping extends EnumCompanion[AllocationGrouping] {
   given Schema[AllocationGrouping] = DeriveSchema.gen[AllocationGrouping]
+}
+
+/** What the first sum of a ratio counts; `Result` is income minus expenses. */
+enum RatioShow {
+  case Income, Expenses, Result
+}
+
+object RatioShow extends EnumCompanion[RatioShow] {
+  given Schema[RatioShow] = DeriveSchema.gen[RatioShow]
+}
+
+/** Whether a ratio should stay at or below its goal, or reach it. */
+enum GoalKind {
+  case AtMost, AtLeast
+}
+
+object GoalKind extends EnumCompanion[GoalKind] {
+  given Schema[GoalKind] = DeriveSchema.gen[GoalKind]
+}
+
+final case class RatioGoal(kind: GoalKind, percent: Int)
+
+object RatioGoal {
+  given Schema[RatioGoal] = DeriveSchema.gen[RatioGoal]
+}
+
+/** The sum a ratio compares; `filter` never has a period. */
+final case class RatioPart(show: RatioShow, filter: LedgerFilterQuery, name: Option[SumName])
+
+object RatioPart {
+  given Schema[RatioPart] = DeriveSchema.gen[RatioPart]
+}
+
+/** The sum a ratio compares with; `filter` never has a period. */
+final case class RatioWhole(show: CardSide, filter: LedgerFilterQuery, name: Option[SumName])
+
+object RatioWhole {
+  given Schema[RatioWhole] = DeriveSchema.gen[RatioWhole]
 }
 
 /**
@@ -190,6 +235,22 @@ object CardContent {
   ) extends CardContent
 
   /**
+   * `part` as a percentage of `whole` over one period, in one currency (none: the reporting one); the period is stored as in `NetWorthTrend`.
+   * `withoutPartSubjects` leaves the expenses of the subjects of `part` out of `whole`, so that the same money is not in both.
+   */
+  final case class Ratio(
+      part: RatioPart,
+      whole: RatioWhole,
+      withoutPartSubjects: Option[Boolean],
+      goal: Option[RatioGoal],
+      period: Option[String],
+      from: Option[String],
+      to: Option[String],
+      currency: Option[AssetId],
+      ownPeriod: Option[Boolean]
+  ) extends CardContent
+
+  /**
    * The placeholder of a stored card this version cannot read: `place` is its position, from 0, in the stored dashboard. Never stored itself.
    */
   final case class Unsupported(place: Int, storedType: Option[String]) extends CardContent
@@ -253,6 +314,7 @@ object Dashboard {
   val MaxSlices: Int     = 8
   val MinRows: Int       = 3
   val MaxRows: Int       = 20
+  val MaxGoal: Int       = 1000
   val FirstVersion: Int  = 1
 
   val PaymentDays: Constraint[Int, Int] = OneOfNumbers(30, 90, 180, 365)

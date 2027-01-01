@@ -1014,6 +1014,11 @@ def chart_parts():
             ("deposits", "Скарбничка", 4000), ("rest", "Залишилось", 2000)]
     flow_card = lambda title, marked=None: ring_card(title, charts.flow_sums(50000, 35000, 9000, 4000) + charts.flow_view(came, went, 280, marked=marked))
     flows_wide = f'<div style="display:grid;gap:var(--sp-4)">{flow_card("Рух коштів")}{flow_card("Позначений рядок", (1, 3))}</div>'
+    of = (("Витрати", "41 000,00 ₴"), ("Доходи", "50 000,00 ₴"))
+    meters = ('<div style="display:grid;gap:var(--sp-4);grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">'
+              + ring_card("Без цілі", charts.meter_view(*of, 82)) + ring_card("У межах цілі", charts.meter_view(*of, 82, 90, "AtMost"))
+              + ring_card("Ціль ще не досягнуто", charts.meter_view(*of, 82, 100, "AtLeast")) + ring_card("Понад 100 %", charts.meter_view(("Витрати", "67 000,00 ₴"), of[1], 134))
+              + ring_card("Без відсотка", charts.meter_view(of[0], ("Доходи", "0,00 ₴"), None)) + "</div>").replace("dash-w-12", "")
     return (wide("Пари стовпців; нічого не позначено", card("Доходи й витрати", legend + charts.bars(430, 220, months, flows, {5})))
             + wide("Позначена точка: дати й точні суми над графіком", card("Доходи й витрати", readout + charts.bars(430, 220, months, flows, {5}, 5)))
             + wide("Лінія з площею; позначена точка, остання неповна", card("Чиста вартість", worth
@@ -1031,7 +1036,8 @@ def chart_parts():
             + wide("Кільце часток: рядки — його легенда; «Решта» нейтральна", rings)
             + wide("Два кільця: групи всередині, їхні частини назовні; відтінки кольору групи", double)
             + group("Рух коштів: висота вузла — його сума, колір — вид, а не рядок; назви поруч із вузлами", flows_wide, "")
-            + wide("Рух коштів у вузькій картці: рядки під малюнком", flow_card("Рух коштів")))
+            + wide("Рух коштів у вузькій картці: рядки під малюнком", flow_card("Рух коштів"))
+            + group("Шкала: одна сума у відсотках від іншої; ціль названо словами, не лише кольором", meters, ""))
 
 
 PAGES = [

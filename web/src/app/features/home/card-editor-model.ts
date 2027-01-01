@@ -8,7 +8,10 @@ import type {
   CardSide,
   Comparison,
   FolderId,
+  GoalKind,
   PriceScope,
+  Ratio,
+  RatioShow,
   SeriesStep,
   SubjectId,
   TopView,
@@ -23,6 +26,8 @@ import { cardKinds, kindOf } from './cards/card-kinds';
 import { ChartPeriod, DefaultDays, DefaultRows, MaxSlices } from './cards/card-model';
 import { type CardType, typeOf } from './cards/card-model';
 import { newFilter, readFilter, savedFilter } from './cards/filter';
+import { ratioFilter } from './cards/ratio/ratio';
+import { type RatioSet, isSetTitle, setTitle } from './cards/ratio/sets';
 import { trendFilter } from './cards/net-worth-trend/net-worth-trend';
 
 /** What the editor's controls hold: the settings of every type at once, so changing the type keeps the shared ones. */
@@ -75,11 +80,32 @@ export interface EditorModel {
   readonly subjectFolders: readonly string[];
   /** The card keeps its own period and step when a member chooses common ones. */
   readonly ownPeriod: boolean;
+  /** «Співвідношення»: `filter` is its first sum's, with the card's period; the second has none of its own. */
+  readonly wholeFilter: LedgerFilter;
+  readonly partShow: RatioShow;
+  readonly wholeShow: CardSide;
+  readonly partName: string;
+  readonly wholeName: string;
+  /** Leave the expenses of the first sum's subjects out of the second. */
+  readonly withoutOwn: boolean;
+  /** None without a goal. */
+  readonly goalKind: '' | GoalKind;
+  readonly goalPercent: string;
   /** The saved filter could not be read, and the model holds this month instead. */
   readonly unreadable: boolean;
 }
 
 const RingWidth = 6;
+export const MaxGoal = 1000;
+
+/** What is wrong with a goal as typed; null for a whole number of percent from 1 to 1000. */
+export function goalProblem(text: string): 'required' | 'pattern' | 'min' | 'max' | null {
+  const percent = text.trim();
+  if (percent === '') return 'required';
+  if (!/^\d+$/.test(percent)) return 'pattern';
+  if (Number(percent) < 1) return 'min';
+  return Number(percent) > MaxGoal ? 'max' : null;
+}
 /** Two rings have a legend on two levels, so they are higher than one. */
 const TwoRingsHeight = 5;
 
@@ -89,7 +115,8 @@ export const hasFilter = (type: CardType): boolean =>
   type === 'TopCategories' ||
   type === 'Entries' ||
   type === 'IncomeExpensesTrend' ||
-  type === 'MoneyFlow';
+  type === 'MoneyFlow' ||
+  type === 'Ratio';
 
 /** The cards of sums, which are in one currency or in each asset on its own. */
 export const isSums = (type: CardType): boolean =>
@@ -101,17 +128,17 @@ export const isChart = (type: CardType): boolean =>
 
 /** The cards that are in exactly one currency, the reporting one unless chosen. */
 export const needsOneCurrency = (type: CardType): boolean =>
-  isChart(type) || type === 'Allocation' || type === 'MoneyFlow';
+  isChart(type) || type === 'Allocation' || type === 'MoneyFlow' || type === 'Ratio';
 
 const hasGrouping = (type: CardType): boolean => type === 'TopCategories' || type === 'MoneyFlow';
 
 /** The types whose figures are asked for a period: «Аналітика» reads an address without one as the default. */
 export const requiresPeriod = (type: CardType): boolean =>
-  isSums(type) || isChart(type) || type === 'MoneyFlow';
+  isSums(type) || isChart(type) || type === 'MoneyFlow' || type === 'Ratio';
 
 /** The period a new card of the type has, and that «Скинути» returns to. */
 export const defaultPeriod = (type: CardType): PeriodPreset =>
-  isChart(type) ? ChartPeriod : 'this-month';
+  isChart(type) || type === 'Ratio' ? ChartPeriod : 'this-month';
 
 /** The types that choose accounts and folders of accounts on their own, beside or without a filter. */
 const hasAccounts = (type: CardType): boolean =>
@@ -126,16 +153,22 @@ export function editorModel(
   const known = card && kindOf(card) ? (typeOf(card) as CardType) : type;
   const kind = cardKinds[known];
   const content = card ? card.content : kind.start();
-  const saved = 'filter' in content || content.type === 'NetWorthTrend';
-  const read =
-    'filter' in content
+  const ratio = content.type === 'Ratio' ? content : null;
+  const saved = 'filter' in content || content.type === 'NetWorthTrend' || ratio !== null;
+  const part = ratio && ratioFilter(ratio, ratio.part.filter);
+  const whole = ratio && ratioFilter(ratio, ratio.whole.filter);
+  // A first sum that cannot be read keeps the card's period, when that can be read on its own.
+  const period = ratio && !part ? ratioFilter(ratio) : null;
+  const read = ratio
+    ? part
+    : 'filter' in content
       ? readFilter(content.filter)
       : content.type === 'NetWorthTrend'
         ? withoutAccounts(trendFilter(content))
         : null;
   return {
     type: known,
-    title: card?.title ?? '',
+    title: card?.title ?? (card === null && ratio ? setTitle(ratio.part.show) : ''),
     width: String(card?.width ?? kind.width),
     height: String(card?.height ?? kind.height),
     accounts: 'accounts' in content ? content.accounts : [],
@@ -159,8 +192,9 @@ export function editorModel(
     show: content.type === 'IncomeExpensesTrend' ? content.show : 'Both',
     filter:
       read ??
+      period ??
       (saved && requiresPeriod(known) ? { ...newFilter, period: defaultPeriod(known) } : newFilter),
-    periodAdded: card === null || !saved || read === null,
+    periodAdded: card === null || !saved || (read === null && period === null),
     compare: content.type === 'IncomeExpenses' ? content.compare : 'Previous',
     side: content.type === 'TopCategories' ? content.side : 'Expenses',
     groupBy:
@@ -184,8 +218,67 @@ export function editorModel(
     subjects: content.type === 'UpcomingPayments' ? content.subjects : [],
     subjectFolders: content.type === 'UpcomingPayments' ? content.folders : [],
     ownPeriod: 'ownPeriod' in content && content.ownPeriod === true,
-    unreadable: saved && read === null,
+    ...ratioSettings(ratio, whole),
+    unreadable: saved && (read === null || (ratio !== null && whole === null)),
   };
+}
+
+const withoutPeriod = (filter: LedgerFilter): LedgerFilter => ({
+  ...filter,
+  period: null,
+  from: null,
+  to: null,
+});
+
+function ratioSettings(ratio: Ratio | null, whole: LedgerFilter | null) {
+  return {
+    wholeFilter: whole ? withoutPeriod(whole) : emptyLedgerFilter,
+    partShow: ratio?.part.show ?? 'Expenses',
+    wholeShow: ratio?.whole.show ?? 'Income',
+    partName: ratio?.part.name ?? '',
+    wholeName: ratio?.whole.name ?? '',
+    withoutOwn: ratio?.withoutPartSubjects === true,
+    goalKind: ratio?.goal?.kind ?? '',
+    goalPercent: ratio?.goal ? String(ratio.goal.percent) : '',
+  } as const;
+}
+
+/** A new card is named by the set its sums stand for, and loses that name with the type, unless the member wrote one. */
+export function retitled(m: EditorModel, isNew: boolean): EditorModel {
+  if (!isNew || !isSetTitle(m.title)) return m;
+  const title = m.type === 'Ratio' ? m.title || setTitle(m.partShow) : '';
+  return title === m.title ? m : { ...m, title };
+}
+
+/** Both sums, their names and the card's title as the set has them; the period and the goal stay. */
+export function withSet(m: EditorModel, set: RatioSet): EditorModel {
+  const { period, from, to } = m.filter;
+  return {
+    ...m,
+    partShow: set.partShow,
+    partName: set.partName,
+    wholeShow: set.wholeShow,
+    wholeName: '',
+    withoutOwn: set.withoutOwn,
+    filter: { ...emptyLedgerFilter, period, from, to },
+    wholeFilter: emptyLedgerFilter,
+    title: isSetTitle(m.title) ? set.name : m.title,
+  };
+}
+
+/** The filter of a sum as its panel shows it: without the card's period. */
+export const sumFilter = (m: EditorModel, sum: 'part' | 'whole'): LedgerFilter =>
+  sum === 'part' ? withoutPeriod(m.filter) : m.wholeFilter;
+
+/** The model with the filter the panel of a sum reports; the card's period stays with the first one. */
+export function withSumFilter(
+  m: EditorModel,
+  sum: 'part' | 'whole',
+  filter: LedgerFilter,
+): EditorModel {
+  if (sum === 'whole') return { ...m, wholeFilter: withoutPeriod(filter) };
+  const { period, from, to } = m.filter;
+  return { ...m, filter: { ...filter, period, from, to } };
 }
 
 /** The size of a new card as the model stands: a ring has its list beside it, so it is wider than the list alone. */
@@ -228,7 +321,13 @@ export function switchType(
   };
   if (requiresPeriod(type)) {
     const filter = withPeriod(next.filter, type, next.periodAdded);
-    return { ...next, filter, periodAdded: next.periodAdded || filter !== next.filter };
+    return {
+      ...next,
+      filter,
+      periodAdded: next.periodAdded || filter !== next.filter,
+      // Coming from a card of one filter, both sums are narrowed by it.
+      ...(type === 'Ratio' && m.type !== 'Ratio' ? { wholeFilter: withoutPeriod(filter) } : {}),
+    };
   }
   return hasFilter(type) && next.periodAdded
     ? { ...next, filter: { ...next.filter, period: null }, periodAdded: false }
@@ -441,7 +540,26 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       ...currency,
       ...own,
     };
-  else if (m.type === 'Entries')
+  else if (m.type === 'Ratio') {
+    const { period, from, to } = withPeriod(m.filter, m.type);
+    const named = (name: string) => (name.trim() ? { name: name.trim() } : {});
+    content = {
+      ...rest(kept, 'withoutPartSubjects', 'goal', 'period', 'from', 'to', 'currency', 'ownPeriod'),
+      type: 'Ratio',
+      part: { show: m.partShow, filter: savedFilter(sumFilter(m, 'part')), ...named(m.partName) },
+      whole: { show: m.wholeShow, filter: savedFilter(m.wholeFilter), ...named(m.wholeName) },
+      ...(m.withoutOwn ? { withoutPartSubjects: true } : {}),
+      // The preview is drawn while the goal is typed.
+      ...(m.goalKind && !goalProblem(m.goalPercent)
+        ? { goal: { kind: m.goalKind, percent: Number(m.goalPercent) } }
+        : {}),
+      ...(period ? { period } : {}),
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+      ...currency,
+      ...own,
+    };
+  } else if (m.type === 'Entries')
     content = {
       ...rest(kept, 'ownPeriod'),
       type: 'Entries',

@@ -1,6 +1,6 @@
 package online.walletstate.dashboards.http
 
-import online.walletstate.dashboards.domain.{AllocationGrouping, CardGrouping, CardSide, Comparison, TopView, TrendShow}
+import online.walletstate.dashboards.domain.{AllocationGrouping, CardGrouping, CardSide, Comparison, RatioGoal, RatioShow, TopView, TrendShow}
 import online.walletstate.wallets.api.{AccountId, AssetId, FolderId, SubjectId}
 import zio.schema.annotation.{caseName, discriminatorName, optionalField}
 import zio.schema.{DeriveSchema, Schema}
@@ -38,6 +38,18 @@ final case class LedgerFilterBody(
 
 object LedgerFilterBody {
   given Schema[LedgerFilterBody] = DeriveSchema.gen[LedgerFilterBody]
+}
+
+final case class RatioPartBody(show: RatioShow, filter: LedgerFilterBody, name: Option[String])
+
+object RatioPartBody {
+  given Schema[RatioPartBody] = DeriveSchema.gen[RatioPartBody]
+}
+
+final case class RatioWholeBody(show: CardSide, filter: LedgerFilterBody, name: Option[String])
+
+object RatioWholeBody {
+  given Schema[RatioWholeBody] = DeriveSchema.gen[RatioWholeBody]
 }
 
 /** What a card shows, as the client sends it. */
@@ -118,6 +130,18 @@ object CardContentBody {
       filter: LedgerFilterBody,
       groupBy: CardGrouping,
       limit: Int,
+      currency: Option[AssetId],
+      ownPeriod: Option[Boolean]
+  ) extends CardContentBody
+
+  @caseName("Ratio") final case class RatioBody(
+      part: RatioPartBody,
+      whole: RatioWholeBody,
+      withoutPartSubjects: Option[Boolean],
+      goal: Option[RatioGoal],
+      period: Option[String],
+      from: Option[String],
+      to: Option[String],
       currency: Option[AssetId],
       ownPeriod: Option[Boolean]
   ) extends CardContentBody

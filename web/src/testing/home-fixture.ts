@@ -278,3 +278,20 @@ export const moneyFlow = (
   content: { type: 'MoneyFlow', filter: savedFilter(), groupBy: 'Folders', limit: 5, ...more },
   ...card,
 });
+
+/** Expenses of income over the last 12 months; `part` and `whole` replace their side whole. */
+export const ratio = (
+  more: Partial<Extract<CardContent, { type: 'Ratio' }>> = {},
+  card: Partial<Card> = {},
+): Card => ({
+  width: 4,
+  height: 4,
+  content: {
+    type: 'Ratio',
+    part: { show: 'Expenses', filter: entriesFilter() },
+    whole: { show: 'Income', filter: entriesFilter() },
+    period: 'last-12-months',
+    ...more,
+  },
+  ...card,
+});

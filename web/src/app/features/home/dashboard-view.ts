@@ -29,7 +29,7 @@ export const keepsOwnPeriod = (content: CardContent): boolean =>
 /** Whether the card takes the common period: it has one of its own and does not keep it. */
 export function followsPeriod(content: CardContent): boolean {
   if (keepsOwnPeriod(content)) return false;
-  if (content.type === 'NetWorthTrend') return hasPeriod(content);
+  if (content.type === 'NetWorthTrend' || content.type === 'Ratio') return hasPeriod(content);
   return 'filter' in content && hasPeriod(content.filter);
 }
 
@@ -48,6 +48,7 @@ const WithCurrency: readonly CardContent['type'][] = [
   'IncomeExpensesTrend',
   'Allocation',
   'MoneyFlow',
+  'Ratio',
 ];
 
 export const hasCurrencySetting = (content: CardContent): boolean =>
@@ -78,7 +79,7 @@ export function shownContent(content: CardContent, choice: ViewChoice | null): C
   let shown = content;
   const { period, step, currency } = choice;
   if (period && followsPeriod(content)) {
-    if (shown.type === 'NetWorthTrend') shown = withPeriod(shown, period);
+    if (shown.type === 'NetWorthTrend' || shown.type === 'Ratio') shown = withPeriod(shown, period);
     else if ('filter' in shown) shown = { ...shown, filter: withPeriod(shown.filter, period) };
   }
   if (

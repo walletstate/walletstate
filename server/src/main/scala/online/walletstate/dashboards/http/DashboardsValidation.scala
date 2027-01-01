@@ -208,16 +208,20 @@ object DashboardsValidation {
       )((_, _))
     ) { case (filter, show, chosen, (currency, ownPeriod)) => CardContent.IncomeExpensesTrend(filter, show, chosen, currency, ownPeriod) }
 
-  private def trendPeriod(b: NetWorthTrendBody): LedgerFilterQuery =
-    LedgerFilterQuery(None, b.period, b.from, b.to, Nil, Nil, Nil, Nil, Nil, Nil, Nil, None, None)
+  private def ofPeriod(period: Option[String], from: Option[String], to: Option[String]): LedgerFilterQuery =
+    LedgerFilterQuery(None, period, from, to, Nil, Nil, Nil, Nil, Nil, Nil, Nil, None, None)
 
-  private val trendPeriodSent: Validator[NetWorthTrendBody, Unit] =
-    Validator(
-      List(FieldViolation("period", Rule.Required)),
-      b =>
-        if (b.period.isDefined || b.from.isDefined || b.to.isDefined) Validation.unit
-        else Validation.fail(FieldViolation("period", Rule.Required))
-    )
+  /** The period of a card that has it outside a filter; one is required. */
+  private def cardPeriod[In](get: In => LedgerFilterQuery): Validator[In, LedgerFilterQuery] = {
+    val sent: Validator[LedgerFilterQuery, Unit] =
+      Validator(
+        List(FieldViolation("period", Rule.Required)),
+        q =>
+          if (q.period.isDefined || q.from.isDefined || q.to.isDefined) Validation.unit
+          else Validation.fail(FieldViolation("period", Rule.Required))
+      )
+    Validator(sent, LedgerFilterValidation.filter)((_, f) => stored(f)).contramap(get)
+  }
 
   private val netWorthTrend: Validator[NetWorthTrendBody, CardContent] =
     Validator(
@@ -225,7 +229,7 @@ object DashboardsValidation {
         distinct[NetWorthTrendBody, AccountId]("accounts", _.accounts, Dashboard.MaxIds),
         distinct[NetWorthTrendBody, FolderId]("folders", _.folders, Dashboard.MaxIds)
       )((_, _)),
-      Validator(trendPeriodSent, LedgerFilterValidation.filter.contramap(trendPeriod))((_, f) => stored(f)),
+      cardPeriod[NetWorthTrendBody](b => ofPeriod(b.period, b.from, b.to)),
       Validator.field("step", (b: NetWorthTrendBody) => b.step, Constraint.optional(step)),
       Validator(
         passThrough[NetWorthTrendBody, Option[AssetId]](_.currency),
@@ -243,6 +247,53 @@ object DashboardsValidation {
       Validator(passThrough[AllocationBody, AllocationGrouping](_.groupBy), passThrough[AllocationBody, Option[AssetId]](_.currency))((_, _)),
       Validator.field("prices", (b: AllocationBody) => b.prices, priceScope)
     ) { case (accounts, folders, (groupBy, currency), prices) => CardContent.Allocation(accounts, folders, groupBy, currency, prices) }
+
+  /** The filter of a sum whose period is that of the card. */
+  private val filterWithoutPeriod: Validator[LedgerFilterBody, LedgerFilterQuery] =
+    filter
+      .contramap[LedgerFilterBody](_.copy(period = None, from = None, to = None))
+      .ensure[LedgerFilterBody]("period", Rule.Conflicts("period"))(_.period.isEmpty)
+      .ensure[LedgerFilterBody]("from", Rule.Conflicts("period"))(_.from.isEmpty)
+      .ensure[LedgerFilterBody]("to", Rule.Conflicts("period"))(_.to.isEmpty)
+
+  private val sumName: Constraint[Option[String], Option[SumName]] = Constraint.optional(SumName.constraint)
+
+  private val ratioPart: Validator[RatioPartBody, RatioPart] =
+    Validator(
+      passThrough[RatioPartBody, RatioShow](_.show),
+      Validator.nested("filter", (b: RatioPartBody) => b.filter, filterWithoutPeriod),
+      Validator.field("name", (b: RatioPartBody) => b.name, sumName)
+    )(RatioPart(_, _, _))
+
+  private val ratioWhole: Validator[RatioWholeBody, RatioWhole] =
+    Validator(
+      passThrough[RatioWholeBody, CardSide](_.show),
+      Validator.nested("filter", (b: RatioWholeBody) => b.filter, filterWithoutPeriod),
+      Validator.field("name", (b: RatioWholeBody) => b.name, sumName)
+    )(RatioWhole(_, _, _))
+
+  private val ratioGoal: Validator[RatioGoal, RatioGoal] =
+    Validator(
+      passThrough[RatioGoal, GoalKind](_.kind),
+      Validator.field("percent", (g: RatioGoal) => g.percent, Constraint.range(1, Dashboard.MaxGoal))
+    )(RatioGoal(_, _))
+
+  private val ratio: Validator[RatioBody, CardContent] =
+    Validator(
+      Validator(
+        Validator.nested("part", (b: RatioBody) => b.part, ratioPart),
+        Validator.nested("whole", (b: RatioBody) => b.whole, ratioWhole)
+      )((_, _)),
+      Validator.nestedOption("goal", (b: RatioBody) => b.goal, ratioGoal),
+      cardPeriod[RatioBody](b => ofPeriod(b.period, b.from, b.to)),
+      Validator(
+        passThrough[RatioBody, Option[Boolean]](_.withoutPartSubjects),
+        passThrough[RatioBody, Option[AssetId]](_.currency),
+        passThrough[RatioBody, Option[Boolean]](_.ownPeriod)
+      )((_, _, _))
+    ) { case ((part, whole), goal, period, (withoutPartSubjects, currency, ownPeriod)) =>
+      CardContent.Ratio(part, whole, withoutPartSubjects, goal, period.period, period.from, period.to, currency, ownPeriod)
+    }
 
   private val entries: Validator[EntriesBody, CardContent] =
     Validator(
@@ -274,7 +325,8 @@ object DashboardsValidation {
         netWorthTrend,
         incomeExpensesTrend,
         allocation,
-        moneyFlow
+        moneyFlow,
+        ratio
       ).flatMap(_.fields).distinct,
       {
         case b: NetWorthBody            => netWorth.run(b)
@@ -288,6 +340,7 @@ object DashboardsValidation {
         case b: IncomeExpensesTrendBody => incomeExpensesTrend.run(b)
         case b: AllocationBody          => allocation.run(b)
         case b: MoneyFlowBody           => moneyFlow.run(b)
+        case b: RatioBody               => ratio.run(b)
         case _: UnsupportedBody         => Validation.fail(placeholder)
       }
     )
