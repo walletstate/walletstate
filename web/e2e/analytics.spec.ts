@@ -350,7 +350,7 @@ test('with no income or expenses for the filters the page offers to reset them',
 }) => {
   await registerWithWallet(page);
   await seedLedger(page);
-  await page.goto('/analytics?period=last-year');
+  await page.goto('/analytics?from=2020-01-01&to=2020-12-31');
   await expect(
     page.getByRole('heading', { name: 'За цими фільтрами немає доходів і витрат' }),
   ).toBeVisible();
