@@ -251,7 +251,8 @@ export class DashMoneyFlow {
 
   /** A mouse marks by pointing; a finger leaves the row, so its tap stays. */
   protected tap(id: string, event: Event): void {
-    if ((event as PointerEvent).pointerType !== 'mouse') this.tapped.set(id);
+    if ((event as PointerEvent).pointerType !== 'mouse')
+      this.tapped.update((t) => (t === id ? null : id));
   }
 
   /** A band or a node: it opens what its row does, and one that opens nothing is marked. */

@@ -275,6 +275,16 @@ object DashboardsSpec extends ZIOSpecDefault {
             !content(read, 0, "currency").exists(_ != Json.Null)
           )
         },
+        test("Two levels in a flow") {
+          val flow =
+            s"""{"title":"Рух коштів","width":8,"height":6,"content":{"type":"MoneyFlow","filter":${filterJson()},"groupBy":"FoldersAndCategories","limit":5}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", flow)
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(r.status == Status.BadRequest, violated(r) == List("cards[0].content.groupBy"), count == 0)
+        },
         test("Invalid filter") {
           val bad = filterJson(period = "\"period\":\"this-month\",\"from\":\"2026-11-01\"", extra = ",\"amountMin\":\"-5\"")
           for {

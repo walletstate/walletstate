@@ -20,9 +20,9 @@ paid for which expense, asset or deposit.
 Transfers between own accounts other than deposits, exchanges of money for money, opening balances and unsorted entries SHALL NOT be rows. With a difference the card SHALL say what it covers: money that stayed on the accounts, or that came from
 earlier balances; and when it is «Різниця», that it is the difference within the filter.
 
-What has no price SHALL be listed as «не враховано», income, expenses, invested and deposits told apart, and never counted as zero. Without a chosen and a reporting currency the card SHALL offer to choose one. When either of the two reads fails, the card shows the failure.
+What has no price SHALL be listed as «не враховано», income, expenses, invested and deposits told apart, and never counted as zero; what was paid and what was received for assets, or put on and taken from deposits, are listed apart, the latter below zero. Without a chosen and a reporting currency the card SHALL offer to choose one. When either of the two reads fails, the card shows the failure.
 
-A category SHALL link to its entries and a folder to those of its categories, as in «Топ категорій»; an asset and a folder of assets in the same way, with these assets in place of the filter's; a deposit and a folder of accounts with the deposit accounts in place of the filter's accounts. «Решта», «Кілька активів» and the difference have no link. The card links to
+A category SHALL link to its entries and a folder to those of its categories, as in «Топ категорій»; an asset and a folder of assets in the same way, with these assets in place of the filter's and without its limits of the amount, which are of the money paid; a deposit and a folder of accounts with the deposit accounts in place of the filter's accounts. «Решта», «Кілька активів» and the difference have no link. The card links to
 «Операції» and, without a comparison, to «Аналітика» as a card of sums does. A preview has no links.
 
 #### Scenario: Month with money spent, invested, deposited and left

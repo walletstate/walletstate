@@ -640,6 +640,15 @@ asset: those of the opposite sign in the posting's asset, else those of the oppo
 One account gets the sum, more than one is «several accounts», none is «no account»; a sum is never split. Folder sums
 are the client's, as for categories.
 
+**Totals of placed money** tell what was put into assets and on deposits, which is no expense. They count whole entries that
+match the filter, none when it has categories:
+- **assets**, at what was paid and never at a later price: the sums on `Conversion` in money (assets of the type `Fiat`) go to
+  the one holding (any other type) of the entry; of two holdings exchanged without money the value of the given one goes to the
+  received one and off the given one; several holdings bought together are «several assets», never split. Received is negative;
+- **deposits**: the sum of the postings in money on the accounts with deposit terms, entries on `Opening` or `Unsorted` left out.
+
+Income minus expenses minus both is the change of the other money.
+
 **Series** split a period into calendar steps (`day`, `week`, `month`, `quarter`, `year`; picked by
 the length of the period when not given, at most 400 points) and are always in one currency, the
 reporting one by default:
@@ -691,12 +700,14 @@ rows) and its `content`, told apart by `type`:
 - `IncomeExpensesTrend` — `filter`, `show` (`Both`, `Expenses`, `Income` or `Result`, income minus expenses), `step` and
   `currency` (both optional): the sums per step as bars;
 - `Allocation` — `accounts`, `folders`, `groupBy` (`Types`, `Accounts`, `Folders` or `Assets`), `currency` and `prices` (both
-  optional): what the net worth consists of now, groups and their assets, as two rings, or one ring of assets.
+  optional): what the net worth consists of now, groups and their assets, as two rings, or one ring of assets;
+- `MoneyFlow` — `filter`, `groupBy` (`Folders` or `Categories`), `limit` (3–10, of each kind of rows), `currency` (optional):
+  where the money of a period came from and went, as a flow diagram from the totals by category and of placed money.
 
-A chart without a `currency` is in the reporting one, and without a `step` the server picks it.
+A chart or a flow without a `currency` is in the reporting one, and without a `step` the server picks it.
 
-The five types with a period (`IncomeExpenses`, `TopCategories`, `Entries`, `NetWorthTrend`, `IncomeExpensesTrend`) also
-take `ownPeriod` (optional boolean). A member may look at a dashboard with a common period, step and currency, kept only in
+The six types with a period (`IncomeExpenses`, `TopCategories`, `Entries`, `NetWorthTrend`, `IncomeExpensesTrend`,
+`MoneyFlow`) also take `ownPeriod` (optional boolean). A member may look at a dashboard with a common period, step and currency, kept only in
 the web address and never stored: they replace those of the cards that have them. A card with `ownPeriod` keeps its period
 and step, and still takes the currency; `Entries` without a period stays on all dates.
 

@@ -237,7 +237,75 @@ describe('the figures of «Рух коштів»', () => {
     expect(f.invested).toBe('0');
     expect(f.unpriced).toEqual([
       { side: 'expenses', asset: 'usd', amount: '2' },
-      { side: 'invested', asset: 'usd', amount: '7' },
+      { side: 'invested', asset: 'usd', amount: '-7' },
     ]);
+  });
+
+  it('lists both halves of a swap without a price', () => {
+    const btc = 'btc' as AssetId;
+    const f = figures(
+      [],
+      [
+        { kind: 'Asset', placed: 'fundA' as AssetId, asset: btc, amount: '1' },
+        { kind: 'Asset', placed: btc, asset: btc, amount: '-1' },
+      ],
+    );
+    expect(f.unpriced).toEqual([
+      { side: 'invested', asset: 'btc', amount: '1' },
+      { side: 'invested', asset: 'btc', amount: '-1' },
+    ]);
+    expect([...f.from, ...f.to]).toEqual([]);
+  });
+
+  it('puts income below zero under «Повернуто доходи»', () => {
+    const f = figures([earned(rent, '900'), spent(work, '300')]);
+    expect(lines(f.from)).toEqual(['income Оренда 900 100 %']);
+    expect(lines(f.to)).toEqual(['returned Робота 300 33 %', 'difference difference 600 67 %']);
+    expect(f.income).toBe('600');
+  });
+
+  it('adds nested folders up into the top one, for categories, assets and deposits', () => {
+    const inner = folder('Ресторани', food, { kind: 'Expense' });
+    const bar = account('Бар', 'Expense', { folder: inner.id });
+    const f = flowFigures({
+      categories: [spent(groceries, '100'), spent(bar, '50')],
+      placements: [bought('bondA', '30'), deposited('20')],
+      currency: uah,
+      accounts: new Map([groceries, bar, savings].map((a) => [a.id, a])),
+      trees: { Income: new FolderTree([]), Expense: new FolderTree([food, inner]) },
+      assetNodes: [
+        {
+          id: 'papers',
+          label: 'Папери',
+          folder: true,
+          children: [
+            {
+              id: 'bonds',
+              label: 'Облігації',
+              folder: true,
+              children: [{ id: 'bondA', label: 'A' }],
+            },
+          ],
+        },
+      ],
+      accountNodes: [
+        {
+          id: 'bank',
+          label: 'Банк',
+          folder: true,
+          children: [{ id: savings.id, label: savings.name }],
+        },
+      ],
+      assetName: (id) => id,
+      groupBy: 'Folders',
+      limit: 5,
+      narrowed: false,
+    });
+    expect(lines(f.to)).toEqual([
+      'expenses Їжа 150 75 %',
+      'invested Папери 30 15 %',
+      'deposits Банк 20 10 %',
+    ]);
+    expect(f.to[2]!.target).toEqual({ dimension: 'accounts', ids: [savings.id] });
   });
 });

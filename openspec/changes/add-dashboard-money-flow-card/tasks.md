@@ -35,4 +35,4 @@
 
 ## 6. Docs sync
 
-- [ ] 6.1 `domain-model.md`: money put into assets and on deposits, `MoneyFlow` and the types with a period; `design/glossary.md` and `design/mockups.md` match what was built
+- [x] 6.1 `domain-model.md`: money put into assets and on deposits, `MoneyFlow` and the types with a period; `design/glossary.md` and `design/mockups.md` match what was built

@@ -153,13 +153,15 @@ export function flowAbove(sides: Sides): FlowDrawing {
   const total = totalOf(sides[0]);
   const gaps = (slices: readonly FlowSlice[]) => AboveGap * (slices.length - 1);
   const most = Math.max(gaps(sides[0]), gaps(sides[1]));
-  const height = Math.max(AboveHeight, most + LeastBar);
-  const scale = (height - most) / total;
+  const scale = (Math.max(AboveHeight, most + LeastBar) - most) / total;
+  const nodeOf = (s: FlowSlice) => Math.max(value(s) * scale, LeastNode);
+  const taken = sides.map((side) => side.reduce((n, s) => n + nodeOf(s), 0) + gaps(side));
+  const height = Math.max(AboveHeight, ...taken);
   const top = (height - total * scale) / 2;
   const [from, to] = sides.map((slices, side) => {
-    let y = (height - total * scale - gaps(slices)) / 2;
+    let y = (height - (taken[side] ?? 0)) / 2;
     const nodes = slices.map((s) => {
-      const node = { y, height: Math.max(value(s) * scale, LeastNode) };
+      const node = { y, height: nodeOf(s) };
       y += node.height + AboveGap;
       return node;
     });

@@ -64,6 +64,8 @@ function linkOf(
   return ledgerFilterQuery({
     ...filter,
     [target.dimension]: target.ids,
+    // The limits are of the money paid; beside an asset they would be read as its units.
+    ...(target.dimension === 'assets' ? { amountMin: null, amountMax: null } : {}),
     folders: filter.folders.filter((id) => folderKind(id) !== replaced),
   });
 }

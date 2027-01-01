@@ -233,6 +233,33 @@ object PlacementsSpec extends ZIOSpecDefault {
             byName <- placements(c, s"$Nov&folder=$folder")
           } yield assertTrue(chosen.status == Status.Ok, rows(chosen, w) == Nil, byName.status == Status.Ok, rows(byName, w) == Nil)
         },
+        test("Money for money") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            w      <- world(c)
+            _      <- entry(
+              c,
+              "2026-11-06",
+              (w.black, w.uah, "-4200"),
+              (w.conversion, w.uah, "4200"),
+              (w.conversion, w.usd, "-100"),
+              (w.black, w.usd, "100")
+            )
+            r <- placements(c, Nov)
+          } yield assertTrue(r.status == Status.Ok, rows(r, w) == Nil)
+        },
+        test("a trade is counted whole when the filter names only its holding or an amount") {
+          for {
+            routes  <- TestApp.routes()
+            (c, _)  <- member(routes, "alice")
+            w       <- world(c)
+            _       <- buy(c, w, "2026-11-06", w.fundA, "10", "5000", w.uah, w.black)
+            _       <- buy(c, w, "2026-11-07", w.fundC, "3", "300", w.uah, w.black)
+            byAsset <- placements(c, s"$Nov&asset=${w.fundA}")
+            bySum   <- placements(c, s"$Nov&amountMin=1000")
+          } yield assertTrue(rows(byAsset, w) == List("Asset:Fund A:UAH:5000"), rows(bySum, w) == List("Asset:Fund A:UAH:5000"))
+        },
         test("One holding for another") {
           for {
             routes <- TestApp.routes()
@@ -300,6 +327,23 @@ object PlacementsSpec extends ZIOSpecDefault {
             _      <- entry(c, "2026-11-10", (d.account, w.uah, "-20000"), (w.black, w.uah, "20000"))
             r      <- placements(c, Nov)
           } yield assertTrue(rows(r, w, Map(d.account -> "Строковий")) == List("Deposit:Строковий:UAH:-20000"))
+        },
+        test("a holding on a deposit account is only a trade") {
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            w      <- world(c)
+            d      <- deposit(c, w, "Скарбничка", "2026-10-06")
+            _      <- entry(
+              c,
+              "2026-11-06",
+              (w.black, w.uah, "-1000"),
+              (w.conversion, w.uah, "1000"),
+              (w.conversion, w.bond, "-1"),
+              (d.account, w.bond, "1")
+            )
+            r <- placements(c, Nov)
+          } yield assertTrue(rows(r, w) == List("Asset:Bond B:UAH:1000"))
         },
         test("Opening balance of a deposit") {
           for {

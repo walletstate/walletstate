@@ -180,6 +180,17 @@ describe('«Рух коштів»', () => {
     expect(TestBed.inject(Router).url).toContain('/entries?');
   });
 
+  it('leaves the limits of the amount out of the link of an asset only', async () => {
+    const b = world();
+    b.state.placements = () => [
+      bought(b.fund.id, b.uah.id, '5000'),
+      { kind: 'Deposit', deposit: b.savings.id, asset: b.uah.id, amount: '4000' },
+    ];
+    await openWith(b, [moneyFlow({ filter: savedFilter({ amountMin: '1000' }) }, title)]);
+    expect(query(link('Рух', 'Fund A')).get('amountMin')).toBeNull();
+    expect(query(link('Рух', 'Скарбничка')).get('amountMin')).toBe('1000');
+  });
+
   it('opens from a band what its row does, and marks one that opens nothing', async () => {
     const b = world();
     b.state.entries.push(earn(b, b.salary, '30000'), spend(b, b.groceries, '8000'));
@@ -207,6 +218,15 @@ describe('«Рух коштів»', () => {
           [b.bankUah, b.uah.id, '5000'],
         ],
         { kind: 'Transfer', datetime: '2026-12-06T10:00:00Z' },
+      ),
+    );
+    b.state.entries.push(
+      entry(
+        [
+          [b.monoBlack, b.uah.id, '-4000'],
+          [b.bankUsd, b.usd.id, '100'],
+        ],
+        { kind: 'Exchange', datetime: '2026-12-07T10:00:00Z' },
       ),
     );
     b.state.placements = () => [bought(b.fund.id, b.uah.id, '20000')];
@@ -417,12 +437,18 @@ describe('«Рух коштів»', () => {
         h.textContent?.trim().startsWith('Категорії'),
       )!,
     );
-    await click(
-      all<HTMLElement>('.filter-section .check-row')
-        .find((r) => r.textContent?.trim() === 'Продукти')!
-        .querySelector('input')!,
-    );
+    const check = (name: string) =>
+      click(
+        all<HTMLElement>('.filter-section .check-row')
+          .find((r) => r.textContent?.trim() === name)!
+          .querySelector('input')!,
+      );
+    await check('Продукти');
     expect(note()).toEqual(['Через вибрані категорії доходи, активи й депозити не враховано.']);
+    await check('Зарплата');
+    expect(note()).toEqual(['Через вибрані категорії активи й депозити не враховано.']);
+    await check('Продукти');
+    expect(note()).toEqual(['Через вибрані категорії витрати, активи й депозити не враховано.']);
   });
 
   it('Flow follows the dashboard', async () => {

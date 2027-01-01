@@ -45,6 +45,7 @@ export type FlowSideName = 'income' | 'expenses' | 'invested' | 'deposits';
 export interface FlowUnpriced {
   readonly side: FlowSideName;
   readonly asset: AssetId;
+  /** With its sign: less than zero was received, taken or refunded. */
   readonly amount: string;
 }
 
@@ -212,17 +213,20 @@ function unpricedOf(input: FlowInput): readonly FlowUnpriced[] {
     view.summary.map((s) => ({ side, asset: s.asset, amount: s[side].amount })),
   );
   const placed = (['invested', 'deposits'] as const).flatMap((side) => {
-    const sums = sumBy(
-      input.placements.filter(
-        (r) => r.asset !== currency && (r.kind === 'Deposit') === (side === 'deposits'),
-      ),
-      (r) => r.asset,
+    const rows = input.placements.filter(
+      (r) => r.asset !== currency && (r.kind === 'Deposit') === (side === 'deposits'),
     );
-    return [...sums].map(([asset, amount]) => ({ side, asset: asset as AssetId, amount }));
+    // Paid and received stay apart: added up, a swap of two holdings would be nothing.
+    return [1, -1].flatMap((sign) =>
+      [
+        ...sumBy(
+          rows.filter((r) => signOf(r.amount) === sign),
+          (r) => r.asset,
+        ),
+      ].map(([asset, amount]) => ({ side, asset: asset as AssetId, amount })),
+    );
   });
-  return [...categories, ...placed]
-    .filter((u) => signOf(u.amount) !== 0)
-    .map((u) => ({ ...u, amount: magnitude(u.amount) }));
+  return [...categories.filter((u) => signOf(u.amount) !== 0), ...placed];
 }
 
 /** The figures of «Рух коштів»: both sides with their rows, equal in sum, and the sums above them. */

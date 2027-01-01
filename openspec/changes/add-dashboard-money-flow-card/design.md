@@ -68,7 +68,7 @@ row's link, marks both.
 - The attribution of **Money put into assets** is a pure function in the domain of analytics; the types of the assets come from `AssetsService`. Its day sums go through the conversion of the totals by account and subject (`convertedGroups`), so the prices are read once.
 - The comparison comes with the shared parameters and costs nothing extra; the card does not use it.
 - `dashboards`: one case of `CardContent` and of `CardContentBody`, one validator; `filter` requires a period. No migration.
-- The read is bounded by the exchanges and the postings on deposits of the period. Measured with 10 000 exchanges before gate 3; the target is 200 ms.
+- The read is bounded by the exchanges and the postings on deposits of the period. Measured with 10 000 exchanges, 10 000 spendings and 1 000 moves to deposits in a year, with `in`: 290 ms for the first request after a start, then about 90 ms (30 ms for the totals by category); the target is 200 ms.
 
 ## UI design
 

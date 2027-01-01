@@ -45,6 +45,14 @@ describe('the drawing of a money flow', () => {
     expect(flowBeside([[slice('a', '100000')], [slice('c', '100000')]], 300).height).toBe(300);
   });
 
+  it('keeps many tiny rows inside the drawing above the lists', () => {
+    const tiny = Array.from({ length: 30 }, (_, i) => slice(`t${i}`, '1'));
+    const drawing = flowAbove([[slice('a', '100030')], [slice('b', '100000'), ...tiny]]);
+    const last = drawing.sides[1].at(-1)!;
+    expect(last.y + last.height).toBeLessThanOrEqual(drawing.height + 0.001);
+    expect(drawing.sides[1][0]!.y).toBeGreaterThanOrEqual(0);
+  });
+
   it('centres the shorter side and leaves the middle to one bar', () => {
     const drawing = flowBeside([[slice('a', '100')], to.map((s) => ({ ...s, amount: '33' }))], 300);
     const [only] = drawing.sides[0];
