@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.wallets.AnalyticsFixtures.post
+import online.walletstate.testkit.ApiHelpers.{field, member, objects, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -11,27 +13,7 @@ import java.time.Instant
 
 object PlacementsSpec extends ZIOSpecDefault {
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
   private def number(o: Json.Obj, key: String): Option[String] = field(o, key).map(s => BigDecimal(s).bigDecimal.stripTrailingZeros.toPlainString)
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field")).sorted
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
-
-  private def post(c: TestApp.Caller, path: String, body: String): Task[String] = c.post(path, body).map(id)
 
   private def asset(c: TestApp.Caller, ticker: String, tpe: String = "Fiat") =
     post(c, "/api/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[]}""")
@@ -492,7 +474,7 @@ object PlacementsSpec extends ZIOSpecDefault {
             anon   <- placements(c, Nov)
           } yield assertTrue(
             bad.status == Status.BadRequest,
-            violated(bad) == List("compareFrom", "compareTo", "in", "period"),
+            violated(bad).sorted == List("compareFrom", "compareTo", "in", "period"),
             anon.status == Status.Unauthorized
           )
         }

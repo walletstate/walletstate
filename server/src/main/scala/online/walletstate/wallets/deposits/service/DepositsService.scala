@@ -2,6 +2,7 @@ package online.walletstate.wallets.deposits.service
 
 import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.time.WalletStateClock
 import online.walletstate.common.values.{Tags, Zone}
@@ -70,7 +71,7 @@ final case class DepositsServiceLive(
           _ <- keepsRecordedPeriods(terms)
           _ <- deleteTerms(subject).orDie
           _ <- insertTerms(TermsRows.of(ctx.wallet, terms)).catchAll(e =>
-            if (e.getSQLState == "23505" || e.getSQLState == "23503") ZIO.fail(DepositAccountInvalid(subject)) else ZIO.die(e)
+            if (e.isUniqueViolation || e.isForeignKeyViolation) ZIO.fail(DepositAccountInvalid(subject)) else ZIO.die(e)
           )
         } yield terms
       )

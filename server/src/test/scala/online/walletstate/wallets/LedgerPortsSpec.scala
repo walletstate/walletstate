@@ -3,6 +3,7 @@ package online.walletstate.wallets
 import online.walletstate.common.context.{TokenType, WalletContext}
 import online.walletstate.common.ids.{Snowflake, UserId, WalletId}
 import online.walletstate.common.values.{Tags, Zone}
+import online.walletstate.testkit.ApiHelpers.{id, quoted}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.api.*
 import zio.*
@@ -13,10 +14,6 @@ import zio.test.*
 import java.time.Instant
 
 object LedgerPortsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
 
   private def ctx(wallet: String) =
     ZLayer.succeed(

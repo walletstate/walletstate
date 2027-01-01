@@ -1,5 +1,6 @@
 package online.walletstate.imports
 
+import online.walletstate.testkit.ApiHelpers.{field, id, member, objects, quoted}
 import online.walletstate.testkit.{TestApp, TestHttp, TestResponse}
 import zio.*
 import zio.http.*
@@ -8,26 +9,6 @@ import zio.json.ast.Json
 
 /** The wallet, lookups and Monobank mapper that the imports specs build through the API. */
 object ImportsFixtures {
-
-  def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
-  def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
-
-  def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
 
   final case class World(
       uah: String,
@@ -176,7 +157,6 @@ object IngestFixtures {
 }
 
 object IngestSteps {
-  import ImportsFixtures.*
 
   def itemsOf(c: TestApp.Caller, source: String, query: String = ""): Task[List[Json.Obj]] =
     c.get(s"/api/imports/sources/$source/items$query").map(r => objects(r.at("items")))

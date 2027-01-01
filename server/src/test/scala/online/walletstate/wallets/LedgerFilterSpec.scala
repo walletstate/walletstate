@@ -1,47 +1,22 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.wallets.AnalyticsFixtures.enc
+import online.walletstate.testkit.ApiHelpers.{field, id, memberCaller, objects, tagJson, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse}
 import zio.*
 import zio.http.*
-import zio.json.*
-import zio.json.ast.Json
 import zio.test.*
 
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 object LedgerFilterSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
 
   private def ids(r: TestResponse): List[String] = objects(r.at("items")).flatMap(field(_, "id"))
 
   private def amounts(r: TestResponse, key: String): List[BigDecimal] = objects(r.at("items")).flatMap(field(_, key)).map(BigDecimal(_))
 
-  private def enc(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8)
-
-  private def tagJson(pairs: List[String]): String =
-    pairs.map(_.split("=", 2)).map(p => s"""{"key":${Json.Str(p(0)).toJson},"value":${Json.Str(p(1)).toJson}}""").mkString("[", ",", "]")
-
   private def query(params: (String, String)*): String = params.map((k, v) => s"$k=${enc(v)}").mkString("&")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
-    } yield c
 
   private final case class World(
       uah: String,
@@ -131,7 +106,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("invalid parameters are reported together") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             r      <- c.get("/api/entries?period=this-month&from=2026-11-01&amountMin=-5")
             reg    <- c.get("/api/accounts/1/postings?period=nope&limit=0")
           } yield assertTrue(
@@ -144,7 +119,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("dates beyond a four-digit year are a validation error, not a failure") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             far    <- c.get("/api/entries?to=%2B999999999-12-31")
             big    <- c.get("/api/entries?from=%2B300000-01-01")
             reg    <- c.get("/api/accounts/1/postings?to=%2B999999999-12-31")
@@ -161,7 +136,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("repeated parameters are read as lists and limits apply") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             a      <- purchase(c, w.mono, w.electronics, w.uah, "100")
             b      <- purchase(c, w.privat, w.groceries, w.uah, "50")
@@ -181,8 +156,8 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("an account of another wallet matches nothing") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
-            x      <- member(routes, "bob")
+            c      <- memberCaller(routes, "alice")
+            x      <- memberCaller(routes, "bob")
             w      <- world(c)
             theirs <- world(x)
             _      <- purchase(c, w.mono, w.electronics, w.uah, "100")
@@ -197,7 +172,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("account and category are met by different postings") {
           for {
             routes   <- TestApp.routes()
-            c        <- member(routes, "alice")
+            c        <- memberCaller(routes, "alice")
             w        <- world(c)
             a        <- purchase(c, w.mono, w.electronics, w.uah, "32000")
             _        <- purchase(c, w.privat, w.electronics, w.uah, "5000")
@@ -209,7 +184,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("values of one dimension combine with OR") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             lviv   <- entry(c, List(P(w.mono, w.uah, "-1"), P(w.groceries, w.uah, "1")), tags = List("trip=lviv"))
             odesa  <- entry(c, List(P(w.mono, w.uah, "-1"), P(w.groceries, w.uah, "1", tags = List("trip=odesa"))))
@@ -223,7 +198,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("amount is checked on a posting in the selected asset") {
           for {
             routes   <- TestApp.routes()
-            c        <- member(routes, "alice")
+            c        <- memberCaller(routes, "alice")
             w        <- world(c)
             exchange <- entry(
               c,
@@ -249,7 +224,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("amount is absolute and its bounds are inclusive") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             small  <- purchase(c, w.mono, w.groceries, w.uah, "99.99")
             exact  <- purchase(c, w.mono, w.groceries, w.uah, "100")
@@ -269,7 +244,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("search ignores case and treats % and _ literally") {
           for {
             routes  <- TestApp.routes()
-            c       <- member(routes, "alice")
+            c       <- memberCaller(routes, "alice")
             w       <- world(c)
             silpo   <- purchase(c, w.mono, w.groceries, w.uah, "10", desc = Some("Сільпо, Велика Васильківська"))
             pct     <- purchase(c, w.mono, w.groceries, w.uah, "10", desc = Some("Знижка 100% на все"))
@@ -294,7 +269,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("kinds, with an entry without a kind counted as Other") {
           for {
             routes   <- TestApp.routes()
-            c        <- member(routes, "alice")
+            c        <- memberCaller(routes, "alice")
             w        <- world(c)
             spend    <- purchase(c, w.mono, w.groceries, w.uah, "10")
             income   <- entry(c, List(P(w.salary, w.uah, "-5"), P(w.mono, w.uah, "5")), kind = Some("Income"))
@@ -312,7 +287,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("subjects, assets and posting tags") {
           for {
             routes    <- TestApp.routes()
-            c         <- member(routes, "alice")
+            c         <- memberCaller(routes, "alice")
             w         <- world(c)
             rent      <- entry(c, List(P(w.mono, w.uah, "-1", Some(w.flat)), P(w.groceries, w.uah, "1")))
             dollar    <- entry(c, List(P(w.monoUsd, w.usd, "-1"), P(w.groceries, w.usd, "1", tags = List("bank=mono"))))
@@ -332,7 +307,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
           val value = "say \"hi\" \\ ok"
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             whole  <- entry(c, List(P(w.mono, w.uah, "-1"), P(w.groceries, w.uah, "1")), tags = List(s"$key=$value"))
             posted <- entry(c, List(P(w.mono, w.uah, "-1"), P(w.groceries, w.uah, "1", tags = List(s"$key=other"))))
@@ -351,7 +326,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("every set dimension must be met") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             hit    <- purchase(c, w.mono, w.electronics, w.uah, "500", at = "2026-11-10T10:00:00Z", desc = Some("Навушники"))
             _      <- purchase(c, w.mono, w.electronics, w.uah, "500", at = "2026-10-10T10:00:00Z", desc = Some("Навушники"))
@@ -377,7 +352,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
           for {
             _      <- TestClock.setTime(Dec5)
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             before <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2026-11-30T21:30:00Z")
             first  <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2026-11-30T22:00:00Z")
@@ -395,7 +370,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
           for {
             _      <- TestClock.setTime(Dec5)
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             before <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2025-12-31T21:30:00Z")
             first  <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2025-12-31T22:00:00Z")
@@ -407,7 +382,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
           for {
             _        <- TestClock.setTime(Dec5)
             routes   <- TestApp.routes()
-            c        <- member(routes, "alice")
+            c        <- memberCaller(routes, "alice")
             w        <- world(c)
             _        <- TestClock.setTime(Dec5)
             evening  <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2026-12-05T21:59:00Z")
@@ -420,7 +395,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("days follow the wallet's zone, and a change of the zone moves them") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             late   <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2026-01-31T22:30:00Z")
             kyiv   <- c.get("/api/entries?from=2026-02-01")
@@ -441,7 +416,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("an open-ended range and a closed one") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             old    <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2025-12-31T21:59:00Z")
             jan    <- purchase(c, w.mono, w.groceries, w.uah, "1", at = "2025-12-31T22:00:00Z")
@@ -456,7 +431,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("a folder of cards with a sub-folder, and a category") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             black  <- purchase(c, w.mono, w.electronics, w.uah, "100")
             usd    <- purchase(c, w.monoUsd, w.electronics, w.usd, "5")
@@ -470,7 +445,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("an account added to the folder later is matched by the same filter") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             black  <- purchase(c, w.mono, w.groceries, w.uah, "1")
             white  <- purchase(c, w.privat, w.groceries, w.uah, "1")
@@ -482,7 +457,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("folders of categories, assets and subjects") {
           for {
             routes     <- TestApp.routes()
-            c          <- member(routes, "alice")
+            c          <- memberCaller(routes, "alice")
             w          <- world(c)
             shopping   <- c.get("/api/folders?kind=Expense").map(r => objects(Some(r.json)).flatMap(field(_, "id")).head)
             assets     <- folder(c, "Assets", "Валюта")
@@ -506,8 +481,8 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("an empty folder, an unknown folder and a folder of another wallet match nothing") {
           for {
             routes  <- TestApp.routes()
-            c       <- member(routes, "alice")
-            x       <- member(routes, "bob")
+            c       <- memberCaller(routes, "alice")
+            x       <- memberCaller(routes, "bob")
             w       <- world(c)
             theirs  <- world(x)
             empty   <- folder(c, "Accounts", "Порожня")
@@ -538,7 +513,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("filtered pages hold the matching entries newest first, each exactly once") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             base = Instant.parse("2026-03-01T00:00:00Z")
             made <- ZIO.foreach((0 until 90).toList) { n =>
@@ -559,7 +534,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("the register of Mono Black filtered by category") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.salary, w.uah, "-5000"), P(w.mono, w.uah, "5000")), at = "2026-11-01T10:00:00Z", kind = Some("Income"))
             _      <- purchase(c, w.mono, w.electronics, w.uah, "32", at = "2026-11-02T10:00:00Z")
@@ -576,7 +551,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("the register filtered by asset shows only that asset's rows") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.salary, w.uah, "-100000"), P(w.bank, w.uah, "100000")), at = "2026-11-01T10:00:00Z")
             ex     <- entry(
@@ -604,7 +579,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("the register shows both rows of an entry that matches by its other posting") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- entry(c, List(P(w.mono, w.uah, "-1"), P(w.mono, w.uah, "-2"), P(w.electronics, w.uah, "3")), kind = Some("Spending"))
             r      <- c.get(s"/api/accounts/${w.mono}/postings?category=${w.electronics}")
@@ -615,7 +590,7 @@ object LedgerFilterSpec extends ZIOSpecDefault {
         test("the register of an unknown account is still an error under a filter") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             r      <- c.get("/api/accounts/1/postings?folder=2")
           } yield assertTrue(r.status == Status.NotFound, r.str("error").contains("AccountNotFound"))
         }

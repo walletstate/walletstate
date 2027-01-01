@@ -3,6 +3,7 @@ package online.walletstate.mcp
 import online.walletstate.{ApiContract, WalletStateServer}
 import online.walletstate.common.http.{ApiLevel, RequestId}
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.id
 import online.walletstate.testkit.{TestApp, TestHttp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.AccessFixtures.*
 import online.walletstate.wallets.UnsortedFixtures as UF
@@ -70,8 +71,6 @@ object McpSpec extends ZIOSpecDefault {
       readWrite <- create(c, w.wallet, scope = "ReadWrite", name = "rw").map(secretOf)
       readOnly  <- create(c, w.wallet, scope = "Read", name = "ro").map(secretOf)
     } yield (server, c, w, readWrite, readOnly)
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
 
   private def asset(c: TestApp.Caller, tpe: String, ticker: String, iso: Option[String] = None): Task[String] = {
     val ids = iso.fold("")(code => s"""{"key":"iso4217","value":"$code"}""")
@@ -557,8 +556,8 @@ object McpSpec extends ZIOSpecDefault {
           for {
             (server, c, w, secret, _) <- setup()
             created                   <- UF.create(c, "2026-11-20T09:00:00Z", List((w.black, w.uah, "-100"), (w.groceries, w.uah, "100")))
-            r     <- tool(server.app, secret, "deleteEntry", s"""{"entryId":"${UF.id(created)}","version":${UF.versionOf(created)}}""")
-            after <- c.get(s"/api/entries/${UF.id(created)}")
+            r     <- tool(server.app, secret, "deleteEntry", s"""{"entryId":"${id(created)}","version":${UF.versionOf(created)}}""")
+            after <- c.get(s"/api/entries/${id(created)}")
           } yield assertTrue(!isError(r), text(r) == "OK", after.status == Status.NotFound)
         },
         test("Read-only token cannot write") {
@@ -590,7 +589,7 @@ object McpSpec extends ZIOSpecDefault {
             (b, wb) <- UF.member(server.app, "alice")
             secretA <- create(a, wa.wallet, scope = "ReadWrite").map(secretOf)
             foreign <- UF.create(b, "2026-11-20T09:00:00Z", List((wb.black, wb.uah, "-100"), (wb.groceries, wb.uah, "100")))
-            r       <- tool(server.app, secretA, "getEntry", s"""{"entryId":"${UF.id(foreign)}"}""")
+            r       <- tool(server.app, secretA, "getEntry", s"""{"entryId":"${id(foreign)}"}""")
           } yield assertTrue(isError(r), errorCode(r).contains("EntryNotFound"))
         },
         test("A token acts only in its own wallet even when the user has another") {

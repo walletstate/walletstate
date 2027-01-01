@@ -1,6 +1,7 @@
 package online.walletstate.imports.service
 
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
 import online.walletstate.imports.db.{ImportsQueries, IngestQueries}
@@ -8,7 +9,6 @@ import online.walletstate.imports.domain.*
 import online.walletstate.wallets.api.{AccountId, AccountRef, AccountType, EntryDrafts, LedgerRefs}
 import zio.*
 
-import java.sql.SQLException
 import java.util.Locale
 
 type LookupRefErrors    = MapperLookupNotFound | MapperLookupWrongTarget
@@ -50,7 +50,7 @@ final case class MappersServiceLive(quill: WalletStateQuill, ids: IdGenerator, r
           count <- allMappers.orDie.map(_.size)
           _     <- ZIO.fail(MapperLimitReached(Mapper.MaxMappers)).when(count >= Mapper.MaxMappers)
           _     <- usedLookups(data.bindings, lock = true)
-          _     <- nameTaken(data.name)(insertMapper(mapper))
+          _     <- insertMapper(mapper).failOnDuplicate(MapperNameTaken(data.name))
           _     <- replaceMapperLookups(ctx.wallet, id, data.bindings.lookups).orDie
         } yield ()
       )
@@ -69,7 +69,7 @@ final case class MappersServiceLive(quill: WalletStateQuill, ids: IdGenerator, r
           found <- mapperById(id).orDie.someOrFail(MapperNotFound(id))
           _     <- fieldsInUse(found, data.extract)
           _     <- usedLookups(data.bindings, lock = true)
-          _     <- nameTaken(data.name)(updateMapper(next))
+          _     <- updateMapper(next).failOnDuplicate(MapperNameTaken(data.name))
           _     <- replaceMapperLookups(ctx.wallet, id, data.bindings.lookups).orDie
         } yield ()
       )
@@ -124,9 +124,6 @@ final case class MappersServiceLive(quill: WalletStateQuill, ids: IdGenerator, r
       val broken = sources.flatMap(s => s.dedup.fieldNames.filter(f => before.get(f) != after.get(f)).map(_ -> s.id))
       ZIO.foreachDiscard(broken.headOption.map(_._1))(field => ZIO.fail(MapperFieldInUse(field, broken.collect { case (`field`, s) => s })))
     }
-
-  private def nameTaken[A](name: MapperName)(io: IO[SQLException, A]): IO[MapperNameTaken, A] =
-    io.catchAll(e => if (e.getSQLState == "23505") ZIO.fail(MapperNameTaken(name)) else ZIO.die(e))
 }
 
 object MappersServiceLive {

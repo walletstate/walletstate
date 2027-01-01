@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{id, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -12,17 +13,10 @@ object WalletsSpec extends ZIOSpecDefault {
   private def signedIn(routes: Routes[Any, Response], username: String) =
     TestApp.caller(routes).tap(_.register(username))
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
   private def names(r: TestResponse): List[String] = r.json match {
     case Json.Arr(items) =>
       items.toList.flatMap { case o: Json.Obj => o.get("name").collect { case Json.Str(s) => s }; case _ => None }
     case _ => Nil
-  }
-
-  private def violated(r: TestResponse): List[String] = r.at("details", "fields") match {
-    case Some(Json.Arr(items)) => items.toList.flatMap { case o: Json.Obj => o.get("field").collect { case Json.Str(f) => f }; case _ => None }
-    case _                     => Nil
   }
 
   private def update(c: TestApp.Caller, name: String, zone: String, asset: String = "null") =

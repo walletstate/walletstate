@@ -6,7 +6,7 @@ import online.walletstate.common.time.WalletStateClock
 import online.walletstate.common.values.Zone
 import online.walletstate.wallets.analytics.domain.*
 import online.walletstate.wallets.api.*
-import online.walletstate.wallets.entries.domain.{CategoryTotal, FlowDayTotal, GroupDayTotal, GroupTotal}
+import online.walletstate.wallets.entries.domain.{CategoryTotal, FlowDayTotal, GroupDayTotal, GroupTotal, Ledger}
 import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.accounts.service.AccountsService
 import online.walletstate.wallets.assets.service.AssetsService
@@ -196,7 +196,7 @@ final case class AnalyticsServiceLive(
   private def dayFlows(rows: List[FlowDayTotal]): List[(LocalDate, AssetId, BigDecimal, BigDecimal)] =
     rows.groupBy(r => (r.day, r.asset)).toList.sortBy((key, _) => (key._1.toEpochDay, key._2.toLong)).map { case ((day, asset), xs) =>
       def of(tpe: AccountType) =
-        xs.filter(_.accountType == tpe).map(_.amount.value).foldLeft(BigDecimal(0))((a, b) => BigDecimal(a.bigDecimal.add(b.bigDecimal)))
+        Ledger.sum(xs.filter(_.accountType == tpe).map(_.amount.value))
       (day, asset, of(AccountType.Income).unary_-, of(AccountType.Expense))
     }
 

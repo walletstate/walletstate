@@ -2,8 +2,7 @@ package online.walletstate.wallets.api
 
 import online.walletstate.icons.api.IconId
 import online.walletstate.common.paging.{Cursor, PageRequest}
-import online.walletstate.common.validation.{Constraint, FieldViolation, Rule, Validator}
-import zio.prelude.Validation
+import online.walletstate.common.validation.{Constraint, Validator}
 
 object AssetBodyValidation {
 
@@ -12,40 +11,28 @@ object AssetBodyValidation {
       Validator.field("key", (e: AssetIdentifier) => e.key, IdentifierKey.constraint),
       Validator.field("value", (e: AssetIdentifier) => e.value, IdentifierValue.constraint)
     )(_ -> _)
-    val unique = Validator[In, Unit](
-      List(FieldViolation("identifiers[].key", Rule.Unique)),
-      in => {
-        val keys       = get(in).map(_.key)
-        val duplicates = keys.zipWithIndex.collect { case (k, i) if keys.indexOf(k) < i => FieldViolation(s"identifiers[$i].key", Rule.Unique) }
-        Validation.validateAll(duplicates.map(Validation.fail(_))).unit
-      }
-    )
     Validator(
       Validator.field("identifiers", get, Constraint.size[AssetIdentifier](maxLength = 10)),
       Validator.each("identifiers", get, entry),
-      unique
+      Validator.unique("identifiers", get, (e: AssetIdentifier) => e.key, ".key")
     )((_, entries, _) => entries.toMap)
   }
 
   private def asset[In](get: In => AssetData): Validator[In, NewAsset] =
     Validator(
-      Validator(
-        Validator.field("type", (in: In) => get(in).`type`, AssetType.constraint),
-        Validator.field("ticker", (in: In) => get(in).ticker, Ticker.constraint),
-        Validator.field("name", (in: In) => get(in).name, AssetName.constraint)
-      )((_, _, _)),
-      Validator(
-        Validator.field("symbol", (in: In) => get(in).symbol, Constraint.optional(AssetSymbol.constraint)),
-        Validator.field("scale", (in: In) => get(in).scale, Constraint.optional(Scale.constraint))
-      )((_, _)),
+      Validator.field("type", (in: In) => get(in).`type`, AssetType.constraint),
+      Validator.field("ticker", (in: In) => get(in).ticker, Ticker.constraint),
+      Validator.field("name", (in: In) => get(in).name, AssetName.constraint),
+      Validator.field("symbol", (in: In) => get(in).symbol, Constraint.optional(AssetSymbol.constraint)),
+      Validator.field("scale", (in: In) => get(in).scale, Constraint.optional(Scale.constraint)),
       identifiers[In](in => get(in).identifiers),
       Validator.field("icon", (in: In) => get(in).icon, Constraint.optional(IconId.constraint))
-    ) { case ((tpe, ticker, name), (symbol, scale), ids, icon) => NewAsset(tpe, ticker, name, symbol, scale, ids, icon) }
+    )(NewAsset.apply)
 
   val create: Validator[AssetData, NewAsset] = asset[AssetData](identity)
 
   val update: Validator[AssetUpdate, AssetEdit] =
-    Validator(asset[AssetUpdate](_.data), Validator[AssetUpdate, Boolean](Nil, in => Validation.succeed(in.isActive)))(AssetEdit.apply)
+    Validator(asset[AssetUpdate](_.data), Validator.pass[AssetUpdate, Boolean](_.isActive))(AssetEdit.apply)
 
   private[wallets] val limit = Constraint.optional(Constraint.range(1, AssetFilter.MaxLimit))
   private val cursor         = Constraint.optional(Cursor.constraint[AssetKey])

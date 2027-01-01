@@ -13,8 +13,6 @@ object ImportsValidation {
 
   private type Check[A] = Validation[FieldViolation, A]
 
-  private def passThrough[In, A](get: In => A): Validator[In, A] = Validator[In, A](Nil, in => Validation.succeed(get(in)))
-
   private def fail[A](path: String, rule: Rule): Check[A] = Validation.fail(FieldViolation(path, rule))
 
   private def via[A, B](path: String, constraint: Constraint[A, B], raw: A): Check[B] =
@@ -66,7 +64,7 @@ object ImportsValidation {
   private val entry: Validator[LookupEntryBody, LookupEntry] =
     Validator(
       Validator.nested("match", (e: LookupEntryBody) => e.`match`, matcher),
-      passThrough[LookupEntryBody, TargetId](_.target)
+      Validator.pass[LookupEntryBody, TargetId](_.target)
     )(LookupEntry(_, _)).ensure[LookupEntryBody]("match", Rule.NotBefore("from"))(e => ordered(e.`match`))
 
   private def entries[In](get: In => List[LookupEntryBody]): Validator[In, List[LookupEntry]] =
@@ -81,14 +79,14 @@ object ImportsValidation {
       Validator.field("name", (b: LookupBody) => b.name, LookupName.constraint),
       Validator.field("target", (b: LookupBody) => b.target, LookupTarget.constraint),
       entries[LookupBody](_.entries),
-      passThrough[LookupBody, Option[TargetId]](_.default)
+      Validator.pass[LookupBody, Option[TargetId]](_.default)
     )(NewLookup(_, _, _, _))
 
   val updateLookup: Validator[LookupUpdateBody, LookupEdit] =
     Validator(
       Validator.field("name", (b: LookupUpdateBody) => b.name, LookupName.constraint),
       entries[LookupUpdateBody](_.entries),
-      passThrough[LookupUpdateBody, Option[TargetId]](_.default)
+      Validator.pass[LookupUpdateBody, Option[TargetId]](_.default)
     )(LookupEdit(_, _, _))
 
   // ---- mappers

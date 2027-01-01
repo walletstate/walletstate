@@ -2,7 +2,7 @@ package online.walletstate.wallets.analytics.domain
 
 import online.walletstate.common.values.EnumCompanion
 import online.walletstate.wallets.api.{AccountId, AssetId}
-import online.walletstate.wallets.entries.domain.{EntryDayTotal, GroupDayTotal, GroupTotal, Total}
+import online.walletstate.wallets.entries.domain.{EntryDayTotal, GroupDayTotal, GroupTotal, Ledger, Total}
 import zio.schema.{DeriveSchema, Schema}
 
 /** What a sum of placed money is of: one holding, several holdings bought or sold together, or a deposit account. */
@@ -26,8 +26,6 @@ object Placement {
 final case class PlacedSum(placement: Placement, asset: AssetId, amount: BigDecimal)
 
 object Placements {
-
-  private def add(a: BigDecimal, b: BigDecimal): BigDecimal = BigDecimal(a.bigDecimal.add(b.bigDecimal))
 
   /** What one entry put into assets, from the sums of its `Conversion` postings per asset; `money` are the assets that are not holdings. */
   def trade(conversion: List[(AssetId, BigDecimal)], money: Set[AssetId]): List[PlacedSum] = {
@@ -55,7 +53,7 @@ object Placements {
 
   /** The day sums added up per placement and asset. */
   def totals(sums: List[GroupDayTotal[Placement]]): List[GroupTotal[Placement]] =
-    sums.groupMapReduce(s => (s.group, s.asset))(_.amount.value)(add).toList.map { case ((placement, asset), amount) =>
+    sums.groupMapReduce(s => (s.group, s.asset))(_.amount.value)(Ledger.add).toList.map { case ((placement, asset), amount) =>
       GroupTotal(placement, asset, Total.unchecked(amount))
     }
 }

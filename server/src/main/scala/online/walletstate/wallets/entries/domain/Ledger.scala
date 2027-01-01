@@ -55,6 +55,8 @@ object Ledger {
   /** Exact addition: Scala's `+` rounds to 34 digits, amounts may have 38. */
   def add(a: BigDecimal, b: BigDecimal): BigDecimal = BigDecimal(a.bigDecimal.add(b.bigDecimal))
 
+  def sum(values: Iterable[BigDecimal]): BigDecimal = values.foldLeft(BigDecimal(0))(add)
+
   private def posting(account: AccountId, asset: AssetId, amount: BigDecimal, subject: Option[SubjectId] = None): Posting =
     Posting(account, asset, Amount.unchecked(amount), subject, Tags.empty)
 

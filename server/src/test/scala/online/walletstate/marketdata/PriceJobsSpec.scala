@@ -2,6 +2,7 @@ package online.walletstate.marketdata
 
 import online.walletstate.common.ids.Snowflake
 import online.walletstate.marketdata.MarketDataFixtures.*
+import online.walletstate.testkit.ApiHelpers.{field, violated}
 import online.walletstate.testkit.{StubServer, TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.testkit.StubServer.resource
 import zio.*
@@ -356,7 +357,7 @@ object PriceJobsSpec extends ZIOSpecDefault {
           } yield assertTrue(
             r.status == Status.BadRequest,
             r.str("error").contains("ValidationFailed"),
-            violated(r).distinct == List("from"),
+            violated(r).sorted.distinct == List("from"),
             n.status == Status.Accepted
           )
         },
@@ -369,10 +370,10 @@ object PriceJobsSpec extends ZIOSpecDefault {
             long   <- start(a, "NbuRates", Some("2025-11-30"), Some("2026-12-02"))
             bad    <- start(a, "NbuRates", Some("yesterday"), None)
           } yield assertTrue(
-            violated(order) == List("to"),
-            violated(future) == List("to"),
-            violated(long) == List("from"),
-            violated(bad) == List("from"),
+            violated(order).sorted == List("to"),
+            violated(future).sorted == List("to"),
+            violated(long).sorted == List("from"),
+            violated(bad).sorted == List("from"),
             List(order, future, long, bad).forall(_.status == Status.BadRequest)
           )
         },
@@ -399,7 +400,7 @@ object PriceJobsSpec extends ZIOSpecDefault {
                 first.status == Status.Accepted,
                 second.status == Status.Conflict,
                 second.str("error").contains("PriceJobRunning"),
-                jobsOf(jobs).find(str(_, "key").contains("CoinGecko")).flatMap(_.get("lastRun")).exists(_.toString.contains("\"Running\"")),
+                jobsOf(jobs).find(field(_, "key").contains("CoinGecko")).flatMap(_.get("lastRun")).exists(_.toString.contains("\"Running\"")),
                 done.str("status").contains("Succeeded"),
                 third.status == Status.Accepted
               )

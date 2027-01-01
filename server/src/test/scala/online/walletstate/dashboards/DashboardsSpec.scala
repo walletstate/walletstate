@@ -1,6 +1,7 @@
 package online.walletstate.dashboards
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{id, member, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -9,8 +10,6 @@ import zio.json.ast.{Json, JsonCursor}
 import zio.test.*
 
 object DashboardsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
 
   private def objects(j: Json): List[Json.Obj] = j match {
     case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
@@ -26,9 +25,6 @@ object DashboardsSpec extends ZIOSpecDefault {
   private def idxs(r: TestResponse): List[Int] = objects(r.json).flatMap(number(_, "idx"))
 
   private def versions(r: TestResponse): List[Int] = objects(r.json).flatMap(number(_, "version"))
-
-  private def violated(r: TestResponse): List[String] =
-    objects(r.at("details", "fields").getOrElse(Json.Null)).flatMap(text(_, "field"))
 
   private def cardTitles(r: TestResponse): List[String] =
     r.at("cards").toList.flatMap(objects).flatMap(text(_, "title"))
@@ -98,13 +94,6 @@ object DashboardsSpec extends ZIOSpecDefault {
   private def move(c: TestApp.Caller, dashboard: String, index: Int) = c.post(s"/api/dashboards/$dashboard/move", s"""{"index":$index}""")
 
   private def list(c: TestApp.Caller) = c.get("/api/dashboards")
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
 
   private def second(routes: Routes[Any, Response], owner: TestApp.Caller, username: String) =
     for {

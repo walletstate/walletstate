@@ -1,7 +1,6 @@
 package online.walletstate.wallets.api
 
 import online.walletstate.common.validation.{Constraint, Rule, Validator}
-import zio.prelude.Validation
 
 object DistributionBodyValidation {
 
@@ -10,7 +9,7 @@ object DistributionBodyValidation {
       Validator.field("recordDate", (p: DistributionPaymentBody) => p.recordDate, Constraint.optional(ApiDates.constraint)),
       Validator.field("payDate", (p: DistributionPaymentBody) => p.payDate, ApiDates.constraint),
       Validator.field("amount", (p: DistributionPaymentBody) => p.amount, DistributionAmount.constraint),
-      Validator[DistributionPaymentBody, AssetId](Nil, p => Validation.succeed(p.asset))
+      Validator.pass[DistributionPaymentBody, AssetId](_.asset)
     )(DistributionPayment.apply).ensure[DistributionPaymentBody]("recordDate", Rule.Matches("payDate"))(p =>
       (for {
         record <- p.recordDate.flatMap(ApiDates.parsed)

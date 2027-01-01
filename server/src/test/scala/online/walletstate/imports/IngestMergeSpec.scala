@@ -4,6 +4,7 @@ import online.walletstate.common.ids.Snowflake
 import online.walletstate.imports.ImportsFixtures.*
 import online.walletstate.imports.IngestFixtures.*
 import online.walletstate.imports.IngestSteps.*
+import online.walletstate.testkit.ApiHelpers.{field, id}
 import online.walletstate.testkit.{TestApp, TestSql}
 import online.walletstate.testkit.TestPostgres
 import online.walletstate.wallets.api.TransferPairs
@@ -166,7 +167,7 @@ object IngestMergeSpec extends ZIOSpecDefault {
           src    <- createSource(s.c, s.mapper, mode = "Auto")
           a      <- UF.create(s.c, "2024-12-10T10:40:00Z", List((s.black, s.w.uah, "-500"), (s.w.unsorted, s.w.uah, "500")), kind = Some("Other"))
           b      <- UF.create(s.c, "2024-12-10T10:40:10Z", List((s.white, s.w.uah, "500"), (s.w.unsorted, s.w.uah, "-500")), kind = Some("Other"))
-          _      <- UF.dismiss(s.c, UF.id(a), UF.id(b))
+          _      <- UF.dismiss(s.c, id(a), id(b))
           _      <- hook(routes, secretOf(src), out(1))
           all    <- merges(s.c)
         } yield assertTrue(all.isEmpty)

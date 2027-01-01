@@ -1,51 +1,21 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{field, globalAsset, id, member, objects, violated}
+import online.walletstate.wallets.InstrumentFixtures.{account, amountsOf, entry, on}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
 import zio.json.ast.Json
 import zio.test.*
 
-import java.time.Instant
-
 object DepositsSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field")).sorted
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
-
-  private def on(date: String): UIO[Unit] = TestClock.setTime(Instant.parse(s"${date}T10:00:00Z"))
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
 
   private def asset(c: TestApp.Caller, ticker: String) =
     c.post("/api/assets", s"""{"type":"Fiat","ticker":"$ticker","name":"$ticker","identifiers":[]}""")
 
-  private def account(c: TestApp.Caller, tpe: String, name: String, assets: List[String] = Nil) =
-    c.post("/api/accounts", s"""{"type":"$tpe","name":"$name","supportedAssets":${quoted(assets)},"tags":[]}""")
-
   private def subject(c: TestApp.Caller, name: String, link: Option[String]) =
     c.post("/api/subjects", s"""{"name":"$name"${link.fold("")(a => s""","link":{"type":"Account","account":"$a"}""")},"tags":[]}""")
-
-  private def entry(c: TestApp.Caller, at: String, postings: List[(String, String, String)]) = {
-    val ps = postings.map((a, s, amount) => s"""{"account":"$a","asset":"$s","amount":"$amount","tags":[]}""").mkString(",")
-    c.post("/api/entries", s"""{"datetime":"$at","tags":[],"postings":[$ps]}""")
-  }
 
   private final case class World(
       uah: String,
@@ -103,11 +73,6 @@ object DepositsSpec extends ZIOSpecDefault {
 
   private def periods(r: TestResponse): List[Json.Obj] = objects(Some(r.json))
 
-  private def amountsOf(p: Json.Obj): List[String] =
-    (p.get("gross").toList ++ p.get("taxes").toList.flatMap { case Json.Arr(xs) => xs.toList; case _ => Nil } ++ p.get("net").toList).collect {
-      case Json.Str(s) => s
-    }
-
   private def postingsOf(r: TestResponse): List[(String, String, Option[String])] =
     objects(r.at("postings")).map(p => (field(p, "account").get, field(p, "amount").get, field(p, "subject")))
 
@@ -115,13 +80,6 @@ object DepositsSpec extends ZIOSpecDefault {
     c.get(s"/api/balances?account=$account").map(r => objects(Some(r.json)).headOption.flatMap(field(_, "amount")).getOrElse("0"))
 
   private def fixture = TestApp.routes()
-
-  private def globalAsset(n: Long, ticker: String): Task[String] =
-    TestSql
-      .execute(
-        s"INSERT INTO assets (id, scope, wallet_id, type, ticker, name, is_active) VALUES ($n, 'Global', NULL, 'Fiat', '$ticker', '$ticker', true)"
-      )
-      .as(n.toString)
 
   def spec =
     (suite("Deposits")(
@@ -281,7 +239,7 @@ object DepositsSpec extends ZIOSpecDefault {
         } yield assertTrue(
           bad.status == Status.BadRequest,
           bad.str("error").contains("ValidationFailed"),
-          violated(bad) == List("autoRenew", "rates[0].rate", "taxes[1].name"),
+          violated(bad).sorted == List("autoRenew", "rates[0].rate", "taxes[1].name"),
           count == 0
         )
       },
@@ -521,7 +479,7 @@ object DepositsSpec extends ZIOSpecDefault {
           unknown.status == Status.NotFound && unknown.str("error").contains("DepositPeriodNotFound"),
           noTerms.str("error").contains("SubjectNotFound"),
           bare.status == Status.BadRequest,
-          violated(bare) == List("gross", "taxes[0]", "to"),
+          violated(bare).sorted == List("gross", "taxes[0]", "to"),
           rate.status == Status.Conflict && rate.str("error").contains("DepositRateMissing"),
           whole.status == Status.Created,
           count == 1

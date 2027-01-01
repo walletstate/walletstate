@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{field, id, member, objects, violated}
+import online.walletstate.wallets.InstrumentFixtures.{account, amountsOf, balanceOf, entry, on, parts, payments, postingsOf}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -8,43 +10,12 @@ import zio.json.ast.Json
 import zio.test.*
 
 import java.net.URLEncoder
-import java.time.Instant
 
 /** The parts of a payment per holding account: payout rules, record, link, skip and reopen. */
 object HoldingPartsSpec extends ZIOSpecDefault {
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field")).sorted
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
-
-  private def on(date: String): UIO[Unit] = TestClock.setTime(Instant.parse(s"${date}T10:00:00Z"))
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
-
   private def asset(c: TestApp.Caller, tpe: String, ticker: String) =
     c.post("/api/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[]}""")
-
-  private def account(c: TestApp.Caller, tpe: String, name: String, assets: List[String] = Nil) =
-    c.post("/api/accounts", s"""{"type":"$tpe","name":"$name","supportedAssets":${quoted(assets)},"tags":[]}""")
-
-  private def entry(c: TestApp.Caller, at: String, postings: List[(String, String, String)], description: Option[String] = None) = {
-    val ps = postings.map((a, s, amount) => s"""{"account":"$a","asset":"$s","amount":"$amount","tags":[]}""").mkString(",")
-    c.post("/api/entries", s"""{"datetime":"$at","tags":[]${description.fold("")(d => s""","description":"$d"""")},"postings":[$ps]}""")
-  }
 
   /**
    * The bond «ОВДП 238968» with its terms and the subject linked to it. Held on «Mono ОВДП» (`ovdp`, supports only the bond) with a rule paying to
@@ -108,21 +79,9 @@ object HoldingPartsSpec extends ZIOSpecDefault {
 
   private def schedule(c: TestApp.Caller, w: World) = c.get(s"/api/subjects/${w.subject}/holding/schedule")
 
-  private def payments(r: TestResponse): List[Json.Obj] = objects(r.at("payments"))
-
-  private def parts(p: Json.Obj): List[Json.Obj] = objects(p.get("parts"))
-
   private def coupon(r: TestResponse): Json.Obj = payments(r).find(p => field(p, "type").contains("Coupon")).get
 
   private def partOf(r: TestResponse, account: String): Json.Obj = parts(coupon(r)).find(field(_, "account").contains(account)).get
-
-  private def amountsOf(p: Json.Obj): List[String] =
-    (p.get("gross").toList ++ p.get("taxes").toList.flatMap { case Json.Arr(xs) => xs.toList; case _ => Nil } ++ p.get("net").toList).collect {
-      case Json.Str(s) => s
-    }
-
-  private def postingsOf(r: TestResponse): List[(String, String, String, Option[String])] =
-    objects(r.at("postings")).map(p => (field(p, "account").get, field(p, "asset").get, field(p, "amount").get, field(p, "subject")))
 
   private def post(c: TestApp.Caller, w: World, path: String, body: String) = c.post(s"/api/subjects/${w.subject}/holding/payments$path", body)
 
@@ -163,11 +122,6 @@ object HoldingPartsSpec extends ZIOSpecDefault {
   // An imported inflow: money to `to` against «Нерозібрані».
   private def imported(c: TestApp.Caller, w: World, to: String, amount: String, at: String, description: Option[String] = None, version: Int = 1) =
     entry(c, s"${at}T09:00:00Z", List((to, w.uah, amount), (w.unsorted, w.uah, s"-$amount")), description).map(r => (id(r), version))
-
-  private def balanceOf(c: TestApp.Caller, account: String, asset: String): Task[String] =
-    c.get(s"/api/balances?account=$account").map(r =>
-      objects(Some(r.json)).find(field(_, "asset").contains(asset)).flatMap(field(_, "amount")).getOrElse("0")
-    )
 
   private def version(r: TestResponse): Option[Int] = r.at("version").collect { case Json.Num(n) => n.intValue }
 
@@ -610,7 +564,7 @@ object HoldingPartsSpec extends ZIOSpecDefault {
           ok.status == Status.Ok,
           closed.str("error").contains("HoldingPartClosed"),
           bad.status == Status.BadRequest,
-          violated(bad) == List("date", "gross", "taxes[0]", "type")
+          violated(bad).sorted == List("date", "gross", "taxes[0]", "type")
         )
       },
       test("link candidates are the inflows around the pay date, the closest first, linked ones left out") {
@@ -813,9 +767,9 @@ object HoldingPartsSpec extends ZIOSpecDefault {
           foreign.forall(r => r.status == Status.NotFound && r.str("error").contains("SubjectNotFound")),
           bare.forall(r => r.status == Status.NotFound && r.str("error").contains("HoldingSettingsNotFound")),
           invalid.status == Status.BadRequest,
-          violated(invalid) == List("account", "date", "type"),
+          violated(invalid).sorted == List("account", "date", "type"),
           skipBad.status == Status.BadRequest,
-          violated(skipBad) == List("date")
+          violated(skipBad).sorted == List("date")
         )
       }
     ) @@ TestAspect.before(TestClock.setTime(TestApp.Now)) @@ TestPostgres.isolated @@ TestAspect.sequential)

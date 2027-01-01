@@ -85,8 +85,7 @@ final case class ConversionServiceLive(quill: WalletStateQuill, assets: AssetsSe
     } yield quotes
 
   private def toQuotes(stored: List[StoredQuote], derived: List[DerivedRow]): List[Quote] =
-    stored.map(s => Quote(s.baseId, s.quoteId, s.at, if (s.market) PriceSource.Market else PriceSource.Manual, s.value.value)) ++
-      derived.map(d => Quote(d.baseId, d.quoteId, d.at, PriceSource.Derived, d.value.value))
+    stored.map(_.quote) ++ derived.map(_.quote)
 
   // A retired asset of the catalogue is still a global one.
   private def scoped(scope: PriceScope, pairs: List[(AssetId, AssetId)], quotes: List[Quote]): UIO[ScopedQuotes] =

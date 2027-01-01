@@ -1,5 +1,6 @@
 package online.walletstate.marketdata.service
 
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.{IdGenerator, UserId}
 import online.walletstate.common.paging.{Page, PageRequest}
@@ -10,7 +11,6 @@ import online.walletstate.marketdata.domain.{JobAsset, JobRun}
 import online.walletstate.wallets.api.{Asset, AssetId}
 import zio.*
 
-import java.sql.SQLException
 import java.time.{Instant, LocalDate}
 
 /** What the scheduler needs: whether today's run of a job has started, and to start it. */
@@ -77,7 +77,7 @@ final case class PriceJobsService(
       // The row and its fiber go together: a client that disconnects must not leave a Running row without one. The runner makes its work
       // interruptible itself, otherwise closing the module scope would wait for it forever.
       _ <-
-      (quill.global(insertRun(run)).catchAll(e => if (e.getSQLState == "23505") ZIO.fail(PriceJobRunning(job)) else ZIO.die(e)) *>
+      (quill.global(insertRun(run)).failOnDuplicate(PriceJobRunning(job)) *>
         runner.execute(run).forkIn(scope)).uninterruptible
     } yield run
 
@@ -112,7 +112,7 @@ final case class PriceJobsService(
           existing <- jobAssetOf(job, asset.id).orDie
           _        <- ZIO.fail(PriceJobAssetTaken(job, "asset")).when(existing.isDefined)
           _        <- keyHeld(job, key, asset.id)
-          _        <- insertJobAsset(row).catchAll(taken(job))
+          _        <- insertJobAsset(row).failOnDuplicate(PriceJobAssetTaken(job, "key"))
         } yield ()
       )
     } yield view(asset, row)
@@ -130,7 +130,7 @@ final case class PriceJobsService(
       next = if (job.hasKey) row.copy(key = key) else row
       _ <- quill
         .global[Any, PriceJobAssetTaken, Unit](
-          keyHeld(job, next.key, asset) *> setJobAssetKey(job, asset, next.key).catchAll(taken(job))
+          keyHeld(job, next.key, asset) *> setJobAssetKey(job, asset, next.key).failOnDuplicate(PriceJobAssetTaken(job, "key"))
         )
         .when(job.hasKey)
     } yield view(a, next)
@@ -151,9 +151,6 @@ final case class PriceJobsService(
     ZIO.foreachDiscard(key)(k =>
       jobAssetByKey(job, k).orDie.flatMap(holder => ZIO.fail(PriceJobAssetTaken(job, "key")).when(holder.exists(_.assetId != except)))
     )
-
-  private def taken(job: PriceJobKey)(e: SQLException): IO[PriceJobAssetTaken, Nothing] =
-    if (e.getSQLState == "23505") ZIO.fail(PriceJobAssetTaken(job, "key")) else ZIO.die(e)
 }
 
 object PriceJobsService {

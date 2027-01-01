@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{field, globalAsset, id, objects, quoted, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -8,17 +9,6 @@ import zio.json.ast.Json
 import zio.test.*
 
 object EntriesSpec extends ZIOSpecDefault {
-
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
 
   private def dec(s: String): BigDecimal = BigDecimal(s)
 
@@ -33,8 +23,6 @@ object EntriesSpec extends ZIOSpecDefault {
   private def rows(r: TestResponse): List[Json.Obj] = objects(r.at("items"))
 
   private def amounts(r: TestResponse, key: String = "balance"): List[BigDecimal] = rows(r).flatMap(field(_, key)).map(dec)
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
 
   private val Header = """"tags":[]"""
 
@@ -125,13 +113,6 @@ object EntriesSpec extends ZIOSpecDefault {
   // A posting of an existing entry, with the entry's own date and time unless `at` says otherwise.
   private def posting(entry: String, idx: Int, account: String, asset: String, amount: String, at: String = "datetime"): String =
     s"INSERT INTO postings (wallet_id, entry_id, idx, datetime, account_id, asset_id, amount) SELECT wallet_id, id, $idx, $at, $account, $asset, $amount FROM entries WHERE id = $entry"
-
-  private def globalAsset(n: Long, ticker: String): Task[String] =
-    TestSql
-      .execute(
-        s"INSERT INTO assets (id, scope, wallet_id, type, ticker, name, is_active) VALUES ($n, 'Global', NULL, 'Fiat', '$ticker', '$ticker', true)"
-      )
-      .as(n.toString)
 
   def spec =
     (suite("Entries")(

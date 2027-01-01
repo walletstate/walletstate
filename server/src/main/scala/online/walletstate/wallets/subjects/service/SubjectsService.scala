@@ -2,6 +2,7 @@ package online.walletstate.wallets.subjects.service
 
 import online.walletstate.wallets.api.SubjectId
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
 import online.walletstate.icons.api.{IconNotFound, Icons}
@@ -15,8 +16,6 @@ import online.walletstate.wallets.management.service.WalletZones
 import online.walletstate.wallets.subjects.db.{ReportFilter, SubjectReport, SubjectRow, SubjectsQueries}
 import online.walletstate.wallets.subjects.domain.*
 import zio.*
-
-import java.sql.SQLException
 
 trait SubjectsService {
   def list: WalletIO[Nothing, List[Subject]]
@@ -81,7 +80,7 @@ final case class SubjectsServiceLive(
             rows.count(_.folderId == data.folder),
             isActive = true
           ))
-          _ <- nameTaken(data.name)(insertSubjectRow(row))
+          _ <- insertSubjectRow(row).failOnDuplicate(SubjectNameTaken(data.name))
         } yield row.toSubject(SubjectKind.General)
       }
     } yield subject
@@ -99,7 +98,7 @@ final case class SubjectsServiceLive(
           _       <- ZIO.fail(SubjectLinkLocked(id)).when((kind == SubjectKind.Deposit || holding.isDefined) && edit.link != row.toSubject(kind).link)
           _       <- checkLink(edit.link).when(edit.link != row.toSubject(kind).link)
           placed = SubjectRow.of(row.toSubject(kind).copy(name = edit.name, link = edit.link, iconId = edit.icon, tags = edit.tags))
-          _ <- nameTaken(edit.name)(updateSubjectRow(placed))
+          _ <- updateSubjectRow(placed).failOnDuplicate(SubjectNameTaken(edit.name))
         } yield placed.toSubject(kind)
       )
 
@@ -195,9 +194,6 @@ final case class SubjectsServiceLive(
             )).unit
           )
     }
-
-  private def nameTaken[A](name: SubjectName)(io: IO[SQLException, A]): IO[SubjectNameTaken, A] =
-    io.catchAll(e => if (e.getSQLState == "23505") ZIO.fail(SubjectNameTaken(name)) else ZIO.die(e))
 }
 
 object SubjectsServiceLive {

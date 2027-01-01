@@ -1,6 +1,7 @@
 package online.walletstate.icons
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{admin, field, id, member, objects, quoted, strings, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -13,25 +14,7 @@ import java.util.Base64
 
 object IconsSpec extends ZIOSpecDefault {
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def strings(j: Option[Json]): List[String] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case Json.Str(s) => s }
-    case _                  => Nil
-  }
-
   private def ids(r: TestResponse): List[String] = objects(Some(r.json)).flatMap(field(_, "id"))
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
 
   // A PNG-looking file; `n` makes the pictures differ.
   private def png(n: Int): Array[Byte] =
@@ -56,20 +39,6 @@ object IconsSpec extends ZIOSpecDefault {
     c.post("/api/admin/icons", uploadBody("image/png", bytes, purposes, keywords))
 
   private def editBody(purposes: List[String], keywords: List[String]) = s"""{"purposes":${quoted(purposes)},"keywords":${quoted(keywords)}}"""
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
-
-  private def admin(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- TestSql.execute(s"UPDATE users SET role = 'Admin' WHERE username = '$username'")
-    } yield c
 
   private def fixture = TestApp.routes()
 

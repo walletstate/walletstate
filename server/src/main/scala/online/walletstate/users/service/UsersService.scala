@@ -2,6 +2,7 @@ package online.walletstate.users.service
 
 import online.walletstate.auth.{AdminAccess, AuthConfig, AuthToken, TokenRevocation, TokenService}
 import online.walletstate.common.context.{AuthContext, TokenType, UserContext, UserIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.time.WalletStateClock
 import online.walletstate.common.ids.{IdGenerator, UserId}
@@ -10,7 +11,6 @@ import online.walletstate.users.api.*
 import online.walletstate.users.domain.*
 import zio.*
 
-import java.sql.SQLException
 import java.time.Instant
 
 final case class SignedIn(session: Session, token: AuthToken)
@@ -50,7 +50,7 @@ final case class UsersServiceLive(
       user = User(id, r.username, r.displayName, UserRole.User, now)
       _ <- quill
         .global(insertUser(user) *> insertCredential(UserCredential(id, hash, now)))
-        .catchAll(e => if (isUniqueViolation(e)) ZIO.fail(UsernameTaken(r.username)) else ZIO.die(e))
+        .failOnDuplicate(UsernameTaken(r.username))
       signedIn <- issue(user, rememberMe = false)
     } yield signedIn
 
@@ -86,7 +86,7 @@ final case class UsersServiceLive(
           updateProfileRow(ctx.user, change.username, change.displayName) *>
             userById(ctx.user).someOrElseZIO(ZIO.dieMessage(s"Token of unknown user ${ctx.user.toLong}"))
         )
-        .catchAll(e => if (isUniqueViolation(e)) ZIO.fail(UsernameTaken(change.username)) else ZIO.die(e))
+        .failOnDuplicate(UsernameTaken(change.username))
     }
 
   def changePassword(change: PasswordChange): UserIO[InvalidCredentials, AuthToken] =
@@ -115,8 +115,6 @@ final case class UsersServiceLive(
       now       <- Clock.instant
       token     <- tokens.encode(UserContext(user.id, TokenType.Cookie, expiresAt, now))
     } yield SignedIn(Session(user, None, token.expiresAt), token)
-
-  private def isUniqueViolation(e: SQLException): Boolean = e.getSQLState == "23505"
 }
 
 object UsersServiceLive {

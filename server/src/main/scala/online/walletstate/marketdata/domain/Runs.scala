@@ -68,6 +68,11 @@ object JobOutcome {
 
   def problem(asset: Option[AssetId], date: Option[LocalDate], message: String): JobOutcome =
     JobOutcome(Nil, List(RunProblem(asset, date, message)))
+
+  def of(results: List[Either[RunProblem, PriceData]]): JobOutcome = {
+    val (problems, prices) = results.partitionMap(identity)
+    JobOutcome(prices, problems)
+  }
 }
 
 /** The global assets, retired ones included, as a run saw them. */

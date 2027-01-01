@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.wallets.AnalyticsFixtures.{account, post, totals}
+import online.walletstate.testkit.ApiHelpers.{field, memberCaller, objects, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -12,29 +14,11 @@ import java.time.temporal.ChronoUnit
 
 object AnalyticsTrendsSpec extends ZIOSpecDefault {
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
-  private def violated(r: TestResponse): List[String] = objects(r.at("details", "fields")).flatMap(field(_, "field"))
-
   private def count(r: TestResponse, key: String): Option[Long] = r.at("details", key).collect { case Json.Num(n) => n.longValue }
 
   private def plain(s: String): String = BigDecimal(s).bigDecimal.stripTrailingZeros.toPlainString
 
   private def number(o: Json.Obj, key: String): BigDecimal = field(o, key).map(BigDecimal(_)).getOrElse(BigDecimal(0))
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
-    } yield c
 
   private final case class W(
       uah: String,
@@ -49,15 +33,6 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
       salary: String,
       trip: String
   )
-
-  private def post(c: TestApp.Caller, path: String, body: String): Task[String] = c.post(path, body).map(id)
-
-  private def account(c: TestApp.Caller, tpe: String, name: String, folder: Option[String] = None): Task[String] =
-    post(
-      c,
-      "/api/accounts",
-      s"""{"type":"$tpe","folder":${folder.fold("null")(f => s"\"$f\"")},"name":"$name","supportedAssets":[],"tags":[]}"""
-    )
 
   private def asset(c: TestApp.Caller, tpe: String, ticker: String) =
     post(c, "/api/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[]}""")
@@ -111,8 +86,6 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
   private def price(c: TestApp.Caller, base: String, quote: String, at: String, value: String) =
     c.post("/api/prices", s"""{"base":"$base","quote":"$quote","at":"$at","value":"$value"}""")
 
-  private def totals(c: TestApp.Caller, params: String) = c.get(s"/api/analytics/categories?$params")
-
   private def flows(c: TestApp.Caller, params: String) = c.get(s"/api/analytics/income-expenses?$params")
 
   private def worth(c: TestApp.Caller, params: String) = c.get(s"/api/analytics/net-worth?$params")
@@ -152,7 +125,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         post(a, "/api/admin/assets", s"""{"type":"$tpe","ticker":"$ticker","name":"$ticker","identifiers":[]}""")
       uah  <- global("Fiat", "UAH")
       bond <- global("Bond", "BOND")
-      c    <- member(routes, "alice")
+      c    <- memberCaller(routes, "alice")
       w    <- world(c)
       _    <- ZIO.foreachDiscard(List(uah, bond))(x => c.post("/api/wallet-assets", s"""{"asset":"$x"}"""))
     } yield Market(a, c, w, uah, bond)
@@ -179,7 +152,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Each day at its own price") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- price(c, w.usd, w.uah, "2026-11-04T08:00:00Z", "41")
             _      <- price(c, w.usd, w.uah, "2026-11-19T08:00:00Z", "42")
@@ -191,7 +164,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Price set during the day") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.travel, w.usd, "100", "2026-11-10T09:00:00Z")
             _      <- price(c, w.usd, w.uah, "2026-11-10T16:00:00Z", "43")
@@ -201,7 +174,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("A price of a later day is not used") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.travel, w.usd, "100", "2026-11-10T09:00:00Z")
             _      <- price(c, w.usd, w.uah, "2026-11-11T00:00:00Z", "43")
@@ -211,7 +184,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Priced only later") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.travel, w.gift, "1", "2026-11-05T10:00:00Z")
             _      <- spend(c, w, w.travel, w.gift, "1", "2026-11-15T10:00:00Z")
@@ -222,7 +195,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("The compared period at its own prices") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- price(c, w.usd, w.uah, "2026-10-01T08:00:00Z", "40")
             _      <- price(c, w.usd, w.uah, "2026-11-01T08:00:00Z", "42")
@@ -234,7 +207,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Without a currency each asset stays as it was") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- price(c, w.usd, w.uah, "2026-11-01T08:00:00Z", "42")
             _      <- spend(c, w, w.travel, w.usd, "100", "2026-11-05T10:00:00Z")
@@ -245,8 +218,8 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Asset of another wallet as the currency") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             _      <- world(alice)
             theirs <- asset(bob, "Fiat", "ZZZ")
             r      <- totals(alice, s"from=2026-11-01&to=2026-11-30&in=$theirs")
@@ -257,7 +230,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Violations of the currency are reported with the filter and the comparison") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             r      <- totals(c, "period=nope&compare=previous&compareTo=2026-11-01&in=abc")
           } yield assertTrue(r.status == Status.BadRequest, violated(r).toSet == Set("period", "compareTo", "compareFrom", "in"))
         }
@@ -266,7 +239,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Months of a year") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- price(c, w.usd, w.uah, "2026-11-01T00:00:00Z", "42")
             _      <- earn(c, w, w.uah, "40000", "2026-10-05T10:00:00Z")
@@ -283,7 +256,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("A refund makes expenses smaller, without a price it stays apart") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.cafe, w.uah, "500", "2026-11-03T10:00:00Z")
             _      <- entry(c, "2026-11-04T10:00:00Z", List(P(w.mono, w.uah, "100"), P(w.cafe, w.uah, "-100")))
@@ -300,7 +273,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("An unpriced spending and its refund leave nothing unconverted") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.cafe, w.gift, "3", "2026-11-05T10:00:00Z")
             _      <- entry(c, "2026-11-06T10:00:00Z", List(P(w.mono, w.gift, "3"), P(w.cafe, w.gift, "-3")))
@@ -333,7 +306,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
             )
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- price(c, w.usd, w.uah, "2026-10-01T00:00:00Z", "40")
             _      <- price(c, w.usd, w.uah, "2026-11-10T00:00:00Z", "42")
@@ -375,7 +348,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Result of a subject: its income and withheld tax by months equal its totals, without the lines of others") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             fund   <- post(c, "/api/subjects", """{"name":"Фонд Оренда","tags":[]}""")
             tax    <- account(c, "Expense", "Податки")
@@ -407,7 +380,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("All time") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.cafe, w.uah, "10", "2024-03-10T10:00:00Z")
             _      <- spend(c, w, w.cafe, w.uah, "20", "2026-11-12T10:00:00Z")
@@ -422,7 +395,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Nothing to show") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             open   <- flows(c, s"in=${w.uah}")
             shut   <- flows(c, s"from=2026-11-01&to=2026-11-03&step=day&in=${w.uah}")
@@ -436,7 +409,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("The reporting currency is the default") {
           for {
             routes  <- TestApp.routes()
-            c       <- member(routes, "alice")
+            c       <- memberCaller(routes, "alice")
             w       <- world(c)
             _       <- spend(c, w, w.cafe, w.uah, "10", "2026-11-12T10:00:00Z")
             missing <- flows(c, "period=this-month")
@@ -452,7 +425,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Days with a clock change") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- spend(c, w, w.cafe, w.uah, "1", "2026-03-28T22:00:00Z")
             _      <- spend(c, w, w.cafe, w.uah, "10", "2026-03-29T20:59:59Z")
@@ -463,8 +436,8 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Other wallets") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             wa     <- world(alice)
             wb     <- world(bob)
             _      <- spend(alice, wa, wa.cafe, wa.uah, "10", "2026-11-12T10:00:00Z")
@@ -475,8 +448,8 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Too many points, a currency that is not found, bad parameters") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             w      <- world(alice)
             theirs <- asset(bob, "Fiat", "ZZZ")
             long   <- flows(alice, s"from=2020-01-01&to=2026-12-31&step=day&in=${w.uah}")
@@ -501,7 +474,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Value changes with the rate") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- deposit(c, w, w.usd, "1000", "2026-09-01T10:00:00Z")
             _      <- price(c, w.usd, w.uah, "2026-09-30T10:00:00Z", "41")
@@ -516,7 +489,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("The last point is the valuation") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- deposit(c, w, w.usd, "1000", "2026-09-01T10:00:00Z")
             _      <- deposit(c, w, w.uah, "500", "2026-11-02T10:00:00Z", Some(w.cash))
@@ -597,7 +570,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Another price source is refused, reported together with other violations") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             r      <- worth(c, "step=hour&prices=manual&in=abc")
           } yield assertTrue(
             r.status == Status.BadRequest,
@@ -608,7 +581,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Transfer between own accounts") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- deposit(c, w, w.uah, "8000", "2026-11-01T10:00:00Z")
             _      <- entry(c, "2026-11-10T10:00:00Z", List(P(w.mono, w.uah, "-5000"), P(w.cash, w.uah, "5000")))
@@ -624,7 +597,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Not priced yet") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             _      <- deposit(c, w, w.flat, "1", "2026-03-10T10:00:00Z", Some(w.cash))
             _      <- price(c, w.flat, w.uah, "2026-06-05T10:00:00Z", "2000000")
@@ -640,8 +613,8 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Account of another wallet") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             wa     <- world(alice)
             wb     <- world(bob)
             _      <- deposit(alice, wa, wa.uah, "100", "2026-11-01T10:00:00Z")
@@ -666,7 +639,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Wallet without entries") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             year   <- worth(c, s"period=this-year&in=${w.uah}")
             some   <- worth(c, s"period=this-year&in=${w.uah}&account=${w.cash}")
@@ -682,8 +655,8 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("A currency that is not visible is refused even without points") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             _      <- world(alice)
             theirs <- asset(bob, "Fiat", "ZZZ")
             net    <- worth(alice, s"period=this-year&in=$theirs")
@@ -700,7 +673,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("An unpriced asset on an asset and on a liability account nets to nothing in the valuation") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             debt   <- account(c, "Liability", "Позика")
             _      <- entry(c, "2026-11-02T10:00:00Z", List(P(w.mono, w.gift, "1"), P(debt, w.gift, "-1")))
@@ -719,7 +692,7 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("The series ends today and an open start begins with the first posting") {
           for {
             routes <- TestApp.routes()
-            c      <- member(routes, "alice")
+            c      <- memberCaller(routes, "alice")
             w      <- world(c)
             empty  <- worth(c, s"in=${w.uah}")
             _      <- deposit(c, w, w.uah, "100", "2026-09-10T10:00:00Z")
@@ -739,8 +712,8 @@ object AnalyticsTrendsSpec extends ZIOSpecDefault {
         test("Too many points, a currency that is not found, bad parameters") {
           for {
             routes <- TestApp.routes()
-            alice  <- member(routes, "alice")
-            bob    <- member(routes, "bob")
+            alice  <- memberCaller(routes, "alice")
+            bob    <- memberCaller(routes, "bob")
             w      <- world(alice)
             theirs <- asset(bob, "Fiat", "ZZZ")
             _      <- deposit(alice, w, w.uah, "1", "2020-01-05T10:00:00Z")

@@ -1,6 +1,7 @@
 package online.walletstate.imports.service
 
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
 import online.walletstate.common.time.WalletStateClock
@@ -139,14 +140,14 @@ final case class SourcesServiceLive(quill: WalletStateQuill, ids: IdGenerator) e
   // Translates what a source write can run into: a taken name, a mapper deleted meanwhile, a secret that clashes.
   private def writing[A](data: SourceData)(io: IO[SQLException, A]): IO[SourceNameTaken | SourceMapperNotFound, A] =
     io.catchAll {
-      case e if e.getSQLState == "23505" && e.getMessage.contains("import_sources_secret") => ZIO.die(SourcesServiceLive.SecretClash)
-      case e if e.getSQLState == "23505"                                                   => ZIO.fail(SourceNameTaken(data.name))
-      case e if e.getSQLState == "23503"                                                   => ZIO.fail(SourceMapperNotFound(data.mapper))
-      case e                                                                               => ZIO.die(e)
+      case e if e.isUniqueViolation && e.getMessage.contains("import_sources_secret") => ZIO.die(SourcesServiceLive.SecretClash)
+      case e if e.isUniqueViolation                                                   => ZIO.fail(SourceNameTaken(data.name))
+      case e if e.isForeignKeyViolation                                               => ZIO.fail(SourceMapperNotFound(data.mapper))
+      case e                                                                          => ZIO.die(e)
     }
 
   private def secretClash(e: SQLException): IO[SQLException, Nothing] =
-    if (e.getSQLState == "23505") ZIO.die(SourcesServiceLive.SecretClash) else ZIO.fail(e)
+    if (e.isUniqueViolation) ZIO.die(SourcesServiceLive.SecretClash) else ZIO.fail(e)
 
   // A secret that already exists is practically impossible; it is generated again once.
   private def withSecret[R, E, A](use: WebhookSecret => ZIO[R, E, A]): ZIO[R, E, A] =

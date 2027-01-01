@@ -1,6 +1,7 @@
 package online.walletstate.wallets.prices.service
 
 import online.walletstate.common.context.{WalletContext, WalletIO}
+import online.walletstate.common.db.SqlErrors.*
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
 import online.walletstate.common.paging.Page
@@ -119,8 +120,8 @@ final case class PricesServiceLive(
 
   private def observed(stored: IO[SQLException, List[StoredQuote]], derived: IO[SQLException, List[DerivedRow]]): UIO[List[Observation]] =
     stored.zip(derived).orDie.map { (s, d) =>
-      s.map(q => Observation(Quote(q.baseId, q.quoteId, q.at, if (q.market) PriceSource.Market else PriceSource.Manual, q.value.value), None)) ++
-        d.map(r => Observation(Quote(r.baseId, r.quoteId, r.at, PriceSource.Derived, r.value.value), Some(r.entryId)))
+      s.map(q => Observation(q.quote, None)) ++
+        d.map(r => Observation(r.quote, Some(r.entryId)))
     }
 
   def create(data: PriceData): WalletIO[PriceAssetNotEnabled | PriceTaken, Price] =
@@ -128,7 +129,9 @@ final case class PricesServiceLive(
       ctx <- ZIO.service[WalletContext]
       id  <- ids.next[PriceId]
       price = Price(id, Some(ctx.wallet), data.base, data.quote, micros(data.at), data.value)
-      _ <- quill.inWallet[Any, PriceAssetNotEnabled | PriceTaken, Unit](checkEnabled(List(data.base, data.quote)) *> taken(price)(insertPrice(price)))
+      _ <- quill.inWallet[Any, PriceAssetNotEnabled | PriceTaken, Unit](
+        checkEnabled(List(data.base, data.quote)) *> insertPrice(price).failOnDuplicate(taken(price))
+      )
     } yield price
 
   def update(id: PriceId, data: PriceData): WalletIO[PriceNotFound | PriceAssetNotEnabled | PriceTaken, Price] =
@@ -138,7 +141,7 @@ final case class PricesServiceLive(
         changed = List(data.base, data.quote).filterNot(a => a == current.baseId || a == current.quoteId)
         _ <- checkEnabled(changed)
         next = current.copy(baseId = data.base, quoteId = data.quote, at = micros(data.at), value = data.value)
-        _ <- taken(next)(updatePrice(next))
+        _ <- updatePrice(next).failOnDuplicate(taken(next))
       } yield next
     )
 
@@ -182,8 +185,7 @@ final case class PricesServiceLive(
       ZIO.foreachDiscard(wanted)(a => ZIO.fail(PriceAssetNotEnabled(a)).unless(found.contains(a)))
     )
 
-  private def taken[A](p: Price)(io: IO[SQLException, A]): IO[PriceTaken, A] =
-    io.catchAll(e => if (e.getSQLState == "23505") ZIO.fail(PriceTaken(p.baseId, p.quoteId, p.at)) else ZIO.die(e))
+  private def taken(p: Price): PriceTaken = PriceTaken(p.baseId, p.quoteId, p.at)
 
   private def micros(at: Instant): Instant = at.truncatedTo(ChronoUnit.MICROS)
 }

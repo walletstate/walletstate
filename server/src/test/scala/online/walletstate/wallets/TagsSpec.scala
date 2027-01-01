@@ -1,6 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{field, id, memberCaller, objects, quoted}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse}
 import zio.*
 import zio.http.*
@@ -11,19 +12,8 @@ import java.time.Instant
 
 object TagsSpec extends ZIOSpecDefault {
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(j: Option[Json]): List[Json.Obj] = j match {
-    case Some(Json.Arr(xs)) => xs.toList.collect { case o: Json.Obj => o }
-    case _                  => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
   private def violated(r: TestResponse): List[(String, String)] =
     objects(r.at("details", "fields")).flatMap(f => field(f, "field").map(_ -> field(f, "rule").getOrElse("")))
-
-  private def quoted(xs: List[String]): String = xs.map(x => s"\"$x\"").mkString("[", ",", "]")
 
   // "key=value" pairs as the API's tag list
   private def tags(pairs: String*): String =
@@ -35,13 +25,6 @@ object TagsSpec extends ZIOSpecDefault {
       val key = field(s, "key").get
       objects(s.get("values")).map(v => s"$key=${field(v, "value").get}:${v.get("count").collect { case Json.Num(n) => n.intValue }.get}")
     }
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      _ <- c.createWallet(s"Гаманець $username")
-    } yield c
 
   private final case class World(uah: String, mono: String, cash: String, groceries: String)
 
@@ -87,7 +70,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("keys with their values for one kind") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           uah    <- c.post("/api/assets", """{"type":"Fiat","ticker":"UAH","name":"UAH","identifiers":[]}""").map(id)
           _      <- ZIO.foreach(List("A" -> "bank=mono", "B" -> "bank=privat", "C" -> "type=crypto")) { (name, t) =>
             c.post("/api/accounts", s"""{"type":"Asset","name":"$name","supportedAssets":${quoted(List(uah))},"tags":${tags(t)}}""")
@@ -98,7 +81,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("kinds do not mix") {
         for {
           routes   <- TestApp.routes()
-          c        <- member(routes, "alice")
+          c        <- memberCaller(routes, "alice")
           w        <- world(c)
           _        <- c.post("/api/accounts", s"""{"type":"Asset","name":"Tagged","supportedAssets":[],"tags":${tags("project=alpha")}}""")
           _        <- entry(c, w, entryTags = List("project=beta"))
@@ -109,7 +92,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("no entity unions all kinds") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           _      <- c.post("/api/accounts", s"""{"type":"Asset","name":"Tagged","supportedAssets":[],"tags":${tags("bank=mono")}}""")
           _      <- c.post("/api/subjects", s"""{"name":"Київ","tags":${tags("city=kyiv")}}""")
@@ -120,7 +103,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("old versions and deleted entries do not count") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           first  <- entry(c, w, entryTags = List("trip=lviv"))
           gone   <- entry(c, w, entryTags = List("trip=kyiv"))
@@ -139,7 +122,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("retired accounts still count") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           old    <- c.post("/api/accounts", s"""{"type":"Asset","name":"Old","supportedAssets":[],"tags":${tags("bank=old")}}""").map(id)
           _      <- c.post(s"/api/accounts/$old/retire")
           r      <- c.get("/api/tags?entity=Account")
@@ -148,8 +131,8 @@ object TagsSpec extends ZIOSpecDefault {
       test("another wallet's tags are not listed") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
-          x      <- member(routes, "bob")
+          c      <- memberCaller(routes, "alice")
+          x      <- memberCaller(routes, "bob")
           _      <- x.post("/api/accounts", s"""{"type":"Asset","name":"Theirs","supportedAssets":[],"tags":${tags("only=x")}}""")
           _      <- c.post("/api/accounts", s"""{"type":"Asset","name":"Mine","supportedAssets":[],"tags":${tags("mine=y")}}""")
           r      <- c.get("/api/tags")
@@ -158,7 +141,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("keys and values are ordered by code point and counted per entity") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           _      <- ZIO.foreach(List("Z=b", "a=b", "a=B", "a=b").zipWithIndex) { (t, n) =>
             c.post("/api/subjects", s"""{"name":"s$n","tags":${tags(t)}}""")
           }
@@ -168,21 +151,21 @@ object TagsSpec extends ZIOSpecDefault {
       test("an invalid kind is a bad request") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           bad    <- c.get("/api/tags?entity=Asset")
         } yield assertTrue(bad.status == Status.BadRequest)
       },
       test("an empty wallet has an empty list") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           r      <- c.get("/api/tags")
         } yield assertTrue(r.status == Status.Ok, r.json == Json.Arr())
       },
       test("an entry matches through a posting tag") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           a      <- entry(c, w, entryTags = List("trip=lviv"))
           b      <- entry(c, w, to = List("trip=lviv"))
@@ -193,7 +176,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("a key alone matches any value") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           a      <- entry(c, w, entryTags = List("trip=lviv"))
           b      <- entry(c, w, to = List("trip=odesa"))
@@ -206,7 +189,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("filtered pages hold the matching entries newest first, each exactly once") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           base = Instant.parse("2026-03-01T00:00:00Z")
           made <- ZIO.foreach((0 until 90).toList) { n =>
@@ -229,7 +212,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("the register balance ignores the filter") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           _      <- c.post(
             "/api/entries",
@@ -260,7 +243,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("the tag and asset filters work together on the register") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           usd    <- c.post("/api/assets", """{"type":"Fiat","ticker":"USD","name":"USD","identifiers":[]}""").map(id)
           _      <- entry(c, w, entryTags = List("trip=lviv"))
@@ -289,7 +272,7 @@ object TagsSpec extends ZIOSpecDefault {
       test("a tag without a key, or a blank or too long one, is a bad request on both lists") {
         for {
           routes <- TestApp.routes()
-          c      <- member(routes, "alice")
+          c      <- memberCaller(routes, "alice")
           w      <- world(c)
           list   <- c.get("/api/entries?tag=%3Dmono")
           reg    <- c.get(s"/api/accounts/${w.mono}/postings?tag=%3Dmono")

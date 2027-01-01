@@ -5,15 +5,9 @@ import online.walletstate.common.http.{ApiLevel, ApiOperation}
 import online.walletstate.common.http.ApiOperation.*
 import online.walletstate.common.http.WalletStateEndpoints
 import online.walletstate.common.ids.UserId
-import online.walletstate.common.validation.Validator
 import online.walletstate.users.api.*
 import zio.http.*
 import zio.http.endpoint.Endpoint
-
-object AdminUsersValidation {
-  val setPassword: Validator[SetPassword, Password] =
-    Validator.field("newPassword", (b: SetPassword) => b.newPassword, Password.constraint)
-}
 
 trait AdminUsersEndpoints extends WalletStateEndpoints {
   private val Tag = "Admin"

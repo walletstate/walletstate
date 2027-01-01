@@ -2,8 +2,10 @@ package online.walletstate.common.ids
 
 import io.getquill.MappedEncoding
 import online.walletstate.common.errors.Example
+import online.walletstate.common.validation.{Constraint, Rule}
 import zio.*
 import zio.http.codec.PathCodec
+import zio.prelude.Validation
 import zio.schema.Schema
 
 abstract class IdCompanion[T](using ev: Long =:= T) {
@@ -18,6 +20,15 @@ abstract class IdCompanion[T](using ev: Long =:= T) {
 
   def parse(s: String): Either[String, T] =
     s.toLongOption.filter(_ >= 0).map(fromLong).toRight(s"Invalid id: $s")
+
+  /** An id sent as text. */
+  val constraint: Constraint[String, T] = new Constraint[String, T] {
+    private val Id = Rule.Pattern("id")
+
+    val rules: List[Rule] = List(Id)
+
+    def validate(raw: String): Validation[Rule, T] = parse(raw.trim).fold(_ => Validation.fail(Id), Validation.succeed(_))
+  }
 
   def path(name: String): PathCodec[T] =
     PathCodec.string(name).transformOrFailLeft(parse)(_.toLong.toString).example(typeName, example.value)

@@ -1,6 +1,8 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
+import online.walletstate.testkit.ApiHelpers.{field, id, member, objects, violated}
+import online.walletstate.wallets.PriceFixtures.enable
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*
 import zio.http.*
@@ -13,15 +15,6 @@ object WalletAssetsSpec extends ZIOSpecDefault {
 
   private val Own = "wallet_assets_asset_id_asset_owner_id_fkey"
 
-  private def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
-
-  private def objects(r: TestResponse): List[Json.Obj] = r.json match {
-    case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => o }
-    case _            => Nil
-  }
-
-  private def field(o: Json.Obj, name: String): Option[String] = o.get(name).collect { case Json.Str(s) => s }
-
   private def tickerOf(o: Json.Obj): String = o.get("asset").collect { case a: Json.Obj => field(a, "ticker").getOrElse("") }.getOrElse("")
 
   // The tickers of the wallet assets of one folder (None: top level) in list order.
@@ -30,19 +23,6 @@ object WalletAssetsSpec extends ZIOSpecDefault {
 
   private def idxsIn(r: TestResponse, folder: Option[String]): List[Int] =
     objects(r).filter(o => field(o, "folder") == folder).flatMap(_.get("idx").collect { case Json.Num(n) => n.intValue })
-
-  private def violated(r: TestResponse): List[String] =
-    r.at("details", "fields").toList.flatMap {
-      case Json.Arr(xs) => xs.toList.collect { case o: Json.Obj => field(o, "field").getOrElse("") }
-      case _            => Nil
-    }
-
-  private def member(routes: Routes[Any, Response], username: String) =
-    for {
-      c <- TestApp.caller(routes)
-      _ <- c.register(username)
-      w <- c.createWallet(s"Гаманець $username")
-    } yield (c, id(w))
 
   private def fixture = TestApp.routes()
 
@@ -58,8 +38,6 @@ object WalletAssetsSpec extends ZIOSpecDefault {
 
   private def folder(c: TestApp.Caller, name: String, kind: String = "Assets") =
     c.post("/api/folders", s"""{"kind":"$kind","name":"$name"}""")
-
-  private def enable(c: TestApp.Caller, asset: String) = c.post("/api/wallet-assets", s"""{"asset":"$asset"}""")
 
   private def list(c: TestApp.Caller) = c.get("/api/wallet-assets")
 
