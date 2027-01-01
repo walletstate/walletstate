@@ -2,7 +2,7 @@ package online.walletstate.wallets.analytics.domain
 
 import online.walletstate.wallets.api.{LedgerPeriod, PeriodPreset, PriceScope}
 import online.walletstate.wallets.api.{AccountId, AccountType, AssetId, FolderId, SubjectId}
-import online.walletstate.wallets.entries.domain.{AccountOfSum, AccountSource, CategoryTotal, GroupTotal, SubjectOfSum, Total}
+import online.walletstate.wallets.entries.domain.{AccountOfSum, AccountSource, GroupTotal, SubjectOfSum, Total}
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.temporal.ChronoUnit
@@ -70,14 +70,8 @@ object CategoryRow {
   given Schema[CategoryRow] = DeriveSchema.gen[CategoryRow]
 
   /** Both lists of sums as rows by category, then asset; a row whose sums are both zero is left out. */
-  def merge(current: List[CategoryTotal], compared: Option[List[CategoryTotal]]): List[CategoryRow] = {
-    val byCurrent  = current.map(t => (t.category, t.asset) -> t.amount).toMap
-    val byCompared = compared.getOrElse(Nil).map(t => (t.category, t.asset) -> t.amount).toMap
-    (byCurrent.keySet ++ byCompared.keySet).toList
-      .sortBy((category, asset) => (category, asset))
-      .map(key => CategoryRow(key._1, key._2, byCurrent.getOrElse(key, Total.Zero), compared.map(_ => byCompared.getOrElse(key, Total.Zero))))
-      .filterNot(r => r.amount.isZero && r.comparedAmount.forall(_.isZero))
-  }
+  def merge(current: List[GroupTotal[AccountId]], compared: Option[List[GroupTotal[AccountId]]]): List[CategoryRow] =
+    GroupSum.merge(current, compared)(_.toLong).map(s => CategoryRow(s.group, s.asset, s.amount, s.comparedAmount))
 }
 
 /** The answer: the dates of both periods and the sums per category and asset. */

@@ -50,7 +50,9 @@ final case class HoldingPaymentRow(
     payoutAccountId: Option[AccountId],
     entryId: Option[EntryId],
     linkedVersion: Option[Int]
-)
+) {
+  def key: PartKey = PartKey(payDate, `type`, accountId)
+}
 
 /** Settings with their taxes and payout rules, assembled from the queries. */
 final case class SettingsRows(settings: HoldingSettingsRow, taxes: List[HoldingTaxRow], payouts: List[HoldingPayoutRow]) {

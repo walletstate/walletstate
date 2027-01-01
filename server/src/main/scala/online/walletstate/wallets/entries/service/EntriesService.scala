@@ -1,7 +1,7 @@
 package online.walletstate.wallets.entries.service
 
 import online.walletstate.wallets.api.{LedgerFilter, TimeRange}
-import online.walletstate.wallets.api.{AccountId, AccountRole, AccountType, Amount, AssetId, DraftProblem, EntryDescription, EntryId, EntryKind}
+import online.walletstate.wallets.api.{AccountId, AccountRole, AccountType, Amount, AssetId, DraftProblem, EntryId, EntryKind}
 import online.walletstate.common.context.{WalletContext, WalletIO}
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
@@ -53,13 +53,17 @@ trait EntriesService {
    * The sums of the counted postings per category and asset for each of `ranges`, in the same order, over the entries the filter selects with its own
    * period replaced by the range. Opens no transaction: it must run inside the caller's wallet transaction.
    */
-  def categoryTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[CategoryTotal]]]
+  def categoryTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[GroupTotal[AccountId]]]]
 
   /**
    * The counted sums of `categoryTotalsInTransaction` split by local day in `zone`, for each of `ranges`. Opens no transaction: it must run inside
    * the caller's wallet transaction.
    */
-  def categoryDayTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange], zone: Zone): WalletIO[Nothing, List[List[CategoryDayTotal]]]
+  def categoryDayTotalsInTransaction(
+      filter: LedgerFilter,
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[AccountId]]]]
 
   /**
    * The counted sums over `range` per type of account (`Income` or `Expense`), asset and local day in `zone`. Opens no transaction: it must run
@@ -191,11 +195,7 @@ final case class EntriesServiceLive(
     } yield entry
 
   def entriesInTransaction(ids: List[EntryId]): UIO[List[Entry]] =
-    (for {
-      rows     <- entryRowsByIds(ids)
-      postings <- postingRowsOf(rows.map(_.id))
-      byEntry = postings.groupBy(_.entryId)
-    } yield rows.map(r => r.toEntry(byEntry.getOrElse(r.id, Nil)))).orDie
+    entryRowsByIds(ids).flatMap(withPostings).orDie
 
   def dailyBalancesInTransaction(account: AccountId, asset: AssetId, zone: Zone): UIO[List[DailyBalance]] =
     dailyBalanceRows(account, asset, zone).orDie
@@ -203,31 +203,26 @@ final case class EntriesServiceLive(
   def assetAccountsDailyBalancesInTransaction(asset: AssetId, zone: Zone): UIO[List[AccountDailyBalance]] =
     assetAccountsDailyBalanceRows(asset, zone).orDie
 
-  def categoryTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[CategoryTotal]]] =
-    resolve(filter).flatMap { resolved =>
-      ZIO.foreach(ranges) { range =>
-        if (resolved.matchesNothing) ZIO.succeed(Nil)
-        else categoryTotalRows(LedgerFilterSql.of(resolved.copy(range = range))).orDie
-      }
-    }
+  def categoryTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[GroupTotal[AccountId]]]] =
+    perRange(filter, ranges)(categoryTotalRows(_).map(_.map(r => GroupTotal(r.accountId, r.assetId, Total.unchecked(r.amount.value)))))
 
-  def categoryDayTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange], zone: Zone): WalletIO[Nothing, List[List[CategoryDayTotal]]] =
-    resolve(filter).flatMap { resolved =>
-      ZIO.foreach(ranges) { range =>
-        if (resolved.matchesNothing) ZIO.succeed(Nil)
-        else categoryDayRows(LedgerFilterSql.of(resolved.copy(range = range)), zone).orDie.map(_.map(r =>
-          CategoryDayTotal(r.accountId, r.assetId, r.day, Total.unchecked(r.amount.value))
-        ))
-      }
-    }
+  def categoryDayTotalsInTransaction(
+      filter: LedgerFilter,
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[AccountId]]]] =
+    perRange(filter, ranges)(f =>
+      categoryDayRows(f, zone).map(_.map(r => GroupDayTotal(r.accountId, r.assetId, r.day, Total.unchecked(r.amount.value))))
+    )
 
   private def perRange[A](
       filter: LedgerFilter,
-      ranges: List[TimeRange]
+      ranges: List[TimeRange],
+      selectsNothing: ResolvedLedgerFilter => Boolean = _.matchesNothing
   )(read: LedgerFilterSql => IO[SQLException, List[A]]): WalletIO[Nothing, List[List[A]]] =
     resolve(filter).flatMap { resolved =>
       ZIO.foreach(ranges) { range =>
-        if (resolved.matchesNothing) ZIO.succeed(Nil)
+        if (selectsNothing(resolved)) ZIO.succeed(Nil)
         else read(LedgerFilterSql.of(resolved.copy(range = range))).orDie
       }
     }
@@ -262,12 +257,7 @@ final case class EntriesServiceLive(
       filter: LedgerFilter,
       ranges: List[TimeRange]
   )(read: LedgerFilterSql => IO[SQLException, List[A]]): WalletIO[Nothing, List[List[A]]] =
-    resolve(filter).flatMap { resolved =>
-      ZIO.foreach(ranges) { range =>
-        if (resolved.matchesNothing || resolved.categories.isDefined) ZIO.succeed(Nil)
-        else read(LedgerFilterSql.of(resolved.copy(range = range))).orDie
-      }
-    }
+    perRange(filter, ranges, f => f.matchesNothing || f.categories.isDefined)(read)
 
   def accountTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange]): WalletIO[Nothing, List[List[GroupTotal[AccountOfSum]]]] =
     perRange(filter, ranges)(f =>
@@ -302,12 +292,9 @@ final case class EntriesServiceLive(
     )
 
   def flowDayTotalsInTransaction(filter: LedgerFilter, range: TimeRange, zone: Zone): WalletIO[Nothing, List[FlowDayTotal]] =
-    resolve(filter).flatMap { resolved =>
-      if (resolved.matchesNothing) ZIO.succeed(Nil)
-      else flowDayRows(LedgerFilterSql.of(resolved.copy(range = range)), zone).orDie.map(_.map(r =>
-        FlowDayTotal(r.accountType, r.assetId, r.day, Total.unchecked(r.amount.value))
-      ))
-    }
+    perRange(filter, List(range))(f =>
+      flowDayRows(f, zone).map(_.map(r => FlowDayTotal(r.accountType, r.assetId, r.day, Total.unchecked(r.amount.value))))
+    ).map(_.flatten)
 
   def balanceChangesInTransaction(accounts: Option[Set[AccountId]], until: Instant, zone: Zone): UIO[List[AssetDayChange]] =
     if (accounts.exists(_.isEmpty)) ZIO.succeed(Nil)
@@ -320,9 +307,14 @@ final case class EntriesServiceLive(
     quill.inWallet(updateInTransaction(id, version, data))
 
   def updateInTransaction(id: EntryId, version: Int, data: EntryData): WalletIO[EntryNotFound | EntryVersionConflict | WriteErrors, Entry] =
-    lockedCurrent(id, version).flatMap(replace(_, data.postings, data.datetime, data.description, data.kind, data.tags))
+    lockedInTransaction(id, version).flatMap(replace(_, data))
 
-  def lockedInTransaction(id: EntryId, version: Int): IO[EntryNotFound | EntryVersionConflict, Entry] = lockedCurrent(id, version)
+  def lockedInTransaction(id: EntryId, version: Int): IO[EntryNotFound | EntryVersionConflict, Entry] =
+    for {
+      locked  <- lockEntryRow(id).orDie.someOrFail(EntryNotFound(id))
+      _       <- ZIO.fail(EntryVersionConflict(id, locked)).when(locked != version)
+      current <- currentOf(id).orDie.someOrFail(EntryNotFound(id))
+    } yield current
 
   def lockCurrentInTransaction(id: EntryId): IO[EntryNotFound, Entry] =
     lockEntryRow(id).orDie.someOrFail(EntryNotFound(id)) *> currentOf(id).orDie.someOrFail(EntryNotFound(id))
@@ -331,15 +323,11 @@ final case class EntriesServiceLive(
     versionRowsOf(id).orDie.map(_.find(r => r.version == version && !r.deleted).flatMap(_.toVersion.entry))
 
   def inflowsInTransaction(account: AccountId, asset: AssetId, scope: InflowScope): UIO[List[Entry]] =
-    (for {
-      rows <- scope match {
-        case InflowScope.Between(from, until)  => inflowEntryRows(account, asset, Some((from, until)), None, None, InflowScope.Limit)
-        case InflowScope.Matching(text, value) =>
-          inflowEntryRows(account, asset, None, Some(text), value.map(Amount.unchecked), InflowScope.Limit)
-      }
-      postings <- postingRowsOf(rows.map(_.id))
-      byEntry = postings.groupBy(_.entryId)
-    } yield rows.map(r => r.toEntry(byEntry.getOrElse(r.id, Nil)))).orDie
+    (scope match {
+      case InflowScope.Between(from, until)  => inflowEntryRows(account, asset, Some((from, until)), None, None, InflowScope.Limit)
+      case InflowScope.Matching(text, value) =>
+        inflowEntryRows(account, asset, None, Some(text), value.map(Amount.unchecked), InflowScope.Limit)
+    }).flatMap(withPostings).orDie
 
   def delete(id: EntryId, version: Int): WalletIO[EntryNotFound | EntryVersionConflict, Unit] = quill.inWallet(deleteInTransaction(id, version))
 
@@ -347,7 +335,7 @@ final case class EntriesServiceLive(
     for {
       ctx     <- ZIO.service[WalletContext]
       now     <- WalletStateClock.now
-      current <- lockedCurrent(id, version)
+      current <- lockedInTransaction(id, version)
       _       <- insertVersionRow(EntryVersionRow.superseded(current)).orDie
       _       <- insertVersionRow(EntryVersionRow.marker(ctx.wallet, id, version + 1, ctx.user, now)).orDie
       _       <- deleteEntryRow(id).orDie
@@ -359,9 +347,9 @@ final case class EntriesServiceLive(
       data: EntryData
   ): WalletIO[EntryNotFound | EntryVersionConflict | EntryUnbalanced, Entry] =
     for {
-      current <- lockedCurrent(id, version)
+      current <- lockedInTransaction(id, version)
       _       <- balanced(data.postings)
-      next    <- write(current, data.postings, data.datetime, data.description, data.kind, data.tags)
+      next    <- write(current, data)
     } yield next
 
   def restoreInTransaction(id: EntryId, data: EntryData): WalletIO[EntryUnbalanced, Entry] =
@@ -378,36 +366,14 @@ final case class EntriesServiceLive(
     } yield entry
 
   def createSimple(data: SimpleEntryData): WalletIO[SimpleErrors, Entry] =
-    for {
-      ctx   <- ZIO.service[WalletContext]
-      id    <- ids.next[EntryId]
-      now   <- WalletStateClock.now
-      entry <- quill.inWallet[Any, SimpleErrors, Entry](
-        for {
-          postings <- mapped(data.form)
-          entry = Entry(
-            id,
-            ctx.wallet,
-            1,
-            micros(data.datetime),
-            data.description,
-            Some(data.form.kind),
-            data.tags,
-            ctx.user,
-            now,
-            postings
-          )
-          _ <- checked(None, postings) *> insert(entry)
-        } yield entry
-      )
-    } yield entry
+    quill.inWallet[WalletContext, SimpleErrors, Entry](mapped(data.form).flatMap(postings => createInTransaction(data.withPostings(postings))))
 
   def updateSimple(id: EntryId, version: Int, data: SimpleEntryData): WalletIO[EntryNotFound | EntryVersionConflict | SimpleErrors, Entry] =
     quill.inWallet(
       for {
-        current  <- lockedCurrent(id, version)
+        current  <- lockedInTransaction(id, version)
         postings <- mapped(data.form)
-        entry    <- replace(current, postings, data.datetime, data.description, Some(data.form.kind), data.tags)
+        entry    <- replace(current, data.withPostings(postings))
       } yield entry
     )
 
@@ -419,9 +385,8 @@ final case class EntriesServiceLive(
       for {
         resolved <- resolve(filter)
         rows     <- if (resolved.matchesNothing) ZIO.succeed(Nil) else entryRowPage(LedgerFilterSql.of(resolved), page).orDie
-        postings <- postingRowsOf(rows.take(page.limit).map(_.id)).orDie
-        byEntry = postings.groupBy(_.entryId)
-      } yield Page.of(rows.map(r => r.toEntry(byEntry.getOrElse(r.id, Nil))), page)(e => EntryKey(e.datetime, e.id))
+        entries  <- withPostings(rows).orDie
+      } yield Page.of(entries, page)(e => EntryKey(e.datetime, e.id))
     )
 
   def versions(id: EntryId): WalletIO[EntryNotFound, List[EntryVersion]] =
@@ -487,52 +452,30 @@ final case class EntriesServiceLive(
   private def known(account: AccountId): IO[AccountNotFound, Unit] =
     accounts.accountsInTransaction(List(account)).filterOrFail(_.nonEmpty)(AccountNotFound(account)).unit
 
-  private def currentOf(id: EntryId): IO[java.sql.SQLException, Option[Entry]] =
-    entryRowById(id).flatMap {
-      case None      => ZIO.none
-      case Some(row) => postingRowsOf(List(id)).map(ps => Some(row.toEntry(ps)))
-    }
+  private def withPostings(rows: List[EntryRow]): IO[SQLException, List[Entry]] =
+    postingRowsOf(rows.map(_.id)).map(_.groupBy(_.entryId)).map(byEntry => rows.map(r => r.toEntry(byEntry.getOrElse(r.id, Nil))))
 
-  // Locks the entry and checks the version the client edited; the entry as it is now.
-  private def lockedCurrent(id: EntryId, version: Int): IO[EntryNotFound | EntryVersionConflict, Entry] =
-    for {
-      locked  <- lockEntryRow(id).orDie.someOrFail(EntryNotFound(id))
-      _       <- ZIO.fail(EntryVersionConflict(id, locked)).when(locked != version)
-      current <- currentOf(id).orDie.someOrFail(EntryNotFound(id))
-    } yield current
+  private def currentOf(id: EntryId): IO[SQLException, Option[Entry]] =
+    entryRowById(id).flatMap(row => withPostings(row.toList)).map(_.headOption)
 
   private def insert(entry: Entry): UIO[Unit] = (insertEntryRow(EntryRow.of(entry)) *> insertPostingRows(PostingRow.of(entry))).orDie
 
-  private def replace(
-      current: Entry,
-      postings: List[Posting],
-      datetime: Instant,
-      description: Option[EntryDescription],
-      kind: Option[EntryKind],
-      tags: online.walletstate.common.values.Tags
-  ): ZIO[WalletContext, EntryNotFound | EntryVersionConflict | WriteErrors, Entry] =
-    checked(Some(current), postings) *> write(current, postings, datetime, description, kind, tags)
+  private def replace(current: Entry, data: EntryData): WalletIO[WriteErrors, Entry] =
+    checked(Some(current), data.postings) *> write(current, data)
 
-  private def write(
-      current: Entry,
-      postings: List[Posting],
-      datetime: Instant,
-      description: Option[EntryDescription],
-      kind: Option[EntryKind],
-      tags: online.walletstate.common.values.Tags
-  ): ZIO[WalletContext, Nothing, Entry] =
+  private def write(current: Entry, data: EntryData): WalletIO[Nothing, Entry] =
     for {
       ctx <- ZIO.service[WalletContext]
       now <- WalletStateClock.now
       next = current.copy(
         version = current.version + 1,
-        datetime = micros(datetime),
-        description = description,
-        kind = kind,
-        tags = tags,
+        datetime = micros(data.datetime),
+        description = data.description,
+        kind = data.kind,
+        tags = data.tags,
         updatedBy = ctx.user,
         updatedAt = now,
-        postings = postings
+        postings = data.postings
       )
       _ <- insertVersionRow(EntryVersionRow.superseded(current)).orDie
       _ <- (replaceEntryRow(EntryRow.of(next)) *> deletePostingRows(current.id) *> insertPostingRows(PostingRow.of(next))).orDie

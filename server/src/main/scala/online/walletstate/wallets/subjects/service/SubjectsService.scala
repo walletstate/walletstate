@@ -34,6 +34,9 @@ trait SubjectsService {
   /** The subjects of the current wallet among `ids`. Opens no transaction: it must run inside the caller's wallet transaction. */
   def subjectsInTransaction(ids: List[SubjectId]): UIO[List[Subject]]
 
+  /** Opens no transaction: it must run inside the caller's wallet transaction. */
+  def subjectInTransaction(id: SubjectId): IO[SubjectNotFound, Subject]
+
   /** The subjects of the current wallet, retired included, in any of the folders. Opens no transaction: it must run inside the caller's. */
   def inFoldersInTransaction(folders: Set[FolderId]): UIO[Set[SubjectId]]
 }
@@ -142,6 +145,9 @@ final case class SubjectsServiceLive(
     quill.inWallet(rowOf(id) *> zones.inTransaction.flatMap(reportRows(id, filter, _).orDie)).map(SubjectReport.apply)
 
   def inFoldersInTransaction(folders: Set[FolderId]): UIO[Set[SubjectId]] = subjectIdsInFolders(folders).orDie.map(_.toSet)
+
+  def subjectInTransaction(id: SubjectId): IO[SubjectNotFound, Subject] =
+    subjectsInTransaction(List(id)).map(_.headOption).someOrFail(SubjectNotFound(id))
 
   def subjectsInTransaction(ids: List[SubjectId]): UIO[List[Subject]] =
     (subjectRowsByIds(ids) <*> depositSubjectIdsAmong(ids) <*> holdingLinks).orDie.map((rows, deposits, holdings) =>

@@ -8,7 +8,7 @@ import online.walletstate.common.values.{Tag, Tags}
 import online.walletstate.wallets.api.SubjectId
 import zio.schema.{DeriveSchema, Schema}
 
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 final case class Posting(account: AccountId, asset: AssetId, amount: Amount, subject: Option[SubjectId], tags: Tags)
 
 /** `walletId` is internal and never leaves the server. */
@@ -23,7 +23,9 @@ final case class Entry(
     updatedBy: UserId,
     updatedAt: Instant,
     postings: List[Posting]
-)
+) {
+  def data: EntryData = EntryData(datetime, description, kind, tags, postings)
+}
 
 /** A create or update body that passed validation. */
 final case class EntryData(
@@ -35,7 +37,9 @@ final case class EntryData(
 )
 
 /** A simple-form body that passed validation. */
-final case class SimpleEntryData(datetime: Instant, description: Option[EntryDescription], tags: Tags, form: SimpleForm)
+final case class SimpleEntryData(datetime: Instant, description: Option[EntryDescription], tags: Tags, form: SimpleForm) {
+  def withPostings(postings: List[Posting]): EntryData = EntryData(datetime, description, Some(form.kind), tags, postings)
+}
 
 /** An entry as it was at `version`: `entry` is empty for a deletion marker. */
 final case class EntryVersion(version: Int, entry: Option[Entry], updatedBy: UserId, updatedAt: Instant) {
@@ -91,22 +95,16 @@ object AccountBalance {
 }
 
 /** The balance of an account in an asset at the end of a local day on which it changed. */
-final case class DailyBalance(day: java.time.LocalDate, balance: Total)
+final case class DailyBalance(day: LocalDate, balance: Total)
 
 /** The balance of one account in an asset at the end of a local day on which it changed. */
-final case class AccountDailyBalance(account: AccountId, day: java.time.LocalDate, balance: Total)
-
-/** The sum of the counted postings on an `Income` or `Expense` account in an asset, in the ledger's sign. */
-final case class CategoryTotal(category: AccountId, asset: AssetId, amount: Total)
-
-/** The sum of the counted postings on a category in an asset on a local day. */
-final case class CategoryDayTotal(category: AccountId, asset: AssetId, day: java.time.LocalDate, amount: Total)
+final case class AccountDailyBalance(account: AccountId, day: LocalDate, balance: Total)
 
 /** The sum of the counted postings on the accounts of one type in an asset on a local day, in the ledger's sign. */
-final case class FlowDayTotal(accountType: AccountType, asset: AssetId, day: java.time.LocalDate, amount: Total)
+final case class FlowDayTotal(accountType: AccountType, asset: AssetId, day: LocalDate, amount: Total)
 
 /** The change of the balances in an asset on a local day. */
-final case class AssetDayChange(day: java.time.LocalDate, asset: AssetId, amount: Total)
+final case class AssetDayChange(day: LocalDate, asset: AssetId, amount: Total)
 
 /** One posting of an account's register with the account's balance in its asset right after it. */
 final case class RegisterRow(

@@ -295,8 +295,7 @@ trait EntriesQueries {
    * subjects, tags and amount themselves, of the entries that match the filter. Accounts, search, period and kinds describe the entry only; the
    * period is repeated on the postings, which share the entry's datetime, to read fewer of them.
    */
-  protected def categoryTotalRows(f: LedgerFilterSql): IO[SQLException, List[CategoryTotal]] =
-    run(categoryTotalQuery(f)).map(_.map(r => CategoryTotal(r.accountId, r.assetId, Total.unchecked(r.amount.value))))
+  protected def categoryTotalRows(f: LedgerFilterSql): IO[SQLException, List[BalanceRow]] = run(categoryTotalQuery(f))
 
   // Grouping by a local date needs raw SQL: with the zone as a parameter Postgres cannot tell the grouped expression from the selected one, so the
   // select list names its columns by position. The counted postings themselves stay the typed query above.

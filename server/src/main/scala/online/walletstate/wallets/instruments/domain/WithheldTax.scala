@@ -8,7 +8,8 @@ import zio.prelude.Validation
 import zio.schema.{DeriveSchema, Schema}
 
 import java.math.{BigDecimal as JBigDecimal, RoundingMode}
-import online.walletstate.wallets.api.AccountId
+import online.walletstate.wallets.accounts.domain.Account
+import online.walletstate.wallets.api.{AccountId, AccountType}
 
 /** A percentage with at most four decimal places between two bounds; the rule of the bound a value breaks is the one reported. */
 private[wallets] object Percent {
@@ -69,6 +70,27 @@ object WithheldTax {
     taxes.map(t => gross.multiply(t.rate.value.bigDecimal).divide(Hundred, scale, RoundingMode.HALF_UP))
 
   def netOf(gross: JBigDecimal, taxes: List[JBigDecimal]): JBigDecimal = taxes.foldLeft(gross)(_.subtract(_))
+
+  def fits(value: JBigDecimal, scale: Int): Boolean = value.stripTrailingZeros.scale <= scale
+
+  /** The first field of a payment with `expected` taxes whose amount is not valid in an asset of `scale`. */
+  def invalidAmount(expected: Int, scale: Int, gross: JBigDecimal, taxes: List[JBigDecimal]): Option[String] =
+    if (taxes.size != expected) Some("taxes")
+    else if (!fits(gross, scale)) Some("gross")
+    else taxes.indexWhere(!fits(_, scale)) match {
+      case -1 => Option.when(netOf(gross, taxes).signum <= 0)("gross")
+      case i  => Some(s"taxes[$i]")
+    }
+
+  /** The first field that does not name an active account of its type: `Income` for the income, `Expense` for a tax. */
+  def invalidAccount(income: AccountId, taxes: List[WithheldTax], known: Map[AccountId, Account]): Option[String] = {
+    def active(id: AccountId, tpe: AccountType): Boolean = known.get(id).exists(a => a.isActive && a.`type` == tpe)
+    if (!active(income, AccountType.Income)) Some("incomeAccount")
+    else taxes.indexWhere(t => !active(t.account, AccountType.Expense)) match {
+      case -1 => None
+      case i  => Some(s"taxes[$i].account")
+    }
+  }
 
   given Schema[WithheldTax] = DeriveSchema.gen[WithheldTax]
 }

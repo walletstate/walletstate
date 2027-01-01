@@ -6,7 +6,7 @@ import online.walletstate.common.time.WalletStateClock
 import online.walletstate.common.values.Zone
 import online.walletstate.wallets.analytics.domain.*
 import online.walletstate.wallets.api.*
-import online.walletstate.wallets.entries.domain.{CategoryTotal, FlowDayTotal, GroupDayTotal, GroupTotal, Ledger}
+import online.walletstate.wallets.entries.domain.{FlowDayTotal, GroupDayTotal, GroupTotal, Ledger}
 import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.accounts.service.AccountsService
 import online.walletstate.wallets.assets.service.AssetsService
@@ -86,7 +86,9 @@ final case class AnalyticsServiceLive(
     quill.inWallet[WalletContext, AssetNotFound, CategoryTotals](
       for {
         p    <- periods(filter, compare)
-        sums <- in.fold(entries.categoryTotalsInTransaction(filter, p.ranges))(converted(filter, p.ranges, p.zone, p.now, _))
+        sums <- in.fold(entries.categoryTotalsInTransaction(filter, p.ranges))(into =>
+          converted(p, into)(entries.categoryDayTotalsInTransaction(filter, p.ranges, p.zone))
+        )
       } yield CategoryTotals(p.period, compared(p), CategoryRow.merge(sums.head, p.compared.map(_ => sums(1))))
     )
 
@@ -95,7 +97,7 @@ final case class AnalyticsServiceLive(
       for {
         p    <- periods(filter, compare)
         sums <- in.fold(entries.accountTotalsInTransaction(filter, p.ranges))(into =>
-          convertedGroups(p, into)(entries.accountDayTotalsInTransaction(filter, p.ranges, p.zone))
+          converted(p, into)(entries.accountDayTotalsInTransaction(filter, p.ranges, p.zone))
         )
       } yield AccountTotals(p.period, compared(p), AccountRow.merge(sums.head, p.compared.map(_ => sums(1))))
     )
@@ -105,7 +107,7 @@ final case class AnalyticsServiceLive(
       for {
         p    <- periods(filter, compare)
         sums <- in.fold(entries.subjectTotalsInTransaction(filter, p.ranges))(into =>
-          convertedGroups(p, into)(entries.subjectDayTotalsInTransaction(filter, p.ranges, p.zone))
+          converted(p, into)(entries.subjectDayTotalsInTransaction(filter, p.ranges, p.zone))
         )
       } yield SubjectTotals(p.period, compared(p), SubjectRow.merge(sums.head, p.compared.map(_ => sums(1))))
     )
@@ -120,12 +122,12 @@ final case class AnalyticsServiceLive(
         found     <- assets.assetsInTransaction((exchanged.flatten.map(_.asset) ++ held.flatten.map(_.asset)).distinct)
         money    = found.filter(_.`type` == AssetType.Fiat).map(_.id).toSet
         perRange = exchanged.zip(held).map((trades, onDeposits) => Placements.trades(trades, money) ++ Placements.deposits(onDeposits, money))
-        sums <- in.fold(ZIO.succeed(perRange.map(Placements.totals)))(into => convertedGroups(p, into)(ZIO.succeed(perRange)))
+        sums <- in.fold(ZIO.succeed(perRange.map(Placements.totals)))(into => converted(p, into)(ZIO.succeed(perRange)))
       } yield PlacementTotals(p.period, compared(p), PlacementRow.merge(sums.head, p.compared.map(_ => sums(1))))
     )
 
-  // The day sums of every range go through one conversion, as the categories' do.
-  private def convertedGroups[K](p: Periods, into: AssetId)(
+  // The day sums of every range go through one conversion, so the prices are read once for the whole span.
+  private def converted[K](p: Periods, into: AssetId)(
       read: WalletIO[Nothing, List[List[GroupDayTotal[K]]]]
   ): WalletIO[AssetNotFound, List[List[GroupTotal[K]]]] =
     for {
@@ -134,22 +136,6 @@ final case class AnalyticsServiceLive(
     } yield {
       val items = perRange.flatten.zip(result).map((r, c) => r.group -> Converted(r.day, r.asset, c.amount, c.value))
       regroup(perRange.map(_.size), items).map(Series.grouped(into, _))
-    }
-
-  // Every range's day sums go through one conversion, so the prices are read once for the whole span.
-  private def converted(
-      filter: LedgerFilter,
-      ranges: List[TimeRange],
-      zone: Zone,
-      now: Instant,
-      into: AssetId
-  ): WalletIO[AssetNotFound, List[List[CategoryTotal]]] =
-    for {
-      perRange <- entries.categoryDayTotalsInTransaction(filter, ranges, zone)
-      result   <- prices.convertDays(now, zone, into, perRange.flatten.map(r => DayHolding(r.day, r.asset, r.amount.value)))
-    } yield {
-      val items = perRange.flatten.zip(result).map((r, c) => r.category -> Converted(r.day, r.asset, c.amount, c.value))
-      regroup(perRange.map(_.size), items).map(Series.categories(into, _))
     }
 
   def incomeExpenses(
