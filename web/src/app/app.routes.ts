@@ -5,25 +5,8 @@ import { adminGuard, authGuard, guestGuard, walletGuard } from './core/auth/auth
 import { SignInPath } from './core/auth/sign-in-redirect';
 import { FOLDER_KIND, FoldersStore } from './core/folders/folders-store';
 import { Wallets } from './core/wallet/wallets';
-import { destinations } from './shell/destinations';
 import { AdminShell } from './shell/admin-shell';
 import { Shell } from './shell/shell';
-
-// Feature routes replace the placeholders as features land (`loadChildren: () => import('./features/…')`).
-const placeholder = () => import('./shell/placeholder-page').then((m) => m.PlaceholderPage);
-
-/** Destinations with their own feature routes; the others show the placeholder. */
-const built = [
-  'home',
-  'accounts',
-  'categories',
-  'subjects',
-  'assets',
-  'entries',
-  'analytics',
-  'imports',
-  'settings',
-];
 
 export const routes: Routes = [
   {
@@ -171,9 +154,6 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/imports/imports.routes').then((m) => m.importsRoutes),
       },
-      ...destinations
-        .filter((d) => !built.includes(d.path))
-        .map((d) => ({ path: d.path, title: d.label, loadComponent: placeholder })),
       {
         path: 'settings',
         title: $localize`:@@nav.settings:Settings`,

@@ -173,11 +173,6 @@ export class PayoutDialog {
     return account === '' ? '' : this.lookups.nameOf(account as never);
   }
 
-  protected readonly paymentTicker = computed(() => {
-    const id = this.paymentAsset();
-    return id ? this.lookups.assetOf(id).ticker : '';
-  });
-
   /** The accounts a row can pay to: active accounts accepting the payment asset, and the one it has. */
   protected payoutChoices(row: { account: string; payoutAccount: string }): Choice[] {
     const asset = this.paymentAsset();

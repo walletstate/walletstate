@@ -16,14 +16,12 @@ import { isChosen, onBalanceSheet, resolve } from '../selection';
 import {
   type LevelGroup,
   type LevelItem,
-  type LevelRow,
   compareAmounts as compare,
   levelRow,
   partRows,
   restRow,
 } from '../two-levels/levels';
 
-export type SplitRow = LevelRow;
 export type SplitGroup = LevelGroup;
 
 /** The groups of two rings, and the assets of a ring alone. */

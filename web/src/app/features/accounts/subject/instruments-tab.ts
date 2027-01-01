@@ -1,12 +1,7 @@
 import { Component, computed, effect, inject, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import type {
-  DepositOverview,
-  HoldingOverview,
-  HoldingPayment,
-  SchedulePeriod,
-} from '../../../api/generated';
+import type { DepositOverview, HoldingOverview, SchedulePeriod } from '../../../api/generated';
 import { SessionStore } from '../../../core/auth/session';
 import { Wallets } from '../../../core/wallet/wallets';
 import {
@@ -178,10 +173,6 @@ export class InstrumentsTab {
   /** What a fund or stock pays in: its last announced payment's asset. */
   protected payAsset(h: HoldingOverview) {
     return this.lookups.assetOf(h.distributions?.asset ?? ('' as never));
-  }
-
-  protected isCoupon(type: HoldingPayment['type']): boolean {
-    return type === 'Coupon';
   }
 
   protected record(item: DueItem): void {

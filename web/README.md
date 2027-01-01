@@ -7,7 +7,7 @@ client generated from the server's endpoint declarations. How code is written:
 | Command         | What                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------ |
 | `npm start`     | Dev server on http://localhost:4200, proxying `/api` and `/version` to a server on 8081    |
-| `npm run check` | Format, lint, type check and build, unit tests, check guards                               |
+| `npm run check` | Format, lint, type check and build, unit tests, check guards, translations                 |
 | `npm run e2e`   | Playwright against `docker compose` (build the images first; `E2E_KEEP=1` keeps the stack) |
 
 `src/app/api/generated/` and `src/testing/probe-client/` are written by

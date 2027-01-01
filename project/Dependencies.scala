@@ -68,8 +68,6 @@ object Dependencies {
   val tests: Seq[ModuleID] = Seq(
     "dev.zio"             %% "zio-test"                  % zio,
     "dev.zio"             %% "zio-test-sbt"              % zio,
-    "dev.zio"             %% "zio-test-magnolia"         % zio,
-    "dev.zio"             %% "zio-http-testkit"          % zioHttp,
     "org.testcontainers"   % "testcontainers"            % testcontainers,
     "org.testcontainers"   % "testcontainers-postgresql" % testcontainers,
     "com.tngtech.archunit" % "archunit"                  % archunit

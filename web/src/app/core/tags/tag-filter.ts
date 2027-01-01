@@ -30,20 +30,8 @@ export function tagFilterText(filter: TagFilterValue): string {
   return filter.value === null ? filter.key : `${filter.key}=${filter.value}`;
 }
 
-/** The query parameters of the list endpoints for a filter. */
-export function tagQuery(filter: TagFilterValue | null): { tagKey?: string; tagValue?: string } {
-  if (!filter) return {};
-  return filter.value === null
-    ? { tagKey: filter.key }
-    : { tagKey: filter.key, tagValue: filter.value };
-}
-
 export function hasTag(tags: readonly Tag[], filter: TagFilterValue): boolean {
   return tags.some(
     (t) => t.key === filter.key && (filter.value === null || t.value === filter.value),
   );
-}
-
-export function sameFilter(a: TagFilterValue | null, b: TagFilterValue | null): boolean {
-  return a === b || (!!a && !!b && a.key === b.key && a.value === b.value);
 }

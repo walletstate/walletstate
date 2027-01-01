@@ -1,7 +1,6 @@
 # Coding Rules (web)
 
-> **Status: DRAFT v0.1** — written with `scaffold-web-foundation`; refined while
-> implementing the first feature (users & wallets), then ratified.
+> **Status: in force.** All web code follows these rules.
 
 How web code is written. The base is the official
 [Angular style guide](https://angular.dev/style-guide) and Angular's published best

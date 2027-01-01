@@ -10,7 +10,8 @@ import type {
 import { account, folder, folders } from '../../../../../testing/fake-api';
 import { addAmounts, sumAmounts } from '../../../../core/entries/decimal';
 import { FolderTree } from '../../../../core/folders/folder-tree';
-import { type SplitBooks, type SplitGroup, type SplitRow, splitBalance } from './split';
+import { type SplitBooks, type SplitGroup, splitBalance } from './split';
+import type { LevelRow } from '../two-levels/levels';
 
 const types: Record<string, AssetType> = {
   UAH: 'Fiat',
@@ -65,7 +66,7 @@ function split(
   return splitBalance(content, valuationOf(held), books);
 }
 
-const rows = (items: readonly SplitRow[]) =>
+const rows = (items: readonly LevelRow[]) =>
   items.map((r) => `${r.name ?? `Rest ${r.rest}`} ${r.amount} ${r.share}`);
 const tree = (groups: readonly SplitGroup[]) => groups.map((g) => [rows([g])[0], rows(g.parts)]);
 

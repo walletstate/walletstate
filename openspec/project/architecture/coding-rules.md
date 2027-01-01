@@ -1,7 +1,6 @@
 # Coding Rules (server)
 
-> **Status: DRAFT v0.4** — all open items decided; to be refined while implementing
-> the first feature (users & wallets), then ratified.
+> **Status: in force.** All server code follows these rules.
 
 How server code is written. The constitution says *what* must hold; this document
 says *how* code is shaped so every module looks the same. A change that breaks a
@@ -241,11 +240,13 @@ online/walletstate/<module>/
   `inWallet` (sets `app.wallet_id` for the transaction via `set_config(..., true)`, from
   the `WalletContext` in the environment), `inNewWallet(wallet)` (sets it to a wallet
   being created, so its first rows — the system accounts — pass RLS; only
-  `wallets.management`) and `global` (no variable: user accounts, the wallet registry,
-  global reference data). Services never call Quill's `transaction` directly; both
-  restrictions are architecture rules. The helpers are not nested: an inner one shares
-  the outer transaction and would change its wallet for the rest of it. Domain errors
-  inside roll the transaction back and come out typed.
+  `wallets.management`), `bySecret(secret)` (sets `app.hook_secret`, so the one import
+  source with that secret is readable outside a wallet; only the public webhook ingest)
+  and `global` (no variable: user accounts, the wallet registry,
+  global reference data). Services never call Quill's `transaction` directly; this and
+  the limit on `inNewWallet` are architecture rules. The helpers are not nested: an
+  inner one shares the outer transaction and would change its wallet for the rest of it.
+  Domain errors inside roll the transaction back and come out typed.
 - The wallet registry is reached only from `wallets.management`; an architecture rule
   refuses dependencies on its queries and entities from other areas.
 - Writes whose rule spans many rows (a folder tree: cycles, depth, positions) start with a

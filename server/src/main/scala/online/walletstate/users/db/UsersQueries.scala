@@ -32,9 +32,6 @@ trait UsersQueries {
         .map((u, c) => (u, c))
     ).map(_.headOption)
 
-  protected def userByUsername(username: Username): IO[SQLException, Option[User]] =
-    run(query[User].filter(_.username == lift(username))).map(_.headOption)
-
   protected def allUsers: IO[SQLException, List[User]] = run(query[User].sortBy(_.username))
 
   protected def credentialOf(id: UserId): IO[SQLException, Option[UserCredential]] =

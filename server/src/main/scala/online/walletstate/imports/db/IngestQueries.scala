@@ -139,8 +139,6 @@ trait IngestQueries {
   protected def itemsByIds(source: SourceId, ids: List[ItemId]): IO[SQLException, List[Item]] =
     run(itemRows.filter(i => i.sourceId == lift(source) && i.id.anyOf(lift(ids.map(_.toLong)))))
 
-  protected def itemById(id: ItemId): IO[SQLException, Option[Item]] = run(itemRows.filter(_.id == lift(id))).map(_.headOption)
-
   /** The source's pending items in the order they arrived. */
   protected def pendingItems(source: SourceId): IO[SQLException, List[Item]] =
     run(
@@ -202,13 +200,13 @@ trait IngestQueries {
       ).delete)
     ).unit
 
-  /** Takes the item from `Pending` to `Committing`; false when it is not pending any more, so it must not be written. */
   protected def lockSource(id: SourceId): IO[SQLException, Boolean] =
     run(quote(sql"SELECT 1 FROM import_sources WHERE id = ${lift(id)}::bigint FOR UPDATE".as[Query[Int]])).map(_.nonEmpty)
 
   protected def shareSource(id: SourceId): IO[SQLException, Boolean] =
     run(quote(sql"SELECT 1 FROM import_sources WHERE id = ${lift(id)}::bigint FOR SHARE".as[Query[Int]])).map(_.nonEmpty)
 
+  /** Takes the item from `Pending` to `Committing`; false when it is not pending any more, so it must not be written. */
   protected def claimItem(id: ItemId, now: Instant): IO[SQLException, Boolean] =
     run(
       itemRows

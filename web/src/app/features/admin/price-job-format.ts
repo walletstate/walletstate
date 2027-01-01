@@ -148,11 +148,6 @@ export function durationText(startedAt: string, finishedAt: string | null | unde
   return $localize`:@@priceRun.seconds:${s}:s: s`;
 }
 
-/** Today in the browser's zone as `2026-12-15`. */
-export function todayKey(zone: string = browserZone()): string {
-  return dayKey(Date.now(), zone);
-}
-
 /** The date `days` before a date `2026-12-15`. */
 export function daysBefore(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number);
