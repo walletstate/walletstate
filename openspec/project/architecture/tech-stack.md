@@ -28,8 +28,8 @@ What WalletState uses and why. How the code is shaped on top of it is in
 | Tests | **zio-test** + **Testcontainers 2.x** | Real Postgres; own small ZLayer in `testkit` (no third-party ZIO wrapper). |
 | Architecture checks | **ArchUnit** | Module boundaries and layering. |
 | Packaging | **sbt-native-packager** → Docker | Multi-arch `linux/amd64` + `linux/arm64`, GHCR `ghcr.io/walletstate`. |
-| CI | **GitHub Actions** | Fast checks on every pull request; e2e and multi-arch images on the release pull request or on demand. |
-| Releases | **release-please** | A release pull request from the Conventional Commits titles; merging it tags `vX.Y.Z`, writes `CHANGELOG.md` and publishes both images to private GHCR packages (hosts pull with a read-only `read:packages` token). |
+| CI | **GitHub Actions** | Fast checks, e2e and multi-arch images on every pull request; e2e and images also on demand. |
+| Releases | **release-please** | A release pull request from the Conventional Commits titles; merging it tags `vX.Y.Z`, writes `CHANGELOG.md` and publishes both images to public GHCR packages. |
 | Frontend | **Angular 22** (standalone, zoneless, signals, Signal Forms) | Own components on `design/` classes with Angular CDK for behaviour; English source text with Angular i18n, shipped in Ukrainian from `src/locale/messages.uk.json`; rules in [`web-coding-rules.md`](web-coding-rules.md). |
 | Web client | **In-repo Scala generator** (`WebClientGen`, sbt project `codegen`) | Walks the endpoint declarations: Angular services, TypeScript types, branded ids, per-endpoint error unions; committed in `web/src/app/api/generated/`. |
 | Web image | **nginx** | Serves the SPA with history fallback and proxies `/api` and `/version` to `API_UPSTREAM`. |
