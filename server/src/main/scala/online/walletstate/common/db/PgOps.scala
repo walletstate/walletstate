@@ -54,9 +54,6 @@ object PgOps {
     inline def hasPair(inline key: String, inline value: String): Boolean =
       sql"($column @> jsonb_build_object($key::text, $value::text))".as[Boolean]
 
-    /** The `jsonb` object has the key. */
-    inline def hasField(inline key: String): Boolean = sql"($column ?? $key::text)".as[Boolean]
-
     /** Some value of the flat `jsonb` object equals the text. */
     inline def hasValue(inline value: String): Boolean =
       sql"EXISTS (SELECT 1 FROM jsonb_each_text($column) e WHERE e.value = $value::text)".as[Boolean]

@@ -30,18 +30,10 @@ input, select, textarea { font-family: inherit; }
 
 /* layout utilities */
 .grid { display: grid; gap: var(--sp-5); }
-.grid-2 { grid-template-columns: 1fr 1fr; }
 .grid-3 { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 1040px) {
-  .grid-2 { grid-template-columns: 1fr; }
   .grid-3 { grid-template-columns: 1fr 1fr; }
 }
-
-.divider { height: 1px; background: var(--border); margin: var(--sp-5) 0; }
-
-/* page entrance — transform only, never hides content */
-.fade-in { animation: pageIn 0.28s cubic-bezier(0.4,0,0.2,1); }
-@keyframes pageIn { from { transform: translateY(7px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
@@ -52,7 +44,7 @@ input, select, textarea { font-family: inherit; }
 .input:focus-visible, .select:focus-visible, textarea.input:focus-visible { outline: none; }
 
 @media (max-width: 767px) {
-  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
 }
 
 /* Hidden visually, still read by screen readers and focusable (native inputs behind custom controls). */

@@ -1585,8 +1585,6 @@
     "picker.removeOf": "Прибрати {$ticker}",
     "picker.results": "Знайдені активи",
     "picker.walletAssets": "Немає потрібного? Активи гаманця",
-    "placeholder.heading": "Скоро тут буде розділ",
-    "placeholder.text": "Цей розділ з'явиться разом зі своєю функцією.",
     "preview.cut": "Показано перші {$INTERPOLATION}.",
     "preview.drafts": "{VAR_PLURAL, plural, one {{INTERPOLATION} операція} few {{INTERPOLATION} операції} many {{INTERPOLATION} операцій} other {{INTERPOLATION} операції}}",
     "preview.failed": "Перевірка не спрацювала",

@@ -66,13 +66,6 @@ describe('IconsStore', () => {
     expect(state.calls.filter((c) => c === 'GET /api/icons')).toHaveLength(2);
   });
 
-  it('splits the icons by purpose, keeping the library order', async () => {
-    const { store } = await start({ icons: [global, bank, bare] });
-    expect(store.byPurpose('Accounts').map((i) => i.id)).toEqual([bank.id, bare.id]);
-    expect(store.others('Accounts').map((i) => i.id)).toEqual([global.id]);
-    expect(store.byPurpose('Accounts', 'карт').map((i) => i.id)).toEqual([bank.id]);
-  });
-
   it('adds an uploaded icon once, and a repeated picture only returns the existing icon', async () => {
     const { store } = await start({ icons: [global] });
     const body = {
@@ -132,6 +125,8 @@ describe('icon search', () => {
     const groups = groupIcons([global, bank, bare], 'Assets', '');
     expect(groups.matching).toEqual([global]);
     expect(groups.others).toEqual([bank, bare]);
+    expect(groupIcons([global, bank, bare], 'Accounts', '').matching).toEqual([bank, bare]);
+    expect(groupIcons([global, bank, bare], 'Accounts', 'карт').matching).toEqual([bank]);
   });
 });
 

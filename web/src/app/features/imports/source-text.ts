@@ -1,16 +1,6 @@
 import type { DedupKey, ItemStatus } from '../../api/generated';
 import { dayBefore, dayKey, shortDateTimeOf, timeOf } from '../../core/entries/entry-time';
 
-export const itemStatuses: readonly ItemStatus[] = [
-  'Pending',
-  'Committing',
-  'Committed',
-  'Discarded',
-  'Duplicate',
-  'Skipped',
-  'Failed',
-];
-
 /** The word on an item's pill. */
 export function statusText(status: ItemStatus): string {
   switch (status) {

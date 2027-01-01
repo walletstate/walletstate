@@ -164,7 +164,12 @@ test('member moves an account by drag and drop and by dialog; the order survives
   await dialog.getByRole('button', { name: 'Перемістити', exact: true }).click();
   await expect(labels(page)).toHaveText(['Монобанк', 'Архів', 'Privat', 'Mono White']);
   await expect(row(page, 'Mono White')).toHaveCSS('--depth', '0');
-  await expect.poll(async () => (await findAccount(page, 'Mono White')).idx).toBe(0);
+  await expect
+    .poll(async () => {
+      const { folder, idx } = await findAccount(page, 'Mono White');
+      return { folder, idx };
+    })
+    .toEqual({ folder: null, idx: 0 });
 
   await page.reload();
   await expect(labels(page)).toHaveText(['Монобанк', 'Архів', 'Privat', 'Mono White']);

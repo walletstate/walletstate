@@ -15,7 +15,7 @@ import { errorMessages } from '../errors/messages';
 import { errorText } from '../errors/error-text';
 import type { ApiFailure } from '../http/api-failure';
 import { type ApiResult, request } from '../http/api-result';
-import { badFileText, badKeywordsText, groupIcons, iconType } from './icon-text';
+import { badFileText, badKeywordsText, iconType } from './icon-text';
 
 export type IconsStatus = 'loading' | 'ready' | 'failed';
 
@@ -93,16 +93,6 @@ export class IconsStore {
 
   of(id: string): IconView | undefined {
     return this.index().get(id);
-  }
-
-  /** The icons made for `purpose` that match `search`. */
-  byPurpose(purpose: IconPurpose, search = ''): readonly IconView[] {
-    return groupIcons(this.list(), purpose, search).matching;
-  }
-
-  /** The icons made for other purposes that match `search`. */
-  others(purpose: IconPurpose, search = ''): readonly IconView[] {
-    return groupIcons(this.list(), purpose, search).others;
   }
 
   async load(): Promise<void> {

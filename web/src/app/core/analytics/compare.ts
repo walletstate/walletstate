@@ -15,8 +15,6 @@ export interface CompareAddress {
   readonly compareTo: string | null;
 }
 
-export const CompareParams = ['compare', 'compareFrom', 'compareTo'] as const;
-
 /** Anything that gives all the values of a query parameter (Angular's `ParamMap`). */
 export interface ParamValues {
   getAll(name: string): readonly string[];

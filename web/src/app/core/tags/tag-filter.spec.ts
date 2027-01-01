@@ -1,4 +1,4 @@
-import { hasTag, parseTagFilter, tagFilterText, tagQuery } from './tag-filter';
+import { hasTag, parseTagFilter, tagFilterText } from './tag-filter';
 
 describe('tag filter', () => {
   it('splits at the first =', () => {
@@ -22,12 +22,6 @@ describe('tag filter', () => {
   it('is written back the way it was typed', () => {
     expect(tagFilterText({ key: 'trip', value: null })).toBe('trip');
     expect(tagFilterText({ key: 'trip', value: 'lviv' })).toBe('trip=lviv');
-  });
-
-  it('becomes the list parameters', () => {
-    expect(tagQuery(null)).toEqual({});
-    expect(tagQuery({ key: 'trip', value: null })).toEqual({ tagKey: 'trip' });
-    expect(tagQuery({ key: 'trip', value: 'lviv' })).toEqual({ tagKey: 'trip', tagValue: 'lviv' });
   });
 
   it('matches tags exactly, a key alone with any value', () => {

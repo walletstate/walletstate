@@ -1,4 +1,4 @@
-import type { AssetId, EntryView } from '../../../api/generated';
+import type { AssetId } from '../../../api/generated';
 import type { NotPair } from '../../../core/entries/transfer-pair';
 
 /** Why two chosen entries are not a pair, in words; `money` shows a signed amount of an asset. */
@@ -24,6 +24,3 @@ export function reasonText(
       return $localize`:@@unsorted.notSize:Together they have too many postings for one transfer`;
   }
 }
-
-/** The entry as a person knows it. */
-export const entryTitle = (e: EntryView, fallback: string): string => e.description || fallback;
