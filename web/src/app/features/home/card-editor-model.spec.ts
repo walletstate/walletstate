@@ -7,7 +7,7 @@ import {
   withFilter,
   withView,
 } from './card-editor-model';
-import { newFilter } from './cards/filter';
+import { newFilter, savedFilter } from './cards/filter';
 
 const known = new Set(['1']);
 const isAccountFolder = (id: string) => known.has(id) || id === 'gone';
@@ -267,5 +267,38 @@ describe('the currency and prices shared with «Розподіл балансу�
 
   it('carries the first currency of net worth to the split through a type without a currency', () => {
     expect(through(worth(['5', '6']), 'Unsorted', 'Allocation').sumsCurrency).toBe('5');
+  });
+});
+
+describe('a ratio with a saved filter that cannot be read', () => {
+  const sum = (filter: object) => ({
+    show: 'Expenses' as const,
+    filter: { ...savedFilter(newFilter), period: undefined, ...filter },
+  });
+  const model = (part: object, whole: object) =>
+    editorModel(
+      {
+        width: 4,
+        height: 4,
+        content: { type: 'Ratio', part: sum(part), whole: sum(whole), period: 'last-month' },
+      },
+      'Ratio',
+    );
+  const bad = { amountMin: 'x' };
+  const good = { account: ['7'] };
+
+  it('keeps the second sum when the first is unreadable, and the period of the card', () => {
+    const m = model(bad, good);
+    expect(m.wholeFilter.accounts).toEqual(['7']);
+    expect(m.filter.accounts).toEqual([]);
+    expect(m.filter.period).toBe('last-month');
+    expect(m.unreadable).toBe(true);
+  });
+
+  it('keeps the first sum when the second is unreadable', () => {
+    const m = model(good, bad);
+    expect(m.filter.accounts).toEqual(['7']);
+    expect(m.wholeFilter.accounts).toEqual([]);
+    expect(m.unreadable).toBe(true);
   });
 });

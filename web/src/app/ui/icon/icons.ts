@@ -11,6 +11,7 @@ export const Icons = {
   analytics: [{ path: 'M5 20V10M12 20V4M19 20v-7' }],
   trend: [{ path: 'M4 16l5-5 4 3 7-8' }, { path: 'M15 6h5v5' }],
   flow: [{ path: 'M3 5h4c5 0 5 6 10 6h4M3 11h4c5 0 5 7 10 7h4M3 5v6M21 11v7' }],
+  meter: [{ path: 'M4 17a8 8 0 1 1 16 0' }, { path: 'm12 17 4-5' }],
   table: [{ rect: [4, 5, 16, 14, 2] }, { path: 'M4 10h16M4 14.5h16M10 10v9' }],
   imports: [{ path: 'M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z' }],
   settings: [

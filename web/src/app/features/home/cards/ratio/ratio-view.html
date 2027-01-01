@@ -1,0 +1,104 @@
+@let r = ratio();
+<div class="meter-view">
+  <ws-meter
+    [value]="r.value"
+    [text]="r.percent"
+    [goal]="r.goal?.percent ?? null"
+    [state]="r.state"
+  />
+  <div class="meter-text">
+    @if (r.partial && r.percent !== null) {
+      <span class="pill pill-warn" i18n="@@dash.ratio.partial">not everything counted</span>
+    }
+    <dl class="meter-sums">
+      @for (sum of r.sums; track $index) {
+        <div>
+          <dt>
+            @if ($index === 1) {
+              <span class="meter-of" i18n="@@dash.ratio.of">of</span>&ngsp;
+            }
+            @if (links()) {
+              <a class="meter-name" routerLink="/analytics" [queryParams]="sum.query">{{
+                sum.name
+              }}</a>
+            } @else {
+              <span class="meter-name">{{ sum.name }}</span>
+            }
+            @if (sum.narrowing) {
+              <small>{{ sum.narrowing }}</small>
+            }
+          </dt>
+          <dd>
+            @if (sum.money; as money) {
+              <ws-amount [value]="money.amount" [asset]="money.asset" [exact]="false" />
+            } @else {
+              —
+            }
+          </dd>
+        </div>
+      }
+    </dl>
+    @switch (r.reason) {
+      @case ('unpriced') {
+        <p class="dash-note" i18n="@@dash.ratio.onlyUnpriced">
+          A sum has only amounts without a price, so there is no percentage.
+        </p>
+      }
+      @case ('nothingToDivide') {
+        @if (r.wholeShow === 'Income') {
+          <p class="dash-note" i18n="@@dash.ratio.noIncome">
+            There is no income to compare with in this period.
+          </p>
+        } @else {
+          <p class="dash-note" i18n="@@dash.ratio.noExpenses">
+            There are no expenses to compare with in this period.
+          </p>
+        }
+      }
+      @case ('wholeBelowZero') {
+        <p class="dash-note" i18n="@@dash.ratio.wholeBelowZero">
+          The second sum is below zero, so there is no percentage.
+        </p>
+      }
+      @case ('belowZero') {
+        <p class="dash-note" i18n="@@dash.ratio.belowZero">
+          The first sum is below zero, so there is no percentage.
+        </p>
+      }
+    }
+    @if (r.leftOut; as out) {
+      <p class="dash-note">
+        @if (out.subtracted) {
+          <ng-container i18n="@@dash.ratio.leftOut"
+            >Without <ws-amount [value]="out.amount" [asset]="out.asset" [exact]="false" /> of
+            expenses of these subjects: the net income already has them subtracted.</ng-container
+          >
+        } @else {
+          <ng-container i18n="@@dash.ratio.leftOutOnly"
+            >Without <ws-amount [value]="out.amount" [asset]="out.asset" [exact]="false" /> of
+            expenses of these subjects.</ng-container
+          >
+        }
+      </p>
+    }
+    @for (note of r.unpriced; track note.sum) {
+      <ws-chart-unpriced card [links]="links()" [label]="note.label" [items]="note.items" />
+    }
+    @if (goalText(); as goal) {
+      <p
+        class="meter-target"
+        [class.is-met]="r.state === 'met'"
+        [class.is-missed]="r.state === 'missed'"
+      >
+        <span>{{ goal }}</span>
+        @if (stateText(); as said) {
+          <b
+            ><ws-icon [name]="r.state === 'met' ? 'check' : 'alert'" [size]="14" [stroke]="2.6" />{{
+              said
+            }}</b
+          >
+        }
+      </p>
+    }
+  </div>
+</div>

@@ -1,4 +1,12 @@
-import { Component, booleanAttribute, effect, input, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  booleanAttribute,
+  effect,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { Icon } from '../icon/icon';
 
@@ -14,6 +22,7 @@ let nextId = 0;
   imports: [Icon],
   template: `
     <button
+      #head
       type="button"
       class="filter-section-head"
       [attr.aria-expanded]="open()"
@@ -36,6 +45,9 @@ export class FilterSection {
   readonly heading = input.required<string>();
   readonly count = input(0);
   readonly startOpen = input(false, { transform: booleanAttribute });
+  /** Each new number above zero opens the section and puts the focus on its head. */
+  readonly reveal = input(0);
+  private readonly head = viewChild.required<ElementRef<HTMLElement>>('head');
 
   protected readonly bodyId = `filter-section-${nextId++}`;
   protected readonly open = signal(false);
@@ -46,6 +58,11 @@ export class FilterSection {
   constructor() {
     effect(() => {
       if (this.startOpen() && !this.touched) this.open.set(true);
+    });
+    effect(() => {
+      if (this.reveal() === 0) return;
+      this.open.set(true);
+      this.head().nativeElement.focus();
     });
   }
 

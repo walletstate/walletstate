@@ -4,8 +4,10 @@ import type {
   AllocationGrouping,
   ApiError,
   AssetId,
+  CardSide,
   IncomeExpensesSeries,
   NetWorthSeries,
+  RatioGoal,
   SubjectId,
   TopView,
   TrendShow,
@@ -18,6 +20,7 @@ import type { ApiFailure } from '../../../core/http/api-failure';
 import type { IconName } from '../../../ui/icon/icons';
 import type { FlowFigures, FlowSideName } from './money-flow/figures';
 import type { Split } from './allocation/split';
+import type { NoPercent } from './ratio/figures';
 import type { LevelGroup } from './two-levels/levels';
 
 export interface Money {
@@ -165,6 +168,24 @@ export interface TopLevels {
   readonly sectors: string;
 }
 
+/** One of the two sums of a ratio. */
+export interface RatioSum {
+  readonly name: string;
+  /** What narrows its filter, as the card names it; null when nothing does. */
+  readonly narrowing: string | null;
+  /** Null for a sum of only unpriced amounts, which has no figure to show. */
+  readonly money: Money | null;
+  /** «Аналітика» with its filter. */
+  readonly query: Params;
+}
+
+/** What has no price in one of the sums, by its place: the first or the second. */
+export interface RatioUnpriced {
+  readonly sum: number;
+  readonly label: string;
+  readonly items: readonly UnpricedItem[];
+}
+
 /** What a card shows, decided from its settings and the wallet's data; the frame draws it. */
 export type CardResult =
   | { readonly kind: 'loading' }
@@ -249,7 +270,7 @@ export type CardResult =
     }
   | {
       readonly kind: 'noSums';
-      readonly head: FilterHead;
+      readonly head: FilterHead | ChartHead;
       readonly side: 'both' | 'Expenses' | 'Income';
     }
   | {
@@ -270,7 +291,23 @@ export type CardResult =
       readonly asset: AmountAsset;
       readonly unpriced: readonly { readonly side: FlowSideName; readonly item: UnpricedItem }[];
     }
-  | { readonly kind: 'moneyFlowNoCurrency'; readonly head: FilterHead }
+  | { readonly kind: 'chooseCurrency'; readonly head: FilterHead | ChartHead }
+  | {
+      readonly kind: 'ratio';
+      readonly head: ChartHead;
+      readonly sums: readonly [RatioSum, RatioSum];
+      readonly percent: string | null;
+      readonly value: number | null;
+      readonly reason: NoPercent | null;
+      readonly wholeShow: CardSide;
+      readonly goal: RatioGoal | null;
+      readonly state: 'met' | 'missed' | null;
+      readonly partial: boolean;
+      /** The expenses of the first sum's subjects that the second leaves out. */
+      /** `subtracted`: the first sum surely has those expenses taken off already. */
+      readonly leftOut: (Money & { readonly subtracted: boolean }) | null;
+      readonly unpriced: readonly RatioUnpriced[];
+    }
   | {
       readonly kind: 'top';
       readonly head: FilterHead;

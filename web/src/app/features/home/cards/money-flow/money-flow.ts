@@ -79,7 +79,7 @@ export function presentMoneyFlow(content: MoneyFlow, data: CardData): CardResult
     const status = data.status(['assets', 'accounts', 'ledger']);
     if (status === 'failed') return { kind: 'failed', failure: null };
     if (status === 'loading') return { kind: 'loading' };
-    return { kind: 'moneyFlowNoCurrency', head: headWithoutSums(filter, data) };
+    return { kind: 'chooseCurrency', head: headWithoutSums(filter, data) };
   }
   const placed = data.placements(queryOf(filter, currency));
   if (placed?.status === 'failed')

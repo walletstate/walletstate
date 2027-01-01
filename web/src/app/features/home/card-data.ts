@@ -11,6 +11,7 @@ import {
   type NetWorthSeries,
   type PlacementTotals,
   PricesApi,
+  type SubjectTotals,
   UnsortedApi,
   type UnsortedSummary,
   type Valuation,
@@ -25,6 +26,7 @@ import { HoldingsStore } from '../../core/holdings/holdings-store';
 import type { ApiFailure } from '../../core/http/api-failure';
 import { request } from '../../core/http/api-result';
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
+import { SubjectsStore } from '../../core/subjects/subjects-store';
 import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { type Answer, Answers } from './card-answers';
@@ -80,6 +82,7 @@ export type Need =
   | { readonly kind: 'netWorth'; readonly query: NetWorthQuery }
   | { readonly kind: 'flows'; readonly query: FlowsQuery }
   | { readonly kind: 'placements'; readonly query: TotalsQuery }
+  | { readonly kind: 'subjectTotals'; readonly query: TotalsQuery }
   /** Only the names the filter is told with. */
   | { readonly kind: 'ledger' }
   | ({ readonly kind: 'entries' } & EntriesAsk)
@@ -112,6 +115,7 @@ export class CardData {
   readonly balances = inject(BalancesStore);
   readonly walletAssets = inject(WalletAssetsStore);
   readonly ledger = inject(LedgerLookups);
+  private readonly subjects = inject(SubjectsStore);
   readonly deposits = inject(DepositsStore);
   readonly holdings = inject(HoldingsStore);
   private readonly analytics = inject(AnalyticsApi);
@@ -159,7 +163,10 @@ export class CardData {
   private readonly placed = new Answers<TotalsQuery, PlacementTotals>((query) =>
     request(this.analytics.getPlacementTotals(query)),
   );
-  /** The unknown categories and assets the lookups were last reloaded for: once for each set, never in a loop. */
+  private readonly bySubject = new Answers<TotalsQuery, SubjectTotals>((query) =>
+    request(this.analytics.getSubjectTotals(query)),
+  );
+  /** The unknown categories, assets and subjects the lookups were last reloaded for: once for each set, never in a loop. */
   private reloadedFor = '';
 
   /** The zone the wallet's dates are shown in. */
@@ -189,6 +196,7 @@ export class CardData {
         this.netWorthSeries.refresh();
         this.flowSeries.refresh();
         this.placed.refresh();
+        this.bySubject.refresh();
       });
     });
     effect(() => {
@@ -200,12 +208,14 @@ export class CardData {
           void this.lookups.reload();
           void this.walletAssets.reload();
           void this.ledger.reload();
+          // The ledger lookups load their folders, not the subjects.
+          if (/(^|,)s/.test(unknown)) void this.subjects.reload();
         });
       }
     });
   }
 
-  /** The categories and assets of the answers that the loaded lookups do not know, as a key; empty when all are known. */
+  /** The categories, assets and subjects of the answers that the loaded lookups do not know, as a key; empty when all are known. */
   private readonly unknown = computed(() => {
     if (this.lookups.status() !== 'ready' || this.walletAssets.status() !== 'ready') return '';
     const accounts = this.lookups.index();
@@ -222,6 +232,13 @@ export class CardData {
         if (r.deposit && !accounts.has(r.deposit)) missing.add(`c${r.deposit}`);
         for (const asset of [r.asset, ...(r.placed ? [r.placed] : [])])
           if (!this.walletAssets.of(asset)) missing.add(`a${asset}`);
+      }
+    // The server expands subject folders as they are now, so a subject not loaded here would be counted wrongly.
+    const subjects = this.ledger.status() === 'ready' ? this.subjects.index() : null;
+    for (const answer of this.bySubject.values())
+      for (const r of answer.rows) {
+        if (!this.walletAssets.of(r.asset)) missing.add(`a${r.asset}`);
+        if (r.subject && subjects && !subjects.has(r.subject)) missing.add(`s${r.subject}`);
       }
     for (const answer of this.newest.values())
       for (const e of answer.items)
@@ -270,6 +287,7 @@ export class CardData {
     this.netWorthSeries.clear();
     this.flowSeries.clear();
     this.placed.clear();
+    this.bySubject.clear();
     this.reloadedFor = '';
     this.wallet = wallet;
     this.ledgerFor = undefined;
@@ -289,6 +307,10 @@ export class CardData {
 
   placements(query: TotalsQuery): Answer<PlacementTotals> | undefined {
     return this.placed.get(totalsKey(query));
+  }
+
+  subjectTotals(query: TotalsQuery): Answer<SubjectTotals> | undefined {
+    return this.bySubject.get(totalsKey(query));
   }
 
   newestEntries(ask: EntriesAsk): Answer<EntriesAnswer> | undefined {
@@ -340,6 +362,10 @@ export class CardData {
       this.ensureLedger();
       return this.placed.watch(totalsKey(need.query), need.query);
     }
+    if (need.kind === 'subjectTotals') {
+      this.ensureLedger();
+      return this.bySubject.watch(totalsKey(need.query), need.query);
+    }
     if (need.kind === 'payments') {
       this.ensureLedger();
       this.ensurePayments();
@@ -360,6 +386,8 @@ export class CardData {
     if (this.ledgerFor === this.wallet) return;
     this.ledgerFor = this.wallet;
     this.ledger.enter(this.wallet ?? null);
+    // Subjects kept from another screen may have moved since: they load again, as in the entry dialog.
+    if (untracked(this.subjects.status) === 'ready') void this.subjects.reload();
   }
 
   /** Enters the deposits and the holdings, once for the wallet; they load again after every write. */
@@ -402,6 +430,7 @@ export class CardData {
     this.netWorthSeries.retry();
     this.flowSeries.retry();
     this.placed.retry();
+    this.bySubject.retry();
     for (const key of this.asked.values())
       if (this.valuation(key)?.status === 'failed') void this.fetch(key);
     for (const [key, entry] of this.answers())
