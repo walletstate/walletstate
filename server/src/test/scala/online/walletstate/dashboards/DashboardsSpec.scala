@@ -275,6 +275,46 @@ object DashboardsSpec extends ZIOSpecDefault {
             !content(read, 0, "currency").exists(_ != Json.Null)
           )
         },
+        test("Ratio saved and listed") {
+          val lists = s"{$NoLists}"
+          val part  = s"{${NoLists.replace("\"subject\":[]", "\"subject\":[\"7\"]")}}"
+          val ratio =
+            s"""{"title":"Покриття","width":4,"height":4,"content":{"type":"Ratio","part":{"show":"Result","filter":$part,"name":"Пасивний дохід"},"whole":{"show":"Expenses","filter":$lists},"withoutPartSubjects":true,"goal":{"kind":"AtLeast","percent":50},"period":"last-12-months"}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", ratio)
+            read   <- list(c)
+          } yield assertTrue(
+            r.status == Status.Created,
+            content(read, 0, "type").contains(Json.Str("Ratio")),
+            content(read, 0, "part", "show").contains(Json.Str("Result")),
+            content(read, 0, "part", "name").contains(Json.Str("Пасивний дохід")),
+            content(read, 0, "part", "filter", "subject").contains(Json.Arr(Json.Str("7"))),
+            content(read, 0, "whole", "show").contains(Json.Str("Expenses")),
+            content(read, 0, "withoutPartSubjects").contains(Json.Bool(true)),
+            content(read, 0, "goal", "kind").contains(Json.Str("AtLeast")),
+            content(read, 0, "goal", "percent").contains(Json.Num(50)),
+            content(read, 0, "period").contains(Json.Str("last-12-months")),
+            !content(read, 0, "currency").exists(_ != Json.Null)
+          )
+        },
+        test("Goal out of range") {
+          val lists = s"{$NoLists}"
+          val ratio =
+            s"""{"width":4,"height":4,"content":{"type":"Ratio","part":{"show":"Expenses","filter":$lists},"whole":{"show":"Income","filter":$lists,"name":"${"я" *
+                65}"},"goal":{"kind":"AtMost","percent":0},"period":"this-year"}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", ratio)
+            count  <- TestSql.count("dashboards")
+          } yield assertTrue(
+            r.status == Status.BadRequest,
+            violated(r).toSet == Set("cards[0].content.goal.percent", "cards[0].content.whole.name"),
+            count == 0
+          )
+        },
         test("Two levels in a flow") {
           val flow =
             s"""{"title":"Рух коштів","width":8,"height":6,"content":{"type":"MoneyFlow","filter":${filterJson()},"groupBy":"FoldersAndCategories","limit":5}}"""
