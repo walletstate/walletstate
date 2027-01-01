@@ -17,6 +17,7 @@ import {
 } from './income-expenses-trend/income-expenses-trend';
 import { netWorthTrendNeeds, presentNetWorthTrend } from './net-worth-trend/net-worth-trend';
 import { presentTopCategories, topCategoriesNeeds } from './top-categories/top-categories';
+import { moneyFlowNeeds, presentMoneyFlow } from './money-flow/money-flow';
 import { presentUnsorted, unsortedNeeds } from './unsorted/unsorted';
 import { paymentsNeeds, presentUpcomingPayments } from './upcoming-payments/upcoming-payments';
 
@@ -31,21 +32,21 @@ export interface CardKind {
   readonly height: number;
   readonly start: () => CardContent;
   /** The valuations and totals the card reads, asked for once the card is on the screen. */
-  readonly needs: (content: CardContent) => readonly Need[];
+  readonly needs: (content: CardContent, data: CardData) => readonly Need[];
   readonly present: (content: CardContent, data: CardData) => CardResult;
 }
 
 function kind<T extends CardType>(
   def: Omit<CardKind, 'needs' | 'present' | 'start'> & { readonly type: T } & {
     readonly start: () => Extract<CardContent, { type: T }>;
-    readonly needs: (content: Extract<CardContent, { type: T }>) => readonly Need[];
+    readonly needs: (content: Extract<CardContent, { type: T }>, data: CardData) => readonly Need[];
     readonly present: (content: Extract<CardContent, { type: T }>, data: CardData) => CardResult;
   },
 ): CardKind {
   const is = (c: CardContent): c is Extract<CardContent, { type: T }> => c.type === def.type;
   return {
     ...def,
-    needs: (c) => (is(c) ? def.needs(c) : []),
+    needs: (c, data) => (is(c) ? def.needs(c, data) : []),
     present: (c, data) => (is(c) ? def.present(c, data) : { kind: 'unknown' }),
   };
 }
@@ -147,6 +148,22 @@ export const cardKinds: Record<CardType, CardKind> = {
     }),
     needs: topCategoriesNeeds,
     present: presentTopCategories,
+  }),
+  MoneyFlow: kind({
+    type: 'MoneyFlow',
+    name: $localize`:@@dash.type.moneyFlow:Money flow`,
+    summary: $localize`:@@dash.type.moneyFlowText:Where the money came from and where it went`,
+    icon: 'flow',
+    width: 8,
+    height: 6,
+    start: () => ({
+      type: 'MoneyFlow',
+      filter: savedFilter(newFilter),
+      groupBy: 'Folders',
+      limit: DefaultRows,
+    }),
+    needs: moneyFlowNeeds,
+    present: presentMoneyFlow,
   }),
   Entries: kind({
     type: 'Entries',

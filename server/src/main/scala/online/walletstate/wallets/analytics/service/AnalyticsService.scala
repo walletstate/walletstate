@@ -10,6 +10,7 @@ import online.walletstate.wallets.entries.domain.{CategoryTotal, FlowDayTotal, G
 import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.accounts.service.AccountsService
 import online.walletstate.wallets.assets.service.AssetsService
+import online.walletstate.wallets.deposits.service.DepositsService
 import online.walletstate.wallets.folders.domain.FolderKind
 import online.walletstate.wallets.folders.service.FoldersService
 import online.walletstate.wallets.management.service.{DisplayAssets, WalletZones}
@@ -32,6 +33,9 @@ trait AnalyticsService {
 
   /** The sums of the counted postings per subject of the posting itself, type of category and asset, over the same periods as `categories`. */
   def subjects(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, SubjectTotals]
+
+  /** What was put into assets and on deposits, per placement and asset, over the same periods as `categories`. */
+  def placements(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, PlacementTotals]
 
   /** Income and expenses per step over the filter's period, in `in` or the reporting currency. */
   def incomeExpenses(
@@ -56,7 +60,8 @@ final case class AnalyticsServiceLive(
     displayAssets: DisplayAssets,
     assets: AssetsService,
     accounts: AccountsService,
-    folders: FoldersService
+    folders: FoldersService,
+    deposits: DepositsService
 ) extends AnalyticsService {
 
   // The period, the compared one and the time ranges of both, with the clock and the zone every day of them is read in.
@@ -103,6 +108,20 @@ final case class AnalyticsServiceLive(
           convertedGroups(p, into)(entries.subjectDayTotalsInTransaction(filter, p.ranges, p.zone))
         )
       } yield SubjectTotals(p.period, compared(p), SubjectRow.merge(sums.head, p.compared.map(_ => sums(1))))
+    )
+
+  def placements(filter: LedgerFilter, compare: Option[ComparePeriod], in: Option[AssetId]): WalletIO[AssetNotFound, PlacementTotals] =
+    quill.inWallet[WalletContext, AssetNotFound, PlacementTotals](
+      for {
+        p         <- periods(filter, compare)
+        exchanged <- entries.conversionDayTotalsInTransaction(filter, p.ranges, p.zone)
+        accounts  <- deposits.accountsInTransaction
+        held      <- entries.settledDayTotalsInTransaction(filter, accounts, p.ranges, p.zone)
+        found     <- assets.assetsInTransaction((exchanged.flatten.map(_.asset) ++ held.flatten.map(_.asset)).distinct)
+        money    = found.filter(_.`type` == AssetType.Fiat).map(_.id).toSet
+        perRange = exchanged.zip(held).map((trades, onDeposits) => Placements.trades(trades, money) ++ Placements.deposits(onDeposits, money))
+        sums <- in.fold(ZIO.succeed(perRange.map(Placements.totals)))(into => convertedGroups(p, into)(ZIO.succeed(perRange)))
+      } yield PlacementTotals(p.period, compared(p), PlacementRow.merge(sums.head, p.compared.map(_ => sums(1))))
     )
 
   // The day sums of every range go through one conversion, as the categories' do.

@@ -1,7 +1,7 @@
 package online.walletstate.wallets.entries.domain
 
 import online.walletstate.common.values.EnumCompanion
-import online.walletstate.wallets.api.{AccountId, AccountType, AssetId, SubjectId}
+import online.walletstate.wallets.api.{AccountId, AccountType, AssetId, EntryId, SubjectId}
 import zio.schema.{DeriveSchema, Schema}
 
 import java.time.LocalDate
@@ -26,3 +26,6 @@ final case class GroupTotal[K](group: K, asset: AssetId, amount: Total)
 
 /** The sum of the counted postings of a group in an asset on a local day. */
 final case class GroupDayTotal[K](group: K, asset: AssetId, day: LocalDate, amount: Total)
+
+/** The sum of the `Conversion` postings of one entry in an asset on a local day. */
+final case class EntryDayTotal(entry: EntryId, asset: AssetId, day: LocalDate, amount: Total)

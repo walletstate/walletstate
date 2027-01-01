@@ -1,0 +1,126 @@
+@if (empty()) {
+  @if (unpriced().length === 0) {
+    <div class="dash-message">
+      <p i18n="@@dash.flow.nothing">
+        There is no income, expense, bought asset or money moved on deposits in this period.
+      </p>
+    </div>
+  }
+} @else {
+  <dl class="flow-sums">
+    @for (sum of sums(); track sum.key) {
+      <div>
+        <dt><i [class]="'flow-key is-flow-' + sum.key" aria-hidden="true"></i>{{ sum.name }}</dt>
+        <dd><ws-amount [value]="sum.amount" [asset]="asset()" [exact]="false" /></dd>
+      </div>
+    }
+  </dl>
+  <div #flow class="flow" [class.is-marked]="marked() !== null">
+    <ws-flow-diagram
+      variant="is-above"
+      [drawing]="above()"
+      [look]="look()"
+      [marked]="marked()"
+      [share]="markedShare()"
+      (pointed)="point($event)"
+      (chosen)="choose($event)"
+    />
+    <ws-flow-diagram
+      variant="is-beside"
+      [drawing]="beside()"
+      [look]="look()"
+      [marked]="marked()"
+      [share]="markedShare()"
+      (pointed)="point($event)"
+      (chosen)="choose($event)"
+    />
+    <div class="flow-sides">
+      @for (list of lists(); track list.css) {
+        <section [class]="'flow-side ' + list.css" [style.--flow-h]="beside().height + 'px'">
+          <h4>{{ list.heading }}</h4>
+          @for (group of list.groups; track group.kind) {
+            @if (group.kind) {
+              <p class="flow-kind" [style.--y]="group.y">
+                <i [class]="'flow-key is-flow-' + group.colour" aria-hidden="true"></i
+                >{{ group.name }}
+              </p>
+            }
+            <ul>
+              @for (row of group.rows; track row.id) {
+                <li
+                  class="flow-row"
+                  [class.is-difference]="row.type === 'difference'"
+                  [class.is-marked]="marked() === row.id"
+                  [style.--y]="row.y"
+                  (pointerenter)="point(row.id)"
+                  (pointerleave)="point(null)"
+                  (pointerup)="tap(row.id, $event)"
+                  (focusin)="focus(row.id)"
+                  (focusout)="focus(null)"
+                >
+                  @if (row.type === 'difference') {
+                    <i class="flow-key is-flow-rest" aria-hidden="true"></i>
+                  }
+                  @if (row.link; as link) {
+                    <a
+                      class="flow-name"
+                      routerLink="/entries"
+                      [queryParams]="link"
+                      [title]="row.label"
+                    >
+                      @if (row.folder) {
+                        <ws-icon name="folder" [size]="16" />
+                      }
+                      <span>{{ row.label }}</span>
+                      @if (row.retired) {
+                        <span class="pill" i18n="@@dash.archived">archived</span>
+                      }
+                    </a>
+                  } @else {
+                    <span
+                      class="flow-name"
+                      [class.is-rest]="row.type === 'rest' || row.type === 'several'"
+                      [title]="row.label"
+                    >
+                      @if (row.folder) {
+                        <ws-icon name="folder" [size]="16" />
+                      }
+                      <span>{{ row.label }}</span>
+                      @if (row.retired) {
+                        <span class="pill" i18n="@@dash.archived">archived</span>
+                      }
+                    </span>
+                  }
+                  <ws-amount [value]="row.amount" [asset]="asset()" [exact]="false" />
+                  <span class="dash-share">{{ row.share }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </div>
+  </div>
+}
+@for (note of unpricedNotes(); track note.side) {
+  <ws-chart-unpriced card [links]="links()" [label]="note.label" [items]="note.items" />
+}
+@if (!empty()) {
+  @switch (differenceNote()) {
+    @case ('left') {
+      <p class="dash-note" i18n="@@dash.flow.leftNote">
+        Left over is the money that stayed on the accounts, deposits aside.
+      </p>
+    }
+    @case ('earlier') {
+      <p class="dash-note" i18n="@@dash.flow.earlierNote">
+        From earlier balances is money that was on the accounts before.
+      </p>
+    }
+    @case ('difference') {
+      <p class="dash-note" i18n="@@dash.flow.differenceNote">
+        The difference is between what came in and what went out, within this filter only.
+      </p>
+    }
+  }
+}

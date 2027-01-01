@@ -55,6 +55,8 @@ const pairs = [
   ["crypto", "surface", large],
   ["chart-income", "surface", large],
   ["chart-expenses", "surface", large],
+  ["chart-invested", "surface", large],
+  ["chart-deposits", "surface", large],
   ["chart-line", "surface", large],
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`chart-part-${n}`, "surface", large]),
 ];

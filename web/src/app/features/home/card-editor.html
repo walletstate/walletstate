@@ -329,6 +329,40 @@
               </select>
             </ws-field>
           }
+          @if (isMoneyFlow()) {
+            <ws-field
+              i18n-label="@@dash.groupBy"
+              label="Group"
+              for="card-flow-group"
+              i18n-hint="@@dash.flow.groupHint"
+              hint="Folders of categories, assets and accounts. What is outside folders is shown on its own."
+            >
+              <select
+                wsSelect
+                id="card-flow-group"
+                (change)="setGrouping($any($event.target).value)"
+              >
+                @for (g of flowGroupings; track g.value) {
+                  <option [value]="g.value" [selected]="model().groupBy === g.value">
+                    {{ g.label }}
+                  </option>
+                }
+              </select>
+            </ws-field>
+            <ws-field
+              i18n-label="@@dash.limit"
+              label="Number of rows"
+              for="card-limit"
+              i18n-hint="@@dash.flow.limitHint"
+              hint="This many rows in each group: income, expenses, assets, deposits. The others are put into «Rest»."
+            >
+              <select wsSelect id="card-limit" [formField]="form.limit">
+                @for (n of flowLimits; track n) {
+                  <option [value]="n">{{ n }}</option>
+                }
+              </select>
+            </ws-field>
+          }
           @if (isFlow()) {
             <ws-field i18n-label="@@dash.compare" label="Compare with" for="card-compare">
               <select wsSelect id="card-compare" [formField]="form.compare">
@@ -337,7 +371,7 @@
               </select>
             </ws-field>
           }
-          @if (isFlow() || isTop()) {
+          @if (isFlow() || isTop() || isMoneyFlow()) {
             <ws-field
               i18n-label="@@dash.currency"
               label="Currency"
@@ -347,6 +381,31 @@
             >
               <ng-container *ngTemplateOutlet="currencySelect" />
             </ws-field>
+          }
+          @if (isMoneyFlow()) {
+            <p class="form-note" i18n="@@dash.flow.editorNote">
+              Transfers between own accounts and unsorted entries are not shown. A deposit is an
+              account with deposit terms.
+            </p>
+            <div role="status">
+              @switch (flowSides()) {
+                @case ('Expenses') {
+                  <p class="form-note" i18n="@@dash.flow.onlyExpenses">
+                    Because of the chosen categories, income, assets and deposits are not counted.
+                  </p>
+                }
+                @case ('Income') {
+                  <p class="form-note" i18n="@@dash.flow.onlyIncome">
+                    Because of the chosen categories, expenses, assets and deposits are not counted.
+                  </p>
+                }
+                @case ('Both') {
+                  <p class="form-note" i18n="@@dash.flow.anyCategory">
+                    Because of the chosen categories, assets and deposits are not counted.
+                  </p>
+                }
+              }
+            </div>
           }
           @if (isFlowsTrend()) {
             <div class="field dash-show">

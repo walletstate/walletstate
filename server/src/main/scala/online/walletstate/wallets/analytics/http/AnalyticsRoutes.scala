@@ -26,6 +26,12 @@ final case class AnalyticsRoutes(analytics: AnalyticsService) extends WalletStat
         result <- analytics.subjects(valid._1, valid._2, valid._3)
       } yield result
     },
+    getPlacementTotals.implement { (filter, compare, currency) =>
+      for {
+        valid  <- AnalyticsValidation.categories.validate(CategoriesQuery(filter, compare, currency))
+        result <- analytics.placements(valid._1, valid._2, valid._3)
+      } yield result
+    },
     getIncomeExpenses.implement { (filter, series) =>
       for {
         valid  <- AnalyticsValidation.incomeExpenses.validate(IncomeExpensesRequest(filter, series))

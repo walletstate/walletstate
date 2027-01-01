@@ -47,6 +47,7 @@ const WithCurrency: readonly CardContent['type'][] = [
   'NetWorthTrend',
   'IncomeExpensesTrend',
   'Allocation',
+  'MoneyFlow',
 ];
 
 export const hasCurrencySetting = (content: CardContent): boolean =>

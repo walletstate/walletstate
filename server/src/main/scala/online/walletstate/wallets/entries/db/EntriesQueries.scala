@@ -396,6 +396,55 @@ trait EntriesQueries {
       )
     )
 
+  // The postings of the entries that match the filter, whatever accounts and assets it names: an entry is counted whole.
+  private inline def wholeEntryPostings(inline f: LedgerFilterSql) =
+    postingRows.filter(p =>
+      (!lift(f.hasFrom) || p.datetime.atLeast(lift(f.from))) &&
+        (!lift(f.hasUntil) || p.datetime.below(lift(f.until))) &&
+        entryRows.filter(e => e.walletId == p.walletId && e.id == p.entryId && entryMatches(e, f)).nonEmpty
+    )
+
+  private inline def conversionFacts(inline f: LedgerFilterSql, inline conversion: AccountId) =
+    wholeEntryPostings(f).filter(p => p.accountId == lift(conversion)).map(p => (p.entryId, p.assetId, p.datetime, p.amount))
+
+  /** The non-zero sums of the `conversion` account per matching entry, asset and local day (in `zone`). */
+  protected def conversionDayRows(f: LedgerFilterSql, conversion: AccountId, zone: Zone): IO[SQLException, List[EntryDayRow]] =
+    run(
+      quote(
+        sql"""SELECT c._1 AS entry_id, c._2 AS asset_id, (c._3 AT TIME ZONE ${lift(zone.value)}::text)::date AS day, sum(c._4) AS amount
+              FROM (${conversionFacts(f, conversion)}) c
+              GROUP BY 1, 2, 3
+              HAVING sum(c._4) <> 0""".as[Query[EntryDayRow]]
+      )
+    )
+
+  private inline def accountFacts(inline f: LedgerFilterSql, inline accounts: Seq[Long], inline without: Seq[Long]) =
+    wholeEntryPostings(f)
+      .filter(p =>
+        p.accountId.anyOf(lift(accounts)) &&
+          postingRows.filter(q => q.walletId == p.walletId && q.entryId == p.entryId && q.accountId.anyOf(lift(without))).isEmpty
+      )
+      .map(p => (p.accountId, p.assetId, p.datetime, p.amount))
+
+  /**
+   * The non-zero sums of the postings on `accounts` per account, asset and local day (in `zone`), of the matching entries without a posting on an
+   * account of `without`.
+   */
+  protected def accountSumDayRows(
+      f: LedgerFilterSql,
+      accounts: Seq[Long],
+      without: Seq[Long],
+      zone: Zone
+  ): IO[SQLException, List[CategoryDayRow]] =
+    run(
+      quote(
+        sql"""SELECT c._1 AS account_id, c._2 AS asset_id, (c._3 AT TIME ZONE ${lift(zone.value)}::text)::date AS day, sum(c._4) AS amount
+              FROM (${accountFacts(f, accounts, without)}) c
+              GROUP BY 1, 2, 3
+              HAVING sum(c._4) <> 0""".as[Query[CategoryDayRow]]
+      )
+    )
+
   private inline def balancePostings(inline accounts: Seq[Long], inline hasAccounts: Boolean, inline until: Instant) =
     postingRows
       .join(accountTypeRows)

@@ -5,7 +5,15 @@ import online.walletstate.common.http.ApiErrors.*
 import online.walletstate.common.http.{ApiLevel, ApiOperation}
 import online.walletstate.common.http.ApiOperation.*
 import online.walletstate.common.http.WalletStateEndpoints
-import online.walletstate.wallets.analytics.domain.{AccountTotals, CategoryTotals, IncomeExpensesSeries, NetWorthSeries, SeriesTooLong, SubjectTotals}
+import online.walletstate.wallets.analytics.domain.{
+  AccountTotals,
+  CategoryTotals,
+  IncomeExpensesSeries,
+  NetWorthSeries,
+  PlacementTotals,
+  SeriesTooLong,
+  SubjectTotals
+}
 import online.walletstate.wallets.prices.domain.ValuationAssetRequired
 import zio.http.*
 import zio.http.codec.HttpCodec
@@ -56,6 +64,20 @@ trait AnalyticsEndpoints extends WalletStateEndpoints {
       .errors[AssetNotFound]
       .validates(AnalyticsValidation.categories)
 
+  val getPlacementTotals =
+    Endpoint(RoutePattern.GET / "api" / "analytics" / "placements")
+      .walletStateEndpoint(Tag)
+      .summary("Money put into assets and on deposits")
+      .description(
+        "Takes the parameters of getCategoryTotals (same period, comparison and conversion) and sums what was paid for assets and put on deposit accounts. Rows have kind Asset (placed is the asset that is not a currency, bought or sold), SeveralAssets (several such assets in one entry) or Deposit (deposit is the account with deposit terms), and the asset and amount of the money, positive when paid or put on and negative when received or taken. A swap of one holding for another is counted in the asset given. Transfers and exchanges of currencies, opening balances and unsorted entries are not counted, and a filter with categories or their folders counts nothing."
+      )
+      .query(HttpCodec.query[LedgerFilterQuery])
+      .query(HttpCodec.query[CompareQuery])
+      .query(HttpCodec.query[CurrencyQuery])
+      .out[PlacementTotals]
+      .errors[AssetNotFound]
+      .validates(AnalyticsValidation.categories)
+
   val getIncomeExpenses =
     Endpoint(RoutePattern.GET / "api" / "analytics" / "income-expenses")
       .walletStateEndpoint(Tag)
@@ -86,6 +108,7 @@ trait AnalyticsEndpoints extends WalletStateEndpoints {
     getCategoryTotals.operation("getCategoryTotals", ApiLevel.Wallet),
     getAccountTotals.operation("getAccountTotals", ApiLevel.Wallet),
     getSubjectTotals.operation("getSubjectTotals", ApiLevel.Wallet),
+    getPlacementTotals.operation("getPlacementTotals", ApiLevel.Wallet),
     getIncomeExpenses.operation("getIncomeExpenses", ApiLevel.Wallet),
     getNetWorth.operation("getNetWorth", ApiLevel.Wallet)
   )

@@ -57,6 +57,7 @@ USAGE = {
     "neg": "Outgoing amounts where direction matters, errors, danger buttons.", "neg-soft": "Negative pill background.",
     "warn": "Warnings, expense category icons.", "warn-soft": "Warning backgrounds.", "crypto": "Crypto asset marks.",
     "chart-income": "Income series in charts; never for text.", "chart-expenses": "Expense series in charts; never for text.",
+    "chart-invested": "Money put into assets in charts; never for text.", "chart-deposits": "Money put on deposits in charts; never for text.",
     "chart-line": "Line and area of a single series in charts; never for text.",
     **{f"chart-part-{n}": f"Slice {n} of a ring, by rank; never for text." for n in range(1, 9)},
 }

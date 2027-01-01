@@ -260,3 +260,118 @@ def rings_view(groups, total, label="Разом", marked=None, link=True):
         at = group if marked[1] is None else group[4][marked[1]]
         middle = f"<b>{at[2]}</b><span>{at[0]}</span>"
     return f'<div class="dash-ring is-double">{rings(drawn, middle, marked)}<ol class="dash-alloc">{lines}</ol></div>'
+
+
+def money(v, sign=False):
+    text = f"{abs(v):,.2f}".replace(",", " ").replace(".", ",") + " ₴"
+    return ("−" if v < 0 else "+" if sign else "") + text
+
+
+KINDS = {"income": "Доходи", "back": "Повернення витрат", "sold": "З продажу активів", "taken": "Знято з депозитів",
+         "expenses": "Витрачено", "invested": "Інвестовано", "deposits": "На депозити", "returned": "Повернуто доходи"}
+FLOW_COLOURS = {"back": "expenses", "sold": "invested", "taken": "deposits", "returned": "income", "rest": "rest"}
+FLOW_HEAD, FLOW_ROW, FLOW_SIDE, FLOW_LEAST = 24, 26, 22, 1.5
+
+
+def _flow_side(rows, scale, gap):
+    """Places a side: a row is (kind, name, sum, icon); each takes the larger of its node and its line of text. Gives its rows and its end."""
+    y, kind, heads, slots = FLOW_SIDE, None, [], []
+    for k, _, value, *_ in rows:
+        if k != kind:
+            if k != "rest":
+                heads.append((k, y))
+                y += FLOW_HEAD
+            else:
+                y += 4
+            kind = k
+        h = max(value * scale, FLOW_LEAST)
+        slot = max(h + gap, FLOW_ROW)
+        slots.append((y + (slot - FLOW_ROW) / 2, y + (slot - h) / 2, h))
+        y += slot
+    return heads, slots, y
+
+
+def flow_view(left, right, height=300, drawing=200, marked=None, link=True):
+    """Income on the left, one bar, what it became on the right. `height` is the drawing with the rows beside it, `drawing` the one above them;
+    a side that needs more height gets it. `marked` is (side 0/1, row)."""
+    total = sum(r[2] for r in left)
+    assert abs(total - sum(r[2] for r in right)) < 0.005, (total, sum(r[2] for r in right))
+    fits = lambda s: max(_flow_side(side, s, 4)[2] for side in (left, right)) <= height
+    lo, hi = 0.0, height / total
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if fits(mid) else (lo, mid)
+    scale = max(lo, 60 / total)
+    height = max(height, *(math.ceil(_flow_side(side, scale, 4)[2]) for side in (left, right)))
+    linked = lambda r: link and r[0] != "rest" and not r[1].startswith(("Решта", "Кілька активів"))
+
+    def drawn(h, sides, scale, cls):
+        top, body, nodes = (h - total * scale) / 2 + (FLOW_SIDE / 2 if cls == "is-beside" else 0), "", ""
+        for s, (rows, slots) in enumerate(sides):
+            at = top
+            for i, (r, (_, y, n)) in enumerate(zip(rows, slots)):
+                colour = FLOW_COLOURS.get(r[0], r[0])
+                c = f"is-flow-{colour}" + (" is-link" if linked(r) else "") + (" is-marked" if marked == (s, i) else "")
+                m = max(r[2] * scale, FLOW_LEAST)
+                a, b = ((y, n), (at, m)) if s == 0 else ((at, m), (y, n))
+                x0, x1 = (0, 49) if s == 0 else (51, 100)
+                mx = (x0 + x1) / 2
+                body += (f'<path class="flow-band {c}" d="M{x0} {a[0]:.1f}C{mx} {a[0]:.1f} {mx} {b[0]:.1f} {x1} {b[0]:.1f}'
+                         f'V{b[0] + b[1]:.1f}C{mx} {b[0] + b[1]:.1f} {mx} {a[0] + a[1]:.1f} {x0} {a[0] + a[1]:.1f}Z"/>')
+                nodes += f'<span class="flow-node {"is-in" if s == 0 else "is-out"} {c}" style="top:{y:.1f}px;height:{n:.1f}px"></span>'
+                at += m
+        nodes += f'<span class="flow-node is-all" style="top:{top:.1f}px;height:{total * scale:.1f}px"></span>'
+        share = ""
+        if marked:
+            share = f'<p class="flow-share">{percent((left, right)[marked[0]][marked[1]][2], total)}</p>'
+        return (f'<div class="flow-drawing {cls}" aria-hidden="true" style="--flow-h:{h}px"><svg viewBox="0 0 100 {h}" preserveAspectRatio="none">{body}</svg>{nodes}{share}</div>')
+
+    placed = []
+    for side in (left, right):  # the shorter side stands in the middle of the height
+        heads, slots, end = _flow_side(side, scale, 4)
+        down = (height - end) / 2
+        placed.append(([(k, y + down) for k, y in heads], [(y + down, n + down, h) for y, n, h in slots], end))
+    beside = drawn(height, [(left, placed[0][1]), (right, placed[1][1])], scale, "is-beside")
+    gaps = lambda rows: 5 * (len(rows) - 1)
+    small = (drawing - max(gaps(left), gaps(right))) / total
+    stacked = []
+    for rows in (left, right):
+        y, slots = (drawing - total * small - gaps(rows)) / 2, []
+        for r in rows:
+            n = max(r[2] * small, FLOW_LEAST)
+            slots.append((0, y, n))
+            y += n + 5
+        stacked.append((rows, slots))
+    above = drawn(drawing, stacked, small, "is-above")
+
+    lists = ""
+    for s, (rows, (heads, slots, _)) in enumerate(zip((left, right), placed)):
+        out, kind, heads = "", None, dict(heads)
+        for i, (r, (y, _, _)) in enumerate(zip(rows, slots)):
+            k, name, value, icon = (*r, "")[:4]
+            colour = FLOW_COLOURS.get(k, k)
+            if k != kind and k != "rest":
+                out += ("</ul>" if out else "") + f'<p class="flow-kind" style="--y:{heads[k]:.1f}"><i class="flow-key is-flow-{colour}"></i>{KINDS[k]}</p><ul>'
+            elif k != kind:
+                out += ("</ul>" if out else "") + "<ul>"
+            kind = k
+            tag, attrs = ("a", ' href="#"') if linked(r) else ("span", "")
+            plain = name.startswith(("Решта", "Кілька активів"))
+            out += (f'<li class="flow-row{" is-difference" if k == "rest" else ""}{" is-marked" if marked == (s, i) else ""}" style="--y:{y:.1f}">'
+                    + ('<i class="flow-key is-flow-rest" aria-hidden="true"></i>' if k == "rest" else "")
+                    + f'<{tag} class="flow-name{" is-rest" if plain else ""}"{attrs} title="{name}">{icon}<span>{name}</span></{tag}>'
+                    f'<span class="amount">{money(value)}</span><span class="dash-share">{percent(value, total)}</span></li>')
+        lists += f'<section class="flow-side {"is-in" if s == 0 else "is-out"}" style="--flow-h:{height}px"><h4>{"Звідки" if s == 0 else "Куди"}</h4>{out}</ul></section>'
+    return f'<div class="flow{" is-marked" if marked else ""}">{above}{beside}<div class="flow-sides">{lists}</div></div>'
+
+
+def percent(v, total):
+    share = v / total * 100
+    return "<1 %".replace("<", "&lt;") if share < 1 else f"{math.floor(share + 0.5)} %"
+
+
+def flow_sums(income, expenses, invested, deposits, rest="Залишилось"):
+    left = income - expenses - invested - deposits
+    cells = [("income", "Доходи", income), ("expenses", "Витрати", expenses), ("invested", "Інвестовано", invested), ("deposits", "На депозити", deposits), ("rest", rest, -left if rest == "Із залишків" else left)]
+    return '<dl class="flow-sums">' + "".join(
+        f'<div><dt><i class="flow-key is-flow-{k}" aria-hidden="true"></i>{n}</dt><dd><span class="amount">{money(v)}</span></dd></div>' for k, n, v in cells if v or k not in ("invested", "deposits")) + "</dl>"

@@ -58,6 +58,8 @@ export interface EditorModel {
   readonly compare: string;
   readonly side: CardSide;
   readonly groupBy: CardGrouping;
+  /** The grouping was that of a card that has one, so «Топ категорій» and «Рух коштів» hand it over. */
+  readonly grouped: boolean;
   /** What the rings of «Розподіл балансу» are grouped by. */
   readonly allocationBy: AllocationGrouping;
   /** How the ranked categories are drawn. */
@@ -86,7 +88,8 @@ export const hasFilter = (type: CardType): boolean =>
   type === 'IncomeExpenses' ||
   type === 'TopCategories' ||
   type === 'Entries' ||
-  type === 'IncomeExpensesTrend';
+  type === 'IncomeExpensesTrend' ||
+  type === 'MoneyFlow';
 
 /** The cards of sums, which are in one currency or in each asset on its own. */
 export const isSums = (type: CardType): boolean =>
@@ -97,10 +100,14 @@ export const isChart = (type: CardType): boolean =>
   type === 'NetWorthTrend' || type === 'IncomeExpensesTrend';
 
 /** The cards that are in exactly one currency, the reporting one unless chosen. */
-export const needsOneCurrency = (type: CardType): boolean => isChart(type) || type === 'Allocation';
+export const needsOneCurrency = (type: CardType): boolean =>
+  isChart(type) || type === 'Allocation' || type === 'MoneyFlow';
+
+const hasGrouping = (type: CardType): boolean => type === 'TopCategories' || type === 'MoneyFlow';
 
 /** The types whose figures are asked for a period: «Аналітика» reads an address without one as the default. */
-export const requiresPeriod = (type: CardType): boolean => isSums(type) || isChart(type);
+export const requiresPeriod = (type: CardType): boolean =>
+  isSums(type) || isChart(type) || type === 'MoneyFlow';
 
 /** The period a new card of the type has, and that «Скинути» returns to. */
 export const defaultPeriod = (type: CardType): PeriodPreset =>
@@ -156,10 +163,18 @@ export function editorModel(
     periodAdded: card === null || !saved || read === null,
     compare: content.type === 'IncomeExpenses' ? content.compare : 'Previous',
     side: content.type === 'TopCategories' ? content.side : 'Expenses',
-    groupBy: content.type === 'TopCategories' ? content.groupBy : 'Categories',
+    groupBy:
+      content.type === 'TopCategories' || content.type === 'MoneyFlow'
+        ? content.groupBy
+        : 'Categories',
+    grouped: card !== null && hasGrouping(known),
     allocationBy: content.type === 'Allocation' ? content.groupBy : 'Types',
     view: content.type === 'TopCategories' ? (content.view ?? 'Bars') : 'Bars',
-    limit: String(content.type === 'TopCategories' ? content.limit : DefaultRows),
+    limit: String(
+      content.type === 'TopCategories' || content.type === 'MoneyFlow'
+        ? content.limit
+        : DefaultRows,
+    ),
     rows: String(
       content.type === 'Entries' || content.type === 'UpcomingPayments'
         ? content.limit
@@ -209,6 +224,7 @@ export function switchType(
     ...sharedAccounts(m, isAccountFolder),
     type,
     ...currencyAfter(m, type, reporting),
+    ...groupingAfter(m, type),
   };
   if (requiresPeriod(type)) {
     const filter = withPeriod(next.filter, type, next.periodAdded);
@@ -217,6 +233,19 @@ export function switchType(
   return hasFilter(type) && next.periodAdded
     ? { ...next, filter: { ...next.filter, period: null }, periodAdded: false }
     : next;
+}
+
+/** A card that ranks keeps the grouping and rows of the other one, as far as it can draw them. */
+function groupingAfter(m: EditorModel, type: CardType): Partial<EditorModel> {
+  const grouped = m.grouped || hasGrouping(m.type);
+  if (!hasGrouping(type)) return { grouped };
+  const kept = grouped ? m.groupBy : type === 'MoneyFlow' ? 'Folders' : 'Categories';
+  const pie = type === 'TopCategories' && m.view === 'Pie';
+  return {
+    grouped,
+    groupBy: kept === 'FoldersAndCategories' && !pie ? 'Folders' : kept,
+    limit: pie ? String(Math.min(Number(m.limit), MaxSlices)) : m.limit,
+  };
 }
 
 /**
@@ -400,6 +429,16 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       limit: Number(m.limit),
       ...currency,
       ...(m.view === 'Pie' ? { view: m.view } : {}),
+      ...own,
+    };
+  else if (m.type === 'MoneyFlow')
+    content = {
+      ...rest(kept, 'currency', 'ownPeriod'),
+      type: 'MoneyFlow',
+      filter: savedFilter(withPeriod(m.filter, m.type)),
+      groupBy: m.groupBy === 'FoldersAndCategories' ? 'Folders' : m.groupBy,
+      limit: Number(m.limit),
+      ...currency,
       ...own,
     };
   else if (m.type === 'Entries')

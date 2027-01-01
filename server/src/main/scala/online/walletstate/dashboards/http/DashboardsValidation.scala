@@ -176,6 +176,25 @@ object DashboardsValidation {
       CardContent.TopCategories(filter, side, groupBy, limit, currency, view, ownPeriod)
     }
 
+  private val flowGrouping: Validator[MoneyFlowBody, CardGrouping] = {
+    val oneLevel = FieldViolation("groupBy", Rule.OneOf(List(CardGrouping.Folders, CardGrouping.Categories).map(_.toString)))
+    Validator(
+      List(oneLevel),
+      b => if (b.groupBy == CardGrouping.FoldersAndCategories) Validation.fail(oneLevel) else Validation.succeed(b.groupBy)
+    )
+  }
+
+  private val moneyFlow: Validator[MoneyFlowBody, CardContent] =
+    Validator(
+      Validator.nested("filter", (b: MoneyFlowBody) => b.filter, filterWithPeriod),
+      flowGrouping,
+      Validator.field("limit", (b: MoneyFlowBody) => b.limit, Constraint.range(Dashboard.MinTop, Dashboard.MaxTop)),
+      Validator(
+        passThrough[MoneyFlowBody, Option[AssetId]](_.currency),
+        passThrough[MoneyFlowBody, Option[Boolean]](_.ownPeriod)
+      )((_, _))
+    ) { case (filter, groupBy, limit, (currency, ownPeriod)) => CardContent.MoneyFlow(filter, groupBy, limit, currency, ownPeriod) }
+
   private val step: Constraint[String, SeriesStep] = SeriesStep.constraint
 
   private val incomeExpensesTrend: Validator[IncomeExpensesTrendBody, CardContent] =
@@ -254,7 +273,8 @@ object DashboardsValidation {
         upcomingPayments,
         netWorthTrend,
         incomeExpensesTrend,
-        allocation
+        allocation,
+        moneyFlow
       ).flatMap(_.fields).distinct,
       {
         case b: NetWorthBody            => netWorth.run(b)
@@ -267,6 +287,7 @@ object DashboardsValidation {
         case b: NetWorthTrendBody       => netWorthTrend.run(b)
         case b: IncomeExpensesTrendBody => incomeExpensesTrend.run(b)
         case b: AllocationBody          => allocation.run(b)
+        case b: MoneyFlowBody           => moneyFlow.run(b)
         case _: UnsupportedBody         => Validation.fail(placeholder)
       }
     )

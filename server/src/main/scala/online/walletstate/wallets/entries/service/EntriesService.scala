@@ -1,7 +1,7 @@
 package online.walletstate.wallets.entries.service
 
 import online.walletstate.wallets.api.{LedgerFilter, TimeRange}
-import online.walletstate.wallets.api.{AccountId, AccountType, Amount, AssetId, DraftProblem, EntryDescription, EntryId, EntryKind}
+import online.walletstate.wallets.api.{AccountId, AccountRole, AccountType, Amount, AssetId, DraftProblem, EntryDescription, EntryId, EntryKind}
 import online.walletstate.common.context.{WalletContext, WalletIO}
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.IdGenerator
@@ -89,6 +89,23 @@ trait EntriesService {
       ranges: List[TimeRange],
       zone: Zone
   ): WalletIO[Nothing, List[List[GroupDayTotal[SubjectOfSum]]]]
+
+  /**
+   * The non-zero sums of the `Conversion` account per entry, asset and local day in `zone`, for each of `ranges`, of the entries that match the
+   * filter; a filter with categories or their folders selects none. Opens no transaction: it must run inside the caller's wallet transaction.
+   */
+  def conversionDayTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange], zone: Zone): WalletIO[Nothing, List[List[EntryDayTotal]]]
+
+  /**
+   * The non-zero sums of the postings on `accounts` per account, asset and local day in `zone`, for each of `ranges`, of the entries that match the
+   * filter as in `conversionDayTotalsInTransaction` and have no posting on `Opening` or `Unsorted`. Opens no transaction.
+   */
+  def settledDayTotalsInTransaction(
+      filter: LedgerFilter,
+      accounts: List[AccountId],
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[AccountId]]]]
 
   /**
    * The change of the balances of the `Asset` and `Liability` accounts per local day in `zone` and asset, up to `until`; of the given accounts only
@@ -211,6 +228,43 @@ final case class EntriesServiceLive(
     resolve(filter).flatMap { resolved =>
       ZIO.foreach(ranges) { range =>
         if (resolved.matchesNothing) ZIO.succeed(Nil)
+        else read(LedgerFilterSql.of(resolved.copy(range = range))).orDie
+      }
+    }
+
+  def conversionDayTotalsInTransaction(filter: LedgerFilter, ranges: List[TimeRange], zone: Zone): WalletIO[Nothing, List[List[EntryDayTotal]]] =
+    accounts.conversionAccountInTransaction.flatMap { conversion =>
+      perWholeRange(filter, ranges)(f =>
+        conversionDayRows(f, conversion, zone).map(_.map(r => EntryDayTotal(r.entryId, r.assetId, r.day, Total.unchecked(r.amount.value))))
+      )
+    }
+
+  def settledDayTotalsInTransaction(
+      filter: LedgerFilter,
+      accountIds: List[AccountId],
+      ranges: List[TimeRange],
+      zone: Zone
+  ): WalletIO[Nothing, List[List[GroupDayTotal[AccountId]]]] =
+    if (accountIds.isEmpty) ZIO.succeed(ranges.map(_ => Nil))
+    else
+      for {
+        opening  <- accounts.systemAccountInTransaction(AccountRole.Opening)
+        unsorted <- accounts.systemAccountInTransaction(AccountRole.Unsorted)
+        sums     <- perWholeRange(filter, ranges)(f =>
+          accountSumDayRows(f, accountIds.map(_.toLong), List(opening.toLong, unsorted.toLong), zone).map(
+            _.map(r => GroupDayTotal(r.accountId, r.assetId, r.day, Total.unchecked(r.amount.value)))
+          )
+        )
+      } yield sums
+
+  // A filter with categories selects no entry as a whole.
+  private def perWholeRange[A](
+      filter: LedgerFilter,
+      ranges: List[TimeRange]
+  )(read: LedgerFilterSql => IO[SQLException, List[A]]): WalletIO[Nothing, List[List[A]]] =
+    resolve(filter).flatMap { resolved =>
+      ZIO.foreach(ranges) { range =>
+        if (resolved.matchesNothing || resolved.categories.isDefined) ZIO.succeed(Nil)
         else read(LedgerFilterSql.of(resolved.copy(range = range))).orDie
       }
     }

@@ -16,6 +16,7 @@ import type { AmountTone } from '../../../core/entries/entry-shape';
 import type { AmountAsset } from '../../../core/format/amount';
 import type { ApiFailure } from '../../../core/http/api-failure';
 import type { IconName } from '../../../ui/icon/icons';
+import type { FlowFigures, FlowSideName } from './money-flow/figures';
 import type { Split } from './allocation/split';
 import type { LevelGroup } from './two-levels/levels';
 
@@ -260,6 +261,16 @@ export type CardResult =
       /** What has no price in the card's currency. */
       readonly unpriced: readonly UnpricedItem[];
     }
+  | {
+      readonly kind: 'moneyFlow';
+      readonly head: FilterHead;
+      readonly figures: FlowFigures;
+      /** The filter of «Операції» behind a row, by the row's id; a row without one has no link. */
+      readonly links: ReadonlyMap<string, Params>;
+      readonly asset: AmountAsset;
+      readonly unpriced: readonly { readonly side: FlowSideName; readonly item: UnpricedItem }[];
+    }
+  | { readonly kind: 'moneyFlowNoCurrency'; readonly head: FilterHead }
   | {
       readonly kind: 'top';
       readonly head: FilterHead;

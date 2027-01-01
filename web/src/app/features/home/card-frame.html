@@ -180,6 +180,32 @@
       [unpriced]="r.unpriced"
       [links]="!previewing()"
     />
+  } @else if (r.kind === 'moneyFlow') {
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()" />
+    <ws-dash-money-flow
+      [figures]="r.figures"
+      [rowLinks]="r.links"
+      [asset]="r.asset"
+      [unpriced]="r.unpriced"
+      [links]="!previewing()"
+    />
+  } @else if (r.kind === 'moneyFlowNoCurrency') {
+    <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()">
+      <div class="dash-message">
+        <p i18n="@@dash.flow.noCurrency">Choose a currency, and the sums will add up together.</p>
+        @if (!previewing()) {
+          <button
+            type="button"
+            wsButton="soft"
+            size="sm"
+            (click)="configure.emit()"
+            i18n="@@dash.flow.chooseCurrency"
+          >
+            Choose a currency
+          </button>
+        }
+      </div>
+    </ws-dash-filter>
   } @else if (r.kind === 'chartLoading') {
     @if (r.head; as head) {
       <ws-dash-filter [head]="head" [own]="ownMark()" [links]="!previewing()" />
