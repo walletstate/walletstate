@@ -702,12 +702,16 @@ rows) and its `content`, told apart by `type`:
 - `Allocation` — `accounts`, `folders`, `groupBy` (`Types`, `Accounts`, `Folders` or `Assets`), `currency` and `prices` (both
   optional): what the net worth consists of now, groups and their assets, as two rings, or one ring of assets;
 - `MoneyFlow` — `filter`, `groupBy` (`Folders` or `Categories`), `limit` (3–10, of each kind of rows), `currency` (optional):
-  where the money of a period came from and went, as a flow diagram from the totals by category and of placed money.
+  where the money of a period came from and went, as a flow diagram from the totals by category and of placed money;
+- `Ratio` — `part` and `whole`, each with `show`, `filter` without a period and `name` (optional), a period of its own
+  (`period`, or `from` and `to`), `withoutPartSubjects`, `goal` (`AtMost` or `AtLeast` a percentage) and `currency` (all
+  optional): one sum of the totals by category as a percentage of another, as a meter. With `withoutPartSubjects` the
+  expenses of the subjects of `part` are left out of `whole`, which is then read from the totals by subject.
 
-A chart or a flow without a `currency` is in the reporting one, and without a `step` the server picks it.
+A chart, a flow or a ratio without a `currency` is in the reporting one, and without a `step` the server picks it.
 
-The six types with a period (`IncomeExpenses`, `TopCategories`, `Entries`, `NetWorthTrend`, `IncomeExpensesTrend`,
-`MoneyFlow`) also take `ownPeriod` (optional boolean). A member may look at a dashboard with a common period, step and currency, kept only in
+The seven types with a period (`IncomeExpenses`, `TopCategories`, `Entries`, `NetWorthTrend`, `IncomeExpensesTrend`,
+`MoneyFlow`, `Ratio`) also take `ownPeriod` (optional boolean). A member may look at a dashboard with a common period, step and currency, kept only in
 the web address and never stored: they replace those of the cards that have them. A card with `ownPeriod` keeps its period
 and step, and still takes the currency; `Entries` without a period stays on all dates.
 
