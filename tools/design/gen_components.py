@@ -1009,6 +1009,11 @@ def chart_parts():
               + ring_card("Позначена група", charts.rings_view(split, "100 тис. ₴", marked=(0, None)))
               + ring_card("Позначений актив", charts.rings_view(split, "100 тис. ₴", marked=(0, 1)))
               + ring_card("Усі відтінки", charts.rings_view(shades, "84 тис. ₴")) + "</div>")
+    came = [("income", "Робота", 40000), ("income", "Оренда", 10000)]
+    went = [("expenses", "Дім", 18000), ("expenses", "Їжа", 12000), ("expenses", "Таксі", 5000), ("invested", "Облігації", 6000), ("invested", "Fund A", 3000),
+            ("deposits", "Скарбничка", 4000), ("rest", "Залишилось", 2000)]
+    flow_card = lambda title, marked=None: ring_card(title, charts.flow_sums(50000, 35000, 9000, 4000) + charts.flow_view(came, went, 280, marked=marked))
+    flows_wide = f'<div style="display:grid;gap:var(--sp-4)">{flow_card("Рух коштів")}{flow_card("Позначений рядок", (1, 3))}</div>'
     return (wide("Пари стовпців; нічого не позначено", card("Доходи й витрати", legend + charts.bars(430, 220, months, flows, {5})))
             + wide("Позначена точка: дати й точні суми над графіком", card("Доходи й витрати", readout + charts.bars(430, 220, months, flows, {5}, 5)))
             + wide("Лінія з площею; позначена точка, остання неповна", card("Чиста вартість", worth
@@ -1024,7 +1029,9 @@ def chart_parts():
             + wide("Завантаження", card("Доходи й витрати", '<div class="chart-plot" aria-busy="true" aria-label="Завантаження"><div class="skeleton"></div></div>'))
             + wide("У картці дашборда: без власної рамки, на всю висоту, що лишилась", in_cards)
             + wide("Кільце часток: рядки — його легенда; «Решта» нейтральна", rings)
-            + wide("Два кільця: групи всередині, їхні частини назовні; відтінки кольору групи", double))
+            + wide("Два кільця: групи всередині, їхні частини назовні; відтінки кольору групи", double)
+            + group("Рух коштів: висота вузла — його сума, колір — вид, а не рядок; назви поруч із вузлами", flows_wide, "")
+            + wide("Рух коштів у вузькій картці: рядки під малюнком", flow_card("Рух коштів")))
 
 
 PAGES = [

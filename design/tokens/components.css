@@ -1347,6 +1347,69 @@ a.alloc-part:hover { color: var(--accent-2); }
   .dash-scroll .dash-asset { position: sticky; top: 0; z-index: 1; margin: 0; padding-top: var(--sp-2); box-sizing: border-box; height: 32px; line-height: 24px; background: var(--surface); white-space: nowrap; }
   .dash-scroll .dash-asset ~ .dash-ring { --above: 44px; }
 }
+/* Money flow: everything that came in, one bar in the middle, everything that went out. A node is as high as its sum and its row stands
+   beside it; on a narrow card the rows go under the drawing. Colours tell the kinds apart, never a row, and every kind has its heading. */
+.flow-sums { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-5); margin: var(--sp-2) 0 0; }
+.flow-sums > div { display: flex; flex-direction: column; gap: 1px; }
+.flow-sums dt { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.flow-sums dd { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.flow-key { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--flow); }
+.is-flow-income { --flow: var(--chart-income); }
+.is-flow-expenses { --flow: var(--chart-expenses); }
+.is-flow-invested { --flow: var(--chart-invested); }
+.is-flow-deposits { --flow: var(--chart-deposits); }
+.is-flow-rest { --flow: var(--text-3); }
+.flow { margin-top: var(--sp-3); }
+.flow-drawing { position: relative; height: var(--flow-h, 200px); }
+.flow-drawing svg { position: absolute; inset: 0 10px; width: calc(100% - 20px); height: 100%; }
+.flow-band { fill: var(--flow); opacity: 0.28; transition: opacity 0.13s; }
+.flow-node { position: absolute; width: 10px; border-radius: 3px; background: var(--flow); transition: opacity 0.13s; }
+.flow-node.is-in { left: 0; }
+.flow-node.is-out { right: 0; }
+.flow-node.is-all { left: calc(50% - 5px); background: var(--text-2); }
+.flow-band.is-link, .flow-node.is-link { cursor: pointer; }
+.flow.is-marked .flow-band:not(.is-marked) { opacity: 0.1; }
+.flow.is-marked .flow-band.is-marked { opacity: 0.55; }
+.flow.is-marked .flow-node:not(.is-marked, .is-all) { opacity: 0.35; }
+.flow-drawing.is-beside { display: none; }
+.flow-sides { display: grid; gap: var(--sp-4) var(--sp-5); margin-top: var(--sp-3); }
+.flow-side { min-width: 0; }
+.flow-side h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-2); line-height: 20px; }
+.flow-side ul { list-style: none; margin: 0; padding: 0; }
+.flow-kind { display: flex; align-items: center; gap: 6px; height: 24px; box-sizing: border-box; padding-top: 4px; margin: 0; font-size: 12.5px; line-height: 20px; color: var(--text-2); }
+.flow-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; align-items: center; column-gap: 6px; min-height: 26px; box-sizing: border-box; margin-inline: -6px; padding: 2px 6px; border-radius: var(--r-sm); font-size: 13.5px; }
+.flow-row.is-marked { background: var(--surface-hi); }
+.flow-row.is-difference { grid-template-columns: 10px minmax(0, 1fr) auto 36px; margin-top: 4px; }
+.flow-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.flow-name > :is(svg, ws-icon, .pill) { flex: none; }
+a.flow-name:hover { color: var(--accent-2); }
+.flow-name.is-rest { font-weight: 400; color: var(--text-2); }
+.flow-row :is(.amount, .dash-share) { white-space: nowrap; }
+@container (min-width: 440px) {
+  .flow-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 560px) {
+  .flow { display: grid; grid-template: "in drawing out" auto / 38% minmax(0, 1fr) 38%; column-gap: var(--sp-3); }
+  .flow-sides { display: contents; }
+  .flow-side { position: relative; grid-row: 1; height: var(--flow-h); }
+  .flow-side.is-in { grid-column: 1; }
+  .flow-side.is-out { grid-column: 3; }
+  .flow-drawing { grid-area: drawing; }
+  .flow-drawing.is-above { display: none; }
+  .flow-drawing.is-beside { display: block; }
+  /* `--y` is the top of the row in the drawing; the row stands in the middle of its node. */
+  .flow-side :is(.flow-kind, .flow-row) { position: absolute; inset-inline: 0; top: calc(var(--y) * 1px); margin-top: 0; }
+  .flow-side h4 { position: absolute; top: 0; }
+  .flow-name { white-space: nowrap; }
+  .flow-name > span { overflow: hidden; text-overflow: ellipsis; }
+}
+/* Between the two: the share gives its place to the name, and a marked row shows it in the middle. */
+@container (min-width: 560px) and (max-width: 719.98px) {
+  .flow-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .flow-row.is-difference { grid-template-columns: 10px minmax(0, 1fr) auto; }
+  .flow-row .dash-share { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.flow-share { position: absolute; left: 50%; top: 50%; translate: -50% -50%; margin: 0; padding: 2px 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border-hi); font-size: 12.5px; font-weight: 600; pointer-events: none; }
 .dash-links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); margin: 0; font-size: 12.5px; }
 .dash-links a { color: var(--accent-2); }
 /* Rows of two lines (an entry, a payment): the name and, under it, what it is and when; a heading over a group of them; what did not fit. */
