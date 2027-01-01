@@ -69,6 +69,11 @@ describe('accounts folder tree', () => {
   });
 
   it('shows the folders as a tree with an actions button on every row', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     await startApp(member(sample()), '/accounts');
     expect(names()).toEqual(['Банки', 'Monobank', 'Картки', 'Депозити']);
     expect(all('.scroll-area .tree-item').map((r) => r.style.getPropertyValue('--depth'))).toEqual([
