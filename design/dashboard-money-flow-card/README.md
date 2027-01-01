@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Approved by the owner on 2027-01-01 |
 | Mockup | `mockup/` — one static page per screen; `mockup/index.html` shows each in a frame of its own width |
-| Change | `openspec/changes/add-dashboard-money-flow-card` |
+| Change | `openspec/changes/archive/2027-01-01-add-dashboard-money-flow-card` |
 
 ## Screens
 
