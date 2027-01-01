@@ -1,6 +1,6 @@
 package online.walletstate.wallets
 
-import online.walletstate.testkit.ApiHelpers.{field, id, objects, quoted}
+import online.walletstate.testkit.ApiFixtures.{field, id, objects, quoted}
 import online.walletstate.testkit.{TestApp, TestResponse}
 import zio.*
 import zio.http.*

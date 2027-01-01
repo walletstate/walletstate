@@ -2,7 +2,7 @@ package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
 import online.walletstate.wallets.AnalyticsFixtures.{account, enc, post}
-import online.walletstate.testkit.ApiHelpers.{field, memberCaller, objects, tagJson, violated}
+import online.walletstate.testkit.ApiFixtures.{field, memberCaller, objects, tagJson, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse}
 import zio.*
 import zio.http.*

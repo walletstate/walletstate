@@ -4,7 +4,7 @@ import online.walletstate.common.ids.Snowflake
 import online.walletstate.imports.ImportsFixtures.*
 import online.walletstate.imports.IngestFixtures.*
 import online.walletstate.imports.IngestSteps.*
-import online.walletstate.testkit.ApiHelpers.{field, id, objects, quoted, violated}
+import online.walletstate.testkit.ApiFixtures.{field, id, objects, quoted, violated}
 import online.walletstate.testkit.{TestApp, TestHttp, TestPostgres, TestSql}
 import zio.*
 import zio.http.*

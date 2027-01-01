@@ -3,7 +3,7 @@ package online.walletstate.wallets
 import online.walletstate.common.context.{TokenType, WalletContext}
 import online.walletstate.common.ids.{Snowflake, UserId, WalletId}
 import online.walletstate.common.values.{Tags, Zone}
-import online.walletstate.testkit.ApiHelpers.{id, quoted}
+import online.walletstate.testkit.ApiFixtures.{id, quoted}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.api.*
 import zio.*

@@ -2,7 +2,7 @@ package online.walletstate.marketdata
 
 import online.walletstate.common.ids.Snowflake
 import online.walletstate.marketdata.MarketDataFixtures.*
-import online.walletstate.testkit.ApiHelpers.{field, violated}
+import online.walletstate.testkit.ApiFixtures.{field, violated}
 import online.walletstate.testkit.{StubServer, TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.testkit.StubServer.resource
 import zio.*

@@ -1,7 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
-import online.walletstate.testkit.ApiHelpers.{admin, member, violated}
+import online.walletstate.testkit.ApiFixtures.{admin, member, violated}
 import online.walletstate.wallets.AssetFixtures.{assetBody, custom, global}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import zio.*

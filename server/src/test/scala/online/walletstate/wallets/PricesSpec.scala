@@ -1,7 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
-import online.walletstate.testkit.ApiHelpers.{admin, field, id, member, objects, quoted, violated}
+import online.walletstate.testkit.ApiFixtures.{admin, field, id, member, objects, quoted, violated}
 import online.walletstate.wallets.PriceFixtures.{customAsset, enable, manual, market, priceBody}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.api.{AssetId, PriceData, PriceValue}

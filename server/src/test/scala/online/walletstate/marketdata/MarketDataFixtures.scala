@@ -2,7 +2,7 @@ package online.walletstate.marketdata
 
 import online.walletstate.WalletStateServer
 import online.walletstate.marketdata.service.MarketDataConfig
-import online.walletstate.testkit.ApiHelpers.{field, id, objects}
+import online.walletstate.testkit.ApiFixtures.{field, id, objects}
 import online.walletstate.testkit.{TestApp, TestResponse, TestSql}
 import zio.*
 import zio.http.*

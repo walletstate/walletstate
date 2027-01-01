@@ -6,7 +6,7 @@ import zio.json.*
 import zio.json.ast.Json
 
 /** The calls and the reading of answers that the API specs share. */
-object ApiHelpers {
+object ApiFixtures {
 
   def id(r: TestResponse): String = r.str("id").getOrElse(throw new IllegalStateException(r.body))
 

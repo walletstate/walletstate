@@ -4,7 +4,7 @@ import online.walletstate.common.context.{TokenType, WalletContext}
 import online.walletstate.common.db.WalletStateQuill
 import online.walletstate.common.ids.{Snowflake, UserId, WalletId}
 import online.walletstate.common.values.Tags
-import online.walletstate.testkit.ApiHelpers.{field, id, objects, violated}
+import online.walletstate.testkit.ApiFixtures.{field, id, objects, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestSql}
 import online.walletstate.wallets.UnsortedFixtures.*
 import online.walletstate.wallets.api.{AccountId, Amount, AssetId, EntryId}

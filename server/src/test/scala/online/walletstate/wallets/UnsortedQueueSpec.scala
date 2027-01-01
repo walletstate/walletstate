@@ -1,7 +1,7 @@
 package online.walletstate.wallets
 
 import online.walletstate.common.ids.Snowflake
-import online.walletstate.testkit.ApiHelpers.{field, id, objects, violated}
+import online.walletstate.testkit.ApiFixtures.{field, id, objects, violated}
 import online.walletstate.testkit.{TestApp, TestPostgres, TestSql}
 import online.walletstate.wallets.UnsortedFixtures.*
 import zio.*

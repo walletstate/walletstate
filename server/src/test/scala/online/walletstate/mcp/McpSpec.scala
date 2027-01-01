@@ -3,7 +3,7 @@ package online.walletstate.mcp
 import online.walletstate.{ApiContract, WalletStateServer}
 import online.walletstate.common.http.{ApiLevel, RequestId}
 import online.walletstate.common.ids.Snowflake
-import online.walletstate.testkit.ApiHelpers.id
+import online.walletstate.testkit.ApiFixtures.id
 import online.walletstate.testkit.{TestApp, TestHttp, TestPostgres, TestResponse, TestSql}
 import online.walletstate.wallets.AccessFixtures.*
 import online.walletstate.wallets.UnsortedFixtures as UF
