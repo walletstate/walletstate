@@ -156,6 +156,7 @@ final case class BalanceRow(accountId: AccountId, assetId: AssetId, amount: Amou
 final case class CategoryDayRow(accountId: AccountId, assetId: AssetId, day: LocalDate, amount: Amount)
 
 /** A sum of the counted postings on the accounts of one type in one asset on one local day. */
+final case class EntryDayRow(entryId: EntryId, assetId: AssetId, day: LocalDate, amount: Amount)
 final case class FlowDayRow(accountType: AccountType, assetId: AssetId, day: LocalDate, amount: Amount)
 
 /** The change of the balances in one asset on one local day. */

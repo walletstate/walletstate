@@ -35,6 +35,8 @@ trait DepositsQueries {
 
   protected def allTermsRows: IO[SQLException, List[DepositTermsRow]] = run(termsRows)
 
+  protected def termsAccounts: IO[SQLException, List[AccountId]] = run(termsRows.map(_.accountId))
+
   protected def ratesOf(subject: SubjectId): IO[SQLException, List[DepositRate]] =
     run(query[DepositRate].filter(_.subjectId == lift(subject)))
 

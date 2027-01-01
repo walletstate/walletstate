@@ -1018,6 +1018,7 @@ export type GetIncomeExpensesError = ValidationFailedError | SeriesTooLongError 
 export type GetLookupError = LookupNotFoundError | CommonError;
 export type GetMapperError = MapperNotFoundError | CommonError;
 export type GetNetWorthError = ValidationFailedError | SeriesTooLongError | AssetNotFoundError | ValuationAssetRequiredError | CommonError;
+export type GetPlacementTotalsError = ValidationFailedError | AssetNotFoundError | CommonError;
 export type GetPriceRunError = PriceRunNotFoundError | CommonError;
 export type GetPriceSeriesError = ValidationFailedError | AssetNotFoundError | CommonError;
 export type GetSessionError = CommonError;

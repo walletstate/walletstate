@@ -258,6 +258,23 @@ object DashboardsSpec extends ZIOSpecDefault {
             violated(bars) == List("cards[0].content.groupBy")
           )
         },
+        test("Flow saved and listed") {
+          val flow =
+            s"""{"title":"Рух коштів","width":8,"height":6,"content":{"type":"MoneyFlow","filter":${filterJson()},"groupBy":"Folders","limit":5}}"""
+          for {
+            routes <- TestApp.routes()
+            (c, _) <- member(routes, "alice")
+            r      <- create(c, "Огляд", flow)
+            read   <- list(c)
+          } yield assertTrue(
+            r.status == Status.Created,
+            content(read, 0, "type").contains(Json.Str("MoneyFlow")),
+            content(read, 0, "filter", "period").contains(Json.Str("this-month")),
+            content(read, 0, "groupBy").contains(Json.Str("Folders")),
+            content(read, 0, "limit").contains(Json.Num(5)),
+            !content(read, 0, "currency").exists(_ != Json.Null)
+          )
+        },
         test("Invalid filter") {
           val bad = filterJson(period = "\"period\":\"this-month\",\"from\":\"2026-11-01\"", extra = ",\"amountMin\":\"-5\"")
           for {

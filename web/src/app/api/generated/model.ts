@@ -961,6 +961,26 @@ export interface SubjectRow {
   readonly comparedAmount?: string | null;
 }
 
+export interface PlacementTotals {
+  readonly period: DaySpan;
+  readonly compared?: DaySpan | null;
+  readonly rows: readonly PlacementRow[];
+}
+
+export interface PlacementRow {
+  readonly kind: PlacementKind;
+  readonly placed?: AssetId | null;
+  readonly deposit?: AccountId | null;
+  readonly asset: AssetId;
+  readonly amount: string;
+  readonly comparedAmount?: string | null;
+}
+
+export type PlacementKind =
+  | 'Asset'
+  | 'SeveralAssets'
+  | 'Deposit';
+
 export interface IncomeExpensesSeries {
   readonly asset: AssetId;
   readonly step: SeriesStep;
@@ -2186,6 +2206,7 @@ export type CardContent =
   | ({ readonly type: 'NetWorthTrend' } & NetWorthTrend)
   | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrend)
   | ({ readonly type: 'Allocation' } & Allocation)
+  | ({ readonly type: 'MoneyFlow' } & MoneyFlow)
   | ({ readonly type: 'Unsupported' } & Unsupported);
 
 export interface NetWorth {
@@ -2308,6 +2329,14 @@ export type AllocationGrouping =
   | 'Folders'
   | 'Assets';
 
+export interface MoneyFlow {
+  readonly filter: LedgerFilterQuery;
+  readonly groupBy: CardGrouping;
+  readonly limit: number;
+  readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
+}
+
 export interface Unsupported {
   readonly place: number;
   readonly storedType?: string | null;
@@ -2336,6 +2365,7 @@ export type CardContentBody =
   | ({ readonly type: 'NetWorthTrend' } & NetWorthTrendBody)
   | ({ readonly type: 'IncomeExpensesTrend' } & IncomeExpensesTrendBody)
   | ({ readonly type: 'Allocation' } & AllocationBody)
+  | ({ readonly type: 'MoneyFlow' } & MoneyFlowBody)
   | ({ readonly type: 'Unsupported' } & UnsupportedBody);
 
 export interface NetWorthBody {
@@ -2423,6 +2453,14 @@ export interface AllocationBody {
   readonly groupBy: AllocationGrouping;
   readonly currency?: AssetId | null;
   readonly prices?: string | null;
+}
+
+export interface MoneyFlowBody {
+  readonly filter: LedgerFilterBody;
+  readonly groupBy: CardGrouping;
+  readonly limit: number;
+  readonly currency?: AssetId | null;
+  readonly ownPeriod?: boolean | null;
 }
 
 export interface UnsupportedBody {

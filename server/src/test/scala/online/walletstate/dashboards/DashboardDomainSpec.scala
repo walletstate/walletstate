@@ -365,6 +365,30 @@ object DashboardDomainSpec extends ZIOSpecDefault {
         val codec = JsonCodec.jsonCodec(Schema[List[Card]])
         assertTrue(codec.decodeJson(codec.encodeJson(cards, None).toString) == Right(cards))
       },
+      test("Two levels in a flow") {
+        val flow = MoneyFlowBody(filterBody(), CardGrouping.FoldersAndCategories, 11, None, None)
+        assertTrue(
+          violations(CreateDashboardBody("Огляд", List(card(content = flow)))) ==
+            List("cards[0].content.groupBy", "cards[0].content.limit")
+        )
+      },
+      test("Flow without a period") {
+        val flow = MoneyFlowBody(filterBody(period = None), CardGrouping.Folders, 5, None, None)
+        assertTrue(violations(CreateDashboardBody("Огляд", List(card(content = flow)))) == List("cards[0].content.filter.period"))
+      },
+      test("the money flow card is pinned: literal stored JSON decodes and encodes to itself") {
+        val codec  = summon[zio.json.JsonCodec[List[StoredCard]]]
+        val filter =
+          """{"q":null,"period":"this-month","from":null,"to":null,"kind":[],"account":["1"],"category":[],"asset":[],"subject":[],"folder":[],"tag":[],"amountMin":null,"amountMax":null}"""
+        val stored =
+          s"""[{"title":"Рух коштів","width":8,"height":6,"content":{"type":"MoneyFlow","filter":$filter,"groupBy":"Folders","limit":5,"currency":null,"ownPeriod":null}},""" +
+            s"""{"title":null,"width":12,"height":6,"content":{"type":"MoneyFlow","filter":$filter,"groupBy":"Categories","limit":10,"currency":"3","ownPeriod":true}}]"""
+        val read = codec.decodeJson(stored)
+        assertTrue(
+          read.map(_.collect { case StoredCard.Readable(c) => c.content }.size) == Right(2),
+          read.map(cards => codec.encodeJson(cards, None).toString) == Right(stored)
+        )
+      },
       test("the stored form is pinned: literal stored JSON (absent title and currency are stored as null) decodes and encodes to itself") {
         val codec  = JsonCodec.jsonCodec(Schema[List[Card]])
         val stored = List(
@@ -409,7 +433,8 @@ object DashboardDomainSpec extends ZIOSpecDefault {
           CardContent.UpcomingPayments(Nil, Nil, 90, 5),
           CardContent.NetWorthTrend(Nil, Nil, None, Some("2026-01-01"), None, Some(SeriesStep.Month), None, None, None),
           CardContent.IncomeExpensesTrend(filter, TrendShow.Both, None, None, Some(false)),
-          CardContent.Allocation(Nil, Nil, AllocationGrouping.Types, None, None)
+          CardContent.Allocation(Nil, Nil, AllocationGrouping.Types, None, None),
+          CardContent.MoneyFlow(filter, CardGrouping.Folders, 5, None, None)
         )
         assertTrue(samples.flatMap(CardContent.typeOf).toSet == CardContent.types.toSet, samples.forall(DashboardsValidation.accepts))
       },

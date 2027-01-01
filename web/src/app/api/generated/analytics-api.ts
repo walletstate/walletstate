@@ -3,8 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { queryParams, type ApiCall } from './client';
-import type { GetAccountTotalsError, GetCategoryTotalsError, GetIncomeExpensesError, GetNetWorthError, GetSubjectTotalsError } from './errors';
-import type { AccountTotals, CategoryTotals, IncomeExpensesSeries, NetWorthSeries, SubjectTotals } from './model';
+import type { GetAccountTotalsError, GetCategoryTotalsError, GetIncomeExpensesError, GetNetWorthError, GetPlacementTotalsError, GetSubjectTotalsError } from './errors';
+import type { AccountTotals, CategoryTotals, IncomeExpensesSeries, NetWorthSeries, PlacementTotals, SubjectTotals } from './model';
 
 @Injectable({ providedIn: 'root' })
 export class AnalyticsApi {
@@ -24,6 +24,10 @@ export class AnalyticsApi {
 
   getNetWorth(query: { readonly period?: string; readonly from?: string; readonly to?: string; readonly account?: readonly string[]; readonly folder?: readonly string[]; readonly prices?: string; readonly step?: string; readonly in?: string } = {}): ApiCall<NetWorthSeries, GetNetWorthError> {
     return this.http.request<NetWorthSeries>('GET', `/api/analytics/net-worth`, { params: queryParams(query) });
+  }
+
+  getPlacementTotals(query: { readonly q?: string; readonly period?: string; readonly from?: string; readonly to?: string; readonly kind?: readonly string[]; readonly account?: readonly string[]; readonly category?: readonly string[]; readonly asset?: readonly string[]; readonly subject?: readonly string[]; readonly folder?: readonly string[]; readonly tag?: readonly string[]; readonly amountMin?: string; readonly amountMax?: string; readonly compare?: string; readonly compareFrom?: string; readonly compareTo?: string; readonly in?: string } = {}): ApiCall<PlacementTotals, GetPlacementTotalsError> {
+    return this.http.request<PlacementTotals>('GET', `/api/analytics/placements`, { params: queryParams(query) });
   }
 
   getSubjectTotals(query: { readonly q?: string; readonly period?: string; readonly from?: string; readonly to?: string; readonly kind?: readonly string[]; readonly account?: readonly string[]; readonly category?: readonly string[]; readonly asset?: readonly string[]; readonly subject?: readonly string[]; readonly folder?: readonly string[]; readonly tag?: readonly string[]; readonly amountMin?: string; readonly amountMax?: string; readonly compare?: string; readonly compareFrom?: string; readonly compareTo?: string; readonly in?: string } = {}): ApiCall<SubjectTotals, GetSubjectTotalsError> {

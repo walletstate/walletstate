@@ -178,6 +178,18 @@ object CardContent {
   ) extends CardContent
 
   /**
+   * Where the money of the filter's period came from and went, in one currency (none: the reporting one), `limit` rows of a kind; `filter` always has
+   * a period.
+   */
+  final case class MoneyFlow(
+      filter: LedgerFilterQuery,
+      groupBy: CardGrouping,
+      limit: Int,
+      currency: Option[AssetId],
+      ownPeriod: Option[Boolean]
+  ) extends CardContent
+
+  /**
    * The placeholder of a stored card this version cannot read: `place` is its position, from 0, in the stored dashboard. Never stored itself.
    */
   final case class Unsupported(place: Int, storedType: Option[String]) extends CardContent

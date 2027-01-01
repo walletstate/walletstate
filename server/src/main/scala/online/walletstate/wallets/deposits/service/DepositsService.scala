@@ -36,6 +36,9 @@ trait DepositsService {
   ): WalletIO[SubjectNotFound | DepositTermsNotFound, List[SchedulePeriod]]
   def record(subject: SubjectId, data: AccrualData): WalletIO[RecordErrors, SchedulePeriod]
   def overview: WalletIO[Nothing, List[DepositOverview]]
+
+  /** The accounts of all deposit terms. Opens no transaction: it must run inside the caller's wallet transaction. */
+  def accountsInTransaction: UIO[List[AccountId]]
 }
 
 final case class DepositsServiceLive(
@@ -141,6 +144,8 @@ final case class DepositsServiceLive(
         }
       )
     } yield period
+
+  def accountsInTransaction: UIO[List[AccountId]] = termsAccounts.orDie
 
   def overview: WalletIO[Nothing, List[DepositOverview]] =
     quill.inWallet(

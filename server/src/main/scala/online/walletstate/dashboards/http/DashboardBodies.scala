@@ -114,6 +114,14 @@ object CardContentBody {
       prices: Option[String]
   ) extends CardContentBody
 
+  @caseName("MoneyFlow") final case class MoneyFlowBody(
+      filter: LedgerFilterBody,
+      groupBy: CardGrouping,
+      limit: Int,
+      currency: Option[AssetId],
+      ownPeriod: Option[Boolean]
+  ) extends CardContentBody
+
   /** In a change of a dashboard: the card stored at `place` of the version being replaced, kept as it is; `storedType` is ignored. */
   @caseName("Unsupported") final case class UnsupportedBody(place: Int, storedType: Option[String]) extends CardContentBody
 

@@ -8,16 +8,16 @@
 
 ## 2. Contract
 
-- [ ] 2.1 `getPlacementTotals` with its description for MCP
-- [ ] 2.2 `MoneyFlow` in `CardContent` and `CardContentBody`; the description of the cards for MCP
-- [ ] 2.3 `sbt updateContract`
+- [x] 2.1 `getPlacementTotals` with its description for MCP
+- [x] 2.2 `MoneyFlow` in `CardContent` and `CardContentBody`; the description of the cards for MCP
+- [x] 2.3 `sbt updateContract`
 
 ## 3. Backend
 
-- [ ] 3.1 The attribution as a pure function; unit tests «Bond bought with a fee», «One holding for another», «Two holdings in one entry», «Money for money»
-- [ ] 3.2 The queries and the service; tests on Postgres «Topped up and partly taken», «Interest that stays», «Interest paid out», «Deposit returned», «Opening balance of a deposit», «Sale and redemption», «Reinvested payment», «Filter by a category», «Paid in two currencies», «Cost, not value», «What is left is the change of money», «Placed money of another wallet»
-- [ ] 3.3 Measure the read with 10 000 exchanges
-- [ ] 3.4 Validator of the card; unit tests «Two levels in a flow», «Flow without a period», the stored form pinned as literal JSON; route test «Flow saved and listed»
+- [x] 3.1 The attribution as a pure function; unit tests «Bond bought with a fee», «One holding for another», «Two holdings in one entry», «Money for money»
+- [x] 3.2 The queries and the service; tests on Postgres «Topped up and partly taken», «Interest that stays», «Interest paid out», «Deposit returned», «Opening balance of a deposit», «Sale and redemption», «Reinvested payment», «Filter by a category», «Paid in two currencies», «Cost, not value», «What is left is the change of money», «Placed money of another wallet»
+- [x] 3.3 Measure the read with 10 000 exchanges
+- [x] 3.4 Validator of the card; unit tests «Two levels in a flow», «Flow without a period», the stored form pinned as literal JSON; route test «Flow saved and listed»
 
 ## 4. Web
 
