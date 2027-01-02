@@ -142,6 +142,25 @@ test.describe('on a wide screen', () => {
   });
 });
 
+test('the arrow of a filter section stands at the end and turns when the section is folded', async ({
+  page,
+}) => {
+  await registerWithWallet(page);
+  await seedElectronics(page);
+  await page.goto('/entries');
+  await expect(titles(page)).toHaveCount(4);
+  const toggle = page.getByRole('button', { name: 'Фільтри', exact: true });
+  if (await toggle.isVisible()) await toggle.click();
+  const head = page.locator('.filter-section-head').filter({ hasText: 'Категорії' });
+  const arrow = head.locator('svg');
+  await expect(head).toHaveAttribute('aria-expanded', 'false');
+  await expect(arrow).toHaveCSS('transform', /^matrix\((?!1,)/);
+  const [outer, inner] = [(await head.boundingBox())!, (await arrow.boundingBox())!];
+  expect(outer.x + outer.width - (inner.x + inner.width)).toBeLessThanOrEqual(4);
+  await head.click();
+  await expect(arrow).toHaveCSS('transform', 'none');
+});
+
 test('Filtered link survives reload', async ({ page }) => {
   await registerWithWallet(page);
   const b = await seedBooks(page);
