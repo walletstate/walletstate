@@ -351,9 +351,10 @@ export class EntryDialog {
       const known = this.lookups.status() !== 'loading';
       if (known && !untracked(() => this.initialised())) untracked(() => this.begin());
     });
-    // An asset that the chosen account does not offer is replaced by its first one.
+    // An asset that the chosen account does not offer is replaced by its first one, also when the assets arrive late.
     effect(() => {
       const m = this.model();
+      this.enabled();
       untracked(() => this.correctAssets(m));
     });
   }
