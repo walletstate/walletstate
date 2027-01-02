@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 
 import {
   type ApiError,
@@ -14,63 +14,42 @@ import {
   type SourceBody,
   type SourceId,
   type SourceView,
-  type WalletId,
 } from '../../api/generated';
-import type { ApiFailure } from '../../core/http/api-failure';
-import { request } from '../../core/http/api-result';
+import { type ApiResult, request } from '../../core/http/api-result';
+import { WalletData } from '../../core/wallet/wallet-data';
 
-export type ImportsStatus = 'loading' | 'ready' | 'failed';
+interface ImportLists {
+  readonly lookups: readonly LookupView[];
+  readonly mappers: readonly MapperView[];
+  readonly sources: readonly SourceView[];
+}
 
 /** The sources, mappers and lookups of the current wallet, shared by the lists and the editors. */
 @Injectable()
-export class ImportsStore {
+export class ImportsStore extends WalletData<ImportLists> {
   private readonly api = inject(ImportsApi);
-  private wallet: WalletId | null | undefined;
 
-  readonly lookups = signal<readonly LookupView[]>([]);
-  readonly mappers = signal<readonly MapperView[]>([]);
-  readonly sources = signal<readonly SourceView[]>([]);
-  readonly status = signal<ImportsStatus>('loading');
-  readonly failure = signal<ApiFailure<ApiError> | null>(null);
+  readonly lookups = computed(() => this.data().lookups);
+  readonly mappers = computed(() => this.data().mappers);
+  readonly sources = computed(() => this.data().sources);
 
-  /** Makes the lists belong to `wallet`; they load again whenever a page asks, with a loading state for a new wallet only. */
-  enter(wallet: WalletId | null): void {
-    if (wallet === this.wallet) {
-      void this.reload();
-      return;
-    }
-    this.wallet = wallet;
-    this.lookups.set([]);
-    this.mappers.set([]);
-    this.sources.set([]);
-    this.status.set('loading');
-    void this.load();
+  constructor() {
+    super({ lookups: [], mappers: [], sources: [] });
   }
 
-  async load(): Promise<void> {
-    this.status.set('loading');
-    this.failure.set(null);
-    await this.reload();
-  }
-
-  async reload(): Promise<void> {
-    const wallet = this.wallet;
+  protected async fetch(): Promise<ApiResult<ImportLists, ApiError>> {
     const [lookups, mappers, sources] = await Promise.all([
       request(this.api.listLookups()),
       request(this.api.listMappers()),
       request(this.api.listSources()),
     ]);
-    if (wallet !== this.wallet) return;
-    if (lookups.ok && mappers.ok && sources.ok) {
-      this.lookups.set(lookups.value);
-      this.mappers.set(mappers.value);
-      this.sources.set(sources.value);
-      this.status.set('ready');
-    } else if (this.status() !== 'ready') {
-      const failed = [lookups, mappers, sources].find((r) => !r.ok);
-      if (failed && !failed.ok) this.failure.set(failed.failure);
-      this.status.set('failed');
-    }
+    if (!lookups.ok) return lookups;
+    if (!mappers.ok) return mappers;
+    if (!sources.ok) return sources;
+    return {
+      ok: true,
+      value: { lookups: lookups.value, mappers: mappers.value, sources: sources.value },
+    };
   }
 
   getLookup(id: LookupId) {

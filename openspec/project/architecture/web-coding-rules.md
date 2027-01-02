@@ -51,6 +51,9 @@ WalletState additions:
 - State lives in signals. A feature store is an `@Injectable` with signals and methods;
   no NgRx. RxJS only for real streams (debounced input, server events); convert to
   signals with `toSignal()` at the edge.
+- A store that loads one value or list of the current wallet, with the states loading, ready and
+  failed, extends `WalletData` or `WalletList` (`core/wallet/wallet-data.ts`): they hold the status
+  and the failure, and drop the answers for a wallet that was left.
 - Boolean inputs use `transform: booleanAttribute` so `<ws-pill dot>` works.
 - Selectors use the `ws` prefix (`ws-wallet-switcher`, `[wsButton]`).
 - Components whose host carries a block design class are listed in the `:where(…)`

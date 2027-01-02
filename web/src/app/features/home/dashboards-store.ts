@@ -1,7 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import {
-  type ApiError,
   type CardBody,
   type CreateDashboardError,
   DashboardsApi,
@@ -11,22 +10,15 @@ import {
   type MoveDashboardError,
   type UpdateDashboardBody,
   type UpdateDashboardError,
-  type WalletId,
 } from '../../api/generated';
-import type { ApiFailure } from '../../core/http/api-failure';
 import { type ApiResult, request } from '../../core/http/api-result';
-
-export type DashboardsStatus = 'loading' | 'ready' | 'failed';
+import { WalletList } from '../../core/wallet/wallet-data';
 
 /** The wallet's dashboards in their order: loads them and applies the writes. */
 @Injectable({ providedIn: 'root' })
-export class DashboardsStore {
+export class DashboardsStore extends WalletList<DashboardView> {
   private readonly api = inject(DashboardsApi);
-  private wallet: WalletId | null | undefined;
 
-  readonly list = signal<readonly DashboardView[]>([]);
-  readonly status = signal<DashboardsStatus>('loading');
-  readonly failure = signal<ApiFailure<ApiError> | null>(null);
   /** A dashboard just created, to open in edit mode. */
   readonly startEditing = signal<DashboardId | null>(null);
 
@@ -37,36 +29,8 @@ export class DashboardsStore {
     return id === undefined ? undefined : this.list().find((d) => d.id === id);
   }
 
-  /** Makes the list belong to `wallet`: loads it again whenever a page asks, with a loading state for a new wallet only. */
-  enter(wallet: WalletId | null): void {
-    if (wallet === this.wallet) {
-      void this.reload();
-      return;
-    }
-    this.wallet = wallet;
-    this.list.set([]);
-    this.status.set('loading');
-    void this.load();
-  }
-
-  async load(): Promise<void> {
-    this.status.set('loading');
-    this.failure.set(null);
-    await this.reload();
-  }
-
-  /** Loads the list again without showing a loading state. */
-  async reload(): Promise<void> {
-    const wallet = this.wallet;
-    const r = await request(this.api.listDashboards());
-    if (wallet !== this.wallet) return;
-    if (r.ok) {
-      this.list.set(r.value);
-      this.status.set('ready');
-    } else if (this.status() !== 'ready') {
-      this.failure.set(r.failure);
-      this.status.set('failed');
-    }
+  protected fetch() {
+    return request(this.api.listDashboards());
   }
 
   async create(

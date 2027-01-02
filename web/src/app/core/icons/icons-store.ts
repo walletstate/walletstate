@@ -1,4 +1,4 @@
-import { Injectable, type Signal, computed, inject, signal } from '@angular/core';
+import { Injectable, type Signal, computed, inject } from '@angular/core';
 
 import {
   type ApiError,
@@ -16,8 +16,7 @@ import { errorText } from '../errors/error-text';
 import type { ApiFailure } from '../http/api-failure';
 import { type ApiResult, request } from '../http/api-result';
 import { badFileText, badKeywordsText, iconType } from './icon-text';
-
-export type IconsStatus = 'loading' | 'ready' | 'failed';
+import { type LoadStatus, WalletList } from '../wallet/wallet-data';
 
 /** A picture chosen in the picker, with the keywords typed for it; the purpose is the form's. */
 export interface IconUpload {
@@ -32,7 +31,7 @@ export type IconUploadOutcome =
 /** What the picker asks for besides showing icons; results are texts the picker shows as they are. */
 export interface IconActions {
   /** Whether the library is loaded; the picker shows loading and a retry instead of an empty library. */
-  readonly status: Signal<IconsStatus>;
+  readonly status: Signal<LoadStatus>;
   reload(): void;
   upload(request: IconUpload): Promise<IconUploadOutcome>;
   /** The error text, or null when the icon was saved. */
@@ -73,41 +72,23 @@ export async function fileBase64(file: Blob): Promise<string> {
  * uploads and changed by edits. The picker and the rows read it.
  */
 @Injectable({ providedIn: 'root' })
-export class IconsStore {
+export class IconsStore extends WalletList<IconView> {
   private readonly api = inject(IconsApi);
-  private wallet: WalletId | null | undefined;
 
-  readonly list = signal<readonly IconView[]>([]);
-  readonly status = signal<IconsStatus>('loading');
-  readonly failure = signal<ApiFailure<ApiError> | null>(null);
   readonly index = computed(() => new Map(this.list().map((i) => [i.id, i] as const)));
 
-  /** Makes the list belong to `wallet`: loads it the first time and again when another wallet is entered. */
-  enter(wallet: WalletId | null): void {
-    if (wallet === this.wallet && this.status() !== 'failed') return;
-    this.wallet = wallet;
-    this.list.set([]);
-    this.status.set('loading');
-    void this.load();
+  protected fetch() {
+    return request(this.api.listIcons());
+  }
+
+  /** Loads the first time, when another wallet is entered and again after a failure. */
+  override enter(wallet: WalletId | null): void {
+    if (wallet !== this.wallet) super.enter(wallet);
+    else if (this.status() === 'failed') void this.load();
   }
 
   of(id: string): IconView | undefined {
     return this.index().get(id);
-  }
-
-  async load(): Promise<void> {
-    this.status.set('loading');
-    this.failure.set(null);
-    const wallet = this.wallet;
-    const r = await request(this.api.listIcons());
-    if (wallet !== this.wallet) return;
-    if (r.ok) {
-      this.list.set(r.value);
-      this.status.set('ready');
-    } else {
-      this.failure.set(r.failure);
-      this.status.set('failed');
-    }
   }
 
   /** A new icon joins the list; an existing one (a `200`) is already there, and the list keeps it as it is. */

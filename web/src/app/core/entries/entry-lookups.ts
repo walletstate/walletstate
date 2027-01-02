@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 
 import {
   type AccountId,
@@ -8,19 +8,21 @@ import {
   type ApiError,
   type AssetId,
   FoldersApi,
-  type WalletId,
 } from '../../api/generated';
 import { FolderTree } from '../folders/folder-tree';
 import type { AmountAsset } from '../format/amount';
 import { WalletAssetsStore } from '../wallet-assets/wallet-assets-store';
-import type { ApiFailure } from '../http/api-failure';
-import { request } from '../http/api-result';
+import { type ApiResult, request } from '../http/api-result';
 import type { AccountIndex } from './entry-shape';
 import { systemName } from './entry-labels';
-
-export type LookupStatus = 'loading' | 'ready' | 'failed';
+import { WalletData } from '../wallet/wallet-data';
 
 type Trees = Readonly<Record<'Accounts' | 'Income' | 'Expense', FolderTree>>;
+
+interface AccountLookups {
+  readonly accounts: readonly AccountView[];
+  readonly trees: Trees;
+}
 
 const noTrees: Trees = {
   Accounts: new FolderTree([]),
@@ -37,64 +39,43 @@ export const treeKind = (type: AccountType): 'Accounts' | 'Income' | 'Expense' =
  * the entry dialog (read only; the accounts screens keep their own stores).
  */
 @Injectable({ providedIn: 'root' })
-export class EntryLookups {
+export class EntryLookups extends WalletData<AccountLookups> {
   private readonly accountsApi = inject(AccountsApi);
   private readonly foldersApi = inject(FoldersApi);
   private readonly walletAssets = inject(WalletAssetsStore);
-  private wallet: WalletId | null | undefined;
 
-  readonly accounts = signal<readonly AccountView[]>([]);
-  readonly trees = signal<Trees>(noTrees);
-  readonly status = signal<LookupStatus>('loading');
-  readonly failure = signal<ApiFailure<ApiError> | null>(null);
+  readonly accounts = computed(() => this.data().accounts);
+  readonly trees = computed(() => this.data().trees);
 
   readonly index = computed<AccountIndex>(() => new Map(this.accounts().map((a) => [a.id, a])));
 
-  /** Makes the lookups belong to `wallet`; loads again whenever a page asks, with a loading state for a new wallet only. */
-  enter(wallet: WalletId | null): void {
-    if (wallet === this.wallet) {
-      void this.reload();
-      return;
-    }
-    this.wallet = wallet;
-    this.accounts.set([]);
-    this.trees.set(noTrees);
-    this.status.set('loading');
-    void this.load();
+  constructor() {
+    super({ accounts: [], trees: noTrees });
   }
 
-  async load(): Promise<void> {
-    this.status.set('loading');
-    this.failure.set(null);
-    await this.reload();
-  }
-
-  async reload(): Promise<void> {
-    const wallet = this.wallet;
-    const [accounts, ...folders] = await Promise.all([
+  protected async fetch(): Promise<ApiResult<AccountLookups, ApiError>> {
+    const folders = (kind: keyof Trees) => request(this.foldersApi.listFolders({ kind }));
+    const [accounts, tree, income, expense] = await Promise.all([
       request(this.accountsApi.listAccounts()),
-      ...(['Accounts', 'Income', 'Expense'] as const).map((kind) =>
-        request(this.foldersApi.listFolders({ kind })),
-      ),
+      folders('Accounts'),
+      folders('Income'),
+      folders('Expense'),
     ]);
-    if (wallet !== this.wallet) return;
-    const failed = [accounts, ...folders].find((r) => !r.ok);
-    if (failed && !failed.ok) {
-      if (this.status() !== 'ready') {
-        this.failure.set(failed.failure);
-        this.status.set('failed');
-      }
-      return;
-    }
-    if (!accounts.ok) return;
-    const [a, i, e] = folders.map((r) => new FolderTree(r.ok ? r.value : []));
-    this.accounts.set(accounts.value);
-    this.trees.set({
-      Accounts: a ?? noTrees.Accounts,
-      Income: i ?? noTrees.Income,
-      Expense: e ?? noTrees.Expense,
-    });
-    this.status.set('ready');
+    if (!accounts.ok) return accounts;
+    if (!tree.ok) return tree;
+    if (!income.ok) return income;
+    if (!expense.ok) return expense;
+    return {
+      ok: true,
+      value: {
+        accounts: accounts.value,
+        trees: {
+          Accounts: new FolderTree(tree.value),
+          Income: new FolderTree(income.value),
+          Expense: new FolderTree(expense.value),
+        },
+      },
+    };
   }
 
   /** Accounts in the order of their trees: folders in tree order, the accounts of a folder by position, top-level accounts last. */
