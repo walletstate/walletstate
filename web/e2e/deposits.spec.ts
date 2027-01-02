@@ -6,16 +6,11 @@ import {
   createSubject,
   cutNames,
   fitsWindow,
+  instantAgo,
   registerWithWallet,
   seedBooks,
   treeRow,
 } from './helpers';
-
-const iso = (daysAgo: number): string => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - daysAgo);
-  return d.toISOString();
-};
 
 /** The deposit account (Bank UAH, in UAH only) funded 70 days ago, a subject linked to it and terms opened that day. */
 async function openedDeposit(page: Page, amount = '12000') {
@@ -25,7 +20,7 @@ async function openedDeposit(page: Page, amount = '12000') {
     category: books.salary,
     asset: books.uah,
     amount,
-    datetime: iso(71),
+    datetime: instantAgo(71),
   });
   const subject = await createSubject(page, {
     name: 'Депозит Mono',
@@ -34,10 +29,10 @@ async function openedDeposit(page: Page, amount = '12000') {
   const response = await page.request.put(`/api/subjects/${subject}/deposit`, {
     data: {
       asset: books.uah,
-      openedOn: iso(70).slice(0, 10),
+      openedOn: instantAgo(70).slice(0, 10),
       term: { count: 12, unit: 'Month' },
       autoRenew: true,
-      rates: [{ from: iso(70).slice(0, 10), rate: '14' }],
+      rates: [{ from: instantAgo(70).slice(0, 10), rate: '14' }],
       dayCount: 'Actual365',
       interestPeriod: 'Monthly',
       interestTo: 'Capitalize',

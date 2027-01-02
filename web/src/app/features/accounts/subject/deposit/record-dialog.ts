@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { type FieldTree, FormField, submit } from '@angular/forms/signals';
 
 import type {
@@ -13,22 +13,19 @@ import {
   accrualBody,
   accrualForm,
   blankAccrual,
-  netOf,
-  taxesFor,
 } from '../../../../core/deposits/accrual-form';
-import { percentText, periodText } from '../../../../core/deposits/deposit-text';
+import { periodText } from '../../../../core/deposits/deposit-text';
 import { DepositsStore } from '../../../../core/deposits/deposits-store';
 import { EntriesStore } from '../../../../core/entries/entries-store';
 import { EntryLookups } from '../../../../core/entries/entry-lookups';
 import { serverErrors } from '../../../../core/errors/server-errors';
 import type { ApiFailure } from '../../../../core/http/api-failure';
-import { scaleFor } from '../../../../core/format/amount';
-import { Amount } from '../../../../ui/amount/amount';
 import { Button } from '../../../../ui/button/button';
 import { DIALOG_DATA, DialogLayout, DialogRef } from '../../../../ui/dialog/dialog';
 import { Field, Input } from '../../../../ui/field/field';
 import { Icon } from '../../../../ui/icon/icon';
 import { Toasts } from '../../../../ui/toast/toast';
+import { ReceivedAmounts } from '../received-amounts';
 
 export interface RecordDialogData {
   readonly subject: SubjectView;
@@ -42,7 +39,7 @@ const stale: readonly string[] = ['DepositAccrualRecorded', 'DepositPeriodNotFou
 /** «Записати нарахування»: the computed gross and taxes of a period, editable, the net and the entry's description. */
 @Component({
   selector: 'ws-record-dialog',
-  imports: [Amount, Button, DialogLayout, Field, FormField, Icon, Input],
+  imports: [Button, DialogLayout, Field, FormField, Icon, Input, ReceivedAmounts],
   templateUrl: './record-dialog.html',
 })
 export class RecordDialog {
@@ -56,7 +53,6 @@ export class RecordDialog {
   protected readonly heading = $localize`:@@deposit.recordHeading:Record accrual`;
   protected readonly subheading = `${this.data.subject.name} · ${periodText(this.data.period)}`;
   protected readonly asset = this.lookups.assetOf(this.data.terms.asset);
-  protected readonly unit = this.asset.symbol ?? this.asset.ticker;
   protected readonly noRate =
     this.data.period.gross === null || this.data.period.gross === undefined;
   protected readonly note = this.noRate
@@ -67,38 +63,13 @@ export class RecordDialog {
       ? this.data.terms.payoutAccount
       : this.data.terms.account) as never,
   );
-  protected readonly toLabel = $localize`:@@deposit.toAccount:To account “${this.target}:account:”`;
   protected readonly requiredHint = $localize`:@@deposit.grossRequired:Required when there is no rate.`;
   protected readonly incomeHint = $localize`:@@deposit.grossFrom:From the income category.`;
-  protected readonly taxLabels = this.data.terms.taxes.map(
-    (t) => `${t.name} ${percentText(t.rate)}`,
-  );
 
   protected readonly model = signal<AccrualModel>(
     blankAccrual(this.data.period, this.data.terms, this.defaultDescription()),
   );
   protected readonly form = accrualForm(this.model);
-  protected readonly net = computed(() => netOf(this.model()));
-  private readonly gross = computed(() => this.model().gross);
-  private readonly taxesEdited = signal(false);
-
-  constructor() {
-    let seen = this.model().gross;
-    effect(() => {
-      const gross = this.gross();
-      if (gross === seen) return;
-      seen = gross;
-      if (this.taxesEdited()) return;
-      untracked(() =>
-        this.model.update((m) => ({
-          ...m,
-          taxes: taxesFor(gross, this.data.terms, scaleFor(this.asset)).map((t) => ({
-            amount: t.amount.replace('.', ','),
-          })),
-        })),
-      );
-    });
-  }
 
   private defaultDescription(): string {
     const to = this.data.period.to;
@@ -112,10 +83,6 @@ export class RecordDialog {
       .replace(/\s*р\.?$/, '');
     const name = this.data.subject.name;
     return $localize`:@@deposit.description:Interest · ${name}:name: · ${month}:month:`;
-  }
-
-  protected editTax(): void {
-    this.taxesEdited.set(true);
   }
 
   protected formError(): string | null {

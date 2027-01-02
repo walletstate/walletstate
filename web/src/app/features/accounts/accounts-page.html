@@ -135,8 +135,8 @@
             <ws-switch
               i18n-label="@@accounts.showArchived"
               label="Show archived"
-              [checked]="showRetired()"
-              (checkedChange)="setArchived($event)"
+              [checked]="showRetired.on()"
+              (checkedChange)="showRetired.set($event)"
             />
             <span i18n="@@accounts.showArchived">Show archived</span>
           </div>
@@ -158,9 +158,14 @@
         (resetAll)="setFilter(null)"
       />
       @if (datedLoading()) {
-        <div class="card" aria-busy="true" [attr.aria-label]="loadingLabel">
+        <div
+          class="card"
+          aria-busy="true"
+          i18n-aria-label="@@folders.loading"
+          aria-label="Loading folders"
+        >
           <div class="list">
-            @for (row of skeleton.slice(0, 3); track row.id) {
+            @for (row of [1, 2, 3]; track row) {
               <div class="row">
                 <span class="skeleton skeleton-mark"></span>
                 <div class="row-main"><div class="skeleton skeleton-title"></div></div>
@@ -212,68 +217,18 @@
           >
             <ng-template wsTreeActions let-node let-active="active">
               @if (folder(node); as f) {
-                <button
-                  type="button"
-                  wsTreeAction
+                <ws-folder-menu
+                  [name]="node.label"
                   [active]="active"
-                  [label]="actionsLabel(node)"
-                  [cdkMenuTriggerFor]="folderMenu"
-                >
-                  <ws-icon name="more" [size]="16" />
-                </button>
-                <ng-template #folderMenu>
-                  <div class="menu" cdkMenu [attr.aria-label]="actionsLabel(node)">
-                    <button
-                      type="button"
-                      class="menu-item"
-                      cdkMenuItem
-                      (cdkMenuItemTriggered)="addAccount(f)"
-                    >
-                      <ws-icon name="plus" [size]="16" />
-                      <span>{{ text.newHere }}</span>
-                    </button>
-                    @if (canAddSub(f)) {
-                      <button
-                        type="button"
-                        class="menu-item"
-                        cdkMenuItem
-                        (cdkMenuItemTriggered)="add(f)"
-                      >
-                        <ws-icon name="folder" [size]="16" />
-                        <span i18n="@@folder.newSub">New subfolder</span>
-                      </button>
-                    }
-                    <button
-                      type="button"
-                      class="menu-item"
-                      cdkMenuItem
-                      (cdkMenuItemTriggered)="rename(f)"
-                    >
-                      <ws-icon name="edit" [size]="16" />
-                      <span i18n="@@folder.rename">Rename</span>
-                    </button>
-                    <button
-                      type="button"
-                      class="menu-item"
-                      cdkMenuItem
-                      (cdkMenuItemTriggered)="moveFolderDialog(f)"
-                    >
-                      <ws-icon name="folder" [size]="16" />
-                      <span i18n="@@folder.move">Move…</span>
-                    </button>
-                    <div class="menu-sep"></div>
-                    <button
-                      type="button"
-                      class="menu-item danger"
-                      cdkMenuItem
-                      (cdkMenuItemTriggered)="confirmDelete(f)"
-                    >
-                      <ws-icon name="trash" [size]="16" />
-                      <span i18n="@@folder.delete">Delete</span>
-                    </button>
-                  </div>
-                </ng-template>
-              } @else if (account(node); as a) {
+                  [canAddSub]="canAddSub(f)"
+                  [newHere]="text.newHere"
+                  (addLeaf)="addAccount(f)"
+                  (add)="add(f)"
+                  (rename)="rename(f)"
+                  (move)="moveFolderDialog(f)"
+                  (remove)="confirmDelete(f)"
+                />
+              } @else if (leaf(node); as a) {
                 <button
                   type="button"
                   wsTreeAction
@@ -344,19 +299,10 @@
       }
     }
     @if (isAccounts && !filter()) {
-      <ws-system-accounts [accounts]="accounts.system()" />
+      <ws-system-accounts [accounts]="store.system()" />
     }
   }
   @default {
-    <div class="card" aria-busy="true" [attr.aria-label]="loadingLabel">
-      <div class="tree">
-        @for (row of skeleton; track row.id) {
-          <div class="tree-item" [style.--depth]="row.depth">
-            <span class="skeleton skeleton-mark"></span>
-            <span class="skeleton skeleton-title" [style.width.%]="row.width"></span>
-          </div>
-        }
-      </div>
-    </div>
+    <ws-tree-skeleton />
   }
 }

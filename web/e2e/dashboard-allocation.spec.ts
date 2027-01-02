@@ -1,29 +1,15 @@
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 import {
   createAccount,
   createIncome,
+  dashCard,
+  fitsCard,
+  money,
   registerWithWallet,
   seedBooks,
   setReportingCurrency,
 } from './helpers';
-
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp => new RegExp(text.replace(/ /g, '\\s*'));
-
-const fits = async (of: Locator) => {
-  const over = await of.evaluate((el) => {
-    const body = el.querySelector('.dash-card-body') ?? el;
-    const page = document.documentElement;
-    return [body.scrollWidth - body.clientWidth, page.scrollWidth - page.clientWidth];
-  });
-  expect(Math.max(...over)).toBeLessThanOrEqual(0);
-};
 
 /**
  * «Банки»: Mono Black with 30 000 UAH and 100 USD at 40, Bank UAH with 6 000 UAH; «Готівка» with 500 UAH outside it.
@@ -87,16 +73,16 @@ test('Adding an allocation: by the accounts of a folder, saved and reloaded, wit
   await expect(preview.locator('.dash-alloc')).toContainText('Bank UAH');
   await expect(preview.locator('.dash-alloc')).not.toContainText('Готівка');
   await expect(preview.locator('a')).toHaveCount(0);
-  await fits(editor);
+  await fitsCard(editor);
   await editor.getByRole('button', { name: 'Готово' }).click();
   await page.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
 
   await page.reload();
-  const split = card(page, 'Поділ');
+  const split = dashCard(page, 'Поділ');
   await expect(split.locator('.dash-period')).toHaveText('За рахунками');
   await expect(split.locator('.dash-total')).toContainText(money('40 000,00'));
-  await expect(card(page, 'Сума').locator('.dash-figure .amount')).toContainText(
+  await expect(dashCard(page, 'Сума').locator('.dash-figure .amount')).toContainText(
     money('40 000,00'),
   );
   await expect(split.locator('.ring-middle')).toHaveText(/40\s?тис\.\s?₴\s*Разом/);
@@ -104,7 +90,7 @@ test('Adding an allocation: by the accounts of a folder, saved and reloaded, wit
   await expect(split.locator('.alloc-row').first()).toContainText(
     /Mono Black\s*34\s?000,00\s?₴\s*85\s?%/,
   );
-  await fits(split);
+  await fitsCard(split);
 });
 
 test('Marking a group by the keyboard, and from the legend to the account and the asset', async ({
@@ -126,7 +112,7 @@ test('Marking a group by the keyboard, and from the legend to the account and th
   });
   expect(created.ok()).toBe(true);
   await page.goto('/home');
-  const split = card(page, 'Поділ');
+  const split = dashCard(page, 'Поділ');
   const middle = split.locator('.ring-middle');
   await split.getByRole('link', { name: 'Mono Black' }).focus();
   await expect(middle).toHaveText(/84\s?%\s*Mono Black/);
@@ -171,7 +157,7 @@ test('Long rows beside two rings: the head and the rings stay at the last row', 
   });
   expect(created.ok()).toBe(true);
   await page.goto('/home');
-  const split = card(page, 'Поділ');
+  const split = dashCard(page, 'Поділ');
   const last = split.locator('.alloc-row').last();
   await expect(split.locator('.ring')).toBeVisible();
   await split.evaluate((el) => el.scrollIntoView({ block: 'center' }));
@@ -187,5 +173,5 @@ test('Long rows beside two rings: the head and the rings stay at the last row', 
   await page.mouse.wheel(0, 2000);
   await expect(last).toBeInViewport();
   expect(await places()).toEqual(before);
-  await fits(split);
+  await fitsCard(split);
 });

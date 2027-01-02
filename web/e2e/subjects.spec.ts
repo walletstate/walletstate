@@ -7,28 +7,19 @@ import {
   createSpending,
   createSubject,
   findSubject,
+  folderMenu,
+  money,
   registerWithWallet,
   seedBooks,
+  treeLabels,
   treeRow,
 } from './helpers';
-
-const labels = (page: Page) => page.locator('main .tree-item .tree-label');
-
-async function folderMenu(page: Page, name: string, item: string): Promise<void> {
-  await treeRow(page, name).hover();
-  await page.getByRole('button', { name: `Дії з папкою ${name}` }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
 
 async function subjectMenu(page: Page, name: string, item: string): Promise<void> {
   await treeRow(page, name).hover();
   await page.getByRole('button', { name: `Дії з об'єктом ${name}` }).click();
   await page.getByRole('menuitem', { name: item }).click();
 }
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
 
 test("an empty «Об'єкти» offers a subject and a folder, and survives a reload", async ({
   page,
@@ -51,7 +42,7 @@ test('member creates a folder and a subject in it, linked to an account', async 
   await page.getByRole('button', { name: 'Нова папка' }).first().click();
   await page.getByLabel('Назва').fill('Нерухомість');
   await page.getByRole('button', { name: 'Створити' }).click();
-  await expect(labels(page)).toHaveText(['Нерухомість']);
+  await expect(treeLabels(page)).toHaveText(['Нерухомість']);
 
   await folderMenu(page, 'Нерухомість', "Новий об'єкт тут");
   const dialog = page.getByRole('dialog');
@@ -61,7 +52,7 @@ test('member creates a folder and a subject in it, linked to an account', async 
   await choose(dialog.getByLabel('Рахунок', { exact: true }), 'Mono Black');
   await dialog.getByRole('button', { name: 'Створити' }).click();
   await expect(page.getByText("Об'єкт створено")).toBeVisible();
-  await expect(labels(page)).toHaveText(['Нерухомість', 'Квартира']);
+  await expect(treeLabels(page)).toHaveText(['Нерухомість', 'Квартира']);
   await expect(treeRow(page, 'Квартира').locator('.tree-tickers')).toHaveText('Mono Black');
 
   await page.getByRole('button', { name: "Новий об'єкт" }).first().click();
@@ -76,17 +67,17 @@ test('member moves a subject into a folder and the move survives a reload', asyn
   await createSubject(page, { name: 'Депозит Mono' });
   await createSubject(page, { name: 'Квартира' });
   await page.goto('/subjects');
-  await expect(labels(page)).toHaveText(['Депозити', 'Депозит Mono', 'Квартира']);
+  await expect(treeLabels(page)).toHaveText(['Депозити', 'Депозит Mono', 'Квартира']);
 
   await subjectMenu(page, 'Квартира', 'Перемістити…');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Депозити' }).check();
   await dialog.getByRole('button', { name: 'Перемістити', exact: true }).click();
-  await expect(labels(page)).toHaveText(['Депозити', 'Квартира', 'Депозит Mono']);
+  await expect(treeLabels(page)).toHaveText(['Депозити', 'Квартира', 'Депозит Mono']);
   await expect.poll(async () => (await findSubject(page, 'Квартира')).folder).toBe(folder);
 
   await page.reload();
-  await expect(labels(page)).toHaveText(['Депозити', 'Квартира', 'Депозит Mono']);
+  await expect(treeLabels(page)).toHaveText(['Депозити', 'Квартира', 'Депозит Mono']);
 });
 
 test('a spending with a subject shows the subject on the entry page', async ({ page }) => {
@@ -159,7 +150,7 @@ test('a retired subject disappears from the tab and from the entry dialog', asyn
   await seedBooks(page);
   await createSubject(page, { name: 'Авто' });
   await page.goto('/subjects');
-  await expect(labels(page)).toHaveText(['Авто']);
+  await expect(treeLabels(page)).toHaveText(['Авто']);
   await subjectMenu(page, 'Авто', 'Архівувати');
   await expect(page.getByText('Архівовано', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Тут усе в архіві' })).toBeVisible();

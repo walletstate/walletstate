@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 
 import type { FolderView } from '../../api/generated';
 import { Button } from '../../ui/button/button';
+import { ConfirmActions } from '../../ui/dialog/confirm-actions';
 import { DIALOG_DATA, DialogLayout, DialogRef } from '../../ui/dialog/dialog';
 
 /** What a folder holds besides folders: accounts, categories (accounts of the income and expense trees) or wallet assets. */
@@ -26,25 +27,14 @@ export interface DeleteFolderData {
 /** Confirms deleting an empty folder (closes with true), or explains why a folder with subfolders or accounts cannot go. */
 @Component({
   selector: 'ws-delete-folder-dialog',
-  imports: [Button, DialogLayout],
+  imports: [Button, ConfirmActions, DialogLayout],
   template: `
     @if (data.subfolders.length === 0 && data.leaves.length === 0) {
       <ws-dialog [heading]="confirmHeading">
         <p class="form-note" i18n="@@folder.deleteText">
           The folder is empty, so nothing will be lost. Neighbouring folders take its place.
         </p>
-        <button
-          dialogActions
-          wsButton="ghost"
-          type="button"
-          (click)="ref.close()"
-          i18n="@@common.cancel"
-        >
-          Cancel
-        </button>
-        <button dialogActions wsButton="danger" type="button" (click)="ref.close(true)">
-          <span i18n="@@folder.delete">Delete</span>
-        </button>
+        <ws-confirm-actions dialogActions danger i18n-confirm="@@folder.delete" confirm="Delete" />
       </ws-dialog>
     } @else {
       <ws-dialog [heading]="blockedHeading">

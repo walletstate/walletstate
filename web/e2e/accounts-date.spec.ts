@@ -4,15 +4,12 @@ import {
   type Books,
   createIncome,
   createSpending,
+  money,
   monthStarts,
   registerWithWallet,
   seedBooks,
   treeRow,
 } from './helpers';
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
 
 const balance = (page: Page, name: string) => treeRow(page, name).locator('.tree-balance');
 const dateField = (page: Page) => page.getByLabel('Станом на');

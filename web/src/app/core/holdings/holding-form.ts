@@ -9,7 +9,7 @@ import type {
   PaymentBody,
   PaymentPart,
 } from '../../api/generated';
-import { percentOf } from '../deposits/accrual-form';
+import { netOf } from '../deposits/accrual-form';
 import {
   MaxTaxName,
   type TaxModel,
@@ -18,7 +18,7 @@ import {
   percentInput,
   taxRateError,
 } from '../deposits/deposit-form';
-import { addAmounts, checkAmount, negateAmount, signOf, sumAmounts } from '../entries/decimal';
+import { addAmounts, checkAmount, negateAmount, signOf } from '../entries/decimal';
 import { amountError } from '../entries/entry-form';
 
 /** One payout rule row: the account holding the units and where its payments go; empty is «той самий рахунок». */
@@ -200,29 +200,9 @@ export function blankPayment(
   };
 }
 
-/** The taxes a gross amount carries by the settings' rates, as typed amounts; empty strings until the gross is a number. */
-export function taxesForGross(
-  gross: string,
-  settings: Pick<HoldingSettings, 'taxes'>,
-  scale: number,
-): { amount: string }[] {
-  const checked = moneyOrZero(gross);
-  return settings.taxes.map((t) => ({
-    amount: (checked && percentOf(checked, t.rate, scale)) || '',
-  }));
-}
-
-/** Gross minus taxes, or null while an amount is missing or wrong. */
-export function netOfRecord(model: Pick<HoldingRecordModel, 'gross' | 'taxes'>): string | null {
-  const gross = moneyOrZero(model.gross);
-  const taxes = model.taxes.map((t) => moneyOrZero(t.amount));
-  if (gross === null || taxes.some((t) => t === null)) return null;
-  return addAmounts(gross, negateAmount(sumAmounts(taxes as string[])));
-}
-
 /** The cost of a reinvestment: the typed one, else the whole net; null while it is not a number. */
 export function costOf(model: HoldingRecordModel): string | null {
-  if (model.cost.trim() === '') return netOfRecord(model);
+  if (model.cost.trim() === '') return netOf(model);
   const r = checkAmount(model.cost);
   return r.ok ? r.value : null;
 }
@@ -258,7 +238,7 @@ export function recordForm(
     validate(p.gross, ({ value, valueOf }) => {
       const message = amountError(value());
       if (message) return { kind: 'amount', message };
-      const net = netOfRecord(valueOf(p));
+      const net = netOf(valueOf(p));
       return net !== null && signOf(net) <= 0
         ? {
             kind: 'net',
@@ -300,7 +280,7 @@ export function recordForm(
           kind: 'scale',
           message: $localize`:@@holding.costScale:At most ${costScale}:scale: decimal places.`,
         };
-      const net = netOfRecord(valueOf(p));
+      const net = netOf(valueOf(p));
       return net !== null && compare(r.value, net) > 0
         ? {
             kind: 'max',

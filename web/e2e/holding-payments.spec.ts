@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
+  balanceOf,
   choose,
   coveredSums,
   createAccount,
@@ -8,32 +9,15 @@ import {
   createIncome,
   createSubject,
   cutNames,
+  dayAgo,
   enableAsset,
   fitsWindow,
+  globalUah,
+  instantAgo,
   registerWithWallet,
   treeRow,
+  uniqueTicker,
 } from './helpers';
-
-const iso = (daysAgo: number): string => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - daysAgo);
-  return d.toISOString();
-};
-const date = (daysAgo: number): string => iso(daysAgo).slice(0, 10);
-
-const ticker = (prefix: string): string =>
-  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
-
-async function globalUah(page: Page): Promise<string> {
-  const response = await page.request.get('/api/assets?q=UAH&type=Fiat');
-  expect(response.status()).toBe(200);
-  const items = (
-    (await response.json()) as { items: { id: string; ticker: string; scope: string }[] }
-  ).items;
-  const found = items.find((a) => a.ticker === 'UAH' && a.scope === 'Global');
-  if (!found) throw new Error('the global UAH is not seeded');
-  return found.id;
-}
 
 interface Books {
   readonly uah: string;
@@ -51,7 +35,7 @@ interface Books {
 async function bondWithDueCoupon(page: Page): Promise<Books> {
   const uah = await globalUah(page);
   await enableAsset(page, uah);
-  const code = ticker('UA');
+  const code = uniqueTicker('UA');
   const name = `ОВДП ${code}`;
   const bond = await createAsset(page, { type: 'Bond', ticker: code, name });
   await enableAsset(page, bond);
@@ -61,11 +45,11 @@ async function bondWithDueCoupon(page: Page): Promise<Books> {
     data: {
       faceValue: '1000',
       faceAsset: uah,
-      issuedOn: date(400),
-      maturesOn: date(-170),
+      issuedOn: dayAgo(400),
+      maturesOn: dayAgo(-170),
       coupons: [
-        { date: date(1), amount: '82.85' },
-        { date: date(-170), amount: '82.85' },
+        { date: dayAgo(1), amount: '82.85' },
+        { date: dayAgo(-170), amount: '82.85' },
       ],
     },
   });
@@ -81,7 +65,7 @@ async function broker(page: Page, b: Books, name: string, units: string): Promis
     category: b.income,
     asset: b.bond,
     amount: units,
-    datetime: iso(60),
+    datetime: instantAgo(60),
   });
   return account;
 }
@@ -103,12 +87,6 @@ async function setSettings(
     data: { payouts, incomeAccount: b.income, taxes: [] },
   });
   expect(response.status()).toBe(200);
-}
-
-async function balanceOf(page: Page, account: string, asset: string): Promise<number> {
-  const response = await page.request.get('/api/balances');
-  const list = (await response.json()) as { account: string; asset: string; amount: string }[];
-  return Number(list.find((x) => x.account === account && x.asset === asset)?.amount ?? '0');
 }
 
 /** The row of an account within the payment on the holding page. */
@@ -151,8 +129,8 @@ test('member sets a payout rule for a bond held on an account that supports only
   await record.getByRole('button', { name: 'Записати' }).click();
   await expect(page.getByText('Купон записано')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'До запису' })).toHaveCount(0);
-  expect(await balanceOf(page, b.savings, b.uah)).toBe(2485.5);
-  expect(await balanceOf(page, icu, b.uah)).toBe(0);
+  expect(Number(await balanceOf(page, b.savings, b.uah))).toBe(2485.5);
+  expect(Number(await balanceOf(page, icu, b.uah))).toBe(0);
 });
 
 test('member records one part of a bond held on two accounts, skips the other and returns it', async ({
@@ -189,7 +167,7 @@ test('member records one part of a bond held on two accounts, skips the other an
   await partRow(page, 'BCS Broker').getByRole('button', { name: 'Пропустити' }).click();
   await expect(page.getByText('Виплату пропущено')).toBeVisible();
   await expect(page.getByRole('main')).toContainText('закрито');
-  expect(await balanceOf(page, b.savings, b.uah)).toBe(2485.5);
+  expect(Number(await balanceOf(page, b.savings, b.uah))).toBe(2485.5);
 
   const folded = page
     .locator('.pay-row', { hasText: 'закрито' })
@@ -316,7 +294,7 @@ test('member links an existing inflow entry to a due part, sees it rewritten, an
     asset: b.uah,
     amount: '2480',
     description: 'Купон від брокера',
-    datetime: iso(1),
+    datetime: instantAgo(1),
   });
 
   await page.goto(`/subjects/${b.subject}`);

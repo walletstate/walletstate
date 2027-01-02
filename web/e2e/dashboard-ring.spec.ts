@@ -2,16 +2,14 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
   createAccount,
+  createDashboard,
   createFolder,
   createSpending,
+  dashCard,
+  fitsCard,
   registerWithWallet,
   seedBooks,
 } from './helpers';
-
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
 const top = (title: string, more: object = {}, width = 6, height = 4) => ({
   title,
@@ -35,11 +33,6 @@ const top = (title: string, more: object = {}, width = 6, height = 4) => ({
     ...more,
   },
 });
-
-async function dashboard(page: Page, cards: object[]): Promise<void> {
-  const response = await page.request.post('/api/dashboards', { data: { name: 'Огляд', cards } });
-  expect(response.ok()).toBe(true);
-}
 
 /** Spending of this month: Їжа (Продукти 4 000 and Кафе 1 000) and ten categories outside folders, 1 000 to 100. */
 async function spendings(page: Page) {
@@ -68,15 +61,6 @@ async function spendings(page: Page) {
   return { books, cafe, groceries };
 }
 
-const fits = async (of: Locator) => {
-  const over = await of.evaluate((el) => {
-    const body = el.querySelector('.dash-card-body') ?? el;
-    const page = document.documentElement;
-    return [body.scrollWidth - body.clientWidth, page.scrollWidth - page.clientWidth];
-  });
-  expect(Math.max(...over)).toBeLessThanOrEqual(0);
-};
-
 let shop: Awaited<ReturnType<typeof spendings>>;
 
 test.beforeEach(async ({ page }) => {
@@ -87,9 +71,9 @@ test.beforeEach(async ({ page }) => {
 test('From a list to a ring: 8 folders of 10 and «Решта», shown again after a reload', async ({
   page,
 }) => {
-  await dashboard(page, [top('Топ')]);
+  await createDashboard(page, 'Огляд', [top('Топ')]);
   await page.goto('/home');
-  await expect(card(page, 'Топ').locator('.dash-top li')).toHaveCount(11);
+  await expect(dashCard(page, 'Топ').locator('.dash-top li')).toHaveCount(11);
   await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
   await page.getByRole('button', { name: 'Дії з карткою «Топ»' }).click();
@@ -100,26 +84,26 @@ test('From a list to a ring: 8 folders of 10 and «Решта», shown again aft
   await expect(editor.locator('#card-limit option')).toHaveCount(6);
   await expect(editor.locator('.dash-preview .ring-slice')).toHaveCount(9);
   await expect(editor.locator('.dash-preview a')).toHaveCount(0);
-  await fits(editor);
+  await fitsCard(editor);
   await editor.getByRole('button', { name: 'Готово' }).click();
   await page.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
 
   await page.reload();
-  const ring = card(page, 'Топ');
+  const ring = dashCard(page, 'Топ');
   await expect(ring.locator('.ring-slice')).toHaveCount(9);
   await expect(ring.locator('.ring-middle')).toHaveText(/10\s?500,00\s?₴\s*Витрати/);
   await expect(ring.locator('.dash-top li').first()).toContainText(/Їжа\s*5\s?000,00\s?₴\s*48\s?%/);
   await expect(ring.locator('.dash-top li').last()).toContainText('Решта: 3 позиції');
-  await fits(ring);
+  await fitsCard(ring);
 });
 
 test('From a slice to the entries: a row by the keyboard and its slice mark each other and open the same', async ({
   page,
 }) => {
-  await dashboard(page, [top('Кільце', { view: 'Pie', limit: 3 })]);
+  await createDashboard(page, 'Огляд', [top('Кільце', { view: 'Pie', limit: 3 })]);
   await page.goto('/home');
-  const ring = card(page, 'Кільце');
+  const ring = dashCard(page, 'Кільце');
   const middle = ring.locator('.ring-middle');
   const food = ring.getByRole('link', { name: 'Їжа' });
   await food.focus();
@@ -142,16 +126,17 @@ test('From a slice to the entries: a row by the keyboard and its slice mark each
 
 test('a ring fits the narrowest card, and every width of the grid', async ({ page }) => {
   const widths = [3, 4, 6, 8, 12];
-  await dashboard(
+  await createDashboard(
     page,
+    'Огляд',
     widths.map((w) => top(`Ширина ${w}`, { view: 'Pie', limit: 8 }, w)),
   );
   await page.goto('/home');
   for (const w of widths) {
-    const ring = card(page, `Ширина ${w}`);
+    const ring = dashCard(page, `Ширина ${w}`);
     await ring.scrollIntoViewIfNeeded();
     await expect(ring.locator('.ring-slice')).toHaveCount(9);
-    await fits(ring);
+    await fitsCard(ring);
     const inside = await ring.locator('.ring').evaluate((el) => {
       const hole = el.clientWidth * 0.68;
       const total = el.querySelector('.ring-middle b')!.getBoundingClientRect();
@@ -164,7 +149,7 @@ test('a ring fits the narrowest card, and every width of the grid', async ({ pag
 test('From one ring to two: chosen in the editor, saved and shown again after a reload', async ({
   page,
 }) => {
-  await dashboard(page, [top('Топ', { view: 'Pie', limit: 3 })]);
+  await createDashboard(page, 'Огляд', [top('Топ', { view: 'Pie', limit: 3 })]);
   await page.goto('/home');
   await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
@@ -176,30 +161,30 @@ test('From one ring to two: chosen in the editor, saved and shown again after a 
     .selectOption({ label: 'За папками й категоріями' });
   await expect(editor.locator('.dash-preview .ring.is-double')).toHaveCount(1);
   await expect(editor.locator('.dash-preview a')).toHaveCount(0);
-  await fits(editor);
+  await fitsCard(editor);
   await editor.getByRole('button', { name: 'Готово' }).click();
   await page.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
 
   await page.reload();
-  const rings = card(page, 'Топ');
+  const rings = dashCard(page, 'Топ');
   const rows = rings.locator('.alloc-row');
   await expect(rows).toHaveCount(6);
   await expect(rings.locator('.dash-asset')).toHaveText(/Витрати\s*10\s?500,00\s?₴/);
   await expect(rows.nth(0)).toContainText(/Їжа\s*5\s?000,00\s?₴\s*48\s?%/);
   await expect(rows.nth(1)).toContainText(/Супермаркет\s*4\s?000,00\s?₴\s*38\s?%/);
   await expect(rows.nth(5)).toContainText('Решта: 8 позицій');
-  await fits(rings);
+  await fitsCard(rings);
 });
 
 test('Marking a folder by the keyboard, and from the legend of the rings to the entries', async ({
   page,
 }) => {
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     top('Кільця', { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 3 }),
   ]);
   await page.goto('/home');
-  const rings = card(page, 'Кільця');
+  const rings = dashCard(page, 'Кільця');
   const middle = rings.locator('.ring-middle');
   await rings.getByRole('link', { name: 'Їжа' }).focus();
   await expect(middle).toHaveText(/48\s?%\s*Їжа/);
@@ -219,18 +204,19 @@ test('Marking a folder by the keyboard, and from the legend of the rings to the 
 
 test('two rings fit every width of the grid', async ({ page }) => {
   const widths = [3, 4, 6, 8, 12];
-  await dashboard(
+  await createDashboard(
     page,
+    'Огляд',
     widths.map((w) =>
       top(`Ширина ${w}`, { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 8 }, w),
     ),
   );
   await page.goto('/home');
   for (const w of widths) {
-    const rings = card(page, `Ширина ${w}`);
+    const rings = dashCard(page, `Ширина ${w}`);
     await rings.scrollIntoViewIfNeeded();
     await expect(rings.locator('.ring.is-double')).toHaveCount(1);
-    await fits(rings);
+    await fitsCard(rings);
   }
 });
 
@@ -257,13 +243,13 @@ test('Beside its rows a ring stays while they scroll, by the wheel and by the ke
   page,
 }, { project }) => {
   test.skip(project.name === 'phone', 'on a phone a card is as tall as its content');
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     top('Одне', { view: 'Pie', groupBy: 'Folders', limit: 8 }, 6, 3),
     top('Два', { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 8 }, 6, 3),
   ]);
   await page.goto('/home');
   for (const title of ['Одне', 'Два']) {
-    const shown = card(page, title);
+    const shown = dashCard(page, title);
     const region = shown.getByRole('group', { name: title, exact: true });
     // The keys scroll smoothly; the next one waits for the end of it.
     const left = () =>
@@ -313,11 +299,11 @@ test('The rings of an asset give way to those of the next one', async ({ page },
       amount,
       description: 'У відпустці',
     });
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     top('Валюти', { view: 'Pie', groupBy: 'FoldersAndCategories', limit: 8 }),
   ]);
   await page.goto('/home');
-  const shown = card(page, 'Валюти');
+  const shown = dashCard(page, 'Валюти');
   await expect(shown.locator('.ring')).toHaveCount(2);
   await shown.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const [first, second] = await rings(shown);
@@ -333,10 +319,10 @@ test('With the rows under it, or in the lowest card, a ring scrolls away with th
   page,
 }, { project }) => {
   const pie = { view: 'Pie', limit: 8 };
-  await dashboard(page, [top('Вузька', pie, 3), top('Низька', pie, 6, 2)]);
+  await createDashboard(page, 'Огляд', [top('Вузька', pie, 3), top('Низька', pie, 6, 2)]);
   await page.goto('/home');
   for (const title of ['Вузька', 'Низька']) {
-    const shown = card(page, title);
+    const shown = dashCard(page, title);
     await expect(shown.locator('.ring-slice')).toHaveCount(9);
     await expect(shown.getByRole('group')).toHaveCount(0);
     const scrolls = await shown.locator('.dash-card-body').evaluate((body) => {

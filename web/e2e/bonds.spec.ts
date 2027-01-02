@@ -1,41 +1,23 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import {
+  balanceOf,
   choose,
   createAccount,
   createAsset,
   createGlobalAsset,
   createIncome,
   createSubject,
+  dayAgo,
   enableAsset,
+  globalUah,
+  instantAgo,
   makeAdmin,
   registerWithWallet,
   treeRow,
+  uniqueTicker,
   uniqueUser,
 } from './helpers';
-
-const iso = (daysAgo: number): string => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - daysAgo);
-  return d.toISOString();
-};
-const date = (daysAgo: number): string => iso(daysAgo).slice(0, 10);
-
-/** A ticker no other run used: global tickers are unique. */
-const ticker = (prefix: string): string =>
-  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
-
-/** The id of the seeded global hryvnia. */
-async function globalUah(page: Page): Promise<string> {
-  const response = await page.request.get('/api/assets?q=UAH&type=Fiat');
-  expect(response.status()).toBe(200);
-  const items = (
-    (await response.json()) as { items: { id: string; ticker: string; scope: string }[] }
-  ).items;
-  const found = items.find((a) => a.ticker === 'UAH' && a.scope === 'Global');
-  if (!found) throw new Error('the global UAH is not seeded');
-  return found.id;
-}
 
 interface Holding {
   readonly uah: string;
@@ -55,7 +37,7 @@ async function ownBond(
 ): Promise<Holding> {
   const uah = await globalUah(page);
   await enableAsset(page, uah);
-  const code = ticker('UA');
+  const code = uniqueTicker('UA');
   const bond = await createAsset(page, { type: 'Bond', ticker: code, name: `ОВДП ${code}` });
   await enableAsset(page, bond);
   const payout = await createAccount(page, {
@@ -67,8 +49,8 @@ async function ownBond(
     data: {
       faceValue: '1000',
       faceAsset: uah,
-      issuedOn: date(400),
-      maturesOn: date(-terms.maturesInDays),
+      issuedOn: dayAgo(400),
+      maturesOn: dayAgo(-terms.maturesInDays),
       coupons: terms.coupons,
     },
   });
@@ -78,19 +60,13 @@ async function ownBond(
     category: income,
     asset: bond,
     amount: '30',
-    datetime: iso(60),
+    datetime: instantAgo(60),
   });
   const subject = await createSubject(page, {
     name: `ОВДП ${code}`,
     link: { type: 'Asset', asset: bond },
   });
   return { uah, bond, payout, income, subject };
-}
-
-async function balanceOf(page: Page, account: string, asset: string): Promise<string> {
-  const response = await page.request.get('/api/balances');
-  const list = (await response.json()) as { account: string; asset: string; amount: string }[];
-  return list.find((b) => b.account === account && b.asset === asset)?.amount ?? '0';
 }
 
 async function setSettings(page: Page, h: Holding): Promise<void> {
@@ -108,7 +84,7 @@ test('administrator sets terms on a global bond and a member sees them on the as
   await registerWithWallet(page, 'Домашній', admin);
   makeAdmin(admin);
   await page.reload();
-  const code = ticker('UA');
+  const code = uniqueTicker('UA');
   const bond = await createGlobalAsset(page, {
     type: 'Bond',
     ticker: code,
@@ -158,8 +134,8 @@ test('member sets payout settings on a bond and records a due coupon from «Ін
   await registerWithWallet(page);
   const h = await ownBond(page, {
     coupons: [
-      { date: date(10), amount: '82.85' },
-      { date: date(-170), amount: '82.85' },
+      { date: dayAgo(10), amount: '82.85' },
+      { date: dayAgo(-170), amount: '82.85' },
     ],
     maturesInDays: 170,
   });

@@ -112,80 +112,12 @@
             }
           </select>
         </ws-field>
-        <fieldset class="pair-rows">
-          <legend i18n="@@holding.taxes">Taxes withheld</legend>
-          @if (model().taxes.length) {
-            <div class="tax-row grid-head" aria-hidden="true">
-              <span i18n="@@holding.taxName">Name</span>
-              <span i18n="@@holding.taxRate">Rate, %</span>
-              <span i18n="@@holding.taxCategory">Expense category</span>
-              <span></span>
-            </div>
-          }
-          @for (tax of form.taxes; track tax; let i = $index) {
-            <div class="tax-row">
-              <div class="field">
-                <input
-                  wsInput
-                  autocomplete="off"
-                  [attr.aria-label]="taxLabel('name', i + 1)"
-                  [formField]="tax.name"
-                  [wsInvalid]="tax.name().touched() && tax.name().invalid()"
-                />
-                @if (tax.name().touched() && tax.name().errors()[0]; as e) {
-                  <span class="field-error" role="alert">{{ e.message }}</span>
-                }
-              </div>
-              <div class="field">
-                <input
-                  wsInput
-                  inputmode="decimal"
-                  autocomplete="off"
-                  [attr.aria-label]="taxLabel('rate', i + 1)"
-                  [formField]="tax.rate"
-                  [wsInvalid]="tax.rate().touched() && tax.rate().invalid()"
-                />
-                @if (tax.rate().touched() && tax.rate().errors()[0]; as e) {
-                  <span class="field-error" role="alert">{{ e.message }}</span>
-                }
-              </div>
-              <div class="field">
-                <select
-                  wsSelect
-                  [attr.aria-label]="taxLabel('account', i + 1)"
-                  [formField]="tax.account"
-                  [wsInvalid]="tax.account().touched() && tax.account().invalid()"
-                >
-                  <option value="" i18n="@@subject.choose">Choose…</option>
-                  @for (o of expenseChoices(); track o.id) {
-                    <option [value]="o.id">{{ o.label }}</option>
-                  }
-                </select>
-                @if (tax.account().touched() && tax.account().errors()[0]; as e) {
-                  <span class="field-error" role="alert">{{ e.message }}</span>
-                }
-              </div>
-              <button
-                type="button"
-                wsIconButton
-                [label]="taxLabel('remove', i + 1)"
-                (click)="removeTax(i)"
-              >
-                <ws-icon name="x" [size]="16" />
-              </button>
-            </div>
-          }
-          @if (model().taxes.length < maxTaxes) {
-            <button type="button" wsButton="ghost" size="sm" (click)="addTax()">
-              <ws-icon name="plus" [size]="14" [stroke]="2" />
-              <span i18n="@@holding.addTax">Tax</span>
-            </button>
-          }
+        <ws-tax-rows [rows]="form.taxes" [categories]="expenseChoices()">
           <span class="field-hint">{{ taxesHint() }}</span>
           @if (note(); as text) {
             <p class="form-note">{{ text }}</p>
           }
-        </fieldset>
+        </ws-tax-rows>
         @if (formError(); as message) {
           <p class="form-error" role="alert"><ws-icon name="alert" [size]="16" />{{ message }}</p>
         }

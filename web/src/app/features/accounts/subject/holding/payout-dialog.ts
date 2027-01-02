@@ -14,8 +14,8 @@ import { BalancesStore } from '../../../../core/entries/balances-store';
 import { signOf } from '../../../../core/entries/decimal';
 import { BondTermsStore } from '../../../../core/bonds/bond-terms-store';
 import { DistributionsStore } from '../../../../core/distributions/distributions-store';
-import { MaxTaxes, type TaxModel } from '../../../../core/deposits/deposit-form';
-import { EntryLookups } from '../../../../core/entries/entry-lookups';
+import type { TaxModel } from '../../../../core/deposits/deposit-form';
+import { type AccountChoice, EntryLookups } from '../../../../core/entries/entry-lookups';
 import { serverErrors } from '../../../../core/errors/server-errors';
 import type { ApiFailure } from '../../../../core/http/api-failure';
 import {
@@ -40,14 +40,10 @@ import { Icon } from '../../../../ui/icon/icon';
 import { ErrorState, SkeletonRows } from '../../../../ui/states/states';
 import { Toasts } from '../../../../ui/toast/toast';
 import { RemovePayoutDialog } from './remove-payout-dialog';
+import { TaxRows } from '../tax-rows';
 
 export interface PayoutDialogData {
   readonly subject: SubjectView;
-}
-
-interface Choice {
-  readonly id: string;
-  readonly label: string;
 }
 
 /** Failures that mean the page is out of date: the dialog closes and the lists reload. */
@@ -67,6 +63,7 @@ const leaving: readonly string[] = ['SubjectNotFound', 'HoldingSettingsNotFound'
     Input,
     Select,
     SkeletonRows,
+    TaxRows,
   ],
   templateUrl: './payout-dialog.html',
 })
@@ -97,7 +94,6 @@ export class PayoutDialog {
   protected readonly ready = computed(() => !this.loading() && this.loadFailure() === null);
   protected readonly editing = computed(() => this.existing() !== undefined);
   protected readonly note = signal<string | null>(null);
-  protected readonly maxTaxes = MaxTaxes;
   protected readonly loadHeading = $localize`:@@holding.loadFailed:Could not load the payout settings`;
   protected readonly heading = $localize`:@@holding.settingsHeading:Payout settings`;
 
@@ -174,29 +170,28 @@ export class PayoutDialog {
   }
 
   /** The accounts a row can pay to: active accounts accepting the payment asset, and the one it has. */
-  protected payoutChoices(row: { account: string; payoutAccount: string }): Choice[] {
+  protected payoutChoices(row: { account: string; payoutAccount: string }): AccountChoice[] {
     const asset = this.paymentAsset();
-    return this.lookups
-      .ordered(this.lookups.accounts())
-      .filter(
-        (a) =>
-          a.id === row.payoutAccount ||
-          (a.id !== row.account && isRegular(a) && acceptsAsset(a, asset)),
-      )
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) }));
+    return this.lookups.choices(
+      (a) =>
+        a.id === row.payoutAccount ||
+        (a.id !== row.account && isRegular(a) && acceptsAsset(a, asset)),
+    );
   }
 
   /** The accounts a new row can take: regular accounts that have no row yet, and the one it has. */
-  protected holdingChoices(row: { account: string }): Choice[] {
+  protected holdingChoices(row: { account: string }): AccountChoice[] {
     const used = new Set(this.model().payouts.map((r) => r.account));
-    return this.lookups
-      .ordered(this.lookups.accounts())
-      .filter((a) => a.id === row.account || (isRegular(a) && !used.has(a.id)))
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) }));
+    return this.lookups.choices((a) => a.id === row.account || (isRegular(a) && !used.has(a.id)));
   }
 
-  protected readonly incomeChoices = computed<Choice[]>(() => this.categories('Income'));
-  protected readonly expenseChoices = computed<Choice[]>(() => this.categories('Expense'));
+  protected readonly incomeChoices = computed<AccountChoice[]>(() => {
+    const kept = this.existing()?.incomeAccount;
+    return this.lookups.categoryChoices('Income', kept ? [kept] : []);
+  });
+  protected readonly expenseChoices = computed<AccountChoice[]>(() =>
+    this.lookups.categoryChoices('Expense', this.existing()?.taxes.map((t) => t.account) ?? []),
+  );
 
   constructor() {
     const wallet = this.session.session()?.walletId ?? null;
@@ -280,28 +275,6 @@ export class PayoutDialog {
     this.loading.set(false);
   }
 
-  private categories(type: 'Income' | 'Expense'): Choice[] {
-    const existing = this.existing();
-    const kept: readonly string[] = existing
-      ? type === 'Income'
-        ? [existing.incomeAccount]
-        : existing.taxes.map((t) => t.account)
-      : [];
-    const keep = new Set(kept);
-    return this.lookups
-      .ordered(this.lookups.accounts())
-      .filter((a) => a.type === type && !a.role && (a.isActive || keep.has(a.id)))
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) }));
-  }
-
-  protected addTax(): void {
-    this.model.update((m) =>
-      m.taxes.length >= MaxTaxes
-        ? m
-        : { ...m, taxes: [...m.taxes, { name: '', rate: '', account: '' } satisfies TaxModel] },
-    );
-  }
-
   protected addRow(): void {
     this.model.update((m) =>
       m.payouts.length >= MaxPayouts
@@ -312,10 +285,6 @@ export class PayoutDialog {
 
   protected removeRow(index: number): void {
     this.model.update((m) => ({ ...m, payouts: m.payouts.filter((_, i) => i !== index) }));
-  }
-
-  protected removeTax(index: number): void {
-    this.model.update((m) => ({ ...m, taxes: m.taxes.filter((_, i) => i !== index) }));
   }
 
   protected rowLabel(kind: 'account' | 'payout' | 'remove', account: string, n: number): string {
@@ -332,19 +301,6 @@ export class PayoutDialog {
 
   protected formError(): string | null {
     return this.form().errors()[0]?.message ?? null;
-  }
-
-  protected taxLabel(kind: 'name' | 'rate' | 'account' | 'remove', n: number): string {
-    switch (kind) {
-      case 'name':
-        return $localize`:@@holding.taxNameN:Tax ${n}:n: name`;
-      case 'rate':
-        return $localize`:@@holding.taxRateN:Tax ${n}:n: rate`;
-      case 'account':
-        return $localize`:@@holding.taxCategoryN:Tax ${n}:n: category`;
-      case 'remove':
-        return $localize`:@@holding.taxRemoveN:Remove tax ${n}:n:`;
-    }
   }
 
   /** Where a server field name (`payoutAccount`, `taxes[1].account`) lands in the form. */

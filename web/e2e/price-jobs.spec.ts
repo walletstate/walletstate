@@ -1,6 +1,13 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { createGlobalAsset, makeAdmin, registerWithWallet, uniqueUser } from './helpers';
+import {
+  createGlobalAsset,
+  globalUah,
+  makeAdmin,
+  registerWithWallet,
+  uniqueTicker,
+  uniqueUser,
+} from './helpers';
 
 /** Today in the server's market-data zone, as the jobs list tells it: the host's zone does not matter. */
 async function serverToday(page: Page): Promise<string> {
@@ -14,22 +21,6 @@ function before(base: string, daysAgo: number): string {
   const d = new Date(`${base}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - daysAgo);
   return d.toISOString().slice(0, 10);
-}
-
-/** A ticker no other run used: global tickers are unique. */
-const ticker = (prefix: string): string =>
-  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
-
-/** The id of the seeded global hryvnia. */
-async function globalUah(page: Page): Promise<string> {
-  const response = await page.request.get('/api/assets?q=UAH&type=Fiat');
-  expect(response.status()).toBe(200);
-  const items = (
-    (await response.json()) as { items: { id: string; ticker: string; scope: string }[] }
-  ).items;
-  const found = items.find((a) => a.ticker === 'UAH' && a.scope === 'Global');
-  if (!found) throw new Error('the global UAH is not seeded');
-  return found.id;
 }
 
 /** Takes every asset out of the job's mapping, so a run counts only what the test mapped (the database outlives a run). */
@@ -58,7 +49,7 @@ test('an administrator maps a bond, runs the accrual for three days and sees the
   const today = await serverToday(page);
   const date = (daysAgo: number): string => before(today, daysAgo);
   const uah = await globalUah(page);
-  const code = ticker('UA');
+  const code = uniqueTicker('UA');
   const bond = await createGlobalAsset(page, { type: 'Bond', ticker: code, name: `ОВДП ${code}` });
   const terms = await page.request.put(`/api/admin/assets/${bond}/bond`, {
     data: {

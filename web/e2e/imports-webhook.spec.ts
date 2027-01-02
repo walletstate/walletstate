@@ -1,6 +1,6 @@
-import { type APIRequestContext, type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
-import { registerWithWallet, seedBooks } from './helpers';
+import { mapperField, postToHook, registerWithWallet, seedBooks } from './helpers';
 
 const card = 'abc';
 
@@ -18,13 +18,6 @@ const statementItem = (id: string, account: string, description = 'Сільпо'
       currencyCode: 980,
     },
   },
-});
-
-const field = (name: string, source: string, type: string, transform: object = {}) => ({
-  name,
-  source,
-  type,
-  transform: { decimalComma: false, scale: 0, negate: false, ...transform },
 });
 
 interface Setup {
@@ -63,12 +56,12 @@ async function setUp(page: Page): Promise<Setup> {
       extract: {
         itemsPath: 'data.statementItem',
         fields: [
-          field('card', '$.data.account', 'Text'),
-          field('id', 'id', 'Text'),
-          field('time', 'time', 'DateTime', { format: 'EpochSeconds' }),
-          field('amount', 'amount', 'Number', { scale: 2 }),
-          field('mcc', 'mcc', 'Text'),
-          field('description', 'description', 'Text'),
+          mapperField('card', '$.data.account', 'Text'),
+          mapperField('id', 'id', 'Text'),
+          mapperField('time', 'time', 'DateTime', { format: 'EpochSeconds' }),
+          mapperField('amount', 'amount', 'Number', { scale: 2 }),
+          mapperField('mcc', 'mcc', 'Text'),
+          mapperField('description', 'description', 'Text'),
         ],
       },
       bindings: {
@@ -88,14 +81,6 @@ async function setUp(page: Page): Promise<Setup> {
     cards: cardsId,
     mapper: ((await mapper.json()) as { id: string }).id,
   };
-}
-
-async function post(request: APIRequestContext, hook: string, body: object): Promise<void> {
-  const response = await request.post(hook, {
-    data: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  });
-  expect(response.status()).toBe(200);
 }
 
 const pill = (page: Page, label: string | RegExp) =>
@@ -139,7 +124,7 @@ test('a member receives bank data through a webhook source, reviews it, and re-m
   await expect(page.getByText('Адресу скопійовано')).toBeVisible();
 
   // The bank posts one statement item: one item waits for review.
-  await post(request, hook, statementItem('Zx1', card));
+  await postToHook(request, hook, statementItem('Zx1', card));
   await page.reload();
   await expect(pill(page, /^Очікують · 1$/)).toHaveAttribute('aria-pressed', 'true');
   const rows = page.locator('.it-table tbody tr');
@@ -165,14 +150,14 @@ test('a member receives bank data through a webhook source, reviews it, and re-m
   await expect(posting).toContainText(/−810,74\s*₴/);
 
   // The same delivery again is a duplicate.
-  await post(request, hook, statementItem('Zx1', card));
+  await postToHook(request, hook, statementItem('Zx1', card));
   await page.goto(sourceUrl);
   await pill(page, 'Усі').click();
   await expect(statuses(page)).toHaveText(['Дублікат', 'Записано']);
   await expect(page.locator('.it-note', { hasText: 'Ключ Zx1 уже має елемент' })).toBeVisible();
 
   // An unknown card is skipped until it is added to the lookup and the source is re-mapped.
-  await post(request, hook, statementItem('Zx2', 'zzz', 'Переказ'));
+  await postToHook(request, hook, statementItem('Zx2', 'zzz', 'Переказ'));
   await page.reload();
   await pill(page, 'Пропущено').click();
   await expect(page.locator('.it-note', { hasText: 'Рахунок не знайдено: zzz' })).toBeVisible();

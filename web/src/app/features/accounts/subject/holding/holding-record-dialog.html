@@ -20,58 +20,16 @@
           </div>
         }
       </div>
-      <ws-field
+      <ws-received-amounts
+        [gross]="form.gross"
+        [taxes]="form.taxes"
+        [rates]="redemption ? [] : data.settings.taxes"
         [label]="grossLabel"
-        for="record-gross"
         i18n-hint="@@holding.grossHint"
         hint="Before taxes."
-        [field]="form.gross"
-      >
-        <div
-          class="amount-field"
-          [class.is-error]="form.gross().touched() && form.gross().invalid()"
-        >
-          <input
-            class="amount-input"
-            id="record-gross"
-            inputmode="decimal"
-            autocomplete="off"
-            placeholder="0,00"
-            [formField]="form.gross"
-          />
-          <span class="mono">{{ unit }}</span>
-        </div>
-      </ws-field>
-      @if (form.taxes.length) {
-        <div class="form-grid">
-          @for (tax of form.taxes; track $index; let i = $index) {
-            <ws-field [label]="taxLabels[i] ?? ''" [for]="'record-tax-' + i" [field]="tax.amount">
-              <div
-                class="amount-field"
-                [class.is-error]="tax.amount().touched() && tax.amount().invalid()"
-              >
-                <input
-                  class="amount-input"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  [id]="'record-tax-' + i"
-                  [formField]="tax.amount"
-                  (input)="editTax()"
-                />
-                <span class="mono">{{ unit }}</span>
-              </div>
-            </ws-field>
-          }
-        </div>
-      }
-      <div class="net-box" role="status">
-        <span class="form-note">{{ toLabel }}</span>
-        @if (net(); as value) {
-          <ws-amount plus class="amt-pos net-figure" [value]="value" [asset]="asset" />
-        } @else {
-          <span class="amt-muted net-figure">—</span>
-        }
-      </div>
+        [asset]="asset"
+        [account]="target"
+      />
       @if (reinvestable) {
         <div class="card card-pad page-stack">
           <div class="row-check">

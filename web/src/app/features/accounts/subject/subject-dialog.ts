@@ -12,7 +12,7 @@ import type {
 } from '../../../api/generated';
 import { SessionStore } from '../../../core/auth/session';
 import { IconsStore } from '../../../core/icons/icons-store';
-import { EntryLookups } from '../../../core/entries/entry-lookups';
+import { type AccountChoice, EntryLookups } from '../../../core/entries/entry-lookups';
 import { isHolding } from '../../../core/entries/entry-shape';
 import { ruleText } from '../../../core/errors/rule-text';
 import { serverErrors } from '../../../core/errors/server-errors';
@@ -58,11 +58,6 @@ const leaving: readonly string[] = [
   'SubjectFolderNotFound',
   'SubjectLimitReached',
 ];
-
-interface Choice {
-  readonly id: string;
-  readonly label: string;
-}
 
 /** The subject dialog closes with the saved subject. */
 @Component({
@@ -292,7 +287,7 @@ export class SubjectDialog {
   });
 
   /** The wallet's enabled assets; the asset the subject is already linked to stays choosable even when disabled. */
-  protected readonly assetChoices = computed<Choice[]>(() => {
+  protected readonly assetChoices = computed<AccountChoice[]>(() => {
     const kept = this.current?.type === 'Asset' ? this.current.asset : null;
     return this.walletAssets
       .list()
@@ -304,12 +299,9 @@ export class SubjectDialog {
   });
 
   /** The active accounts that hold money; the account the subject is already linked to stays choosable. */
-  protected readonly accountChoices = computed<Choice[]>(() => {
+  protected readonly accountChoices = computed<AccountChoice[]>(() => {
     const kept = this.current?.type === 'Account' ? this.current.account : null;
-    return this.lookups
-      .ordered(this.lookups.accounts())
-      .filter((a) => a.id === kept || (a.isActive && isHolding(a)))
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) }));
+    return this.lookups.choices((a) => a.id === kept || (a.isActive && isHolding(a)));
   });
 
   constructor() {

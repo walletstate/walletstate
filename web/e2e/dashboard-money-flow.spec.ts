@@ -7,16 +7,13 @@ import {
   createIncome,
   createSpending,
   createSubject,
+  dashCard,
+  fitsCard,
   monthStarts,
   registerWithWallet,
   seedBooks,
   setReportingCurrency,
 } from './helpers';
-
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
 const row = (of: Locator, name: string) => of.locator('.flow-row').filter({ hasText: name });
 
@@ -141,15 +138,6 @@ const now = async (page: Page) => {
   return month(page, today, today.slice(0, 10));
 };
 
-const fits = async (of: Locator) => {
-  const over = await of.evaluate((el) => {
-    const body = el.querySelector('.dash-card-body') ?? el;
-    const page = document.documentElement;
-    return [body.scrollWidth - body.clientWidth, page.scrollWidth - page.clientWidth];
-  });
-  expect(Math.max(...over)).toBeLessThanOrEqual(0);
-};
-
 test.beforeEach(async ({ page }) => {
   await registerWithWallet(page);
 });
@@ -168,19 +156,19 @@ test('Adding a flow: added without folders, saved and shown again after a reload
   await editor.getByLabel('Групувати', { exact: true }).selectOption({ label: 'Без папок' });
   await expect(editor.locator('.dash-preview .flow-row')).not.toHaveCount(0);
   await expect(editor.locator('.dash-preview a')).toHaveCount(0);
-  await fits(editor);
+  await fitsCard(editor);
   await editor.getByRole('button', { name: 'Готово' }).click();
   await page.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
 
   await page.reload();
-  const shown = card(page, 'Рух коштів');
+  const shown = dashCard(page, 'Рух коштів');
   await expect(row(shown, 'Супермаркет')).toContainText(/12\s?000,00\s?₴\s*24\s?%/);
   await expect(row(shown, 'Кафе')).toContainText(/500,00\s?₴/);
   await expect(row(shown, 'Облігація А')).toContainText(/6\s?000,00\s?₴\s*12\s?%/);
   await expect(row(shown, 'Скарбничка')).toContainText(/4\s?000,00\s?₴\s*8\s?%/);
   await expect(row(shown, 'Залишилось')).toContainText(/27\s?500,00\s?₴\s*55\s?%/);
-  await fits(shown);
+  await fitsCard(shown);
 });
 
 test('Flow on a phone: the drawing takes the width, the lists stand under it, nothing scrolls sideways', async ({
@@ -190,7 +178,7 @@ test('Flow on a phone: the drawing takes the width, the lists stand under it, no
   await now(page);
   await post(page, '/api/dashboards', { name: 'Огляд', cards: [flow('Рух')] });
   await page.goto('/home');
-  const shown = card(page, 'Рух');
+  const shown = dashCard(page, 'Рух');
   const drawing = shown.locator('.flow-drawing.is-above');
   await expect(drawing).toBeVisible();
   await expect(shown.locator('.flow-drawing.is-beside')).toBeHidden();
@@ -204,7 +192,7 @@ test('Flow on a phone: the drawing takes the width, the lists stand under it, no
     await expect(list.locator('.amount').first()).toBeVisible();
     await expect(list.locator('.dash-share').first()).toBeVisible();
   }
-  await fits(shown);
+  await fitsCard(shown);
 });
 
 test('Marking a row: the keyboard focus marks its node, band and row and no row of «Звідки»', async ({
@@ -213,7 +201,7 @@ test('Marking a row: the keyboard focus marks its node, band and row and no row 
   await now(page);
   await post(page, '/api/dashboards', { name: 'Огляд', cards: [flow('Рух')] });
   await page.goto('/home');
-  const shown = card(page, 'Рух');
+  const shown = dashCard(page, 'Рух');
   await shown.getByRole('link', { name: 'Їжа' }).focus();
   await expect(shown.locator('.flow-row.is-marked')).toHaveCount(1);
   await expect(shown.locator('.flow-row.is-marked')).toContainText('Їжа');
@@ -237,7 +225,7 @@ test('From a row to the entries: a folder, a folder of assets and a deposit of l
     ],
   });
   await page.goto('/home');
-  const shown = card(page, 'Рух');
+  const shown = dashCard(page, 'Рух');
   const titles = page.locator('main .row-title');
 
   await shown.getByRole('link', { name: 'Їжа' }).click();

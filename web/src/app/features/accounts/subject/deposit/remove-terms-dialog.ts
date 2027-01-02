@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 
-import { Button } from '../../../../ui/button/button';
-import { DIALOG_DATA, DialogLayout, DialogRef } from '../../../../ui/dialog/dialog';
+import { ConfirmActions } from '../../../../ui/dialog/confirm-actions';
+import { DIALOG_DATA, DialogLayout } from '../../../../ui/dialog/dialog';
 
 export interface RemoveTermsData {
   /** The subject's name. */
@@ -11,29 +11,22 @@ export interface RemoveTermsData {
 /** Confirms removing a deposit's terms (closes with true) and says what stays: the link and the recorded entries. */
 @Component({
   selector: 'ws-remove-terms-dialog',
-  imports: [Button, DialogLayout],
+  imports: [ConfirmActions, DialogLayout],
   template: `
     <ws-dialog i18n-heading="@@deposit.removeHeading" heading="Remove the deposit terms?">
       <p class="form-note" i18n="@@deposit.removeText">
         “{{ data.name }}” becomes an ordinary subject and keeps its link. The rates, taxes and
         schedule are removed; interest already recorded stays in the register as ordinary entries.
       </p>
-      <button
+      <ws-confirm-actions
         dialogActions
-        wsButton="ghost"
-        type="button"
-        (click)="ref.close()"
-        i18n="@@common.cancel"
-      >
-        Cancel
-      </button>
-      <button dialogActions wsButton="danger" type="button" (click)="ref.close(true)">
-        <span i18n="@@deposit.removeConfirm">Remove</span>
-      </button>
+        danger
+        i18n-confirm="@@deposit.removeConfirm"
+        confirm="Remove"
+      />
     </ws-dialog>
   `,
 })
 export class RemoveTermsDialog {
-  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly data = inject<RemoveTermsData>(DIALOG_DATA);
 }

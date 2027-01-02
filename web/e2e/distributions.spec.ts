@@ -1,47 +1,23 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import {
+  balanceOf,
   choose,
   createAccount,
   createAsset,
   createGlobalAsset,
   createIncome,
   createSubject,
+  dayAgo,
   enableAsset,
+  globalUah,
+  instantAgo,
   makeAdmin,
   registerWithWallet,
   treeRow,
+  uniqueTicker,
   uniqueUser,
 } from './helpers';
-
-const iso = (daysAgo: number): string => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - daysAgo);
-  return d.toISOString();
-};
-const date = (daysAgo: number): string => iso(daysAgo).slice(0, 10);
-
-/** A ticker no other run used: global tickers are unique. */
-const ticker = (prefix: string): string =>
-  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
-
-/** The id of the seeded global hryvnia. */
-async function globalUah(page: Page): Promise<string> {
-  const response = await page.request.get('/api/assets?q=UAH&type=Fiat');
-  expect(response.status()).toBe(200);
-  const items = (
-    (await response.json()) as { items: { id: string; ticker: string; scope: string }[] }
-  ).items;
-  const found = items.find((a) => a.ticker === 'UAH' && a.scope === 'Global');
-  if (!found) throw new Error('the global UAH is not seeded');
-  return found.id;
-}
-
-async function balanceOf(page: Page, account: string, asset: string): Promise<string> {
-  const response = await page.request.get('/api/balances');
-  const list = (await response.json()) as { account: string; asset: string; amount: string }[];
-  return list.find((b) => b.account === account && b.asset === asset)?.amount ?? '0';
-}
 
 interface Fund {
   readonly uah: string;
@@ -60,7 +36,7 @@ interface Fund {
 async function ownFund(page: Page): Promise<Fund> {
   const uah = await globalUah(page);
   await enableAsset(page, uah);
-  const code = ticker('FND');
+  const code = uniqueTicker('FND');
   const name = `Фонд ${code}`;
   const fund = await createAsset(page, { type: 'Fund', ticker: code, name });
   await enableAsset(page, fund);
@@ -72,12 +48,12 @@ async function ownFund(page: Page): Promise<Fund> {
     category: income,
     asset: fund,
     amount: '30',
-    datetime: iso(60),
+    datetime: instantAgo(60),
   });
   const announced = await page.request.put(`/api/assets/${fund}/distributions`, {
     data: {
       frequency: 'Monthly',
-      payments: [{ recordDate: date(10), payDate: date(1), amount: '1.10', asset: uah }],
+      payments: [{ recordDate: dayAgo(10), payDate: dayAgo(1), amount: '1.10', asset: uah }],
     },
   });
   expect(announced.status()).toBe(200);
@@ -105,7 +81,7 @@ test('administrator announces a distribution on a global fund and a member sees 
   await registerWithWallet(page, 'Домашній', admin);
   makeAdmin(admin);
   await page.reload();
-  const code = ticker('FND');
+  const code = uniqueTicker('FND');
   const fund = await createGlobalAsset(page, { type: 'Fund', ticker: code, name: `Фонд ${code}` });
 
   await page.goto(`/admin/assets/${fund}`);
@@ -225,7 +201,7 @@ test('administrator saves a rate finer than the currency and a holding schedule 
   makeAdmin(admin);
   await page.reload();
   const uah = await globalUah(page);
-  const code = ticker('REIT');
+  const code = uniqueTicker('REIT');
   const name = `Фонд ${code}`;
   const fund = await createGlobalAsset(page, { type: 'Fund', ticker: code, name });
 
@@ -234,8 +210,8 @@ test('administrator saves a rate finer than the currency and a holding schedule 
   const dialog = page.getByRole('dialog');
   await choose(dialog.getByLabel('Частота'), 'Щомісяця');
   await dialog.getByRole('button', { name: 'Нова виплата' }).click();
-  await dialog.getByLabel('Виплата 1: дата реєстру').fill(date(10));
-  await dialog.getByLabel('Виплата 1: дата виплати').fill(date(1));
+  await dialog.getByLabel('Виплата 1: дата реєстру').fill(dayAgo(10));
+  await dialog.getByLabel('Виплата 1: дата виплати').fill(dayAgo(1));
   await dialog.getByLabel('Виплата 1: на одиницю').fill('0,0835');
   await dialog.getByLabel('Виплата 1: валюта').selectOption(uah);
   await dialog.getByRole('button', { name: 'Зберегти' }).click();
@@ -254,7 +230,7 @@ test('administrator saves a rate finer than the currency and a holding schedule 
     category: income,
     asset: fund,
     amount: '100000',
-    datetime: iso(60),
+    datetime: instantAgo(60),
   });
   const subject = await createSubject(page, { name, link: { type: 'Asset', asset: fund } });
   const settings = await page.request.put(`/api/subjects/${subject}/holding`, {

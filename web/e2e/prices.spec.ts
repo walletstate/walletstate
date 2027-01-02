@@ -11,9 +11,8 @@ import {
   registerWithWallet,
   seedBooks,
   setReportingCurrency,
+  uniqueSuffix,
 } from './helpers';
-
-const unique = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
 /** A manual price written through the API, as the signed-in user of `page`. */
 async function createPrice(
@@ -160,7 +159,7 @@ test('an administrator adds a market price and a member sees it as market', asyn
   const username = await registerWithWallet(page);
   makeAdmin(username);
   await page.reload();
-  const u = unique();
+  const u = uniqueSuffix();
   const btc = await createGlobalAsset(page, {
     type: 'Crypto',
     ticker: `BTC-${u}`,

@@ -5,13 +5,10 @@ import {
   choose,
   createIncome,
   createSpending,
+  money,
   registerWithWallet,
   seedBooks,
 } from './helpers';
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
 
 /** The visible «Нова операція» of the layout: the top bar on wide screens, the floating button on phones. */
 const newEntry = (page: Page) => page.locator('.new-entry, .fab').filter({ visible: true }).first();

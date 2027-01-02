@@ -2,21 +2,18 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
   createAccount,
+  createDashboard,
   createFolder,
   createIncome,
   createSpending,
   createSubject,
+  dashCard,
   fitsWindow,
   monthStarts,
   registerWithWallet,
   seedBooks,
   setReportingCurrency,
 } from './helpers';
-
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
 /**
  * At `datetime`: 6 000 of dividends and 1 000 of tax on a fund of the folder of subjects «Інвестиції», and 20 000 of
@@ -35,11 +32,6 @@ async function seed(page: Page, datetime: string) {
   await createSpending(page, { ...money, category: books.fees, amount: '1000', subject: fund });
   await createSpending(page, { ...money, category: bills, amount: '20000' });
   return { ...books, must, invest };
-}
-
-async function dashboard(page: Page, cards: readonly object[]): Promise<void> {
-  const response = await page.request.post('/api/dashboards', { data: { name: 'Огляд', cards } });
-  expect(response.status()).toBe(201);
 }
 
 const noFilter = {
@@ -63,7 +55,7 @@ test('Coverage from the ready set: both sums chosen, saved and shown again after
   page,
 }) => {
   await seed(page, new Date().toISOString());
-  await dashboard(page, []);
+  await createDashboard(page, 'Огляд', []);
   await page.goto('/home');
   await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
@@ -89,7 +81,7 @@ test('Coverage from the ready set: both sums chosen, saved and shown again after
   await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
 
   await page.reload();
-  const shown = card(page, 'Покриття витрат доходом');
+  const shown = dashCard(page, 'Покриття витрат доходом');
   await expect(shown.locator('.meter-percent')).toHaveText('25 %');
   await expect(shown.locator('.meter-sums')).toContainText(/Чистий дохід.*5\s?000,00\s?₴/s);
   await expect(shown.locator('.meter-sums')).toContainText(/20\s?000,00\s?₴/);
@@ -99,7 +91,7 @@ test('Coverage from the ready set: both sums chosen, saved and shown again after
 test('Ratio on a phone: the meter and both sums fit the card', async ({ page }, { project }) => {
   test.skip(project.name !== 'phone', 'the card of a phone is the narrow one');
   const books = await seed(page, new Date().toISOString());
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     {
       title: 'Покриття',
       width: 4,
@@ -122,7 +114,7 @@ test('Ratio on a phone: the meter and both sums fit the card', async ({ page }, 
     },
   ]);
   await page.goto('/home');
-  const shown = card(page, 'Покриття');
+  const shown = dashCard(page, 'Покриття');
   await expect(shown.locator('.meter-percent')).toHaveText('25 %');
   const body = (await shown.locator('.dash-card-body').boundingBox())!;
   for (const part of ['.meter', '.meter-sums > div >> nth=0', '.meter-sums > div >> nth=1']) {
@@ -141,7 +133,7 @@ test('Ratio on a phone: the meter and both sums fit the card', async ({ page }, 
 test('From a sum to the analytics: the same figure on both screens', async ({ page }) => {
   const { lastMonth } = await monthStarts(page);
   const books = await seed(page, lastMonth);
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     {
       title: 'Покриття',
       width: 4,
@@ -155,7 +147,7 @@ test('From a sum to the analytics: the same figure on both screens', async ({ pa
     },
   ]);
   await page.goto('/home');
-  const shown = card(page, 'Покриття');
+  const shown = dashCard(page, 'Покриття');
   await expect(shown.locator('.meter-sums > div').nth(1)).toContainText(/20\s?000,00\s?₴/);
   await shown.getByRole('link', { name: 'Витрати', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/analytics\\?.*folder=${books.must}`));

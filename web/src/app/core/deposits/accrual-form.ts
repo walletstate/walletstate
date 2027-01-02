@@ -50,8 +50,12 @@ export function blankAccrual(
   };
 }
 
-/** The taxes a gross amount carries by the terms' rates, as typed amounts; empty strings until the gross is a number. */
-export function taxesFor(gross: string, terms: DepositTerms, scale: number): { amount: string }[] {
+/** The taxes a gross amount carries by the given rates, as typed amounts; empty strings until the gross is a number. */
+export function taxesFor(
+  gross: string,
+  terms: { readonly taxes: readonly { readonly rate: string }[] },
+  scale: number,
+): { amount: string }[] {
   const checked = moneyOrZero(gross);
   return terms.taxes.map((t) => ({
     amount: (checked && percentOf(checked, t.rate, scale)) || '',
@@ -59,7 +63,7 @@ export function taxesFor(gross: string, terms: DepositTerms, scale: number): { a
 }
 
 /** Gross minus taxes, or null while an amount is missing or wrong. */
-export function netOf(model: AccrualModel): string | null {
+export function netOf(model: Pick<AccrualModel, 'gross' | 'taxes'>): string | null {
   const gross = moneyOrZero(model.gross);
   const taxes = model.taxes.map((t) => moneyOrZero(t.amount));
   if (gross === null || taxes.some((t) => t === null)) return null;

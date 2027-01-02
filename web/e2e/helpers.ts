@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
-import { type Locator, type Page, expect } from '@playwright/test';
+import { type APIRequestContext, type Locator, type Page, expect } from '@playwright/test';
 
 export const password = 'correct horse battery';
 
@@ -538,4 +538,169 @@ export async function coveredSums(rows: Locator): Promise<string[]> {
         .map((sum) => sum.textContent.trim());
     }),
   );
+}
+
+/** Registers a fresh user with a wallet and makes them an administrator. */
+export async function registerAdmin(page: Page): Promise<string> {
+  const username = await registerWithWallet(page);
+  makeAdmin(username);
+  await page.reload();
+  return username;
+}
+
+/** A suffix for names no other test or run uses. */
+export const uniqueSuffix = (): string =>
+  Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+
+/** A ticker no other test or run uses. */
+export const uniqueTicker = (prefix: string): string =>
+  `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`.toUpperCase();
+
+export const instantAgo = (days: number): string => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString();
+};
+
+export const dayAgo = (days: number): string => instantAgo(days).slice(0, 10);
+
+/** The text of an amount, whatever spaces group its digits. */
+export const money = (text: string): RegExp =>
+  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
+
+/** The id in the answer to a creation. */
+export async function createdId(
+  response: Awaited<ReturnType<Page['request']['post']>>,
+): Promise<string> {
+  expect(response.status()).toBe(201);
+  return ((await response.json()) as { id: string }).id;
+}
+
+export async function balanceOf(page: Page, account: string, asset: string): Promise<string> {
+  const response = await page.request.get('/api/balances');
+  const list = (await response.json()) as { account: string; asset: string; amount: string }[];
+  return list.find((b) => b.account === account && b.asset === asset)?.amount ?? '0';
+}
+
+/** The id of the seeded global hryvnia. */
+export async function globalUah(page: Page): Promise<string> {
+  const response = await page.request.get('/api/assets?q=UAH&type=Fiat');
+  expect(response.status()).toBe(200);
+  const items = (
+    (await response.json()) as { items: { id: string; ticker: string; scope: string }[] }
+  ).items;
+  const found = items.find((a) => a.ticker === 'UAH' && a.scope === 'Global');
+  if (!found) throw new Error('the global UAH is not seeded');
+  return found.id;
+}
+
+export const treeLabels = (page: Page): Locator => page.locator('main .tree-item .tree-label');
+
+/** Chooses an item in the «⋯» menu of a folder's row. */
+export async function folderMenu(page: Page, name: string, item: string): Promise<void> {
+  await treeRow(page, name).hover();
+  await page.getByRole('button', { name: `Дії з папкою ${name}` }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** Chooses an item in the «⋯» menu of an asset's row. */
+export async function assetMenu(page: Page, name: string, item: string): Promise<void> {
+  await treeRow(page, name).hover();
+  await page.getByRole('button', { name: `Дії з активом ${name}` }).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** A card of the analytics pages. */
+export const totalsCard = (page: Page, title: string): Locator =>
+  page.locator('main .totals-card').filter({ has: page.getByRole('heading', { name: title }) });
+
+/** A card of a dashboard. */
+export const dashCard = (page: Page, title: string): Locator =>
+  page
+    .locator('ws-dash-card')
+    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+export async function createDashboard(
+  page: Page,
+  name: string,
+  cards: readonly object[],
+): Promise<string> {
+  return createdId(await page.request.post('/api/dashboards', { data: { name, cards } }));
+}
+
+/** Saves the dashboard that is being edited. */
+export async function saveDashboard(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Зберегти' }).click();
+  await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
+}
+
+/** Checks that neither the card's body nor the page scrolls sideways. */
+export async function fitsCard(card: Locator): Promise<void> {
+  const over = await card.evaluate((el) => {
+    const body = el.querySelector('.dash-card-body') ?? el;
+    const page = document.documentElement;
+    return [body.scrollWidth - body.clientWidth, page.scrollWidth - page.clientWidth];
+  });
+  expect(Math.max(...over)).toBeLessThanOrEqual(0);
+}
+
+export const filterChips = (page: Page): Locator =>
+  page.locator('main .active-filters .filter-chip');
+
+/** The filters of a phone. */
+export const filterSheet = (page: Page): Locator => page.getByRole('dialog', { name: 'Фільтри' });
+
+/** Opens a section of the filters when it is folded. */
+export async function openFilterSection(scope: Locator, name: string): Promise<void> {
+  const head = scope.locator('.filter-section-head').filter({ hasText: name });
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
+}
+
+/** Ticks the row of a check list by its label. */
+export async function tickFilter(scope: Locator, page: Page, label: string): Promise<void> {
+  await scope
+    .locator('.check-row')
+    .filter({ has: page.getByText(label, { exact: true }) })
+    .click();
+}
+
+export const openDialog = (page: Page): Locator => page.locator('.cdk-dialog-container');
+
+/** The panel of the icon picker. */
+export const pickerPanel = (page: Page): Locator => page.locator('.pic-panel');
+
+/** On a phone the panel stays open after a choice: «Готово» closes it. */
+export async function closePicker(page: Page): Promise<void> {
+  const done = pickerPanel(page).getByRole('button', { name: 'Готово' });
+  await expect
+    .poll(async () => (await done.isVisible()) || (await pickerPanel(page).isHidden()))
+    .toBe(true);
+  if (await done.isVisible()) await done.click();
+  await expect(pickerPanel(page)).toBeHidden();
+}
+
+/** A field of a mapper's extraction. */
+export const mapperField = (
+  name: string,
+  source: string,
+  type: string,
+  transform: object = {},
+) => ({
+  name,
+  source,
+  type,
+  transform: { decimalComma: false, scale: 0, negate: false, ...transform },
+});
+
+/** Delivers a body to a webhook. */
+export async function postToHook(
+  request: APIRequestContext,
+  hook: string,
+  body: object,
+): Promise<void> {
+  const response = await request.post(hook, {
+    data: JSON.stringify(body),
+    headers: { 'content-type': 'application/json' },
+  });
+  expect(response.status()).toBe(200);
 }

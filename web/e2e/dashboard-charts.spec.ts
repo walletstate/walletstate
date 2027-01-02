@@ -3,29 +3,19 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import {
   choose,
   createAccount,
+  createDashboard,
   createFolder,
   createIncome,
   createSpending,
   createSubject,
+  dashCard,
+  money,
   monthStarts,
   registerWithWallet,
+  saveDashboard,
   seedBooks,
   setReportingCurrency,
 } from './helpers';
-
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
-
-async function dashboard(page: Page, cards: object[]): Promise<void> {
-  const response = await page.request.post('/api/dashboards', { data: { name: 'Огляд', cards } });
-  expect(response.ok()).toBe(true);
-}
 
 const emptyFilter = {
   account: [],
@@ -89,11 +79,6 @@ async function openEditor(page: Page): Promise<void> {
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
 }
 
-async function save(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Зберегти' }).click();
-  await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
-}
-
 test.beforeEach(async ({ page }) => {
   await registerWithWallet(page);
 });
@@ -102,7 +87,7 @@ test('adding a chart: it starts with 12 months, shows a preview, is saved and dr
   page,
 }) => {
   await moneyBooks(page);
-  await dashboard(page, []);
+  await createDashboard(page, 'Огляд', []);
   await page.goto('/home');
   await openEditor(page);
   await page.getByRole('button', { name: 'Додати картку' }).first().click();
@@ -112,17 +97,17 @@ test('adding a chart: it starts with 12 months, shows a preview, is saved and dr
   await editor.locator('#card-title').fill('Рух грошей');
   await expect(editor.locator('.dash-preview .chart-plot')).toBeVisible();
   await editor.getByRole('button', { name: 'Готово' }).click();
-  await save(page);
+  await saveDashboard(page);
   await page.reload();
-  await expect(card(page, 'Рух грошей').locator('.chart-plot:not([aria-busy])')).toBeVisible();
-  await expect(card(page, 'Рух грошей').locator('.dash-period b')).toHaveText('12 місяців');
+  await expect(dashCard(page, 'Рух грошей').locator('.chart-plot:not([aria-busy])')).toBeVisible();
+  await expect(dashCard(page, 'Рух грошей').locator('.dash-period b')).toHaveText('12 місяців');
 });
 
 test('adding a chart of net worth over time with the folder «Банки»: saved with it and drawn again after a reload', async ({
   page,
 }) => {
   await moneyBooks(page);
-  await dashboard(page, []);
+  await createDashboard(page, 'Огляд', []);
   await page.goto('/home');
   await openEditor(page);
   await page.getByRole('button', { name: 'Додати картку' }).first().click();
@@ -134,9 +119,11 @@ test('adding a chart of net worth over time with the folder «Банки»: save
   await editor.locator('#card-title').fill('Банки в часі');
   await expect(editor.locator('.dash-preview .chart-plot:not([aria-busy])')).toBeVisible();
   await editor.getByRole('button', { name: 'Готово' }).click();
-  await save(page);
+  await saveDashboard(page);
   await page.reload();
-  await expect(card(page, 'Банки в часі').locator('.chart-plot:not([aria-busy])')).toBeVisible();
+  await expect(
+    dashCard(page, 'Банки в часі').locator('.chart-plot:not([aria-busy])'),
+  ).toBeVisible();
   const saved = (await (await page.request.get('/api/dashboards')).json()) as {
     cards: { content: { type: string; folders: string[]; period: string } }[];
   }[];
@@ -155,7 +142,7 @@ test('from a chart to the analytics: the link keeps the period, the folder, the 
     name: string;
   }[];
   const banks = folders.find((f) => f.name === 'Банки')!.id;
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     netWorthTrend('Рахунки в часі', {
       folders: [banks],
       currency: books.uah,
@@ -163,10 +150,10 @@ test('from a chart to the analytics: the link keeps the period, the folder, the 
     }),
   ]);
   await page.goto('/home');
-  const last = await card(page, 'Рахунки в часі')
+  const last = await dashCard(page, 'Рахунки в часі')
     .locator('.dash-chart-value .dash-figure .amount')
     .innerText();
-  await card(page, 'Рахунки в часі').getByRole('link', { name: 'Аналітика' }).click();
+  await dashCard(page, 'Рахунки в часі').getByRole('link', { name: 'Аналітика' }).click();
   await expect(page).toHaveURL(/\/analytics\/net-worth\?/);
   const url = new URL(page.url());
   expect(url.searchParams.get('period')).toBe('last-12-months');
@@ -180,7 +167,7 @@ test('the same as the figure beside it: the last point of the chart equals «Ч�
   page,
 }) => {
   const books = await moneyBooks(page);
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     {
       title: 'Фігура',
       width: 4,
@@ -190,10 +177,10 @@ test('the same as the figure beside it: the last point of the chart equals «Ч�
     netWorthTrend('Графік', { currency: books.uah }),
   ]);
   await page.goto('/home');
-  const figure = card(page, 'Фігура').locator('.amount').first();
+  const figure = dashCard(page, 'Фігура').locator('.amount').first();
   await expect(figure).toContainText(money('38 800,00'));
   await expect(
-    card(page, 'Графік').locator('.dash-chart-value .dash-figure .amount'),
+    dashCard(page, 'Графік').locator('.dash-chart-value .dash-figure .amount'),
   ).toContainText(money('38 800,00'));
 });
 
@@ -201,7 +188,7 @@ test('expenses of a category by months: marked by the keyboard, and the same as 
   page,
 }) => {
   const books = await moneyBooks(page);
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     flowsTrend(
       'Продукти по місяцях',
       { category: [books.groceries] },
@@ -209,7 +196,7 @@ test('expenses of a category by months: marked by the keyboard, and the same as 
     ),
   ]);
   await page.goto('/home');
-  const chart = card(page, 'Продукти по місяцях');
+  const chart = dashCard(page, 'Продукти по місяцях');
   const plot = chart.locator('.chart-plot:not([aria-busy])');
   await expect(plot).toBeVisible();
   await plot.focus();
@@ -243,7 +230,9 @@ test('the result of a folder of subjects: chosen in the editor, saved, below zer
   await createIncome(page, { ...rent, amount: '16000', subject: flat, datetime: thisMonth });
   await createSpending(page, { ...repair, amount: '1000', subject: garage, datetime: thisMonth });
   await createSpending(page, { ...repair, amount: '700', datetime: thisMonth });
-  await dashboard(page, [flowsTrend('Оренда по місяцях', {}, { show: 'Income', step: 'month' })]);
+  await createDashboard(page, 'Огляд', [
+    flowsTrend('Оренда по місяцях', {}, { show: 'Income', step: 'month' }),
+  ]);
 
   await page.goto('/home');
   await openEditor(page);
@@ -266,10 +255,10 @@ test('the result of a folder of subjects: chosen in the editor, saved, below zer
   await editor.locator('.filter-section-head', { hasText: "Об'єкти" }).click();
   await editor.locator('.check-row', { hasText: 'Оренда' }).click();
   await editor.getByRole('button', { name: 'Готово' }).click();
-  await save(page);
+  await saveDashboard(page);
   await page.reload();
 
-  const chart = card(page, 'Оренда по місяцях');
+  const chart = dashCard(page, 'Оренда по місяцях');
   const plot = chart.locator('.chart-plot:not([aria-busy])');
   await expect(plot).toBeVisible();
   await expect(plot.locator('.chart-bar.is-result')).toHaveCount(2);
@@ -323,7 +312,7 @@ test('one ranking in one currency: changing the currency of a card from «Кож
     asset: books.uah,
     amount: '3000',
   });
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     {
       title: 'Топ',
       width: 4,
@@ -338,18 +327,18 @@ test('one ranking in one currency: changing the currency of a card from «Кож
     },
   ]);
   await page.goto('/home');
-  await expect(card(page, 'Топ').locator('.dash-asset')).toHaveCount(2);
+  await expect(dashCard(page, 'Топ').locator('.dash-asset')).toHaveCount(2);
   await openEditor(page);
   await page.getByRole('button', { name: 'Дії з карткою «Топ»' }).click();
   await page.getByRole('menuitem', { name: 'Налаштувати' }).click();
   const editor = page.getByRole('dialog');
   await choose(editor.locator('#card-currency'), 'UAH');
   await editor.getByRole('button', { name: 'Готово' }).click();
-  await save(page);
-  await expect(card(page, 'Топ').locator('.dash-asset')).toHaveCount(1);
-  await expect(card(page, 'Топ').locator('.dash-asset')).toContainText(money('12 000,00'));
-  await expect(card(page, 'Топ')).toContainText(/Подорожі\s*9\s?000,00\s?₴\s*75\s?%/);
-  await expect(card(page, 'Топ')).toContainText(/Продукти\s*3\s?000,00\s?₴\s*25\s?%/);
+  await saveDashboard(page);
+  await expect(dashCard(page, 'Топ').locator('.dash-asset')).toHaveCount(1);
+  await expect(dashCard(page, 'Топ').locator('.dash-asset')).toContainText(money('12 000,00'));
+  await expect(dashCard(page, 'Топ')).toContainText(/Подорожі\s*9\s?000,00\s?₴\s*75\s?%/);
+  await expect(dashCard(page, 'Топ')).toContainText(/Продукти\s*3\s?000,00\s?₴\s*25\s?%/);
 });
 
 const noScroll = async (chart: Locator) => {
@@ -371,9 +360,9 @@ test('making a chart taller: the plot grows with the card, with no gap under it 
 }, info) => {
   test.skip(info.project.name === 'phone', 'the size is set on a screen with a grid');
   await moneyBooks(page);
-  await dashboard(page, [flowsTrend('Графік', {}, {}, 6)]);
+  await createDashboard(page, 'Огляд', [flowsTrend('Графік', {}, {}, 6)]);
   await page.goto('/home');
-  const plot = card(page, 'Графік').locator('.chart-plot:not([aria-busy])');
+  const plot = dashCard(page, 'Графік').locator('.chart-plot:not([aria-busy])');
   await expect(plot).toBeVisible();
   await expect.poll(async () => (await plot.boundingBox())?.height ?? 0).toBeGreaterThan(100);
   const before = (await plot.boundingBox())!.height;
@@ -383,30 +372,31 @@ test('making a chart taller: the plot grows with the card, with no gap under it 
   const editor = page.getByRole('dialog');
   await choose(editor.locator('#card-height'), '6');
   await editor.getByRole('button', { name: 'Готово' }).click();
-  await save(page);
+  await saveDashboard(page);
   await expect
     .poll(
       async () =>
-        (await card(page, 'Графік').locator('.chart-plot:not([aria-busy])').boundingBox())!.height,
+        (await dashCard(page, 'Графік').locator('.chart-plot:not([aria-busy])').boundingBox())!
+          .height,
     )
     .toBeGreaterThan(before + 40);
-  const gap = await card(page, 'Графік').evaluate((el) => {
+  const gap = await dashCard(page, 'Графік').evaluate((el) => {
     const body = el.querySelector('.dash-card-body')!.getBoundingClientRect();
     const plotBox = el.querySelector('.chart-plot')!.getBoundingClientRect();
     const foot = el.querySelector('.dash-note, .chart-left');
     return foot ? 0 : body.bottom - plotBox.bottom;
   });
   expect(gap).toBeLessThanOrEqual(24);
-  await noScroll(card(page, 'Графік'));
+  await noScroll(dashCard(page, 'Графік'));
 });
 
 test('a narrow card: no sideways scrolling, some labels left out, every month can be marked, the readout drops the result', async ({
   page,
 }) => {
   await moneyBooks(page);
-  await dashboard(page, [flowsTrend('Вузька', {}, { step: 'month' }, 3)]);
+  await createDashboard(page, 'Огляд', [flowsTrend('Вузька', {}, { step: 'month' }, 3)]);
   await page.goto('/home');
-  const chart = card(page, 'Вузька');
+  const chart = dashCard(page, 'Вузька');
   const plot = chart.locator('.chart-plot:not([aria-busy])');
   await expect(plot).toBeVisible();
   expect((await plot.boundingBox())!.height).toBeGreaterThanOrEqual(139);
@@ -439,13 +429,13 @@ for (const width of [3, 4, 6]) {
       page,
     }) => {
       await moneyBooks(page);
-      await dashboard(page, [
+      await createDashboard(page, 'Огляд', [
         kind === 'bars'
           ? flowsTrend('Графік', {}, { step: 'month' }, width)
           : netWorthTrend('Графік', { step: 'month' }, width),
       ]);
       await page.goto('/home');
-      const chart = card(page, 'Графік');
+      const chart = dashCard(page, 'Графік');
       const plot = chart.locator('.chart-plot:not([aria-busy])');
       await expect(plot).toBeVisible();
       await expect.poll(async () => (await plot.boundingBox())?.height ?? 0).toBeGreaterThan(100);

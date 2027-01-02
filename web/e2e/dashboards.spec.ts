@@ -1,25 +1,24 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
+  type Books,
   createAccount,
   createAsset,
   createFolder,
   createIncome,
   createSpending,
+  dashCard,
   hasNewerCard,
+  money,
   monthStarts,
   registerWithWallet,
+  saveDashboard,
   seedBooks,
   setReportingCurrency,
   storeNewerCard,
-  type Books,
 } from './helpers';
 
 const tab = (page: Page, name: string): Locator => page.locator('.tabs .tab', { hasText: name });
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 const titles = (page: Page) => page.locator('ws-dash-card h3');
 
 async function api(page: Page, method: 'post' | 'put', url: string, data: object) {
@@ -41,12 +40,6 @@ const balances = (more: object = {}, title: string | null = null, width = 4) => 
   height: 3,
   content: { type: 'Balances', accounts: [], folders: [], ...more },
 });
-
-/** Saves the edited dashboard and waits until the edit mode closes. */
-async function save(page: Page) {
-  await page.getByRole('button', { name: 'Зберегти' }).click();
-  await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
-}
 
 const dashboard = (page: Page, name: string, cards: object[] = []) =>
   api(page, 'post', '/api/dashboards', { name, cards });
@@ -126,11 +119,11 @@ test('first visit: creates «Огляд», adds a card, saves, and shows it afte
   await expect(editor.locator('.dash-preview')).toContainText(/8\s?150,00\s?₴/);
   await editor.getByRole('button', { name: 'Готово' }).click();
   await expect(titles(page)).toHaveText(['Банки в гривні']);
-  await save(page);
+  await saveDashboard(page);
 
   await page.reload();
   await expect(titles(page)).toHaveText(['Банки в гривні']);
-  await expect(card(page, 'Банки в гривні')).toContainText(/8\s?150,00\s?₴/);
+  await expect(dashCard(page, 'Банки в гривні')).toContainText(/8\s?150,00\s?₴/);
   expect(books.banks).toBeTruthy();
 });
 
@@ -217,7 +210,7 @@ test('rearranging by keyboard: «Баланси» moves before «Чиста ва
   await page.getByRole('menuitem', { name: 'Перемістити раніше' }).focus();
   await page.keyboard.press('Enter');
   await expect(titles(page)).toHaveText(['Баланси', 'Чиста вартість']);
-  await save(page);
+  await saveDashboard(page);
   await page.reload();
   await expect(titles(page)).toHaveText(['Баланси', 'Чиста вартість']);
 });
@@ -228,17 +221,17 @@ test('rearranging by dragging the grip', async ({ page }, info) => {
   await page.goto('/home');
   await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
-  const grip = card(page, 'Друга').locator('.dash-grip');
+  const grip = dashCard(page, 'Друга').locator('.dash-grip');
   await expect(grip).toBeVisible();
   const from = (await grip.boundingBox())!;
-  const to = (await card(page, 'Перша').boundingBox())!;
+  const to = (await dashCard(page, 'Перша').boundingBox())!;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 - 10, from.y + from.height / 2 + 4, { steps: 4 });
   await page.mouse.move(to.x + 40, to.y + 40, { steps: 15 });
   await page.mouse.up();
   await expect(titles(page)).toHaveText(['Друга', 'Перша']);
-  await save(page);
+  await saveDashboard(page);
   await page.reload();
   await expect(titles(page)).toHaveText(['Друга', 'Перша']);
 });
@@ -268,7 +261,7 @@ test('resizing a card by its corner is saved and shown after a reload', async ({
   await page.goto('/home');
   await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
-  const first = card(page, 'Перша');
+  const first = dashCard(page, 'Перша');
   const before = (await first.boundingBox())!;
   const corner = (await first.locator('.dash-resize').boundingBox())!;
   const from = { x: corner.x + corner.width / 2, y: corner.y + corner.height / 2 };
@@ -280,9 +273,9 @@ test('resizing a card by its corner is saved and shown after a reload', async ({
   const after = (await first.boundingBox())!;
   expect(after.width).toBeGreaterThan(before.width * 1.3);
   expect(after.height).toBeGreaterThan(before.height);
-  await save(page);
+  await saveDashboard(page);
   await page.reload();
-  const reloaded = (await card(page, 'Перша').boundingBox())!;
+  const reloaded = (await dashCard(page, 'Перша').boundingBox())!;
   expect(Math.abs(reloaded.width - after.width)).toBeLessThan(2);
   const stored = (await (await page.request.get('/api/dashboards')).json()) as {
     cards: { width: number; height: number }[];
@@ -305,12 +298,14 @@ test('net worth in three currencies shows the figures the valuation gives', asyn
     await valuation(books.eur),
   ];
   await page.goto('/home');
-  const amounts = card(page, 'Чиста вартість').locator(
+  const amounts = dashCard(page, 'Чиста вартість').locator(
     '.dash-figure .amount, .dash-figures .amount',
   );
   await expect(amounts).toHaveCount(3);
   await expect(amounts.nth(0)).toContainText(/8\s?150,00\s?₴/);
-  await expect(card(page, 'Чиста вартість').locator('.dash-note')).toContainText('(у сумі в €)');
+  await expect(dashCard(page, 'Чиста вартість').locator('.dash-note')).toContainText(
+    '(у сумі в €)',
+  );
   const digits = (text: string | null) => (text ?? '').replace(/[^\d,]/g, '').replace(',', '.');
   for (const [i, total] of totals.entries())
     expect(Number(digits(await amounts.nth(i).textContent()))).toBeCloseTo(Number(total), 1);
@@ -344,7 +339,7 @@ test('a balances card shows a folder and an account with the value of the folder
     balances({ folders: [books.banks], accounts: [cashId], currency: books.uah }, 'Баланси', 8),
   ]);
   await page.goto('/home');
-  const lines = card(page, 'Баланси').locator('.dash-line');
+  const lines = dashCard(page, 'Баланси').locator('.dash-line');
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(0)).toContainText('Банки');
   await expect(lines.nth(0)).toContainText(/4\s?000,00\s?₴/);
@@ -365,7 +360,7 @@ test('the same dashboard keeps its order on three widths', async ({ page }, info
   await page.goto('/home');
   await expect(titles(page)).toHaveText(['К1', 'К2', 'К3', 'К4']);
   const boxes = await Promise.all(
-    ['К1', 'К2', 'К3', 'К4'].map(async (t) => (await card(page, t).boundingBox())!),
+    ['К1', 'К2', 'К3', 'К4'].map(async (t) => (await dashCard(page, t).boundingBox())!),
   );
   const rows = (b: typeof boxes) => new Set(b.map((x) => Math.round(x.y))).size;
   if (info.project.name === 'wide') {
@@ -383,10 +378,6 @@ test('the same dashboard keeps its order on three widths', async ({ page }, info
     for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.y).toBeGreaterThan(boxes[i - 1]!.y);
   }
 });
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
 
 const savedFilter = (more: object = {}) => ({
   period: 'this-month',
@@ -459,7 +450,7 @@ test('Adding a card with a filter: «Топ категорій» of last month f
   await expect(preview.locator('.dash-top')).not.toContainText('Кафе');
   await expect(preview.locator('.dash-links')).toHaveCount(0);
   await editor.getByRole('button', { name: 'Готово' }).click();
-  await save(page);
+  await saveDashboard(page);
 
   await page.reload();
   const added = page.locator('ws-dash-card').first();
@@ -488,7 +479,7 @@ test('From the card to the analytics: the same sums, and a category row leads to
     },
   ]);
   await page.goto('/home');
-  const top = card(page, 'Топ місяця');
+  const top = dashCard(page, 'Топ місяця');
   await expect(top.locator('.dash-top li').first()).toContainText(money('1 300,00 ₴'));
   await expect(top.locator('.dash-top li').nth(1)).toContainText('Кафе');
 
@@ -505,7 +496,7 @@ test('From the card to the analytics: the same sums, and a category row leads to
   ).toContainText(money('500,00 ₴'));
 
   await page.goto('/home');
-  await card(page, 'Топ місяця').locator('a.dash-top-name', { hasText: 'Продукти' }).click();
+  await dashCard(page, 'Топ місяця').locator('a.dash-top-name', { hasText: 'Продукти' }).click();
   await expect(page).toHaveURL(/\/entries\?/);
   await expect(page.locator('main .row-title').filter({ hasText: 'Сільпо' })).toHaveCount(1);
   await expect(page.locator('main .row-title').filter({ hasText: 'Ринок' })).toHaveCount(1);
@@ -525,7 +516,7 @@ test('Month against the previous one: three columns on a wide card, three rows o
     },
   ]);
   await page.goto('/home');
-  const flow = card(page, 'Місяць');
+  const flow = dashCard(page, 'Місяць');
   const income = flow.locator('.dash-flow > div').nth(0);
   const expenses = flow.locator('.dash-flow > div').nth(1);
   const result = flow.locator('.dash-flow > div').nth(2);
@@ -558,8 +549,8 @@ test('Card of a newer version: the others work, and rearranging keeps it whole',
   ]);
   storeNewerCard(id, 1);
   await page.goto('/home');
-  await expect(card(page, 'Чиста вартість')).toContainText('₴');
-  await expect(card(page, 'Картка нового типу')).toContainText(
+  await expect(dashCard(page, 'Чиста вартість')).toContainText('₴');
+  await expect(dashCard(page, 'Картка нового типу')).toContainText(
     'Ця версія застосунку не може показати цю картку.',
   );
 
@@ -570,7 +561,7 @@ test('Card of a newer version: the others work, and rearranging keeps it whole',
   await expect(page.getByRole('menuitem', { name: 'Налаштувати' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Перемістити раніше' }).click();
   await expect(titles(page)).toHaveText(['Картка нового типу', 'Чиста вартість']);
-  const newer = card(page, 'Картка нового типу');
+  const newer = dashCard(page, 'Картка нового типу');
   await expect(newer).toHaveClass(/dash-w-6/);
   if (info.project.name === 'wide') {
     const corner = (await newer.locator('.dash-resize').boundingBox())!;
@@ -581,12 +572,12 @@ test('Card of a newer version: the others work, and rearranging keeps it whole',
     await page.mouse.up();
     await expect(newer).toHaveClass(/dash-w-12/);
   }
-  await save(page);
+  await saveDashboard(page);
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Головний' })).toBeVisible();
   await expect(titles(page)).toHaveText(['Картка нового типу', 'Чиста вартість']);
   if (info.project.name === 'wide')
-    await expect(card(page, 'Картка нового типу')).toHaveClass(/dash-w-12/);
+    await expect(dashCard(page, 'Картка нового типу')).toHaveClass(/dash-w-12/);
   expect(hasNewerCard(id, 0)).toBe(true);
 });

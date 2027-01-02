@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 
-import { Button } from '../../ui/button/button';
-import { DIALOG_DATA, DialogLayout, DialogRef } from '../../ui/dialog/dialog';
+import { ConfirmActions } from '../../ui/dialog/confirm-actions';
+import { DIALOG_DATA, DialogLayout } from '../../ui/dialog/dialog';
 
 export interface DeleteEntryData {
   /** The entry as the person knows it: its description or kind. */
@@ -13,7 +13,7 @@ export interface DeleteEntryData {
 /** Confirms deleting an entry (closes with true) and names what follows: it leaves balances and registers, its history stays. */
 @Component({
   selector: 'ws-delete-entry-dialog',
-  imports: [Button, DialogLayout],
+  imports: [ConfirmActions, DialogLayout],
   template: `
     <ws-dialog i18n-heading="@@entry.deleteHeading" heading="Delete the entry?">
       <p class="form-note" i18n="@@entry.deleteText">
@@ -22,22 +22,10 @@ export interface DeleteEntryData {
       <p class="form-note" i18n="@@entry.deleteNote">
         It cannot be restored; the history of versions stays.
       </p>
-      <button
-        dialogActions
-        wsButton="ghost"
-        type="button"
-        (click)="ref.close()"
-        i18n="@@common.cancel"
-      >
-        Cancel
-      </button>
-      <button dialogActions wsButton="danger" type="button" (click)="ref.close(true)">
-        <span i18n="@@entry.delete">Delete</span>
-      </button>
+      <ws-confirm-actions dialogActions danger i18n-confirm="@@entry.delete" confirm="Delete" />
     </ws-dialog>
   `,
 })
 export class DeleteEntryDialog {
-  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly data = inject<DeleteEntryData>(DIALOG_DATA);
 }
