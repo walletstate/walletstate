@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.6.0](https://github.com/walletstate/walletstate/compare/v0.5.0...v0.6.0) (2027-01-02)
+
+
+### Features
+
+* add a money flow card to dashboards ([#49](https://github.com/walletstate/walletstate/issues/49)) ([81c16fa](https://github.com/walletstate/walletstate/commit/81c16fa5e433242c734bcec05eabd24bb460a91dd97eaed9efe8a9913f75bab3))
+* add a ratio card to dashboards ([#50](https://github.com/walletstate/walletstate/issues/50)) ([6e9b38b](https://github.com/walletstate/walletstate/commit/6e9b38b1f2393a828a5980cdf300c63be0ee28fa89a13a3a9b934a06cfa3b9f3))
+* show the price chart of an asset and choose price sources ([#47](https://github.com/walletstate/walletstate/issues/47)) ([aae63ff](https://github.com/walletstate/walletstate/commit/aae63ffe99818dab608db3932272c26d6fa74b9ea37941eb60d964a040494ed2))
+
+
+### Bug Fixes
+
+* **web:** fill in the asset of a new entry when the assets load late ([#60](https://github.com/walletstate/walletstate/issues/60)) ([d8bd7ec](https://github.com/walletstate/walletstate/commit/d8bd7ec798626c19adb494f3fae15f9514247e9a03230ed5ed227cc2d423098c))
+* **web:** scroll the filter column on its own and keep the app whole ([#61](https://github.com/walletstate/walletstate/issues/61)) ([6d141da](https://github.com/walletstate/walletstate/commit/6d141dac9a53806b6765ef71a1e82f1de79141e9ad71e1323bc455b0dcd5da1e))
+* **web:** show the arrow of filter sections at the end and turn it when folded ([#59](https://github.com/walletstate/walletstate/issues/59)) ([b620d7d](https://github.com/walletstate/walletstate/commit/b620d7de96a836860da7fb4ff2b6cd0678612054fbab0a3233d14b86b8b6a68e))
+
+
+### Refactoring
+
+* **server:** share error, validation and test helpers ([#54](https://github.com/walletstate/walletstate/issues/54)) ([c86c071](https://github.com/walletstate/walletstate/commit/c86c07167c34c32a6898f88e4734a96e8930b8b423dde77b025775f12d15b61a))
+* **server:** share ledger sums and the rules of deposits and holdings ([#55](https://github.com/walletstate/walletstate/issues/55)) ([fa27286](https://github.com/walletstate/walletstate/commit/fa27286399144d5cd327b34e9944883689664f888423173d6c7f466e4525ebfd))
+* **web:** share the code of folder trees, dialogs and e2e helpers ([#58](https://github.com/walletstate/walletstate/issues/58)) ([a8fae9c](https://github.com/walletstate/walletstate/commit/a8fae9caa1de418abc82cc207cd8306aad46e2b2f4af12d6369aa1781ccd8227))
+* **web:** share the data, period and marking code of cards and charts ([#56](https://github.com/walletstate/walletstate/issues/56)) ([1e9c684](https://github.com/walletstate/walletstate/commit/1e9c684aa840d17f06cfda48e137d89a30cd8b206e4c7d9761355301458cbd86))
+* **web:** share the loading code of stores, analytics pages and searchable selects ([#57](https://github.com/walletstate/walletstate/issues/57)) ([bf71a38](https://github.com/walletstate/walletstate/commit/bf71a383aa30888e8afcf85f2af34a3d3ca26434dfa32cdae8ad1063230a2d19))
+
 ## [0.5.0](https://github.com/walletstate/walletstate/compare/v0.4.0...v0.5.0) (2026-12-28)
 
 
