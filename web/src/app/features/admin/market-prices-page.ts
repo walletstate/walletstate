@@ -18,6 +18,7 @@ import { errorText } from '../../core/errors/error-text';
 import { formatAmount } from '../../core/format/amount';
 import type { CheckGroup } from '../../core/ledger-filter/check-nodes';
 import { watchPhone, watchWidth } from '../../core/page/breakpoints';
+import { startAfterChange } from '../../core/page/start-after-change';
 import { type DeletePriceData, DeletePriceDialog } from '../../core/prices/delete-price-dialog';
 import {
   type PriceChoice,
@@ -223,6 +224,7 @@ export class MarketPricesPage {
     effect(() => {
       if (this.column()) untracked(() => this.closeSheet());
     });
+    startAfterChange(() => this.page(), this.column, this.filter);
   }
 
   /** Writes the whole filter into the address; what it does not set is removed from it. */

@@ -100,6 +100,10 @@ WalletState additions:
     chips, `ledgerFilterQuery`) and `ui/ledger-filter` (`ws-ledger-filter` panel, sections,
     `ws-filter-sheet`) through `LedgerScreen`; it shows the panel as a column from a 1176 px
     page container on list pages and otherwise behind «Фільтри».
+  - The column scrolls on its own (`.has-filter-column`, `wsOwnScroll`) and the list with the page. Such a page calls
+    `startAfterChange` (`core/page`), so a changed filter shows its result from the start.
+- **Scrolling.** Only `.scroll-area` and regions inside it scroll, never the document. A control with a
+  `.visually-hidden` input is positioned, so the input stays at its place in the region that scrolls.
 
 ## 4. API access
 

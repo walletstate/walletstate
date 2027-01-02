@@ -24,6 +24,7 @@ import { LedgerFilterRoute } from '../../core/ledger-filter/ledger-filter-route'
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
 import { hasTag } from '../../core/tags/tag-filter';
 import { watchWidth } from '../../core/page/breakpoints';
+import { startAfterChange } from '../../core/page/start-after-change';
 import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { Amount } from '../../ui/amount/amount';
@@ -178,6 +179,7 @@ export class EntriesPage {
     effect(() => {
       if (this.column()) this.screen.closeSheet();
     });
+    startAfterChange(() => this.page(), this.column, this.filter);
     effect(() => {
       if (this.groups().length > 0 || this.screen.isOn()) untracked(() => this.shown.set(true));
     });

@@ -76,7 +76,9 @@
 .topbar-spacer { flex: 1; }
 
 /* The track is always there (an overlay scroll bar takes no room), so content never shifts sideways when a page grows long. */
-.scroll-area { flex: 1; overflow-y: scroll; }
+/* Positioned, so what a page places absolutely (the hidden inputs behind checkboxes too) is clipped here and never makes the
+   document scroll behind the app. A size container, so a part of a page can ask for the height left to it (`cqh`). */
+.scroll-area { position: relative; container-type: size; flex: 1; overflow-y: scroll; }
 .page { max-width: 1180px; margin: 0 auto; padding: var(--sp-7) var(--sp-7) var(--sp-9); container: page / inline-size; }
 /* Page layouts: every page root is `.page` plus one of these, by what the page is. */
 .page-list { max-width: 1440px; }
