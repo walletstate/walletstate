@@ -1,4 +1,5 @@
 import type { AssetId, Card, CardContent, SeriesStep } from '../../api/generated';
+import { hasPeriod } from '../../core/ledger-filter/ledger-filter';
 import type { PeriodValue } from '../../ui/ledger-filter/period-choice';
 
 /**
@@ -13,15 +14,6 @@ export interface ViewChoice {
 
 export const isChosen = (choice: ViewChoice): boolean =>
   !!(choice.period || choice.step || choice.currency);
-
-/** A card's own period as it saves it. */
-interface Dated {
-  readonly period?: string | null;
-  readonly from?: string | null;
-  readonly to?: string | null;
-}
-
-const hasPeriod = (of: Dated): boolean => !!(of.period || of.from || of.to);
 
 export const keepsOwnPeriod = (content: CardContent): boolean =>
   'ownPeriod' in content && content.ownPeriod === true;

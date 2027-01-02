@@ -47,11 +47,6 @@ export type ValuationEntry =
 /** The query of the totals endpoint: a ledger filter with its period as the card saved it, and a comparison. */
 export type TotalsQuery = Parameters<AnalyticsApi['getCategoryTotals']>[0];
 
-export type TotalsEntry =
-  | { readonly status: 'loading' }
-  | { readonly status: 'ready'; readonly totals: CategoryTotals }
-  | { readonly status: 'failed'; readonly failure: ApiFailure<ApiError> };
-
 /** The query of the entries endpoint: a ledger filter as the card saved it. */
 export type EntriesQuery = NonNullable<Parameters<EntriesApi['listEntries']>[0]>;
 
@@ -90,9 +85,7 @@ export type Need =
   | { readonly kind: 'payments' };
 
 const valuationId = (key: ValuationKey): string => `${key.currency}${key.market ? ':market' : ''}`;
-const totalsKey = (query: TotalsQuery): string => JSON.stringify(query);
-const entriesKey = (ask: EntriesAsk): string => JSON.stringify(ask);
-const queryKey = (query: object): string => JSON.stringify(query);
+const queryKey = (query: unknown): string => JSON.stringify(query);
 
 const assetsOf = (point: {
   readonly unconverted: readonly { readonly asset: AssetId }[];
@@ -128,15 +121,14 @@ export class CardData {
   private wallet: WalletId | null | undefined;
   private ledgerFor: WalletId | null | undefined;
   private paymentsFor: WalletId | null | undefined;
-  /** The newest request per key, so an older answer never replaces a newer one. */
+  /** The newest request per valuation, so an older answer never replaces a newer one. */
   private readonly latest = new Map<string, number>();
   private requests = 0;
   private readonly entries = signal<ReadonlyMap<string, ValuationEntry>>(new Map());
   private readonly asked = new Map<string, ValuationKey>();
-  private readonly answers = signal<ReadonlyMap<string, TotalsEntry>>(new Map());
-  private readonly queries = new Map<string, TotalsQuery>();
-  /** How many cards on screen (the editor's preview among them) show each answer. */
-  private readonly watchers = new Map<string, number>();
+  private readonly byCategory = new Answers<TotalsQuery, CategoryTotals>((query) =>
+    request(this.analytics.getCategoryTotals(query)),
+  );
   private readonly newest = new Answers<EntriesAsk, EntriesAnswer>(async (ask) => {
     const r = await request(this.entriesApi.listEntries({ ...ask.query, limit: ask.limit + 1 }));
     return r.ok
@@ -166,6 +158,16 @@ export class CardData {
   private readonly bySubject = new Answers<TotalsQuery, SubjectTotals>((query) =>
     request(this.analytics.getSubjectTotals(query)),
   );
+  private readonly shared: readonly Pick<Answers<never, unknown>, 'refresh' | 'retry' | 'clear'>[] =
+    [
+      this.byCategory,
+      this.newest,
+      this.queue,
+      this.netWorthSeries,
+      this.flowSeries,
+      this.placed,
+      this.bySubject,
+    ];
   /** The unknown categories, assets and subjects the lookups were last reloaded for: once for each set, never in a loop. */
   private reloadedFor = '';
 
@@ -187,16 +189,7 @@ export class CardData {
         seen = written;
         // The valuations asked for are asked again; cards keep showing the old figures until the answers come.
         for (const key of this.asked.values()) void this.fetch(key);
-        for (const key of [...this.answers().keys()]) {
-          if (this.watched(key)) void this.fetchTotals(key);
-          else this.drop([key]);
-        }
-        this.newest.refresh();
-        this.queue.refresh();
-        this.netWorthSeries.refresh();
-        this.flowSeries.refresh();
-        this.placed.refresh();
-        this.bySubject.refresh();
+        for (const answers of this.shared) answers.refresh();
       });
     });
     effect(() => {
@@ -220,13 +213,11 @@ export class CardData {
     if (this.lookups.status() !== 'ready' || this.walletAssets.status() !== 'ready') return '';
     const accounts = this.lookups.index();
     const missing = new Set<string>();
-    for (const entry of this.answers().values()) {
-      if (entry.status !== 'ready') continue;
-      for (const row of entry.totals.rows) {
+    for (const answer of this.byCategory.values())
+      for (const row of answer.rows) {
         if (!accounts.has(row.category)) missing.add(`c${row.category}`);
         if (!this.walletAssets.of(row.asset)) missing.add(`a${row.asset}`);
       }
-    }
     for (const answer of this.placed.values())
       for (const r of answer.rows) {
         if (r.deposit && !accounts.has(r.deposit)) missing.add(`c${r.deposit}`);
@@ -262,32 +253,13 @@ export class CardData {
     return [...missing].sort().join(',');
   });
 
-  private watched(key: string): boolean {
-    return (this.watchers.get(key) ?? 0) > 0;
-  }
-
-  private drop(keys: readonly string[]): void {
-    for (const key of keys) {
-      this.queries.delete(key);
-      this.latest.delete(`t:${key}`);
-    }
-    this.answers.update((m) => new Map([...m].filter(([key]) => !keys.includes(key))));
-  }
-
   /** Starts over for `wallet`: the stores load, the valuations are asked for again when a card needs them. */
   enter(wallet: WalletId | null): void {
     this.generation++;
     this.latest.clear();
     this.entries.set(new Map());
     this.asked.clear();
-    this.answers.set(new Map());
-    this.queries.clear();
-    this.newest.clear();
-    this.queue.clear();
-    this.netWorthSeries.clear();
-    this.flowSeries.clear();
-    this.placed.clear();
-    this.bySubject.clear();
+    for (const answers of this.shared) answers.clear();
     this.reloadedFor = '';
     this.wallet = wallet;
     this.ledgerFor = undefined;
@@ -301,20 +273,20 @@ export class CardData {
     return this.entries().get(valuationId(key));
   }
 
-  totals(query: TotalsQuery): TotalsEntry | undefined {
-    return this.answers().get(totalsKey(query));
+  totals(query: TotalsQuery): Answer<CategoryTotals> | undefined {
+    return this.byCategory.get(queryKey(query));
   }
 
   placements(query: TotalsQuery): Answer<PlacementTotals> | undefined {
-    return this.placed.get(totalsKey(query));
+    return this.placed.get(queryKey(query));
   }
 
   subjectTotals(query: TotalsQuery): Answer<SubjectTotals> | undefined {
-    return this.bySubject.get(totalsKey(query));
+    return this.bySubject.get(queryKey(query));
   }
 
   newestEntries(ask: EntriesAsk): Answer<EntriesAnswer> | undefined {
-    return this.newest.get(entriesKey(ask));
+    return this.newest.get(queryKey(ask));
   }
 
   /** The net worth series asked for, or undefined while nobody has asked. */
@@ -340,45 +312,29 @@ export class CardData {
       if (!this.entries().has(valuationId(need.key))) void this.fetch(need.key);
       return () => undefined;
     }
-    if (need.kind === 'entries') {
-      this.ensureLedger();
-      const ask: EntriesAsk = { query: need.query, limit: need.limit };
-      return this.newest.watch(entriesKey(ask), ask);
-    }
     if (need.kind === 'unsorted') return this.queue.watch('summary', null);
-    if (need.kind === 'netWorth') {
-      this.ensureLedger();
-      return this.netWorthSeries.watch(queryKey(need.query), need.query);
-    }
-    if (need.kind === 'flows') {
-      this.ensureLedger();
-      return this.flowSeries.watch(queryKey(need.query), need.query);
-    }
-    if (need.kind === 'ledger') {
-      this.ensureLedger();
-      return () => undefined;
-    }
-    if (need.kind === 'placements') {
-      this.ensureLedger();
-      return this.placed.watch(totalsKey(need.query), need.query);
-    }
-    if (need.kind === 'subjectTotals') {
-      this.ensureLedger();
-      return this.bySubject.watch(totalsKey(need.query), need.query);
-    }
-    if (need.kind === 'payments') {
-      this.ensureLedger();
-      this.ensurePayments();
-      return () => undefined;
-    }
     this.ensureLedger();
-    const key = totalsKey(need.query);
-    this.watchers.set(key, (this.watchers.get(key) ?? 0) + 1);
-    if (!this.answers().has(key)) {
-      this.queries.set(key, need.query);
-      void this.fetchTotals(key);
+    switch (need.kind) {
+      case 'totals':
+        return this.byCategory.watch(queryKey(need.query), need.query);
+      case 'placements':
+        return this.placed.watch(queryKey(need.query), need.query);
+      case 'subjectTotals':
+        return this.bySubject.watch(queryKey(need.query), need.query);
+      case 'netWorth':
+        return this.netWorthSeries.watch(queryKey(need.query), need.query);
+      case 'flows':
+        return this.flowSeries.watch(queryKey(need.query), need.query);
+      case 'entries': {
+        const ask: EntriesAsk = { query: need.query, limit: need.limit };
+        return this.newest.watch(queryKey(ask), ask);
+      }
+      case 'payments':
+        this.ensurePayments();
+        return () => undefined;
+      case 'ledger':
+        return () => undefined;
     }
-    return () => this.watchers.set(key, Math.max(0, (this.watchers.get(key) ?? 0) - 1));
   }
 
   /** Enters the lookups of the ledger filter, once for the wallet. */
@@ -425,16 +381,9 @@ export class CardData {
       if (this.deposits.failure()) void this.deposits.load();
       if (this.holdings.failure()) void this.holdings.load();
     }
-    this.newest.retry();
-    this.queue.retry();
-    this.netWorthSeries.retry();
-    this.flowSeries.retry();
-    this.placed.retry();
-    this.bySubject.retry();
+    for (const answers of this.shared) answers.retry();
     for (const key of this.asked.values())
       if (this.valuation(key)?.status === 'failed') void this.fetch(key);
-    for (const [key, entry] of this.answers())
-      if (entry.status === 'failed' && this.watched(key)) void this.fetchTotals(key);
   }
 
   /** How an amount of an asset is written; an asset the wallet does not know shows its id. */
@@ -463,7 +412,7 @@ export class CardData {
     this.asked.set(id, key);
     const generation = this.generation;
     const requestNo = ++this.requests;
-    this.latest.set(`v:${id}`, requestNo);
+    this.latest.set(id, requestNo);
     if (this.entries().get(id)?.status !== 'ready') this.set(id, { status: 'loading' });
     const r = await request(
       this.prices.getValuation({
@@ -471,30 +420,10 @@ export class CardData {
         ...(key.market ? { prices: 'market' } : {}),
       }),
     );
-    if (generation !== this.generation || this.latest.get(`v:${id}`) !== requestNo) return;
+    if (generation !== this.generation || this.latest.get(id) !== requestNo) return;
     if (r.ok) this.set(id, { status: 'ready', valuation: r.value });
     else if (r.failure.kind === 'api' && r.failure.body.error === 'ValuationAssetRequired')
       this.set(id, { status: 'none' });
     else this.set(id, { status: 'failed', failure: r.failure });
-  }
-
-  private setTotals(key: string, entry: TotalsEntry): void {
-    this.answers.update((m) => new Map(m).set(key, entry));
-  }
-
-  private async fetchTotals(key: string): Promise<void> {
-    const query = this.queries.get(key);
-    if (!query) return;
-    const generation = this.generation;
-    const requestNo = ++this.requests;
-    this.latest.set(`t:${key}`, requestNo);
-    if (this.answers().get(key)?.status !== 'ready') this.setTotals(key, { status: 'loading' });
-    const r = await request(this.analytics.getCategoryTotals(query));
-    if (generation !== this.generation || this.latest.get(`t:${key}`) !== requestNo) return;
-    if (!this.queries.has(key)) return;
-    this.setTotals(
-      key,
-      r.ok ? { status: 'ready', totals: r.value } : { status: 'failed', failure: r.failure },
-    );
   }
 }

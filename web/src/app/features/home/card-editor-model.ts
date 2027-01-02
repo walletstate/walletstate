@@ -21,6 +21,7 @@ import {
   type LedgerFilter,
   type PeriodPreset,
   emptyLedgerFilter,
+  hasPeriod,
 } from '../../core/ledger-filter/ledger-filter';
 import { cardKinds, kindOf } from './cards/card-kinds';
 import { ChartPeriod, DefaultDays, DefaultRows, MaxSlices } from './cards/card-model';
@@ -397,8 +398,7 @@ function sharedAccounts(
 
 /** A filter without a period means the default one of the type, which is also what a period not chosen turns into. */
 function withPeriod(filter: LedgerFilter, type: CardType, notChosen = false): LedgerFilter {
-  const has = filter.period || filter.from || filter.to;
-  if (has && !notChosen) return filter;
+  if (hasPeriod(filter) && !notChosen) return filter;
   const period = defaultPeriod(type);
   return filter.period === period && !filter.from && !filter.to
     ? filter
@@ -566,7 +566,7 @@ export function cardOf(m: EditorModel, original: Card | null = null): Card {
       filter: savedFilter(m.filter),
       limit: Number(m.rows),
       // Without a period there is nothing of its own to keep.
-      ...(m.filter.period || m.filter.from || m.filter.to ? own : {}),
+      ...(hasPeriod(m.filter) ? own : {}),
     };
   else if (m.type === 'Unsorted') content = { type: 'Unsorted' };
   else if (m.type === 'UpcomingPayments')

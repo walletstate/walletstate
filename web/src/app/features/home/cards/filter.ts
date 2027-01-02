@@ -82,9 +82,22 @@ export function savedFilter(filter: LedgerFilter): LedgerFilterBody {
   };
 }
 
-/** The currency of a card of sums as the query says it: `in`, or nothing for each asset on its own. */
-const currencyQuery = (currency: AssetId | null | undefined): { readonly in?: string } =>
-  currency ? { in: currency } : {};
+/** The totals of a filter in a currency, or with each asset on its own. */
+export const totalsQuery = (
+  filter: LedgerFilter,
+  currency: AssetId | null | undefined,
+  compare: { readonly compare?: string } = {},
+): TotalsQuery => ({
+  ...ledgerFilterQuery(filter),
+  ...compare,
+  ...(currency ? { in: currency } : {}),
+});
+
+/** The one currency a card adds its sums up in: its own, else the reporting one. */
+export const sumsCurrency = (
+  content: { readonly currency?: AssetId | null },
+  data: CardData,
+): AssetId | null => content.currency ?? data.reporting() ?? null;
 
 /** The totals a card with this filter asks for; none when the saved filter cannot be read. */
 export function totalsNeeds(
@@ -97,7 +110,7 @@ export function totalsNeeds(
     ? [
         {
           kind: 'totals',
-          query: { ...ledgerFilterQuery(filter), ...compare, ...currencyQuery(currency) },
+          query: totalsQuery(filter, currency, compare),
         },
       ]
     : [];
@@ -207,12 +220,7 @@ export function readTotals(
   const filter = readFilter(saved);
   if (!filter) return result({ kind: 'filterGone' });
   const base = data.status(['assets', 'accounts', 'ledger']);
-  const query: TotalsQuery = {
-    ...ledgerFilterQuery(filter),
-    ...compare,
-    ...currencyQuery(currency),
-  };
-  const entry = data.totals(query);
+  const entry = data.totals(totalsQuery(filter, currency, compare));
   if (entry?.status === 'failed' && failedWith(entry.failure, 'AssetNotFound'))
     return result({ kind: 'currencyGone' });
   if (base === 'failed' || entry?.status === 'failed')
@@ -228,9 +236,9 @@ export function readTotals(
       accounts: data.lookups.index(),
       trees: { Income: trees.Income, Expense: trees.Expense },
       assetOrder: itemIds(data.ledger.trees().assets?.flatMap((g) => g.nodes) ?? []) as AssetId[],
-      compared: !!entry.totals.compared,
+      compared: !!entry.value.compared,
     });
-  const rows = entry.totals.rows;
+  const rows = entry.value.rows;
   const counted = currency ? rows.filter((r) => r.asset === currency) : rows;
   const left = currency
     ? viewOf(rows.filter((r) => r.asset !== currency)).summary.map((r): Left => ({
@@ -242,7 +250,7 @@ export function readTotals(
   return {
     kind: 'ready',
     filter,
-    totals: entry.totals,
+    totals: entry.value,
     view: viewOf(counted),
     left,
     folderKind: (id) => names.folder(id)?.kind,

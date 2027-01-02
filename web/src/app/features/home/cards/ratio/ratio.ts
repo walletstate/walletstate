@@ -20,7 +20,7 @@ import {
   emptyLedgerFilter,
   ledgerFilterQuery,
 } from '../../../../core/ledger-filter/ledger-filter';
-import type { CardData, Need, TotalsQuery } from '../../card-data';
+import type { CardData, Need } from '../../card-data';
 import type { CardResult, ChartHead, RatioSum, RatioUnpriced } from '../card-result';
 import {
   failedWith,
@@ -29,6 +29,8 @@ import {
   readFilter,
   readTotals,
   savedFilter,
+  sumsCurrency,
+  totalsQuery,
 } from '../filter';
 import { sideWord } from '../income-expenses/income-expenses';
 import { type SumFigure, onlyUnpriced, ratioFigures, subjectSum } from './figures';
@@ -103,20 +105,12 @@ function subjectsOf(filter: LedgerFilter, data: CardData): ReadonlySet<string> {
   ]);
 }
 
-const queryOf = (filter: LedgerFilter, currency: AssetId): TotalsQuery => ({
-  ...ledgerFilterQuery(filter),
-  in: currency,
-});
-
-const currencyOf = (content: Ratio, data: CardData): AssetId | null =>
-  content.currency ?? data.reporting() ?? null;
-
 export function ratioNeeds(content: Ratio, data: CardData): readonly Need[] {
   const filters = ratioFilters(content);
   if (!filters) return [];
-  const currency = currencyOf(content, data);
+  const currency = sumsCurrency(content, data);
   if (!currency) return [{ kind: 'ledger' }];
-  const part: Need = { kind: 'totals', query: queryOf(filters.part, currency) };
+  const part: Need = { kind: 'totals', query: totalsQuery(filters.part, currency) };
   const mayLeave = !!content.withoutPartSubjects && onSides(content.part.show, content.whole.show);
   // Whether the folders are of subjects is known only once the lookups are loaded.
   if (mayLeave && data.status(['ledger']) !== 'ready') return [{ kind: 'ledger' }, part];
@@ -124,7 +118,7 @@ export function ratioNeeds(content: Ratio, data: CardData): readonly Need[] {
     mayLeave && leavesOwnOut(content.part.show, content.whole.show, filters, data.ledger.names());
   return [
     part,
-    { kind: own ? 'subjectTotals' : 'totals', query: queryOf(filters.whole, currency) },
+    { kind: own ? 'subjectTotals' : 'totals', query: totalsQuery(filters.whole, currency) },
   ];
 }
 
@@ -179,7 +173,7 @@ function readSubjects(
 ): Read {
   const result = (r: CardResult): Read => ({ kind: 'result', result: r });
   const base = data.status(['assets', 'accounts', 'ledger']);
-  const entry = data.subjectTotals(queryOf(filter, currency));
+  const entry = data.subjectTotals(totalsQuery(filter, currency));
   if (entry?.status === 'failed' && failedWith(entry.failure, 'AssetNotFound'))
     return result({ kind: 'currencyGone' });
   if (base === 'failed' || entry?.status === 'failed')
@@ -250,7 +244,7 @@ function head(filter: LedgerFilter, dates: string | null): ChartHead {
 export function presentRatio(content: Ratio, data: CardData): CardResult {
   const filters = ratioFilters(content);
   if (!filters) return { kind: 'filterGone' };
-  const currency = currencyOf(content, data);
+  const currency = sumsCurrency(content, data);
   if (!currency) {
     const status = data.status(['assets', 'accounts', 'ledger']);
     if (status === 'failed') return { kind: 'failed', failure: null };

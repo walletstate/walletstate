@@ -200,11 +200,11 @@
       tabindex="0"
       role="group"
       [attr.aria-label]="name()"
-      (keydown)="press($event)"
-      (focus)="focusPlot()"
-      (pointermove)="hover($event)"
-      (pointerleave)="leave()"
-      (click)="tap($event)"
+      (keydown)="marks.press($event)"
+      (focus)="marks.focus()"
+      (pointermove)="marks.hover($event)"
+      (pointerleave)="marks.leave()"
+      (click)="marks.tap($event)"
     >
       @let l = layout();
       <svg [attr.viewBox]="'0 0 ' + l.width + ' ' + l.height" aria-hidden="true">

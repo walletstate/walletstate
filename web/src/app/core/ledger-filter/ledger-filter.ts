@@ -275,11 +275,18 @@ export function ledgerFilterQuery(filter: LedgerFilter): LedgerQuery {
   return query as unknown as LedgerQuery;
 }
 
+/** Whether a preset or a date is chosen. */
+export const hasPeriod = (of: {
+  readonly period?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+}): boolean => !!(of.period || of.from || of.to);
+
 /** The values the filter sets, per dimension; a period or an amount range counts as one. */
 export function ledgerFilterCount(filter: LedgerFilter): number {
   return (
     (filter.q ? 1 : 0) +
-    (filter.period || filter.from || filter.to ? 1 : 0) +
+    (hasPeriod(filter) ? 1 : 0) +
     filter.kinds.length +
     filter.accounts.length +
     filter.categories.length +

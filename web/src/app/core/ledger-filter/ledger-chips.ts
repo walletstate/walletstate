@@ -2,7 +2,7 @@ import type { FolderKind } from '../../api/generated';
 import type { ActiveFilter } from '../../ui/tag-filter/active-filters';
 import { kindName } from '../entries/entry-labels';
 import { tagFilterText } from '../tags/tag-filter';
-import type { IdDimension, LedgerFilter, PeriodPreset } from './ledger-filter';
+import { type IdDimension, type LedgerFilter, type PeriodPreset, hasPeriod } from './ledger-filter';
 
 /** What the chips call ids by: each returns a name, or `undefined` for an id the wallet does not have. */
 export interface LedgerNames {
@@ -122,7 +122,7 @@ export function ledgerActiveFilters(
   const chips: ActiveFilter[] = [];
   if (filter.q)
     chips.push({ id: 'q', name: $localize`:@@ledgerFilter.chip.search:Search`, text: filter.q });
-  if (filter.period || filter.from || filter.to)
+  if (hasPeriod(filter))
     chips.push({
       id: 'period',
       name: $localize`:@@ledgerFilter.chip.period:Period`,

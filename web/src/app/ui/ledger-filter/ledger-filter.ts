@@ -12,6 +12,7 @@ import {
   MaxSearch,
   MaxTags,
   emptyLedgerFilter,
+  hasPeriod,
   ledgerFilterCount,
 } from '../../core/ledger-filter/ledger-filter';
 import type { TagFilterValue, TagKind } from '../../core/tags/tag-filter';
@@ -215,7 +216,7 @@ export class LedgerFilterPanel {
   protected readonly search = debounced(() => this.applySearch());
 
   protected readonly periodCount = computed(() =>
-    !this.quietPeriod() && (this.filter().period || this.filter().from || this.filter().to) ? 1 : 0,
+    !this.quietPeriod() && hasPeriod(this.filter()) ? 1 : 0,
   );
   protected readonly total = computed(
     () => ledgerFilterCount(this.filter()) - (this.quietPeriod() ? 1 : 0),
