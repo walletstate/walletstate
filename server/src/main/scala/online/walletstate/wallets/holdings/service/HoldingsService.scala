@@ -15,18 +15,20 @@ import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.holdings.db.*
 import online.walletstate.wallets.holdings.domain.*
 import online.walletstate.wallets.instruments.domain.WithheldTax
+import online.walletstate.wallets.instruments.service.EntryWriteErrors
+import online.walletstate.wallets.instruments.service.EntryWrites.written
 import online.walletstate.wallets.management.service.WalletZones
 import online.walletstate.wallets.subjects.domain.*
 import online.walletstate.wallets.subjects.service.SubjectsService
 import zio.*
 
 import java.math.BigDecimal as JBigDecimal
-import java.time.LocalDate
 import org.postgresql.util.PSQLException
-import scala.util.Try
-type HoldingSetErrors = SubjectNotFound | HoldingSubjectInvalid | HoldingReferenceInvalid
 
-type EntryWriteErrors = EntryAccountRetired | EntryAssetNotEnabled | EntryAssetNotSupported | EntrySubjectRetired
+import java.time.LocalDate
+import scala.util.Try
+
+type HoldingSetErrors = SubjectNotFound | HoldingSubjectInvalid | HoldingReferenceInvalid
 
 type HoldingOpenErrors = SubjectNotFound | HoldingSettingsNotFound | HoldingPaymentNotFound | HoldingPaymentNotDue | HoldingPartClosed |
   HoldingNotHeld
@@ -77,7 +79,7 @@ final case class HoldingsServiceLive(
   )
 
   def get(subject: SubjectId): WalletIO[SubjectNotFound | HoldingSettingsNotFound, HoldingSettings] =
-    quill.inWallet(subjectOf(subject) *> settingsOf(subject))
+    quill.inWallet(subjects.subjectInTransaction(subject) *> settingsOf(subject))
 
   def set(subject: SubjectId, data: HoldingSettingsData): WalletIO[HoldingSetErrors, HoldingSettings] =
     for {
@@ -85,7 +87,7 @@ final case class HoldingsServiceLive(
       now      <- WalletStateClock.now
       settings <- quill.inWallet[Any, HoldingSetErrors, HoldingSettings](
         for {
-          found    <- subjectOf(subject)
+          found    <- subjects.subjectInTransaction(subject)
           _        <- lockHolding(subject).orDie
           existing <- settingsRowOf(subject).orDie
           before   <- payoutsOf(subject).orDie
@@ -104,7 +106,7 @@ final case class HoldingsServiceLive(
   def remove(subject: SubjectId): WalletIO[SubjectNotFound | HoldingSettingsNotFound, Unit] =
     quill.inWallet(
       for {
-        _ <- subjectOf(subject)
+        _ <- subjects.subjectInTransaction(subject)
         _ <- lockHolding(subject).orDie
         _ <- settingsOf(subject)
         _ <- deleteSettings(subject).orDie
@@ -114,7 +116,7 @@ final case class HoldingsServiceLive(
   def schedule(subject: SubjectId): WalletIO[SubjectNotFound | HoldingSettingsNotFound, HoldingScheduleView] =
     quill.inWallet(
       for {
-        _        <- subjectOf(subject)
+        _        <- subjects.subjectInTransaction(subject)
         settings <- settingsOf(subject)
         security <- securityOf(settings.asset)
         zone     <- zones.inTransaction
@@ -123,7 +125,7 @@ final case class HoldingsServiceLive(
         written  <- entries.entriesInTransaction(rows.flatMap(_.entryId))
         system   <- systemAccounts(settings, written)
         known    <- knownAccounts(steps.byAccount.keys ++ settings.payouts.map(_.account) ++ rows.map(_.accountId))
-        today    <- todayIn(zone)
+        today    <- WalletStateClock.today(zone)
         payments = security.payments ++ security.forecast(today)
         scale <- scalesOf(payments.map(_.asset) ++ written.flatMap(_.postings.map(_.asset)))
       } yield HoldingScheduleView(
@@ -144,7 +146,7 @@ final case class HoldingsServiceLive(
           gross <- ZIO.succeed(data.gross.fold(HoldingSchedule.grossOf(open.units, due.perUnit.value.bigDecimal, scale))(_.value.bigDecimal))
           taxes <- taxesFor(due, data, open.settings, gross, scale)
           net = WithheldTax.netOf(gross, taxes)
-          _          <- checkAmounts(due, data, open.settings, scale, gross, taxes, net)
+          _          <- checkAmounts(due, open.settings, scale, gross, taxes)
           _          <- ZIO.foreachDiscard(data.reinvest)(checkReinvest(_, due, open.settings, scale, net))
           conversion <- accounts.conversionAccountInTransaction
           source     <- sourceOf(open.settings.asset)
@@ -170,9 +172,9 @@ final case class HoldingsServiceLive(
         } yield PaymentPart(
           data.key.account,
           units,
-          total(gross),
-          taxes.map(total),
-          total(net),
+          Total.of(gross),
+          taxes.map(Total.of),
+          Total.of(net),
           Some(payout),
           PartStatus.Recorded,
           Some(entry.id),
@@ -239,9 +241,9 @@ final case class HoldingsServiceLive(
         } yield PaymentPart(
           data.key.account,
           units,
-          total(amounts.gross),
-          amounts.taxes.map(total),
-          total(received),
+          Total.of(amounts.gross),
+          amounts.taxes.map(Total.of),
+          Total.of(received),
           Some(payout),
           PartStatus.Linked,
           Some(entry.id),
@@ -267,13 +269,9 @@ final case class HoldingsServiceLive(
   def reopen(subject: SubjectId, key: PartKey): WalletIO[HoldingReopenErrors, PaymentPart] =
     quill.inWallet(
       for {
-        _        <- subjectOf(subject)
-        _        <- lockHolding(subject).orDie
-        locked   <- lockSettingsRow(subject).orDie
-        _        <- ZIO.fail(HoldingSettingsNotFound(subject)).unless(locked)
-        settings <- settingsOf(subject)
+        settings <- lockedSettings(subject)
         rows     <- partsOf(subject).orDie
-        row      <- ZIO.fromOption(rows.find(sameKey(_, key))).orElseFail(HoldingPartNotReopenable(PartStatus.Due))
+        row      <- ZIO.fromOption(rows.find(_.key == key)).orElseFail(HoldingPartNotReopenable(PartStatus.Due))
         _        <- row.status match {
           case PartStatus.Skipped => ZIO.unit
           case PartStatus.Linked  => restore(row)
@@ -282,7 +280,7 @@ final case class HoldingsServiceLive(
         _        <- deletePart(subject, key.date, key.`type`, key.account).orDie
         security <- securityOf(settings.asset)
         known    <- knownAccounts(List(key.account))
-        payment = security.payments.find(p => p.date == key.date && p.`type` == key.`type`)
+        payment = security.paymentOf(key)
         scale <- scalesOf(payment.map(_.asset).toList)
       } yield HoldingSchedule.computedPart(
         key.account,
@@ -298,19 +296,17 @@ final case class HoldingsServiceLive(
   def candidates(subject: SubjectId, key: PartKey, search: Option[String]): WalletIO[HoldingCandidateErrors, List[LinkCandidate]] =
     quill.inWallet(
       for {
-        _        <- subjectOf(subject)
+        _        <- subjects.subjectInTransaction(subject)
         settings <- settingsOf(subject)
         security <- securityOf(settings.asset)
-        due      <- ZIO.fromOption(security.payments.find(p => p.date == key.date && p.`type` == key.`type`)).orElseFail(
-          HoldingPaymentNotFound(subject, key.date, key.`type`)
-        )
-        known  <- knownAccounts(List(key.account))
-        payout <- ZIO.fromOption(settings.payoutOf(key.account, known, Some(due.asset))).orElseFail(HoldingPayoutMissing(key.account))
-        zone   <- zones.inTransaction
-        today  <- todayIn(zone)
-        steps  <- stepsOf(settings, zone)
-        scale  <- scalesOf(List(due.asset)).map(_(due.asset))
-        units = HoldingSchedule.heldOn(steps, key.date, today, due.recordDate).toMap.getOrElse(key.account, JBigDecimal.ZERO)
+        due      <- duePayment(security, subject, key)
+        known    <- knownAccounts(List(key.account))
+        payout   <- ZIO.fromOption(settings.payoutOf(key.account, known, Some(due.asset))).orElseFail(HoldingPayoutMissing(key.account))
+        zone     <- zones.inTransaction
+        today    <- WalletStateClock.today(zone)
+        steps    <- stepsOf(settings, zone)
+        scale    <- scalesOf(List(due.asset)).map(_(due.asset))
+        units = HoldingSchedule.heldOn(steps, key.date, today, due.recordDate).getOrElse(key.account, JBigDecimal.ZERO)
         net   = HoldingSchedule.computedPart(key.account, units, Some(due), settings, scale, Some(payout), PartStatus.Due).net.value.bigDecimal
         scope = search.map(_.trim).filter(_.nonEmpty) match {
           case Some(text) => InflowScope.Matching(text, amountOf(text))
@@ -350,7 +346,7 @@ final case class HoldingsServiceLive(
         bySubject  = found.map(s => s.id -> s).toMap
         byEntry    = written.map(e => e.id -> e).toMap
         scale <- scalesOf(bySecurity.values.flatMap(_.payments.map(_.asset)).toList ++ written.flatMap(_.postings.map(_.asset)))
-        today <- todayIn(zone)
+        today <- WalletStateClock.today(zone)
         shown = rows.filter(r => bySubject.contains(r.subjectId)).map { row =>
           row.toSettings(taxes.filter(_.subjectId == row.subjectId), payouts.filter(_.subjectId == row.subjectId))
         }
@@ -380,37 +376,40 @@ final case class HoldingsServiceLive(
   // Reads everything the close of the part needs, under the lock of the holding, and checks that the part is open, due and held.
   private def openPart(subject: SubjectId, key: PartKey): ZIO[WalletContext, HoldingOpenErrors, OpenPart] =
     for {
-      _        <- subjectOf(subject)
-      _        <- lockHolding(subject).orDie
-      locked   <- lockSettingsRow(subject).orDie
-      _        <- ZIO.fail(HoldingSettingsNotFound(subject)).unless(locked)
-      settings <- settingsOf(subject)
+      settings <- lockedSettings(subject)
       rows     <- partsOf(subject).orDie
-      _        <- ZIO.foreachDiscard(rows.find(sameKey(_, key)))(r => ZIO.fail(HoldingPartClosed(key.date, key.`type`, key.account, r.status)))
+      _        <- ZIO.foreachDiscard(rows.find(_.key == key))(r => ZIO.fail(HoldingPartClosed(key.date, key.`type`, key.account, r.status)))
       security <- securityOf(settings.asset)
-      due      <- ZIO.fromOption(security.payments.find(p => p.date == key.date && p.`type` == key.`type`)).orElseFail(
-        HoldingPaymentNotFound(subject, key.date, key.`type`)
-      )
-      zone  <- zones.inTransaction
-      today <- todayIn(zone)
-      _     <- ZIO.fail(HoldingPaymentNotDue(key.date)).when(key.date.isAfter(today))
-      steps <- stepsOf(settings, zone)
-      units <- ZIO.fromOption(HoldingSchedule.heldOn(steps, key.date, today, due.recordDate).toMap.get(key.account)).orElseFail(
+      due      <- duePayment(security, subject, key)
+      zone     <- zones.inTransaction
+      today    <- WalletStateClock.today(zone)
+      _        <- ZIO.fail(HoldingPaymentNotDue(key.date)).when(key.date.isAfter(today))
+      steps    <- stepsOf(settings, zone)
+      units    <- ZIO.fromOption(HoldingSchedule.heldOn(steps, key.date, today, due.recordDate).get(key.account)).orElseFail(
         HoldingNotHeld(key.date, key.account)
       )
       scale <- scalesOf(List(due.asset)).map(_(due.asset))
       known <- knownAccounts(List(key.account))
     } yield OpenPart(settings, due, zone, steps, units, scale, settings.payoutOf(key.account, known, Some(due.asset)))
 
+  private def lockedSettings(subject: SubjectId): IO[SubjectNotFound | HoldingSettingsNotFound, HoldingSettings] =
+    for {
+      _        <- subjects.subjectInTransaction(subject)
+      _        <- lockHolding(subject).orDie
+      locked   <- lockSettingsRow(subject).orDie
+      _        <- ZIO.fail(HoldingSettingsNotFound(subject)).unless(locked)
+      settings <- settingsOf(subject)
+    } yield settings
+
+  private def duePayment(security: SecurityPayments, subject: SubjectId, key: PartKey): IO[HoldingPaymentNotFound, PaymentPerUnit] =
+    ZIO.fromOption(security.paymentOf(key)).orElseFail(HoldingPaymentNotFound(subject, key.date, key.`type`))
+
   private def amountOf(text: String): Option[BigDecimal] =
     Try(BigDecimal(text.filterNot(c => c.isWhitespace || c == '\u00A0' || c == '\u202F').replace(',', '.'))).toOption
 
-  private def sameKey(row: HoldingPaymentRow, key: PartKey): Boolean =
-    row.payDate == key.date && row.`type` == key.`type` && row.accountId == key.account
-
   private def closePart(row: HoldingPaymentRow): IO[HoldingPartClosed | HoldingEntryLinked, Unit] =
     for {
-      stored <- partsOf(row.subjectId).orDie.map(_.find(sameRow(_, row)))
+      stored <- partsOf(row.subjectId).orDie.map(_.find(_.key == row.key))
       _      <- ZIO.fail(HoldingPartClosed(row.payDate, row.`type`, row.accountId, stored.fold(row.status)(_.status))).when(stored.isDefined)
       _      <- ZIO.foreachDiscard(row.entryId)(id => partOfEntry(id).orDie.flatMap(p => ZIO.fail(HoldingEntryLinked(id)).when(p.isDefined)))
       _      <- insertPart(row).catchAll[Any, HoldingPartClosed | HoldingEntryLinked, Unit] {
@@ -429,9 +428,6 @@ final case class HoldingsServiceLive(
       case e: HoldingPartClosed  => ZIO.fail(e)
       case e: HoldingEntryLinked => ZIO.die(new IllegalStateException(e.message))
     }
-
-  private def sameRow(a: HoldingPaymentRow, b: HoldingPaymentRow): Boolean =
-    a.payDate == b.payDate && a.`type` == b.`type` && a.accountId == b.accountId
 
   // Writes the version the entry had before it was linked as a new version; an entry that is gone or no longer linked leaves nothing to restore.
   private def restore(row: HoldingPaymentRow): ZIO[WalletContext, EntryWriteErrors, Unit] =
@@ -458,7 +454,7 @@ final case class HoldingsServiceLive(
                       entries.updateInTransaction(
                         id,
                         locked.version,
-                        EntryData(before.datetime, before.description, before.kind, before.tags, before.postings)
+                        before.data
                       )
                     )
                   } yield ()
@@ -466,16 +462,6 @@ final case class HoldingsServiceLive(
           )
       }
     } yield ()
-
-  // The write errors of entries that the member can act on; the others cannot happen for postings built from a valid part.
-  private def written[A](io: ZIO[WalletContext, EntryError, A]): ZIO[WalletContext, EntryWriteErrors, A] =
-    io.catchAll {
-      case e: EntryAccountRetired    => ZIO.fail(e)
-      case e: EntryAssetNotEnabled   => ZIO.fail(e)
-      case e: EntryAssetNotSupported => ZIO.fail(e)
-      case e: EntrySubjectRetired    => ZIO.fail(e)
-      case other                     => ZIO.die(new IllegalStateException(other.message))
-    }
 
   // A taxable payment takes the given taxes or computes them from the gross; an untaxed one has none.
   private def taxesFor(
@@ -492,24 +478,14 @@ final case class HoldingsServiceLive(
 
   private def checkAmounts(
       payment: PaymentPerUnit,
-      data: PaymentData,
       settings: HoldingSettings,
       scale: Int,
       gross: JBigDecimal,
-      taxes: List[JBigDecimal],
-      net: JBigDecimal
-  ): IO[HoldingPaymentAmountsInvalid, Unit] = {
-    def fine(value: JBigDecimal): Boolean = value.stripTrailingZeros.scale <= scale
-    val invalid: Option[String]           =
-      if (payment.taxable && taxes.size != settings.taxes.size) Some("taxes")
-      else if (!payment.taxable && data.taxes.exists(_.nonEmpty)) Some("taxes")
-      else if (!fine(gross)) Some("gross")
-      else taxes.indexWhere(!fine(_)) match {
-        case -1 => Option.when(net.signum <= 0)("gross")
-        case i  => Some(s"taxes[$i]")
-      }
-    ZIO.foreachDiscard(invalid)(f => ZIO.fail(HoldingPaymentAmountsInvalid(f)))
-  }
+      taxes: List[JBigDecimal]
+  ): IO[HoldingPaymentAmountsInvalid, Unit] =
+    ZIO.foreachDiscard(WithheldTax.invalidAmount(if (payment.taxable) settings.taxes.size else 0, scale, gross, taxes))(f =>
+      ZIO.fail(HoldingPaymentAmountsInvalid(f))
+    )
 
   private def checkReinvest(
       reinvest: ReinvestData,
@@ -518,13 +494,12 @@ final case class HoldingsServiceLive(
       scale: Int,
       net: JBigDecimal
   ): IO[HoldingReinvestInvalid, Unit] = {
-    def fine(value: JBigDecimal, to: Int): Boolean = value.stripTrailingZeros.scale <= to
-    val cost                                       = reinvest.cost.fold(net)(_.value.bigDecimal)
+    val cost = reinvest.cost.fold(net)(_.value.bigDecimal)
     for {
       _ <- ZIO.fail(HoldingReinvestInvalid("reinvest")).unless(payment.`type` == PaymentType.Distribution || payment.`type` == PaymentType.Dividend)
       held    <- scalesOf(List(settings.asset)).map(_(settings.asset))
-      _       <- ZIO.fail(HoldingReinvestInvalid("reinvest.units")).unless(fine(reinvest.units.value.bigDecimal, held))
-      _       <- ZIO.fail(HoldingReinvestInvalid("reinvest.cost")).unless(cost.compareTo(net) <= 0 && fine(cost, scale))
+      _       <- ZIO.fail(HoldingReinvestInvalid("reinvest.units")).unless(WithheldTax.fits(reinvest.units.value.bigDecimal, held))
+      _       <- ZIO.fail(HoldingReinvestInvalid("reinvest.cost")).unless(cost.compareTo(net) <= 0 && WithheldTax.fits(cost, scale))
       account <- accounts.accountsInTransaction(List(reinvest.account)).map(_.headOption)
       _       <- ZIO.fail(HoldingReinvestInvalid("reinvest.account")).unless(account.exists { a =>
         a.isActive && !a.isSystem && a.`type` == AccountType.Asset && HoldingSettings.accepts(a, Some(settings.asset))
@@ -562,26 +537,27 @@ final case class HoldingsServiceLive(
         )
         Some((EntryKind.Income, income ++ reinvested))
       } else
-        source
-          .flatMap(
-            _.untaxed(
-              UntaxedPayment(
-                subject,
-                data.key.`type`,
-                settings.asset,
-                payment.asset,
-                gross,
-                payout,
-                conversion,
-                List(data.key.account -> open.units)
-              )
-            )
-          )
+        untaxed(source, subject, data.key, open, payout, gross, conversion)
           .map(e => (e.kind, e.postings))
     posted.map((kind, postings) =>
       EntryData(data.key.date.atTime(12, 0).atZone(open.zone.zoneId).toInstant, data.description, Some(kind), Tags.empty, postings)
     )
   }
+
+  private def untaxed(
+      source: Option[PaymentSource],
+      subject: SubjectId,
+      key: PartKey,
+      open: OpenPart,
+      payout: AccountId,
+      gross: JBigDecimal,
+      conversion: AccountId
+  ): Option[UntaxedEntry] =
+    source.flatMap(
+      _.untaxed(
+        UntaxedPayment(subject, key.`type`, open.settings.asset, open.payment.asset, gross, payout, conversion, List(key.account -> open.units))
+      )
+    )
 
   // The kind and postings a linked entry gets: the inflow as it was, against the payment's own side.
   private def linkedEntry(
@@ -602,28 +578,9 @@ final case class HoldingsServiceLive(
         )
       )
     else
-      source
-        .flatMap(
-          _.untaxed(
-            UntaxedPayment(
-              subject,
-              data.key.`type`,
-              open.settings.asset,
-              open.payment.asset,
-              amounts.gross,
-              payout,
-              conversion,
-              List(data.key.account -> open.units)
-            )
-          )
-        )
+      untaxed(source, subject, data.key, open, payout, amounts.gross, conversion)
         .map(HoldingSchedule.linkedUntaxed(_, payout, open.payment.asset, inflow))
         .map(e => (e.kind, e.postings))
-
-  private def total(value: JBigDecimal): Total = Total.unchecked(BigDecimal(value))
-
-  private def subjectOf(id: SubjectId): IO[SubjectNotFound, Subject] =
-    subjects.subjectsInTransaction(List(id)).map(_.headOption).someOrFail(SubjectNotFound(id))
 
   private def settingsOf(subject: SubjectId): IO[HoldingSettingsNotFound, HoldingSettings] =
     for {
@@ -631,9 +588,6 @@ final case class HoldingsServiceLive(
       taxes   <- taxesOf(subject).orDie
       payouts <- payoutsOf(subject).orDie
     } yield row.toSettings(taxes, payouts)
-
-  private def todayIn(zone: Zone): UIO[LocalDate] =
-    WalletStateClock.now.map(_.atZone(zone.zoneId).toLocalDate)
 
   private def stepsOf(settings: HoldingSettings, zone: Zone): UIO[UnitSteps] =
     entries.assetAccountsDailyBalancesInTransaction(settings.asset, zone).map(UnitSteps.of)
@@ -743,14 +697,7 @@ final case class HoldingsServiceLive(
             a.isActive && !a.isSystem && a.`type` == AccountType.Asset && paymentAsset.forall(asset => HoldingSettings.accepts(a, Some(asset)))
           })
       }
-      _ <- ZIO.fail(HoldingReferenceInvalid("incomeAccount")).unless(byId.get(data.incomeAccount).exists(a =>
-        a.isActive && a.`type` == AccountType.Income
-      ))
-      _ <- ZIO.foreachDiscard(data.taxes.zipWithIndex) { (tax, i) =>
-        ZIO.fail(HoldingReferenceInvalid(s"taxes[$i].account")).unless(byId.get(tax.account).exists(a =>
-          a.isActive && a.`type` == AccountType.Expense
-        ))
-      }
+      _ <- ZIO.foreachDiscard(WithheldTax.invalidAccount(data.incomeAccount, data.taxes, byId))(f => ZIO.fail(HoldingReferenceInvalid(f)))
     } yield ()
 }
 

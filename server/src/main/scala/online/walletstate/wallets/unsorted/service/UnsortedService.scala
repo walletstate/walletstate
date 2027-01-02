@@ -6,7 +6,7 @@ import online.walletstate.common.paging.{Page, PageRequest}
 import online.walletstate.common.time.WalletStateClock
 import online.walletstate.wallets.accounts.service.AccountsService
 import online.walletstate.wallets.api.{AccountId, AccountRole, EntryId, EntryRevision, TransferCandidate}
-import online.walletstate.wallets.entries.domain.{Entry, EntryData, EntryKey, EntryNotFound, EntryVersionConflict}
+import online.walletstate.wallets.entries.domain.{Entry, EntryKey, EntryNotFound, EntryVersionConflict}
 import online.walletstate.wallets.entries.service.EntriesService
 import online.walletstate.wallets.unsorted.db.UnsortedQueries
 import online.walletstate.wallets.unsorted.domain.*
@@ -106,8 +106,8 @@ final case class UnsortedServiceLive(quill: WalletStateQuill, accounts: Accounts
         merge    <- mergeOf(entry).orDie.someOrFail(UnsortedMergeNotFound(entry))
         kept     <- snapshot(entry, merge.entryVersion)
         absorbed <- snapshot(merge.absorbedId, merge.absorbedVersion)
-        outgoing <- entries.replaceUncheckedInTransaction(entry, current.version, dataOf(kept)).orDieWith(e => new IllegalStateException(e.message))
-        incoming <- entries.restoreInTransaction(merge.absorbedId, dataOf(absorbed)).orDieWith(e => new IllegalStateException(e.message))
+        outgoing <- entries.replaceUncheckedInTransaction(entry, current.version, kept.data).orDieWith(e => new IllegalStateException(e.message))
+        incoming <- entries.restoreInTransaction(merge.absorbedId, absorbed.data).orDieWith(e => new IllegalStateException(e.message))
         _        <- deleteMerge(entry).orDie
         _        <- insertDismissal(UnsortedDismissal(ctx.wallet, entry, merge.absorbedId)).orDie
       } yield PairedEntries(outgoing, incoming)
@@ -130,8 +130,6 @@ final case class UnsortedServiceLive(quill: WalletStateQuill, accounts: Accounts
     quill.inWallet(mergeLocked(candidate, automatic = true)).as(true).catchAll(_ => ZIO.succeed(false))
 
   private val unsortedAccount: UIO[AccountId] = accounts.systemAccountInTransaction(AccountRole.Unsorted)
-
-  private def dataOf(e: Entry): EntryData = EntryData(e.datetime, e.description, e.kind, e.tags, e.postings)
 
   private def snapshot(id: EntryId, version: Int): UIO[Entry] =
     entries.versionInTransaction(

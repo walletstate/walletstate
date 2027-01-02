@@ -166,9 +166,9 @@ object DepositSchedule {
             p.to,
             p.termStart,
             PeriodStatus.Recorded,
-            Some(total(r.gross)),
-            Some(r.taxes.map(total)),
-            Some(total(r.net)),
+            Some(Total.of(r.gross)),
+            Some(r.taxes.map(Total.of)),
+            Some(Total.of(r.net)),
             Some(r.entry)
           )
           (period :: acc, projected)
@@ -177,15 +177,13 @@ object DepositSchedule {
           val computed = grossOf(terms, scale, ledger, today, p, projected)
           val taxes    = computed.map(taxesOf(terms, _, scale))
           val net      = computed.zip(taxes).map((g, t) => netOf(g, t))
-          val period   = SchedulePeriod(p.from, p.to, p.termStart, status, computed.map(total), taxes.map(_.map(total)), net.map(total), None)
-          val next     = if (terms.interestTo == InterestTo.Capitalize) net.fold(projected)(projected.add) else projected
+          val period = SchedulePeriod(p.from, p.to, p.termStart, status, computed.map(Total.of), taxes.map(_.map(Total.of)), net.map(Total.of), None)
+          val next   = if (terms.interestTo == InterestTo.Capitalize) net.fold(projected)(projected.add) else projected
           (period :: acc, next)
       }
     }
     built.reverse
   }
-
-  private def total(value: JBigDecimal): Total = Total.unchecked(BigDecimal(value))
 
   private def covered(terms: DepositTerms, day: LocalDate): Boolean = terms.rates.headOption.exists(!_.from.isAfter(day))
 

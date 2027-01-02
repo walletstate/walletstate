@@ -119,6 +119,8 @@ final case class SecurityPayments(
 
   /** What the payments are paid in, when known. */
   def paymentAsset: Option[AssetId] = bond.map(_.faceAsset).orElse(distributions.map(_.asset)).orElse(payments.lastOption.map(_.asset))
+
+  def paymentOf(key: PartKey): Option[PaymentPerUnit] = payments.find(p => p.date == key.date && p.`type` == key.`type`)
 }
 
 /**

@@ -3,7 +3,7 @@ package online.walletstate.wallets
 import online.walletstate.wallets.api.{LedgerPeriod, PeriodPreset}
 import online.walletstate.wallets.analytics.domain.{CategoryRow, ComparePeriod}
 import online.walletstate.wallets.api.{AccountId, AssetId}
-import online.walletstate.wallets.entries.domain.{CategoryTotal, Total}
+import online.walletstate.wallets.entries.domain.{GroupTotal, Total}
 import zio.test.*
 
 import java.time.LocalDate
@@ -25,7 +25,7 @@ object AnalyticsDomainSpec extends ZIOSpecDefault {
 
   private val category         = (n: Long) => AccountId.fromLong(n)
   private val asset            = (n: Long) => AssetId.fromLong(n)
-  private def total(s: String) = CategoryTotal(category(1), asset(1), Total.unchecked(BigDecimal(s)))
+  private def total(s: String) = GroupTotal(category(1), asset(1), Total.unchecked(BigDecimal(s)))
 
   def spec =
     suite("Analytics domain")(
@@ -141,8 +141,8 @@ object AnalyticsDomainSpec extends ZIOSpecDefault {
       suite("rows")(
         test("a category in one period only is a row with zero on the other side") {
           val rows = CategoryRow.merge(
-            List(total("100").copy(category = category(1))),
-            Some(List(total("900").copy(category = category(2))))
+            List(total("100").copy(group = category(1))),
+            Some(List(total("900").copy(group = category(2))))
           )
           assertTrue(
             rows.map(r => (r.category, r.amount, r.comparedAmount)) == List(
@@ -157,8 +157,8 @@ object AnalyticsDomainSpec extends ZIOSpecDefault {
         },
         test("a row is left out when both sums are zero, and kept with one zero side") {
           val rows = CategoryRow.merge(
-            List(total("0"), total("5").copy(category = category(2)), total("0").copy(category = category(3))),
-            Some(List(total("0").copy(category = category(2)), total("0").copy(category = category(3))))
+            List(total("0"), total("5").copy(group = category(2)), total("0").copy(group = category(3))),
+            Some(List(total("0").copy(group = category(2)), total("0").copy(group = category(3))))
           )
           assertTrue(rows.map(_.category) == List(category(2)))
         },
@@ -168,9 +168,9 @@ object AnalyticsDomainSpec extends ZIOSpecDefault {
         test("rows are ordered by category, then asset, and assets are never added") {
           val rows = CategoryRow.merge(
             List(
-              total("3").copy(category = category(2), asset = asset(2)),
-              total("2").copy(category = category(2), asset = asset(1)),
-              total("1").copy(category = category(1), asset = asset(2))
+              total("3").copy(group = category(2), asset = asset(2)),
+              total("2").copy(group = category(2), asset = asset(1)),
+              total("1").copy(group = category(1), asset = asset(2))
             ),
             None
           )

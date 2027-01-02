@@ -15,6 +15,8 @@ import online.walletstate.wallets.deposits.db.*
 import online.walletstate.wallets.deposits.domain.*
 import online.walletstate.wallets.entries.domain.*
 import online.walletstate.wallets.entries.service.EntriesService
+import online.walletstate.wallets.instruments.domain.WithheldTax
+import online.walletstate.wallets.instruments.service.{EntryWriteErrors, EntryWrites}
 import online.walletstate.wallets.management.service.WalletZones
 import online.walletstate.wallets.subjects.domain.*
 import online.walletstate.wallets.subjects.service.SubjectsService
@@ -22,8 +24,9 @@ import zio.*
 
 import java.math.BigDecimal as JBigDecimal
 import java.time.LocalDate
+
 type RecordErrors = SubjectNotFound | DepositTermsNotFound | DepositPeriodNotFound | DepositAccrualNotDue | DepositAccrualRecorded |
-  DepositRateMissing | DepositAccrualAmountsInvalid | EntryAccountRetired | EntryAssetNotEnabled | EntryAssetNotSupported | EntrySubjectRetired
+  DepositRateMissing | DepositAccrualAmountsInvalid | EntryWriteErrors
 
 type SetErrors = SubjectNotFound | DepositAccountInvalid | DepositReferenceInvalid | DepositRecordedPeriodsMoved
 
@@ -54,7 +57,7 @@ final case class DepositsServiceLive(
       DepositsQueries {
 
   def get(subject: SubjectId): WalletIO[SubjectNotFound | DepositTermsNotFound, DepositTerms] =
-    quill.inWallet(subjectOf(subject) *> termsOf(subject))
+    quill.inWallet(subjects.subjectInTransaction(subject) *> termsOf(subject))
 
   def set(subject: SubjectId, data: DepositTermsData): WalletIO[SetErrors, DepositTerms] =
     for {
@@ -62,7 +65,7 @@ final case class DepositsServiceLive(
       now   <- WalletStateClock.now
       terms <- quill.inWallet[Any, SetErrors, DepositTerms](
         for {
-          found    <- subjectOf(subject)
+          found    <- subjects.subjectInTransaction(subject)
           _        <- lockDeposit(subject).orDie
           existing <- termsRowOf(subject).orDie
           account  <- depositAccount(found, existing.map(_.accountId))
@@ -80,7 +83,7 @@ final case class DepositsServiceLive(
   def remove(subject: SubjectId): WalletIO[SubjectNotFound | DepositTermsNotFound, Unit] =
     quill.inWallet(
       for {
-        _ <- subjectOf(subject)
+        _ <- subjects.subjectInTransaction(subject)
         _ <- lockDeposit(subject).orDie
         _ <- termsOf(subject)
         _ <- deleteTerms(subject).orDie
@@ -93,10 +96,10 @@ final case class DepositsServiceLive(
   ): WalletIO[SubjectNotFound | DepositTermsNotFound, List[SchedulePeriod]] =
     quill.inWallet(
       for {
-        _     <- subjectOf(subject)
+        _     <- subjects.subjectInTransaction(subject)
         terms <- termsOf(subject)
         zone  <- zones.inTransaction
-        today <- todayIn(zone)
+        today <- WalletStateClock.today(zone)
         end = until.getOrElse(DepositSchedule.defaultUntil(terms, today))
         schedule <- if (end.isBefore(terms.openedOn)) ZIO.succeed(Nil) else scheduleOf(terms, zone, today, DepositSchedule.through(terms, end))
       } yield schedule
@@ -107,13 +110,13 @@ final case class DepositsServiceLive(
       ctx    <- ZIO.service[WalletContext]
       period <- quill.inWallet[WalletContext, RecordErrors, SchedulePeriod](
         for {
-          _        <- subjectOf(subject)
+          _        <- subjects.subjectInTransaction(subject)
           _        <- lockDeposit(subject).orDie
           locked   <- lockTermsRow(subject).orDie
           _        <- ZIO.fail(DepositTermsNotFound(subject)).unless(locked)
           terms    <- termsOf(subject)
           zone     <- zones.inTransaction
-          today    <- todayIn(zone)
+          today    <- WalletStateClock.today(zone)
           scale    <- scaleOf(terms.asset)
           balances <- entries.dailyBalancesInTransaction(terms.account, terms.asset, zone)
           recorded <- recordedOf(terms)
@@ -127,8 +130,8 @@ final case class DepositsServiceLive(
             .orElseFail(DepositRateMissing(data.to))
           taxes = data.taxes.map(_.map(_.value.bigDecimal)).getOrElse(DepositSchedule.taxesOf(terms, gross, scale))
           net   = DepositSchedule.netOf(gross, taxes)
-          _     <- checkAmounts(terms, scale, gross, taxes, net)
-          entry <- createEntry(entryOf(subject, terms, zone, data, gross, taxes, net))
+          _ <- ZIO.foreachDiscard(WithheldTax.invalidAmount(terms.taxes.size, scale, gross, taxes))(f => ZIO.fail(DepositAccrualAmountsInvalid(f)))
+          entry <- EntryWrites.written(entries.createInTransaction(entryOf(subject, terms, zone, data, gross, taxes, net)))
           _     <- insertAccrual(DepositAccrual(ctx.wallet, subject, data.to, entry.id)).orDie
         } yield {
           val raw = DepositSchedule.through(terms, data.to).last
@@ -137,9 +140,9 @@ final case class DepositsServiceLive(
             raw.to,
             raw.termStart,
             PeriodStatus.Recorded,
-            Some(total(gross)),
-            Some(taxes.map(total)),
-            Some(total(net)),
+            Some(Total.of(gross)),
+            Some(taxes.map(Total.of)),
+            Some(Total.of(net)),
             Some(entry.id)
           )
         }
@@ -167,7 +170,7 @@ final case class DepositsServiceLive(
             .flatMap(a => byEntry.get(a.entryId).map(e => a.periodTo -> DepositSchedule.recordedAmounts(terms, e)))
             .toMap
           for {
-            today     <- todayIn(zone)
+            today     <- WalletStateClock.today(zone)
             scheduled <- scheduleOf(terms, zone, today, DepositSchedule.horizon(terms, today), recorded)
             position = DepositSchedule.position(terms, today)
           } yield DepositOverview(
@@ -184,35 +187,6 @@ final case class DepositsServiceLive(
       } yield items.sortBy(i => (i.subject.name.value.toLowerCase, i.subject.id.toLong))
     )
 
-  private def createEntry(
-      data: EntryData
-  ): ZIO[WalletContext, EntryAccountRetired | EntryAssetNotEnabled | EntryAssetNotSupported | EntrySubjectRetired, Entry] =
-    entries.createInTransaction(data).catchAll {
-      case e: EntryAccountRetired    => ZIO.fail(e)
-      case e: EntryAssetNotEnabled   => ZIO.fail(e)
-      case e: EntryAssetNotSupported => ZIO.fail(e)
-      case e: EntrySubjectRetired    => ZIO.fail(e)
-      case other                     => ZIO.die(new IllegalStateException(other.message))
-    }
-
-  private def checkAmounts(
-      terms: DepositTerms,
-      scale: Int,
-      gross: JBigDecimal,
-      taxes: List[JBigDecimal],
-      net: JBigDecimal
-  ): IO[DepositAccrualAmountsInvalid, Unit] = {
-    def fine(value: JBigDecimal): Boolean = value.stripTrailingZeros.scale <= scale
-    val invalid: Option[String]           =
-      if (taxes.size != terms.taxes.size) Some("taxes")
-      else if (!fine(gross)) Some("gross")
-      else taxes.indexWhere(!fine(_)) match {
-        case -1 => Option.when(net.signum <= 0)("gross")
-        case i  => Some(s"taxes[$i]")
-      }
-    ZIO.foreachDiscard(invalid)(f => ZIO.fail(DepositAccrualAmountsInvalid(f)))
-  }
-
   // Replacing terms must leave a period on every date an existing entry recorded.
   private def keepsRecordedPeriods(terms: DepositTerms): IO[DepositRecordedPeriodsMoved, Unit] =
     for {
@@ -223,19 +197,12 @@ final case class DepositsServiceLive(
       _ <- ZIO.fail(DepositRecordedPeriodsMoved(moved)).when(moved.nonEmpty)
     } yield ()
 
-  private def total(value: JBigDecimal): Total = Total.unchecked(BigDecimal(value))
-
-  private def subjectOf(id: SubjectId): IO[SubjectNotFound, Subject] =
-    subjects.subjectsInTransaction(List(id)).map(_.headOption).someOrFail(SubjectNotFound(id))
-
   private def termsOf(subject: SubjectId): IO[DepositTermsNotFound, DepositTerms] =
     for {
       row   <- termsRowOf(subject).orDie.someOrFail(DepositTermsNotFound(subject))
       rates <- ratesOf(subject).orDie
       taxes <- taxesOf(subject).orDie
     } yield row.toTerms(rates, taxes)
-
-  private def todayIn(zone: Zone): UIO[LocalDate] = WalletStateClock.now.map(_.atZone(zone.zoneId).toLocalDate)
 
   private def scaleOf(asset: AssetId): UIO[Int] =
     assets.assetsInTransaction(List(asset)).map(_.headOption.flatMap(_.scale).fold(DepositSchedule.DefaultScale)(_.value))
@@ -292,14 +259,7 @@ final case class DepositsServiceLive(
           a.isActive && !a.isSystem && a.`type` == AccountType.Asset && a.id != deposit.id && accepts(a, data.asset)
         })
       }
-      _ <- ZIO.fail(DepositReferenceInvalid("incomeAccount")).unless(byId.get(data.incomeAccount).exists(a =>
-        a.isActive && a.`type` == AccountType.Income
-      ))
-      _ <- ZIO.foreachDiscard(data.taxes.zipWithIndex) { (tax, i) =>
-        ZIO.fail(DepositReferenceInvalid(s"taxes[$i].account")).unless(byId.get(tax.account).exists(a =>
-          a.isActive && a.`type` == AccountType.Expense
-        ))
-      }
+      _ <- ZIO.foreachDiscard(WithheldTax.invalidAccount(data.incomeAccount, data.taxes, byId))(f => ZIO.fail(DepositReferenceInvalid(f)))
     } yield ()
 
   private def entryOf(

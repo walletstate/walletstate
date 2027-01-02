@@ -1,7 +1,7 @@
 package online.walletstate.wallets.analytics.domain
 
-import online.walletstate.wallets.api.{AccountId, AssetId, SeriesPeriod, SeriesStep}
-import online.walletstate.wallets.entries.domain.{CategoryTotal, GroupTotal, Ledger, Total}
+import online.walletstate.wallets.api.{AssetId, SeriesPeriod, SeriesStep}
+import online.walletstate.wallets.entries.domain.{GroupTotal, Ledger, Total}
 import online.walletstate.wallets.prices.domain.UnconvertedAmount
 import zio.schema.{DeriveSchema, Schema}
 
@@ -99,13 +99,9 @@ object Series {
     buckets.zip(balances).map((b, items) => NetWorthPoint(b.from, b.to, b.complete, total(items), unconverted(items), ownPriced(items)))
 
   /**
-   * The converted sums of categories added up per category: in `into` what has a price, in its own asset what has none. Zero sums are kept; the
-   * caller drops what is zero on both sides.
+   * The converted sums added up per group: in `into` what has a price, in its own asset what has none. Zero sums are kept; the caller drops what is
+   * zero on both sides.
    */
-  def categories(into: AssetId, items: List[(AccountId, Converted)]): List[CategoryTotal] =
-    grouped(into, items).map(g => CategoryTotal(g.group, g.asset, g.amount))
-
-  /** The same for any group: the converted sums added up per group and asset. */
   def grouped[K](into: AssetId, items: List[(K, Converted)]): List[GroupTotal[K]] = {
     val priced = items.collect { case (group, c) if c.value.isDefined => (group, into) -> c.value.get }
     val apart  = items.collect { case (group, c) if c.value.isEmpty => (group, c.asset) -> c.amount }

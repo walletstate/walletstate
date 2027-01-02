@@ -71,9 +71,9 @@ object HoldingSchedule {
     if (day.isAfter(today)) today else day
   }
 
-  /** The units of every account that held some on the day of the payment, in account order. */
-  def heldOn(steps: UnitSteps, date: LocalDate, today: LocalDate, recordDate: Option[LocalDate] = None): List[(AccountId, JBigDecimal)] =
-    steps.byAccountAt(dayOf(date, today, recordDate))
+  /** The units of every account that held some on the day of the payment. */
+  def heldOn(steps: UnitSteps, date: LocalDate, today: LocalDate, recordDate: Option[LocalDate] = None): Map[AccountId, JBigDecimal] =
+    steps.byAccountAt(dayOf(date, today, recordDate)).toMap
 
   /**
    * The amounts of an entry that closed a part of a payment of `settings` paid to `payout`; `system` are the accounts that do not count as holding
@@ -181,9 +181,9 @@ object HoldingSchedule {
     PaymentPart(
       account,
       unitsTotal(units),
-      total(gross),
-      taxes.map(total),
-      total(WithheldTax.netOf(gross, taxes)),
+      Total.of(gross),
+      taxes.map(Total.of),
+      Total.of(WithheldTax.netOf(gross, taxes)),
       payout,
       status,
       None,
@@ -205,7 +205,6 @@ object HoldingSchedule {
       gross: Option[JBigDecimal],
       taxes: Option[List[JBigDecimal]]
   ): Either[HoldingPaymentAmountsInvalid, LinkedAmounts] = {
-    def fine(value: JBigDecimal): Boolean = value.stripTrailingZeros.scale <= scale
     if (!payment.taxable) {
       if (taxes.exists(_.nonEmpty)) Left(HoldingPaymentAmountsInvalid("taxes"))
       else if (gross.exists(_.compareTo(inflow) != 0)) Left(HoldingPaymentAmountsInvalid("gross"))
@@ -217,9 +216,9 @@ object HoldingSchedule {
       val paid = gross.getOrElse(owed.foldLeft(inflow)(_.add(_)))
       val bad  =
         if (owed.size != settings.taxes.size) Some("taxes")
-        else if (!fine(paid)) Some("gross")
+        else if (!WithheldTax.fits(paid, scale)) Some("gross")
         else
-          owed.indexWhere(!fine(_)) match {
+          owed.indexWhere(!WithheldTax.fits(_, scale)) match {
             case -1 => Option.when(WithheldTax.netOf(paid, owed).compareTo(inflow) != 0)("gross")
             case i  => Some(s"taxes[$i]")
           }
@@ -291,7 +290,7 @@ object HoldingSchedule {
       steps: UnitSteps,
       payoutOf: (AccountId, AssetId) => Option[AccountId]
   ): List[PaymentPart] = {
-    val held = heldOn(steps, p.date, today, p.recordDate).toMap
+    val held = heldOn(steps, p.date, today, p.recordDate)
     val open = if (p.date.isAfter(today)) PartStatus.Upcoming else PartStatus.Due
     (held.keySet ++ here.keySet).toList.sortBy(_.toLong).map { account =>
       here.get(account) match {
@@ -306,9 +305,9 @@ object HoldingSchedule {
     PaymentPart(
       account,
       unitsTotal(c.units),
-      total(a.gross),
-      a.taxes.map(total),
-      total(a.net),
+      Total.of(a.gross),
+      a.taxes.map(Total.of),
+      Total.of(a.net),
       c.payoutAccount,
       c.status,
       Some(a.entry),
@@ -329,7 +328,7 @@ object HoldingSchedule {
       forecast: Boolean
   ): HoldingPayment = {
     val counted                              = parts.filter(_.status != PartStatus.Skipped)
-    def sum(of: PaymentPart => Total): Total = total(counted.foldLeft(JBigDecimal.ZERO)((s, p) => s.add(of(p).value.bigDecimal)))
+    def sum(of: PaymentPart => Total): Total = Total.of(counted.foldLeft(JBigDecimal.ZERO)((s, p) => s.add(of(p).value.bigDecimal)))
     val taxCount                             = if (parts.isEmpty) (if (taxable) settings.taxes.size else 0) else parts.map(_.taxes.size).max
     HoldingPayment(
       date,
@@ -338,10 +337,10 @@ object HoldingSchedule {
       asset,
       perUnit,
       parts,
-      total(counted.foldLeft(JBigDecimal.ZERO)((s, p) => s.add(p.units.value.bigDecimal))),
+      Total.of(counted.foldLeft(JBigDecimal.ZERO)((s, p) => s.add(p.units.value.bigDecimal))),
       sum(_.gross),
       List.tabulate(taxCount)(i =>
-        total(counted.foldLeft(JBigDecimal.ZERO)((s, p) => s.add(p.taxes.lift(i).fold(JBigDecimal.ZERO)(_.value.bigDecimal))))
+        Total.of(counted.foldLeft(JBigDecimal.ZERO)((s, p) => s.add(p.taxes.lift(i).fold(JBigDecimal.ZERO)(_.value.bigDecimal))))
       ),
       sum(_.net),
       if (parts.nonEmpty && parts.forall(_.status.closed)) PaymentStatus.Closed else if (due) PaymentStatus.Due else PaymentStatus.Upcoming,
@@ -349,11 +348,9 @@ object HoldingSchedule {
     )
   }
 
-  private def total(value: JBigDecimal): Total = Total.unchecked(BigDecimal(value))
-
   private def units(value: JBigDecimal): Total = {
     val stripped = value.stripTrailingZeros
-    total(if (stripped.scale < 0) stripped.setScale(0) else stripped)
+    Total.of(if (stripped.scale < 0) stripped.setScale(0) else stripped)
   }
 
   def unitsTotal(value: JBigDecimal): Total = units(value)
