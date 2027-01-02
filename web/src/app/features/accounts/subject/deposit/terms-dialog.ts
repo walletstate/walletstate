@@ -14,7 +14,6 @@ import type {
 import { SessionStore } from '../../../../core/auth/session';
 import {
   MaxRates,
-  MaxTaxes,
   type TermUnitChoice,
   type TermsModel,
   blankTerms,
@@ -24,7 +23,7 @@ import {
   termsForm,
 } from '../../../../core/deposits/deposit-form';
 import { DepositsStore } from '../../../../core/deposits/deposits-store';
-import { EntryLookups } from '../../../../core/entries/entry-lookups';
+import { type AccountChoice, EntryLookups } from '../../../../core/entries/entry-lookups';
 import { dayKey } from '../../../../core/entries/entry-time';
 import { Wallets } from '../../../../core/wallet/wallets';
 import { errorMessages } from '../../../../core/errors/messages';
@@ -43,14 +42,10 @@ import { ErrorState, SkeletonRows } from '../../../../ui/states/states';
 import { Dialogs } from '../../../../ui/dialog/dialog';
 import { Toasts } from '../../../../ui/toast/toast';
 import { RemoveTermsDialog, type RemoveTermsData } from './remove-terms-dialog';
+import { TaxRows } from '../tax-rows';
 
 export interface TermsDialogData {
   readonly subject: SubjectView;
-}
-
-interface Choice {
-  readonly id: string;
-  readonly label: string;
 }
 
 /** Failures that mean the page is out of date: the dialog closes and the lists reload. */
@@ -66,12 +61,13 @@ const leaving: readonly string[] = ['SubjectNotFound', 'DepositTermsNotFound'];
     ErrorState,
     Field,
     FormField,
-    IconButton,
     Icon,
+    IconButton,
     Input,
     Segmented,
     Select,
     SkeletonRows,
+    TaxRows,
   ],
   templateUrl: './terms-dialog.html',
 })
@@ -98,7 +94,6 @@ export class TermsDialog {
   protected readonly editing = computed(() => this.existing() !== undefined);
   protected readonly note = signal<string | null>(null);
   protected readonly maxRates = MaxRates;
-  protected readonly maxTaxes = MaxTaxes;
   protected readonly loadHeading = $localize`:@@deposit.termsLoadFailed:Could not load the terms`;
 
   protected readonly heading = $localize`:@@deposit.termsHeading:Deposit terms`;
@@ -133,11 +128,10 @@ export class TermsDialog {
           .map((d) => d.terms.account),
       ),
   );
-  protected readonly accountChoices = computed<Choice[]>(() =>
-    this.lookups
-      .ordered(this.lookups.accounts())
-      .filter((a) => a.isActive && !a.role && a.type === 'Asset' && !this.takenAccounts().has(a.id))
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) })),
+  protected readonly accountChoices = computed<AccountChoice[]>(() =>
+    this.lookups.choices(
+      (a) => a.isActive && !a.role && a.type === 'Asset' && !this.takenAccounts().has(a.id),
+    ),
   );
   protected readonly accountName = computed(() => {
     const account = this.model().account;
@@ -149,7 +143,7 @@ export class TermsDialog {
   });
 
   /** The assets the deposit account takes (any active wallet asset without a restriction); the kept one stays choosable. */
-  protected readonly assetChoices = computed<Choice[]>(() => {
+  protected readonly assetChoices = computed<AccountChoice[]>(() => {
     const supported = this.depositAccount()?.supportedAssets ?? [];
     const kept = this.existing()?.asset;
     return this.walletAssets
@@ -165,23 +159,25 @@ export class TermsDialog {
       }));
   });
 
-  protected readonly payoutChoices = computed<Choice[]>(() => {
+  protected readonly payoutChoices = computed<AccountChoice[]>(() => {
     const m = this.model();
     const deposit = this.depositAccount()?.id;
-    return this.lookups
-      .ordered(this.lookups.accounts())
-      .filter(
-        (a) =>
-          a.isActive &&
-          !a.role &&
-          a.type === 'Asset' &&
-          a.id !== deposit &&
-          (!a.supportedAssets.length || a.supportedAssets.includes(m.asset as never)),
-      )
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) }));
+    return this.lookups.choices(
+      (a) =>
+        a.isActive &&
+        !a.role &&
+        a.type === 'Asset' &&
+        a.id !== deposit &&
+        (!a.supportedAssets.length || a.supportedAssets.includes(m.asset as never)),
+    );
   });
-  protected readonly incomeChoices = computed<Choice[]>(() => this.categories('Income'));
-  protected readonly expenseChoices = computed<Choice[]>(() => this.categories('Expense'));
+  protected readonly incomeChoices = computed<AccountChoice[]>(() => {
+    const kept = this.existing()?.incomeAccount;
+    return this.lookups.categoryChoices('Income', kept ? [kept] : []);
+  });
+  protected readonly expenseChoices = computed<AccountChoice[]>(() =>
+    this.lookups.categoryChoices('Expense', this.existing()?.taxes.map((t) => t.account) ?? []),
+  );
 
   constructor() {
     const wallet = this.session.session()?.walletId ?? null;
@@ -232,20 +228,6 @@ export class TermsDialog {
     this.loading.set(false);
   }
 
-  private categories(type: 'Income' | 'Expense'): Choice[] {
-    const existing = this.existing();
-    const kept: readonly string[] = existing
-      ? type === 'Income'
-        ? [existing.incomeAccount]
-        : existing.taxes.map((t) => t.account)
-      : [];
-    const keep = new Set(kept);
-    return this.lookups
-      .ordered(this.lookups.accounts())
-      .filter((a) => a.type === type && !a.role && (a.isActive || keep.has(a.id)))
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) }));
-  }
-
   protected addRate(): void {
     this.model.update((m) =>
       m.rates.length >= MaxRates ? m : { ...m, rates: [...m.rates, { from: '', rate: '' }] },
@@ -256,18 +238,6 @@ export class TermsDialog {
     this.model.update((m) => ({ ...m, rates: m.rates.filter((_, i) => i !== index) }));
   }
 
-  protected addTax(): void {
-    this.model.update((m) =>
-      m.taxes.length >= MaxTaxes
-        ? m
-        : { ...m, taxes: [...m.taxes, { name: '', rate: '', account: '' }] },
-    );
-  }
-
-  protected removeTax(index: number): void {
-    this.model.update((m) => ({ ...m, taxes: m.taxes.filter((_, i) => i !== index) }));
-  }
-
   protected formError(): string | null {
     return this.form().errors()[0]?.message ?? null;
   }
@@ -276,19 +246,6 @@ export class TermsDialog {
     return kind === 'from'
       ? $localize`:@@deposit.rateFromN:Rate ${n}:n: starts`
       : $localize`:@@deposit.rateValueN:Rate ${n}:n:`;
-  }
-
-  protected taxLabel(kind: 'name' | 'rate' | 'account' | 'remove', n: number): string {
-    switch (kind) {
-      case 'name':
-        return $localize`:@@deposit.taxNameN:Tax ${n}:n: name`;
-      case 'rate':
-        return $localize`:@@deposit.taxRateN:Tax ${n}:n: rate`;
-      case 'account':
-        return $localize`:@@deposit.taxCategoryN:Tax ${n}:n: category`;
-      case 'remove':
-        return $localize`:@@deposit.taxRemoveN:Remove tax ${n}:n:`;
-    }
   }
 
   protected rateRemoveLabel(n: number): string {

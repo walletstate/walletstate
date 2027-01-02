@@ -1,6 +1,13 @@
-import { type APIRequestContext, type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
-import { choose, registerWithWallet, seedBooks } from './helpers';
+import {
+  choose,
+  createdId,
+  mapperField,
+  postToHook,
+  registerWithWallet,
+  seedBooks,
+} from './helpers';
 
 const black = 'abc';
 const white = 'def';
@@ -27,22 +34,10 @@ const statementItem = (
   },
 });
 
-const field = (name: string, source: string, type: string, transform: object = {}) => ({
-  name,
-  source,
-  type,
-  transform: { decimalComma: false, scale: 0, negate: false, ...transform },
-});
-
 interface Setup {
   readonly books: Awaited<ReturnType<typeof seedBooks>>;
   readonly hook: string;
   readonly source: string;
-}
-
-async function created(response: Awaited<ReturnType<Page['request']['post']>>): Promise<string> {
-  expect(response.status()).toBe(201);
-  return ((await response.json()) as { id: string }).id;
 }
 
 /**
@@ -51,7 +46,7 @@ async function created(response: Awaited<ReturnType<Page['request']['post']>>): 
  */
 async function setUp(page: Page): Promise<Setup> {
   const books = await seedBooks(page);
-  const cards = await created(
+  const cards = await createdId(
     await page.request.post('/api/imports/lookups', {
       data: {
         name: 'Mono cards',
@@ -64,7 +59,7 @@ async function setUp(page: Page): Promise<Setup> {
       },
     }),
   );
-  const mcc = await created(
+  const mcc = await createdId(
     await page.request.post('/api/imports/lookups', {
       data: {
         name: 'MCC',
@@ -74,7 +69,7 @@ async function setUp(page: Page): Promise<Setup> {
       },
     }),
   );
-  const mapper = await created(
+  const mapper = await createdId(
     await page.request.post('/api/imports/mappers', {
       data: {
         name: 'Monobank — вебхук',
@@ -82,12 +77,12 @@ async function setUp(page: Page): Promise<Setup> {
         extract: {
           itemsPath: 'data.statementItem',
           fields: [
-            field('card', '$.data.account', 'Text'),
-            field('id', 'id', 'Text'),
-            field('time', 'time', 'DateTime', { format: 'EpochSeconds' }),
-            field('amount', 'amount', 'Number', { scale: 2 }),
-            field('mcc', 'mcc', 'Text'),
-            field('description', 'description', 'Text'),
+            mapperField('card', '$.data.account', 'Text'),
+            mapperField('id', 'id', 'Text'),
+            mapperField('time', 'time', 'DateTime', { format: 'EpochSeconds' }),
+            mapperField('amount', 'amount', 'Number', { scale: 2 }),
+            mapperField('mcc', 'mcc', 'Text'),
+            mapperField('description', 'description', 'Text'),
           ],
         },
         bindings: {
@@ -117,14 +112,6 @@ async function setUp(page: Page): Promise<Setup> {
   return { books, hook: `/api/imports/hooks/${source.webhook.secret}`, source: source.id };
 }
 
-async function post(request: APIRequestContext, hook: string, body: object): Promise<void> {
-  const response = await request.post(hook, {
-    data: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  });
-  expect(response.status()).toBe(200);
-}
-
 const now = () => Math.floor(Date.now() / 1000);
 const queueRows = (page: Page) => page.locator('.un-day .un-row');
 
@@ -135,8 +122,8 @@ test('two webhook deliveries become one transfer, its item link opens it, undo r
   await registerWithWallet(page);
   const { hook, source } = await setUp(page);
   const t = now();
-  await post(request, hook, statementItem('Zx1', black, -50000, t));
-  await post(request, hook, statementItem('Zx2', white, 50000, t + 1));
+  await postToHook(request, hook, statementItem('Zx1', black, -50000, t));
+  await postToHook(request, hook, statementItem('Zx2', white, 50000, t + 1));
 
   await page.goto('/entries/unsorted');
   await expect(page.getByRole('heading', { name: 'Усе розібрано' })).toBeVisible();
@@ -167,7 +154,7 @@ test('two webhook deliveries become one transfer, its item link opens it, undo r
   await expect(queueRows(page)).toHaveCount(2);
   await expect(page.locator('.un-pair')).toHaveCount(0);
 
-  await post(request, hook, statementItem('Zx2', white, 50000, t + 1));
+  await postToHook(request, hook, statementItem('Zx2', white, 50000, t + 1));
   await page.reload();
   await expect(queueRows(page)).toHaveCount(2);
   await page.goto(`/imports/sources/${source}`);
@@ -184,10 +171,22 @@ test('a pair a day apart is merged from the page, the toast undoes it once, and 
   await registerWithWallet(page);
   const { hook } = await setUp(page);
   const t = now();
-  await post(request, hook, statementItem('Ya1', black, -200000, t - 86400, 'Дальній переказ'));
-  await post(request, hook, statementItem('Ya2', white, 200000, t - 60, 'Дальнє зарахування'));
-  await post(request, hook, statementItem('Yb1', black, -70000, t - 3600, 'Ближній переказ'));
-  await post(request, hook, statementItem('Yb2', white, 70000, t - 240, 'Ближнє зарахування'));
+  await postToHook(
+    request,
+    hook,
+    statementItem('Ya1', black, -200000, t - 86400, 'Дальній переказ'),
+  );
+  await postToHook(
+    request,
+    hook,
+    statementItem('Ya2', white, 200000, t - 60, 'Дальнє зарахування'),
+  );
+  await postToHook(request, hook, statementItem('Yb1', black, -70000, t - 3600, 'Ближній переказ'));
+  await postToHook(
+    request,
+    hook,
+    statementItem('Yb2', white, 70000, t - 240, 'Ближнє зарахування'),
+  );
 
   await page.goto('/entries/unsorted');
   await expect(page.locator('.un-pair')).toHaveCount(2);
@@ -222,10 +221,26 @@ test('a pair is dismissed and stays away, and two entries chosen by hand are mer
   await registerWithWallet(page);
   const { hook } = await setUp(page);
   const t = now();
-  await post(request, hook, statementItem('Wb1', black, -300000, t - 5 * 86400, 'Видача готівки'));
-  await post(request, hook, statementItem('Wb2', white, 300000, t - 60, 'Готівка з банкомата'));
-  await post(request, hook, statementItem('Wb3', black, -100000, t - 3600, 'Тестовий переказ'));
-  await post(request, hook, statementItem('Wb4', white, 100000, t - 90, 'Тестове зарахування'));
+  await postToHook(
+    request,
+    hook,
+    statementItem('Wb1', black, -300000, t - 5 * 86400, 'Видача готівки'),
+  );
+  await postToHook(
+    request,
+    hook,
+    statementItem('Wb2', white, 300000, t - 60, 'Готівка з банкомата'),
+  );
+  await postToHook(
+    request,
+    hook,
+    statementItem('Wb3', black, -100000, t - 3600, 'Тестовий переказ'),
+  );
+  await postToHook(
+    request,
+    hook,
+    statementItem('Wb4', white, 100000, t - 90, 'Тестове зарахування'),
+  );
 
   await page.goto('/entries/unsorted');
   await expect(page.locator('.un-pair')).toHaveCount(1);
@@ -252,7 +267,7 @@ test('an unsorted spending is completed in the entry dialog and leaves the queue
 }) => {
   await registerWithWallet(page);
   const { hook } = await setUp(page);
-  await post(request, hook, statementItem('Sp1', black, -64000, now()));
+  await postToHook(request, hook, statementItem('Sp1', black, -64000, now()));
 
   await page.goto('/entries');
   await page.getByRole('link', { name: /^Нерозібране/ }).click();

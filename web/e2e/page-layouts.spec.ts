@@ -117,6 +117,20 @@ test('accounts with different balances line up in one line each, and three bonds
   expect(await label.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
 });
 
+test('the «⋯» of a folder stands at the end of its row, in line with those of the accounts', async ({
+  page,
+}) => {
+  await setUp(page);
+  await open(page, 1440, '/accounts');
+  const end = async (button: Locator) => {
+    const b = await box(button);
+    return b.x + b.width;
+  };
+  const folder = page.locator('main .tree-item[aria-expanded] .tree-action').first();
+  const account = accountRow(page, monoBlackName).locator('.tree-action');
+  expect(Math.abs((await end(folder)) - (await end(account)))).toBeLessThanOrEqual(1);
+});
+
 test('service tags do not push the balance away: «+N» shows the rest on hover and on focus, and filtering by a hidden tag keeps the row', async ({
   page,
 }) => {

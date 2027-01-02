@@ -1,24 +1,17 @@
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 import {
   createAccount,
   createGlobalAsset,
   createIncome,
+  dashCard,
   enableAsset,
   makeAdmin,
+  money,
   registerWithWallet,
   setReportingCurrency,
+  uniqueSuffix,
 } from './helpers';
-
-const unique = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
-
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp => new RegExp(text.replace(/ /g, '\\s*'));
 
 /**
  * 100 dollars with a market price of 40 and a later own one of 50, and 10 euros with an own price of 45 only: 5 450 by
@@ -28,7 +21,7 @@ async function pricedBooks(page: Page) {
   const username = await registerWithWallet(page);
   makeAdmin(username);
   await page.reload();
-  const u = unique();
+  const u = uniqueSuffix();
   const fiat = async (ticker: string, name: string) => {
     const id = await createGlobalAsset(page, {
       type: 'Fiat',
@@ -114,8 +107,8 @@ test('both cards of net worth by market prices: added in the editor, saved, relo
   await page.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
   await page.reload();
-  const figure = card(page, 'Фігура');
-  const line = card(page, 'Графік');
+  const figure = dashCard(page, 'Фігура');
+  const line = dashCard(page, 'Графік');
   await expect(figure.locator('.dash-figure .amount')).toContainText(money('4 450,00'));
   await expect(line.locator('.dash-chart-value .dash-figure .amount')).toContainText(
     money('4 450,00'),
@@ -133,7 +126,7 @@ for (const width of [3, 4]) {
     const { uah } = await pricedBooks(page);
     const pln = await createGlobalAsset(page, {
       type: 'Fiat',
-      ticker: `PLN-${unique()}`,
+      ticker: `PLN-${uniqueSuffix()}`,
       name: 'Злотий',
     });
     await enableAsset(page, pln);
@@ -153,7 +146,7 @@ for (const width of [3, 4]) {
     });
     expect(created.ok()).toBe(true);
     await page.goto('/home');
-    const chart = card(page, 'Графік');
+    const chart = dashCard(page, 'Графік');
     const plot = chart.locator('.chart-plot:not([aria-busy])');
     await expect(plot).toBeVisible();
     await expect.poll(async () => (await plot.boundingBox())?.height ?? 0).toBeGreaterThan(100);

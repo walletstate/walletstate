@@ -1,38 +1,18 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import {
+  assetMenu,
   createAsset,
   createFolder,
   createGlobalAsset,
   dragRow,
-  makeAdmin,
+  folderMenu,
+  registerAdmin,
   registerWithWallet,
+  treeLabels,
   treeRow,
+  uniqueSuffix,
 } from './helpers';
-
-/** A short suffix no other test or run uses, so searches find only this test's assets. */
-const unique = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
-
-const labels = (page: Page) => page.locator('main .tree-item .tree-label');
-
-async function itemMenu(page: Page, name: string, item: string): Promise<void> {
-  await treeRow(page, name).hover();
-  await page.getByRole('button', { name: `Дії з активом ${name}` }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
-
-async function folderMenu(page: Page, name: string, item: string): Promise<void> {
-  await treeRow(page, name).hover();
-  await page.getByRole('button', { name: `Дії з папкою ${name}` }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
-
-/** Registers a member who is an administrator, so the test can add global assets to the catalogue. */
-async function registerAdmin(page: Page): Promise<void> {
-  const username = await registerWithWallet(page);
-  makeAdmin(username);
-  await page.reload();
-}
 
 test('a new wallet has no assets and offers the catalogue and an own asset', async ({ page }) => {
   await registerWithWallet(page);
@@ -46,7 +26,7 @@ test('member enables global assets from the catalogue; they are marked enabled',
   page,
 }) => {
   await registerAdmin(page);
-  const u = unique();
+  const u = uniqueSuffix();
   await createGlobalAsset(page, { type: 'Fiat', ticker: `UAH-${u}`, name: `Гривня ${u}` });
   await createGlobalAsset(page, { type: 'Fiat', ticker: `USD-${u}`, name: `Долар ${u}` });
   await page.goto('/assets');
@@ -59,7 +39,7 @@ test('member enables global assets from the catalogue; they are marked enabled',
   await dialog.getByRole('button', { name: `Увімкнути USD-${u}` }).click();
   await expect(dialog.locator('.row', { hasText: `Долар ${u}` })).toContainText('Увімкнено');
   await dialog.getByRole('button', { name: 'Готово' }).click();
-  await expect(labels(page)).toHaveText([`Гривня ${u}`, `Долар ${u}`]);
+  await expect(treeLabels(page)).toHaveText([`Гривня ${u}`, `Долар ${u}`]);
   await expect(treeRow(page, `Гривня ${u}`)).toHaveCSS('--depth', '0');
 
   await page.reload();
@@ -75,7 +55,7 @@ test('member creates an own asset that is enabled at once, last at the top level
   page,
 }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   await createAsset(page, { type: 'Fiat', ticker: `UAH-${u}`, name: `Гривня ${u}` });
   await page.goto('/assets');
   await page.getByRole('button', { name: 'Створити свій актив' }).first().click();
@@ -85,7 +65,7 @@ test('member creates an own asset that is enabled at once, last at the top level
   await dialog.getByLabel('Назва').fill(`Квартира ${u}`);
   await dialog.getByRole('button', { name: 'Додати', exact: true }).click();
   await expect(page.getByText(`Актив «Квартира ${u}» додано`)).toBeVisible();
-  await expect(labels(page)).toHaveText([`Гривня ${u}`, `Квартира ${u}`]);
+  await expect(treeLabels(page)).toHaveText([`Гривня ${u}`, `Квартира ${u}`]);
   await expect(treeRow(page, `Квартира ${u}`)).toContainText('Свій');
 });
 
@@ -94,34 +74,34 @@ test('member files assets in a folder by drag and drop and by dialog; the order 
   isMobile,
 }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   await createAsset(page, { type: 'Crypto', ticker: `BTC-${u}`, name: `Біткоїн ${u}` });
   await createAsset(page, { type: 'Crypto', ticker: `ETH-${u}`, name: `Ethereum ${u}` });
   await page.goto('/assets');
   await page.getByRole('button', { name: 'Нова папка' }).first().click();
   await page.getByRole('dialog').getByLabel('Назва').fill('Крипта');
   await page.getByRole('dialog').getByRole('button', { name: 'Створити', exact: true }).click();
-  await expect(labels(page)).toHaveText(['Крипта', `Біткоїн ${u}`, `Ethereum ${u}`]);
+  await expect(treeLabels(page)).toHaveText(['Крипта', `Біткоїн ${u}`, `Ethereum ${u}`]);
 
   if (!isMobile) {
     await dragRow(page, `Біткоїн ${u}`, 'Крипта', 0.5);
   } else {
-    await itemMenu(page, `Біткоїн ${u}`, 'Перемістити…');
+    await assetMenu(page, `Біткоїн ${u}`, 'Перемістити…');
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: 'Крипта' }).check();
     await dialog.getByRole('button', { name: 'Перемістити', exact: true }).click();
   }
-  await expect(labels(page)).toHaveText(['Крипта', `Біткоїн ${u}`, `Ethereum ${u}`]);
+  await expect(treeLabels(page)).toHaveText(['Крипта', `Біткоїн ${u}`, `Ethereum ${u}`]);
   await expect(treeRow(page, `Біткоїн ${u}`)).toHaveCSS('--depth', '1');
   await expect(treeRow(page, `Ethereum ${u}`)).toHaveCSS('--depth', '0');
 
-  await itemMenu(page, `Ethereum ${u}`, 'Перемістити…');
+  await assetMenu(page, `Ethereum ${u}`, 'Перемістити…');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Перемістити актив' })).toBeVisible();
   await dialog.getByRole('radio', { name: 'Крипта' }).check();
   await dialog.getByLabel('Позиція').selectOption({ label: 'Першим' });
   await dialog.getByRole('button', { name: 'Перемістити', exact: true }).click();
-  await expect(labels(page)).toHaveText(['Крипта', `Ethereum ${u}`, `Біткоїн ${u}`]);
+  await expect(treeLabels(page)).toHaveText(['Крипта', `Ethereum ${u}`, `Біткоїн ${u}`]);
   await expect(treeRow(page, `Ethereum ${u}`)).toHaveCSS('--depth', '1');
 
   await expect
@@ -133,13 +113,13 @@ test('member files assets in a folder by drag and drop and by dialog; the order 
     })
     .toEqual([`ETH-${u}`, `BTC-${u}`]);
   await page.reload();
-  await expect(labels(page)).toHaveText(['Крипта', `Ethereum ${u}`, `Біткоїн ${u}`]);
+  await expect(treeLabels(page)).toHaveText(['Крипта', `Ethereum ${u}`, `Біткоїн ${u}`]);
 });
 
 test('an asset is never dropped between folders', async ({ page, isMobile }) => {
   test.skip(isMobile, 'dragging is for wide pointer layouts; phones use the move dialog');
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const crypto = await createFolder(page, 'Крипта', undefined, 'Assets');
   await createFolder(page, 'ОВДП', undefined, 'Assets');
   await createAsset(page, { type: 'Crypto', ticker: `BTC-${u}`, name: `Біткоїн ${u}` });
@@ -155,21 +135,21 @@ test('an asset is never dropped between folders', async ({ page, isMobile }) => 
   });
   await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.9, { steps: 12 });
   await page.mouse.up();
-  await expect(labels(page)).toHaveText(['Крипта', 'ОВДП', `Біткоїн ${u}`]);
+  await expect(treeLabels(page)).toHaveText(['Крипта', 'ОВДП', `Біткоїн ${u}`]);
   await expect(treeRow(page, `Біткоїн ${u}`)).toHaveCSS('--depth', '0');
 });
 
 test('member gives an asset a name in the wallet', async ({ page }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   await createAsset(page, { type: 'Fiat', ticker: `USD-${u}`, name: `Долар США ${u}` });
   await page.goto('/assets');
-  await itemMenu(page, `Долар США ${u}`, 'Налаштувати');
+  await assetMenu(page, `Долар США ${u}`, 'Налаштувати');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Назва в гаманці').fill(`Долар ${u}`);
   await dialog.getByRole('button', { name: 'Зберегти' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(labels(page)).toHaveText([`Долар ${u}`]);
+  await expect(treeLabels(page)).toHaveText([`Долар ${u}`]);
   await expect(treeRow(page, `Долар ${u}`)).toContainText(`USD-${u}`);
 
   await page.reload();
@@ -180,15 +160,15 @@ test('disabled assets are hidden until shown, then enabled again from the tree',
   page,
 }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   await createAsset(page, { type: 'Crypto', ticker: `BTC-${u}`, name: `Біткоїн ${u}` });
   await createAsset(page, { type: 'Fiat', ticker: `UAH-${u}`, name: `Гривня ${u}` });
   await page.goto('/assets');
 
-  await itemMenu(page, `Біткоїн ${u}`, 'Вимкнути');
-  await expect(labels(page)).toHaveText([`Гривня ${u}`]);
+  await assetMenu(page, `Біткоїн ${u}`, 'Вимкнути');
+  await expect(treeLabels(page)).toHaveText([`Гривня ${u}`]);
   await page.getByRole('switch', { name: 'Показати вимкнені' }).click();
-  await expect(labels(page)).toHaveText([`Біткоїн ${u}`, `Гривня ${u}`]);
+  await expect(treeLabels(page)).toHaveText([`Біткоїн ${u}`, `Гривня ${u}`]);
   await expect(treeRow(page, `Біткоїн ${u}`)).toContainText('Вимкнено');
   await expect(treeRow(page, `Біткоїн ${u}`)).toHaveClass(/is-retired/);
 
@@ -209,7 +189,7 @@ test('the reporting currency cannot be disabled until another is picked on «Н�
   page,
 }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   await createAsset(page, { type: 'Fiat', ticker: `UAH-${u}`, name: `Гривня ${u}` });
   await createAsset(page, { type: 'Fiat', ticker: `USD-${u}`, name: `Долар ${u}` });
   await page.goto('/assets');
@@ -223,7 +203,7 @@ test('the reporting currency cannot be disabled until another is picked on «Н�
 
   await page.goto('/assets');
   await expect(treeRow(page, `Гривня ${u}`)).toContainText('Валюта звітності');
-  await itemMenu(page, `Гривня ${u}`, 'Вимкнути');
+  await assetMenu(page, `Гривня ${u}`, 'Вимкнути');
   await expect(
     page.getByText(
       'Це валюта звітності. Спершу оберіть іншу на сторінці «Налаштування» або «Не вибрано».',
@@ -233,18 +213,18 @@ test('the reporting currency cannot be disabled until another is picked on «Н�
 
   await pickReporting(page, `USD-${u} · Долар ${u}`);
   await page.goto('/assets');
-  await itemMenu(page, `Гривня ${u}`, 'Вимкнути');
-  await expect(labels(page)).toHaveText([`Долар ${u}`]);
+  await assetMenu(page, `Гривня ${u}`, 'Вимкнути');
+  await expect(treeLabels(page)).toHaveText([`Долар ${u}`]);
 
   await pickReporting(page, 'Не вибрано');
   await page.goto('/assets');
-  await itemMenu(page, `Долар ${u}`, 'Вимкнути');
+  await assetMenu(page, `Долар ${u}`, 'Вимкнути');
   await expect(page.getByRole('heading', { name: 'Усе тут вимкнено' })).toBeVisible();
 });
 
 test('the account dialog offers only the wallet’s enabled assets', async ({ page }) => {
   await registerAdmin(page);
-  const u = unique();
+  const u = uniqueSuffix();
   await createAsset(page, { type: 'Fiat', ticker: `UAH-${u}`, name: `Гривня ${u}` });
   const off = await createAsset(page, { type: 'Fiat', ticker: `OFF-${u}`, name: `Вимкнена ${u}` });
   await createGlobalAsset(page, { type: 'Fiat', ticker: `NEW-${u}`, name: `Нова ${u}` });
@@ -272,7 +252,7 @@ test('a folder with assets cannot be deleted; the explanation counts disabled on
   page,
 }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const crypto = await createFolder(page, 'Крипта', undefined, 'Assets');
   const id = await createAsset(page, { type: 'Crypto', ticker: `BTC-${u}`, name: `Біткоїн ${u}` });
   const moved = await page.request.put(`/api/wallet-assets/${id}`, { data: { folder: crypto } });
@@ -291,14 +271,14 @@ test('a folder with assets cannot be deleted; the explanation counts disabled on
   await expect(dialog).toContainText(`Біткоїн ${u}`);
   await expect(dialog.getByRole('button', { name: 'Видалити' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Зрозуміло' }).click();
-  await expect(labels(page)).toHaveText(['Крипта', `Біткоїн ${u}`]);
+  await expect(treeLabels(page)).toHaveText(['Крипта', `Біткоїн ${u}`]);
 });
 
 test('the asset page offers the wallet settings of an enabled asset and enabling for others', async ({
   page,
 }) => {
   await registerAdmin(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const own = await createAsset(page, { type: 'Fiat', ticker: `UAH-${u}`, name: `Гривня ${u}` });
   const global = await createGlobalAsset(page, {
     type: 'Fiat',
@@ -325,11 +305,11 @@ test('the asset page offers the wallet settings of an enabled asset and enabling
 
 test('an asset opens from «Активи» and back returns there', async ({ page }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const name = `Квартира ${u}`;
   await createAsset(page, { type: 'RealEstate', ticker: `FLAT-${u}`, name });
   await page.goto('/assets');
-  await itemMenu(page, name, 'Відкрити в каталозі');
+  await assetMenu(page, name, 'Відкрити в каталозі');
   await expect(page).toHaveURL(/\/assets\/\d+$/);
   await page.locator('.topbar a.icon-btn, .topbar a.topbar-back').filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/assets$/);

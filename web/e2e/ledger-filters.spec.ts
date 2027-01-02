@@ -1,4 +1,4 @@
-import { type Locator, type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 import {
   createAccount,
@@ -6,27 +6,15 @@ import {
   createFolder,
   createIncome,
   createSpending,
+  filterChips,
+  filterSheet,
+  openFilterSection,
   registerWithWallet,
   seedBooks,
+  tickFilter,
 } from './helpers';
 
 const titles = (page: Page) => page.locator('main .row-title');
-const chips = (page: Page) => page.locator('main .active-filters .filter-chip');
-const sheet = (page: Page) => page.getByRole('dialog', { name: 'Фільтри' });
-
-/** Opens a section of a filter panel when it is folded. */
-async function openSection(scope: Locator, name: string): Promise<void> {
-  const head = scope.locator('.filter-section-head').filter({ hasText: name });
-  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
-}
-
-/** Ticks the row of a check tree by its label. */
-async function tick(scope: Locator, page: Page, label: string): Promise<void> {
-  await scope
-    .locator('.check-row')
-    .filter({ has: page.getByText(label, { exact: true }) })
-    .click();
-}
 
 /** The middle of the month before this one, as an instant. */
 function lastMonth(): string {
@@ -86,13 +74,13 @@ test.describe('on a wide screen', () => {
     await expect(page.getByRole('button', { name: 'Фільтри', exact: true })).toHaveCount(0);
     expect(await panel.evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBe(272);
 
-    await openSection(panel, 'Рахунки');
-    await tick(panel, page, 'MonoBank');
-    await openSection(panel, 'Категорії');
-    await tick(panel, page, 'Електроніка');
+    await openFilterSection(panel, 'Рахунки');
+    await tickFilter(panel, page, 'MonoBank');
+    await openFilterSection(panel, 'Категорії');
+    await tickFilter(panel, page, 'Електроніка');
 
     await expect(titles(page)).toHaveText(['Чохол', 'Ноутбук']);
-    await expect(chips(page)).toHaveText([/Рахунки:\s*MonoBank/, /Категорія:\s*Електроніка/]);
+    await expect(filterChips(page)).toHaveText([/Рахунки:\s*MonoBank/, /Категорія:\s*Електроніка/]);
     await expect(page).toHaveURL(new RegExp(`folder=${b.folder}`));
     await expect(page).toHaveURL(new RegExp(`category=${b.electronics}`));
     await expect(panel.locator('.check-row.is-inherited')).toHaveCount(2);
@@ -110,16 +98,16 @@ test.describe('on a wide screen', () => {
 
     const button = page.getByRole('button', { name: 'Фільтри', exact: true });
     await button.click();
-    await expect(sheet(page)).toBeVisible();
-    const box = await sheet(page).boundingBox();
+    await expect(filterSheet(page)).toBeVisible();
+    const box = await filterSheet(page).boundingBox();
     expect(Math.round(box?.x ?? -1)).toBe(0);
     expect(Math.round(box?.width ?? 0)).toBe(360);
     await expect
-      .poll(() => sheet(page).evaluate((el) => el.contains(document.activeElement)))
+      .poll(() => filterSheet(page).evaluate((el) => el.contains(document.activeElement)))
       .toBe(true);
 
     await page.keyboard.press('Escape');
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(filterSheet(page)).toHaveCount(0);
     await expect(button).toBeFocused();
   });
 
@@ -140,14 +128,14 @@ test.describe('on a wide screen', () => {
     await expect(titles(page)).toHaveCount(5);
 
     await page.getByRole('button', { name: 'Фільтри', exact: true }).click();
-    await expect(sheet(page)).toBeVisible();
-    const box = await sheet(page).boundingBox();
+    await expect(filterSheet(page)).toBeVisible();
+    const box = await filterSheet(page).boundingBox();
     expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(812);
     expect(Math.round(box?.width ?? 0)).toBe(375);
-    await sheet(page).getByRole('button', { name: 'Цей місяць' }).click();
-    await sheet(page).getByRole('button', { name: 'Готово' }).click();
+    await filterSheet(page).getByRole('button', { name: 'Цей місяць' }).click();
+    await filterSheet(page).getByRole('button', { name: 'Готово' }).click();
 
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(filterSheet(page)).toHaveCount(0);
     await expect(titles(page)).toHaveText(['Свіжа кава']);
     await expect(page).toHaveURL(/period=this-month/);
     await expect(page.locator('main .filters-badge')).toHaveText('1');
@@ -182,7 +170,7 @@ test('Filtered link survives reload', async ({ page }) => {
   await page.goto(address);
   const check = async () => {
     await expect(titles(page)).toHaveText(['Львів']);
-    await expect(chips(page)).toHaveText([
+    await expect(filterChips(page)).toHaveText([
       /Період:\s*Минулий місяць/,
       /Категорія:\s*Продукти/,
       /Тег:\s*trip=lviv/,
@@ -214,7 +202,7 @@ test('Invalid value in the address', async ({ page }) => {
   await page.goto('/entries?period=next-decade&kind=Spending');
   await expect(page).toHaveURL(/\/entries\?kind=Spending$/);
   await expect(titles(page)).toHaveText(['Витрата']);
-  await expect(chips(page)).toHaveText([/Тип:\s*Витрата/]);
+  await expect(filterChips(page)).toHaveText([/Тип:\s*Витрата/]);
 });
 
 test('Filtered list with no match', async ({ page }) => {
@@ -234,7 +222,7 @@ test('Filtered list with no match', async ({ page }) => {
   await page.getByRole('button', { name: 'Скинути фільтри' }).click();
   await expect(page).toHaveURL(/\/entries$/);
   await expect(titles(page)).toHaveText(['Сільпо']);
-  await expect(chips(page)).toHaveCount(0);
+  await expect(filterChips(page)).toHaveCount(0);
 });
 
 test('Register of Mono Black filtered by category', async ({ page }) => {
@@ -254,18 +242,18 @@ test('Register of Mono Black filtered by category', async ({ page }) => {
   await expect(rows).toHaveText(['Продукти', 'Ноутбук']);
 
   await page.getByRole('button', { name: 'Фільтри', exact: true }).click();
-  await openSection(sheet(page), 'Категорії');
-  await tick(sheet(page), page, 'Електроніка');
-  await sheet(page).getByRole('button', { name: 'Готово' }).click();
+  await openFilterSection(filterSheet(page), 'Категорії');
+  await tickFilter(filterSheet(page), page, 'Електроніка');
+  await filterSheet(page).getByRole('button', { name: 'Готово' }).click();
 
   await expect(rows).toHaveText(['Ноутбук']);
-  await expect(chips(page)).toHaveText([/Категорія:\s*Електроніка/]);
+  await expect(filterChips(page)).toHaveText([/Категорія:\s*Електроніка/]);
   await expect(page.locator('main .card.list .row-balance')).toContainText('32');
   await expect(page).toHaveURL(new RegExp(`/accounts/${b.black}\\?category=${b.electronics}$`));
 
   await page.getByRole('button', { name: /^Фільтри/ }).click();
-  await sheet(page).getByRole('button', { name: 'Скинути', exact: true }).click();
-  await sheet(page).getByRole('button', { name: 'Готово' }).click();
+  await filterSheet(page).getByRole('button', { name: 'Скинути', exact: true }).click();
+  await filterSheet(page).getByRole('button', { name: 'Готово' }).click();
   await expect(rows).toHaveText(['Продукти', 'Ноутбук']);
 });
 

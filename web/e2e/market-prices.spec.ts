@@ -1,8 +1,17 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
-import { choose, createGlobalAsset, makeAdmin, registerWithWallet, uniqueUser } from './helpers';
-
-const unique = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+import {
+  choose,
+  createGlobalAsset,
+  filterChips,
+  filterSheet,
+  makeAdmin,
+  openFilterSection,
+  registerWithWallet,
+  tickFilter,
+  uniqueSuffix,
+  uniqueUser,
+} from './helpers';
 
 /** An administrator in a fresh wallet; the session reloads so the page knows the role. */
 async function signedInAdmin(page: Page): Promise<void> {
@@ -45,22 +54,6 @@ async function marketPrice(
 
 /** The rows of the prices: a table on wide screens, a list on the phone. */
 const priceRows = (page: Page) => page.locator('main .report-table tbody tr, main .list .row');
-const chips = (page: Page) => page.locator('main .active-filters .filter-chip');
-const sheet = (page: Page) => page.getByRole('dialog', { name: 'Фільтри' });
-
-/** Opens a section of the filter panel when it is folded. */
-async function openSection(scope: Locator, name: string): Promise<void> {
-  const head = scope.locator('.filter-section-head').filter({ hasText: name });
-  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click();
-}
-
-/** Ticks the row of a check list by its label. */
-async function tick(scope: Locator, page: Page, label: string): Promise<void> {
-  await scope
-    .locator('.check-row')
-    .filter({ has: page.getByText(label, { exact: true }) })
-    .click();
-}
 
 async function openRowMenu(page: Page, row: Locator, item: string): Promise<void> {
   await row.getByRole('button', { name: /^Дії з ціною/ }).click();
@@ -71,7 +64,7 @@ test('an administrator filters the market prices by assets and dates, and the fi
   page,
 }) => {
   await signedInAdmin(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const a = await seedAssets(page, u);
   await marketPrice(page, { base: a.usd.id, quote: a.uah.id, day: '2026-12-01', value: '41.6402' });
   await marketPrice(page, { base: a.eur.id, quote: a.uah.id, day: '2026-12-03', value: '48.512' });
@@ -85,12 +78,12 @@ test('an administrator filters the market prices by assets and dates, and the fi
   await expect(priceRows(page).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Фільтри' }).click();
-  const panel = sheet(page);
-  await openSection(panel, 'З активів');
-  await tick(panel, page, `${a.usd.ticker} · ${a.usd.name}`);
-  await tick(panel, page, `${a.eur.ticker} · ${a.eur.name}`);
-  await openSection(panel, 'В активи');
-  await tick(
+  const panel = filterSheet(page);
+  await openFilterSection(panel, 'З активів');
+  await tickFilter(panel, page, `${a.usd.ticker} · ${a.usd.name}`);
+  await tickFilter(panel, page, `${a.eur.ticker} · ${a.eur.name}`);
+  await openFilterSection(panel, 'В активи');
+  await tickFilter(
     panel.locator('.filter-section').filter({ hasText: 'В активи' }),
     page,
     `${a.uah.ticker} · ${a.uah.name}`,
@@ -106,28 +99,28 @@ test('an administrator filters the market prices by assets and dates, and the fi
     await expect(row).not.toContainText(a.pln.ticker);
   }
   await expect(priceRows(page).first()).toContainText('05.12.2026');
-  await expect(chips(page)).toHaveCount(4);
-  await expect(chips(page).first()).toContainText('Дата: 01.12.2026 – 07.12.2026');
+  await expect(filterChips(page)).toHaveCount(4);
+  await expect(filterChips(page).first()).toContainText('Дата: 01.12.2026 – 07.12.2026');
   await expect(page).toHaveURL(new RegExp(`base=${a.usd.id}`));
   await expect(page).toHaveURL(/from=2026-12-01/);
   await expect(page).toHaveURL(/to=2026-12-07/);
 
   await page.reload();
   await expect(priceRows(page)).toHaveCount(3);
-  await expect(chips(page)).toHaveCount(4);
+  await expect(filterChips(page)).toHaveCount(4);
   await expect(page.getByRole('button', { name: /Фільтри/ })).toContainText('4');
 
   // A chip removes one value; «Скинути все» removes the rest.
-  await chips(page).first().getByRole('button').click();
+  await filterChips(page).first().getByRole('button').click();
   await expect(page).not.toHaveURL(/from=/);
   await expect(priceRows(page)).toHaveCount(4);
   await page.getByRole('button', { name: 'Скинути все' }).click();
-  await expect(chips(page)).toHaveCount(0);
+  await expect(filterChips(page)).toHaveCount(0);
 });
 
 test('an administrator sees that nothing matches, and resets the filters', async ({ page }) => {
   await signedInAdmin(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const a = await seedAssets(page, u);
   await marketPrice(page, { base: a.usd.id, quote: a.uah.id, day: '2026-12-01', value: '41.6402' });
 
@@ -140,7 +133,7 @@ test('an administrator sees that nothing matches, and resets the filters', async
 
 test('an administrator corrects a price and sees it on the global asset page', async ({ page }) => {
   await signedInAdmin(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const btc = await createGlobalAsset(page, {
     type: 'Crypto',
     ticker: `BTC-${u}`,
@@ -174,7 +167,7 @@ test('an administrator adds a price, picking its asset in the dialog, and delete
   page,
 }) => {
   await signedInAdmin(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const a = await seedAssets(page, u);
   await page.goto(`/admin/prices?base=${a.eur.id}&quote=${a.usd.id}`);
   await expect(page.getByRole('heading', { name: 'Немає цін за цими фільтрами' })).toBeVisible();

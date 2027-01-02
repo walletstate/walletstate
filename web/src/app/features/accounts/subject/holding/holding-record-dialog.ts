@@ -10,10 +10,10 @@ import type {
   RecordHoldingPaymentError,
   SubjectView,
 } from '../../../../api/generated';
-import { dayMonth, percentText, shortDate } from '../../../../core/deposits/deposit-text';
+import { dayMonth, shortDate } from '../../../../core/deposits/deposit-text';
 import { addAmounts, negateAmount, signOf } from '../../../../core/entries/decimal';
 import { EntriesStore } from '../../../../core/entries/entries-store';
-import { EntryLookups } from '../../../../core/entries/entry-lookups';
+import { type AccountChoice, EntryLookups } from '../../../../core/entries/entry-lookups';
 import { serverErrors } from '../../../../core/errors/server-errors';
 import { formatAmount, scaleFor } from '../../../../core/format/amount';
 import {
@@ -21,22 +21,21 @@ import {
   blankPayment,
   canReinvest,
   costOf,
-  netOfRecord,
   paymentBody,
   pricePerUnit,
   recordForm,
-  taxesForGross,
 } from '../../../../core/holdings/holding-form';
 import { unitsText } from '../../../../core/holdings/holding-text';
 import { HoldingsStore } from '../../../../core/holdings/holdings-store';
 import type { ApiFailure } from '../../../../core/http/api-failure';
-import { Amount } from '../../../../ui/amount/amount';
 import { Button } from '../../../../ui/button/button';
 import { DIALOG_DATA, DialogLayout, DialogRef } from '../../../../ui/dialog/dialog';
 import { Field, Input, Select } from '../../../../ui/field/field';
 import { Icon } from '../../../../ui/icon/icon';
 import { Switch } from '../../../../ui/switch/switch';
 import { Toasts } from '../../../../ui/toast/toast';
+import { netOf } from '../../../../core/deposits/accrual-form';
+import { ReceivedAmounts } from '../received-amounts';
 
 export interface HoldingRecordData {
   readonly subject: SubjectView;
@@ -55,18 +54,13 @@ const stale: readonly string[] = [
   'HoldingPayoutMissing',
 ];
 
-interface Choice {
-  readonly id: string;
-  readonly label: string;
-}
-
 /**
  * «Записати купон», «Записати погашення», «Записати виплату» and «Записати дивіденд»: the computed amounts of a payment,
  * editable, the net to the payout account and a description; a distribution or a dividend can also be reinvested.
  */
 @Component({
   selector: 'ws-holding-record-dialog',
-  imports: [Amount, Button, DialogLayout, Field, FormField, Icon, Input, Select, Switch],
+  imports: [Button, DialogLayout, Field, FormField, Icon, Input, ReceivedAmounts, Select, Switch],
   templateUrl: './holding-record-dialog.html',
 })
 export class HoldingRecordDialog {
@@ -100,31 +94,22 @@ export class HoldingRecordDialog {
         perUnit: this.data.payment.type !== 'Redemption',
       }).shown
     : null;
-  protected readonly toLabel = $localize`:@@holding.toAccount:To account “${this.target}:account:”`;
-  protected readonly taxLabels = this.data.settings.taxes.map(
-    (t) => `${t.name} ${percentText(t.rate)}`,
-  );
 
   protected readonly model = signal<HoldingRecordModel>(
     blankPayment(this.data.payment, this.data.part, this.data.settings, this.defaultDescription()),
   );
   protected readonly form = recordForm(this.model, scaleFor(this.bond), scaleFor(this.asset));
-  protected readonly net = computed(() => netOfRecord(this.model()));
-  private readonly gross = computed(() => this.model().gross);
-  private readonly taxesEdited = signal(false);
+  protected readonly net = computed(() => netOf(this.model()));
 
   /** The accounts the units can go to: active, not system, accepting the held asset. */
-  protected readonly accountChoices = computed<Choice[]>(() =>
-    this.lookups
-      .ordered(this.lookups.accounts())
-      .filter(
-        (a) =>
-          a.isActive &&
-          !a.role &&
-          a.type === 'Asset' &&
-          (!a.supportedAssets.length || a.supportedAssets.includes(this.data.settings.asset)),
-      )
-      .map((a) => ({ id: a.id, label: this.lookups.pathOfAccount(a) })),
+  protected readonly accountChoices = computed<AccountChoice[]>(() =>
+    this.lookups.choices(
+      (a) =>
+        a.isActive &&
+        !a.role &&
+        a.type === 'Asset' &&
+        (!a.supportedAssets.length || a.supportedAssets.includes(this.data.settings.asset)),
+    ),
   );
   protected readonly costHint = computed(() => {
     const net = this.net();
@@ -162,21 +147,6 @@ export class HoldingRecordDialog {
   });
 
   constructor() {
-    let seen = this.model().gross;
-    effect(() => {
-      const gross = this.gross();
-      if (gross === seen) return;
-      seen = gross;
-      if (this.taxesEdited() || this.redemption) return;
-      untracked(() =>
-        this.model.update((m) => ({
-          ...m,
-          taxes: taxesForGross(gross, this.data.settings, scaleFor(this.asset)).map((t) => ({
-            amount: t.amount.replace('.', ','),
-          })),
-        })),
-      );
-    });
     let reinvesting = false;
     effect(() => {
       const on = this.model().reinvest;
@@ -274,10 +244,6 @@ export class HoldingRecordDialog {
       case 'Dividend':
         return $localize`:@@holding.recordedDividend:Dividend recorded`;
     }
-  }
-
-  protected editTax(): void {
-    this.taxesEdited.set(true);
   }
 
   protected formError(): string | null {

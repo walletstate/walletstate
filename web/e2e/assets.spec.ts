@@ -1,29 +1,22 @@
-import { type Page, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import {
+  assetMenu,
   createAsset,
   createGlobalAsset,
   makeAdmin,
   openUserMenu,
   registerWithWallet,
   treeRow,
+  uniqueSuffix,
   uniqueUser,
 } from './helpers';
-
-/** A short suffix no other test or run uses, so searches find only this test's assets. */
-const unique = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
-
-async function itemMenu(page: Page, name: string, item: string): Promise<void> {
-  await treeRow(page, name).hover();
-  await page.getByRole('button', { name: `Дії з активом ${name}` }).click();
-  await page.getByRole('menuitem', { name: item }).click();
-}
 
 test('member browses and searches the global catalogue in the dialog', async ({ page }) => {
   const username = await registerWithWallet(page);
   makeAdmin(username);
   await page.reload();
-  const u = unique();
+  const u = uniqueSuffix();
   await createGlobalAsset(page, { type: 'Crypto', ticker: `BTC-${u}`, name: `Біткоїн ${u}` });
   await createGlobalAsset(page, { type: 'Fiat', ticker: `UAH-${u}`, name: `Гривня ${u}` });
   await createAsset(page, { type: 'RealEstate', ticker: `FLAT-${u}`, name: `Квартира ${u}` });
@@ -59,7 +52,7 @@ test('member creates, edits, archives and restores an own asset; field errors', 
   page,
 }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const name = `Квартира ${u}`;
   await page.goto('/assets');
   await page.getByRole('button', { name: 'Створити свій актив' }).first().click();
@@ -80,7 +73,7 @@ test('member creates, edits, archives and restores an own asset; field errors', 
   await expect(page.getByText(`Актив «${name}» додано`)).toBeVisible();
   await expect(treeRow(page, name)).toContainText('Свій');
 
-  await itemMenu(page, name, 'Відкрити в каталозі');
+  await assetMenu(page, name, 'Відкрити в каталозі');
   await expect(page).toHaveURL(/\/assets\/\d+$/);
   await expect(page.getByText('У гаманці', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Редагувати' }).click();
@@ -94,7 +87,7 @@ test('member creates, edits, archives and restores an own asset; field errors', 
   await page.goBack();
   await expect(treeRow(page, `${name} (нова)`)).toContainText('В архіві');
 
-  await itemMenu(page, `${name} (нова)`, 'Відкрити в каталозі');
+  await assetMenu(page, `${name} (нова)`, 'Відкрити в каталозі');
   await page.getByRole('button', { name: 'Відновити' }).click();
   await expect(page.getByText(`Актив «${name} (нова)» відновлено`)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Архівувати' })).toBeVisible();
@@ -107,7 +100,7 @@ test('admin manages a global asset; a member of another wallet sees it read-only
   const username = await registerWithWallet(page);
   makeAdmin(username);
   await page.reload();
-  const u = unique();
+  const u = uniqueSuffix();
   const ticker = `UA-${u}`;
   const name = `Гривня ${u}`;
 

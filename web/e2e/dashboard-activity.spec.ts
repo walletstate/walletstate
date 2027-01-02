@@ -1,26 +1,23 @@
-import { type APIRequestContext, type Locator, type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 import {
   choose,
   createAccount,
   createAsset,
+  createDashboard,
+  createdId,
   createIncome,
   createSpending,
   createSubject,
+  dashCard,
+  dayAgo,
   enableAsset,
+  instantAgo,
+  mapperField,
+  postToHook,
   registerWithWallet,
   seedBooks,
 } from './helpers';
-
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-
-async function dashboard(page: Page, cards: object[]): Promise<void> {
-  const response = await page.request.post('/api/dashboards', { data: { name: 'Огляд', cards } });
-  expect(response.ok()).toBe(true);
-}
 
 const entriesCard = (title: string, filter: object = {}, limit = 5) => ({
   title,
@@ -41,12 +38,6 @@ const entriesCard = (title: string, filter: object = {}, limit = 5) => ({
     limit,
   },
 });
-
-const iso = (daysAgo: number): string => {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() - daysAgo);
-  return d.toISOString();
-};
 
 test.beforeEach(async ({ page }) => {
   await registerWithWallet(page);
@@ -70,7 +61,7 @@ test('an «Операції» card with a filter is saved and shown again after 
     amount: '75',
     description: 'Інший банк',
   });
-  await dashboard(page, []);
+  await createDashboard(page, 'Огляд', []);
   await page.goto('/home');
   await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
@@ -87,7 +78,7 @@ test('an «Операції» card with a filter is saved and shown again after 
   await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
 
   await page.reload();
-  const shown = card(page, 'Останні');
+  const shown = dashCard(page, 'Останні');
   await expect(shown).toContainText('Сільпо');
   await expect(shown).not.toContainText('Інший банк');
   await expect(shown).toContainText('Рахунок: Mono Black');
@@ -104,7 +95,7 @@ test('from the card to the entries of its filter, and opening an entry', async (
         asset: books.uah,
         amount: `${day}0`,
         description: `Покупка ${day}`,
-        datetime: iso(day),
+        datetime: instantAgo(day),
       }),
     );
   await createSpending(page, {
@@ -114,9 +105,9 @@ test('from the card to the entries of its filter, and opening an entry', async (
     amount: '5',
     description: 'Чужа',
   });
-  await dashboard(page, [entriesCard('Mono', { account: [books.monoBlack] }, 3)]);
+  await createDashboard(page, 'Огляд', [entriesCard('Mono', { account: [books.monoBlack] }, 3)]);
   await page.goto('/home');
-  const shown = card(page, 'Mono');
+  const shown = dashCard(page, 'Mono');
   await expect(shown.locator('.dash-line')).toHaveCount(3);
   await expect(shown).not.toContainText('Чужа');
   await expect(shown).toContainText('Покупка 1');
@@ -135,9 +126,9 @@ test('a spending added with «Нова операція» appears on the card wi
   page,
 }) => {
   await seedBooks(page);
-  await dashboard(page, [entriesCard('Останні')]);
+  await createDashboard(page, 'Огляд', [entriesCard('Останні')]);
   await page.goto('/home');
-  await expect(card(page, 'Останні')).toContainText('Операцій ще немає');
+  await expect(dashCard(page, 'Останні')).toContainText('Операцій ще немає');
   await page.locator('.new-entry, .fab').filter({ visible: true }).first().click();
   const dialog = page.getByRole('dialog');
   await choose(dialog.getByLabel('З рахунку'), 'Mono Black');
@@ -146,7 +137,7 @@ test('a spending added with «Нова операція» appears on the card wi
   await dialog.getByLabel('Опис').fill('Сільпо');
   await dialog.getByRole('button', { name: 'Зберегти' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(card(page, 'Останні')).toContainText('Сільпо');
+  await expect(dashCard(page, 'Останні')).toContainText('Сільпо');
 });
 
 const black = 'abc';
@@ -166,21 +157,9 @@ const statementItem = (id: string, amount: number, time: number) => ({
   },
 });
 
-const field = (name: string, source: string, type: string, transform: object = {}) => ({
-  name,
-  source,
-  type,
-  transform: { decimalComma: false, scale: 0, negate: false, ...transform },
-});
-
-async function created(response: Awaited<ReturnType<Page['request']['post']>>): Promise<string> {
-  expect(response.status()).toBe(201);
-  return ((await response.json()) as { id: string }).id;
-}
-
 /** A webhook source whose every item lands on `Unsorted`; returns the hook path. */
 async function unsortedHook(page: Page, account: string): Promise<string> {
-  const cards = await created(
+  const cards = await createdId(
     await page.request.post('/api/imports/lookups', {
       data: {
         name: 'Mono cards',
@@ -190,7 +169,7 @@ async function unsortedHook(page: Page, account: string): Promise<string> {
       },
     }),
   );
-  const mapper = await created(
+  const mapper = await createdId(
     await page.request.post('/api/imports/mappers', {
       data: {
         name: 'Monobank — вебхук',
@@ -198,12 +177,12 @@ async function unsortedHook(page: Page, account: string): Promise<string> {
         extract: {
           itemsPath: 'data.statementItem',
           fields: [
-            field('card', '$.data.account', 'Text'),
-            field('id', 'id', 'Text'),
-            field('time', 'time', 'DateTime', { format: 'EpochSeconds' }),
-            field('amount', 'amount', 'Number', { scale: 2 }),
-            field('mcc', 'mcc', 'Text'),
-            field('description', 'description', 'Text'),
+            mapperField('card', '$.data.account', 'Text'),
+            mapperField('id', 'id', 'Text'),
+            mapperField('time', 'time', 'DateTime', { format: 'EpochSeconds' }),
+            mapperField('amount', 'amount', 'Number', { scale: 2 }),
+            mapperField('mcc', 'mcc', 'Text'),
+            mapperField('description', 'description', 'Text'),
           ],
         },
         bindings: {
@@ -233,14 +212,6 @@ async function unsortedHook(page: Page, account: string): Promise<string> {
   return `/api/imports/hooks/${source.webhook.secret}`;
 }
 
-async function post(request: APIRequestContext, hook: string, body: object): Promise<void> {
-  const response = await request.post(hook, {
-    data: JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
-  });
-  expect(response.status()).toBe(200);
-}
-
 test('the «Нерозібране» card leads to the queue and its number falls after an entry is completed', async ({
   page,
   request,
@@ -248,11 +219,13 @@ test('the «Нерозібране» card leads to the queue and its number fall
   const books = await seedBooks(page);
   const hook = await unsortedHook(page, books.monoBlack);
   const t = Math.floor(Date.now() / 1000);
-  await post(request, hook, statementItem('Dn1', -64000, t));
-  await post(request, hook, statementItem('Dn2', -12000, t + 1));
-  await dashboard(page, [{ title: 'Черга', width: 3, height: 2, content: { type: 'Unsorted' } }]);
+  await postToHook(request, hook, statementItem('Dn1', -64000, t));
+  await postToHook(request, hook, statementItem('Dn2', -12000, t + 1));
+  await createDashboard(page, 'Огляд', [
+    { title: 'Черга', width: 3, height: 2, content: { type: 'Unsorted' } },
+  ]);
   await page.goto('/home');
-  const shown = card(page, 'Черга');
+  const shown = dashCard(page, 'Черга');
   await expect(shown).toContainText('2 операції');
   await shown.getByRole('link', { name: 'Розібрати' }).click();
   await expect(page).toHaveURL(/\/entries\/unsorted$/);
@@ -265,10 +238,8 @@ test('the «Нерозібране» card leads to the queue and its number fall
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.goto('/home');
-  await expect(card(page, 'Черга')).toContainText('1 операція');
+  await expect(dashCard(page, 'Черга')).toContainText('1 операція');
 });
-
-const date = (daysAgo: number): string => iso(daysAgo).slice(0, 10);
 
 test('a recorded payment leaves «До запису» of the «Найближчі виплати» card', async ({ page }) => {
   const uah = await (async () => {
@@ -289,11 +260,11 @@ test('a recorded payment leaves «До запису» of the «Найближч�
     data: {
       faceValue: '1000',
       faceAsset: uah,
-      issuedOn: date(400),
-      maturesOn: date(-170),
+      issuedOn: dayAgo(400),
+      maturesOn: dayAgo(-170),
       coupons: [
-        { date: date(1), amount: '82.85' },
-        { date: date(-170), amount: '82.85' },
+        { date: dayAgo(1), amount: '82.85' },
+        { date: dayAgo(-170), amount: '82.85' },
       ],
     },
   });
@@ -304,7 +275,7 @@ test('a recorded payment leaves «До запису» of the «Найближч�
     category: income,
     asset: bond,
     amount: '30',
-    datetime: iso(60),
+    datetime: instantAgo(60),
   });
   const subject = await createSubject(page, { name, link: { type: 'Asset', asset: bond } });
   const settings = await page.request.put(`/api/subjects/${subject}/holding`, {
@@ -315,7 +286,7 @@ test('a recorded payment leaves «До запису» of the «Найближч�
     },
   });
   expect(settings.status()).toBe(200);
-  await dashboard(page, [
+  await createDashboard(page, 'Огляд', [
     {
       title: 'Виплати',
       width: 4,
@@ -325,7 +296,7 @@ test('a recorded payment leaves «До запису» of the «Найближч�
   ]);
 
   await page.goto('/home');
-  const shown = card(page, 'Виплати');
+  const shown = dashCard(page, 'Виплати');
   await expect(shown).toContainText('До запису');
   await expect(shown).toContainText(name);
   await expect(shown).toContainText('2 485,50');
@@ -338,6 +309,6 @@ test('a recorded payment leaves «До запису» of the «Найближч�
   await expect(page.getByText('Купон записано')).toBeVisible();
 
   await page.goto('/home');
-  await expect(card(page, 'Виплати')).toContainText('Попереду');
-  await expect(card(page, 'Виплати')).not.toContainText('До запису');
+  await expect(dashCard(page, 'Виплати')).toContainText('Попереду');
+  await expect(dashCard(page, 'Виплати')).not.toContainText('До запису');
 });

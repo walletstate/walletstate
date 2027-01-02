@@ -30,6 +30,12 @@ const noTrees: Trees = {
   Expense: new FolderTree([]),
 };
 
+/** An account offered in a select: its folder path and name. */
+export interface AccountChoice {
+  readonly id: string;
+  readonly label: string;
+}
+
 /** The tree an account of this type lives in. */
 export const treeKind = (type: AccountType): 'Accounts' | 'Income' | 'Expense' =>
   type === 'Income' ? 'Income' : type === 'Expense' ? 'Expense' : 'Accounts';
@@ -91,6 +97,18 @@ export class EntryLookups extends WalletData<AccountLookups> {
         ? (positions[treeKind(a.type)].get(a.folder) ?? Number.MAX_SAFE_INTEGER)
         : Number.MAX_SAFE_INTEGER;
     return [...list].sort((a, b) => rank(a) - rank(b) || a.idx - b.idx);
+  }
+
+  /** The accounts a select offers, in the order of the tree. */
+  choices(offered: (account: AccountView) => boolean): AccountChoice[] {
+    return this.ordered(this.accounts())
+      .filter(offered)
+      .map((a) => ({ id: a.id, label: this.pathOfAccount(a) }));
+  }
+
+  /** The active categories of a type; those in `kept` stay choosable after they are archived. */
+  categoryChoices(type: 'Income' | 'Expense', kept: readonly string[]): AccountChoice[] {
+    return this.choices((a) => a.type === type && !a.role && (a.isActive || kept.includes(a.id)));
   }
 
   /** How an amount of an asset is formatted; an asset the wallet does not know shows its id. */

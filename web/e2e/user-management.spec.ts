@@ -1,9 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import {
-  makeAdmin,
   openUserMenu,
   password,
+  registerAdmin,
   registerWithWallet,
   signIn,
   signOut,
@@ -16,14 +16,6 @@ async function openProfile(page: Page): Promise<void> {
   await openUserMenu(page);
   await page.getByRole('menuitem', { name: 'Профіль' }).click();
   await expect(page).toHaveURL(/\/profile$/);
-}
-
-/** Registers a user who becomes an administrator; ends on the home page, signed in. */
-async function registerAdmin(page: Page): Promise<string> {
-  const username = await registerWithWallet(page);
-  makeAdmin(username);
-  await page.reload();
-  return username;
 }
 
 async function openRowMenu(page: Page, username: string): Promise<void> {

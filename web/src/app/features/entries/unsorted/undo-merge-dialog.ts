@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 
-import { Button } from '../../../ui/button/button';
-import { DIALOG_DATA, DialogLayout, DialogRef } from '../../../ui/dialog/dialog';
+import { ConfirmActions } from '../../../ui/dialog/confirm-actions';
+import { DIALOG_DATA, DialogLayout } from '../../../ui/dialog/dialog';
 
 export interface HalfLine {
   readonly title: string;
@@ -22,7 +22,7 @@ export interface UndoMergeData {
 /** Confirms undoing a merge (closes with true) and shows what comes back and what is dropped. */
 @Component({
   selector: 'ws-undo-merge-dialog',
-  imports: [Button, DialogLayout],
+  imports: [ConfirmActions, DialogLayout],
   template: `
     <ws-dialog i18n-heading="@@unsorted.undoHeading" heading="Unmerge the transfer?">
       <div class="page-stack">
@@ -58,22 +58,10 @@ export interface UndoMergeData {
           <span i18n="@@unsorted.undoDismissed">This pair will not be proposed again.</span>
         </p>
       </div>
-      <button
-        dialogActions
-        wsButton="ghost"
-        type="button"
-        (click)="ref.close()"
-        i18n="@@common.cancel"
-      >
-        Cancel
-      </button>
-      <button dialogActions wsButton="primary" type="button" (click)="ref.close(true)">
-        <span i18n="@@unsorted.undo">Unmerge</span>
-      </button>
+      <ws-confirm-actions dialogActions i18n-confirm="@@unsorted.undo" confirm="Unmerge" />
     </ws-dialog>
   `,
 })
 export class UndoMergeDialog {
-  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly data = inject<UndoMergeData>(DIALOG_DATA);
 }

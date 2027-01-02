@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import type { AccountId, AssetId, HoldingSettings } from '../../api/generated';
 import { payment, settings } from '../../../testing/fake-holdings';
 import { subject } from '../../../testing/fake-subjects';
-import { netOf } from '../deposits/accrual-form';
+import { netOf, taxesFor } from '../deposits/accrual-form';
 import {
   type HoldingRecordModel,
   type PayoutModel,
@@ -13,13 +13,11 @@ import {
   canReinvest,
   costOf,
   modelOfSettings,
-  netOfRecord,
   pricePerUnit,
   paymentBody,
   payoutForm,
   sentPayouts,
   settingsBody,
-  taxesForGross,
 } from './holding-form';
 
 const uah = '10' as AssetId;
@@ -189,8 +187,8 @@ describe('payment amounts', () => {
   });
 
   it('proposes the taxes of a typed gross', () => {
-    expect(taxesForGross('2485,5', taxed, 2)).toEqual([{ amount: '447.39' }, { amount: '124.28' }]);
-    expect(taxesForGross('abc', taxed, 2)).toEqual([{ amount: '' }, { amount: '' }]);
+    expect(taxesFor('2485,5', taxed, 2)).toEqual([{ amount: '447.39' }, { amount: '124.28' }]);
+    expect(taxesFor('abc', taxed, 2)).toEqual([{ amount: '' }, { amount: '' }]);
   });
 
   it('sends taxes with a coupon and none with the redemption', () => {
@@ -256,7 +254,7 @@ describe('payment amounts', () => {
 
   it('works out the net, the cost and the price per unit of a reinvestment', () => {
     const m = { ...plain, gross: '110', taxes: [{ amount: '15,40' }] };
-    expect(netOfRecord(m)).toBe('94.6');
+    expect(netOf(m)).toBe('94.6');
     expect(costOf(m)).toBe('94.6');
     expect(costOf({ ...m, cost: '94,5' })).toBe('94.5');
     expect(costOf({ ...m, cost: 'x' })).toBeNull();

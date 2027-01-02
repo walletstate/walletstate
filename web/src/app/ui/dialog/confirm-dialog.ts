@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 
-import { Button } from '../button/button';
-import { DIALOG_DATA, DialogLayout, DialogRef } from './dialog';
+import { ConfirmActions } from './confirm-actions';
+import { DIALOG_DATA, DialogLayout } from './dialog';
 
 export interface ConfirmData {
   readonly heading: string;
@@ -17,29 +17,19 @@ export interface ConfirmData {
 /** Asks to go ahead with an action (closes with true). */
 @Component({
   selector: 'ws-confirm-dialog',
-  imports: [Button, DialogLayout],
+  imports: [ConfirmActions, DialogLayout],
   template: `
     <ws-dialog [heading]="data.heading">
       <p class="form-note">{{ data.text }}</p>
-      <button dialogActions wsButton="ghost" type="button" (click)="ref.close()">
-        @if (data.cancel) {
-          {{ data.cancel }}
-        } @else {
-          <span i18n="@@common.cancel">Cancel</span>
-        }
-      </button>
-      <button
+      <ws-confirm-actions
         dialogActions
-        [wsButton]="data.danger ? 'danger' : 'primary'"
-        type="button"
-        (click)="ref.close(true)"
-      >
-        {{ data.confirm }}
-      </button>
+        [confirm]="data.confirm"
+        [cancel]="data.cancel"
+        [danger]="data.danger ?? false"
+      />
     </ws-dialog>
   `,
 })
 export class ConfirmDialog {
-  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly data = inject<ConfirmData>(DIALOG_DATA);
 }

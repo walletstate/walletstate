@@ -1,25 +1,20 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import {
+  createDashboard,
   createIncome,
   createSpending,
+  dashCard,
+  money,
   monthStarts,
   registerWithWallet,
+  saveDashboard,
   seedBooks,
   setReportingCurrency,
 } from './helpers';
 
-const card = (page: Page, title: string): Locator =>
-  page
-    .locator('ws-dash-card')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
-
 const periodOf = (page: Page, title: string): Locator =>
-  card(page, title).locator('.dash-period b');
+  dashCard(page, title).locator('.dash-period b');
 
 const trigger = (page: Page): Locator =>
   page.getByRole('button', { name: /^Період, крок і валюта:/ });
@@ -88,12 +83,6 @@ const topOf = (title: string, account: string) => ({
   },
 });
 
-async function dashboard(page: Page, name: string, cards: object[]): Promise<string> {
-  const response = await page.request.post('/api/dashboards', { data: { name, cards } });
-  expect(response.ok()).toBe(true);
-  return ((await response.json()) as { id: string }).id;
-}
-
 /** Money in UAH last month and this month, the reporting currency UAH. */
 async function moneyBooks(page: Page) {
   const books = await seedBooks(page, 2);
@@ -120,11 +109,6 @@ async function moneyBooks(page: Page) {
   return { ...books, lastMonth, thisMonth };
 }
 
-async function save(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Зберегти' }).click();
-  await expect(page.getByRole('button', { name: 'Зберегти' })).toHaveCount(0);
-}
-
 test.beforeEach(async ({ page }) => {
   await registerWithWallet(page);
 });
@@ -132,7 +116,7 @@ test.beforeEach(async ({ page }) => {
 test('Last month on every card', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   const books = await moneyBooks(page);
-  await dashboard(page, 'Огляд', [
+  await createDashboard(page, 'Огляд', [
     flows('Підсумок'),
     netWorthTrend('Графік'),
     topOf('Топ', books.monoBlack),
@@ -149,17 +133,17 @@ test('Last month on every card', async ({ page }, info) => {
   await expect(trigger(page)).toHaveAccessibleName('Період, крок і валюта: Минулий місяць');
   for (const title of ['Підсумок', 'Графік', 'Топ'])
     await expect(periodOf(page, title)).toHaveText('Минулий місяць');
-  await expect(card(page, 'Підсумок')).toContainText(money('1 200,00'));
-  await expect(card(page, 'Топ')).toContainText(money('500,00'));
-  await expect(card(page, 'Топ')).not.toContainText(money('1 200,00'));
-  await expect(card(page, 'Топ')).not.toContainText(money('300,00'));
+  await expect(dashCard(page, 'Підсумок')).toContainText(money('1 200,00'));
+  await expect(dashCard(page, 'Топ')).toContainText(money('500,00'));
+  await expect(dashCard(page, 'Топ')).not.toContainText(money('1 200,00'));
+  await expect(dashCard(page, 'Топ')).not.toContainText(money('300,00'));
 });
 
 test('Reload and another tab', async ({ page }, info) => {
   const phone = info.project.name === 'phone';
   await moneyBooks(page);
-  await dashboard(page, 'Огляд', [netWorthTrend('Графік')]);
-  await dashboard(page, 'Інвестиції', [netWorthTrend('Папери')]);
+  await createDashboard(page, 'Огляд', [netWorthTrend('Графік')]);
+  await createDashboard(page, 'Інвестиції', [netWorthTrend('Папери')]);
   await page.goto('/home');
   await trigger(page).click();
   await pick(page, 'Період', 'Минулий місяць');
@@ -192,7 +176,7 @@ test('Whole dashboard in dollars, reloaded', async ({ page }, info) => {
     data: { at: books.lastMonth, base: books.usd, quote: books.uah, value: '40' },
   });
   expect(price.status()).toBe(201);
-  await dashboard(page, 'Огляд', [
+  await createDashboard(page, 'Огляд', [
     {
       title: 'Фігура',
       width: 4,
@@ -203,19 +187,19 @@ test('Whole dashboard in dollars, reloaded', async ({ page }, info) => {
     netWorthTrend('Графік', { currency: books.uah }),
   ]);
   await page.goto('/home');
-  await expect(card(page, 'Фігура').locator('.amount')).toHaveCount(2);
+  await expect(dashCard(page, 'Фігура').locator('.amount')).toHaveCount(2);
 
   await trigger(page).click();
   await pick(page, 'Валюта', 'USD, $');
   await closeChoice(page, phone);
   const inDollars = async () => {
-    await expect(card(page, 'Фігура').locator('.amount')).toHaveCount(1);
+    await expect(dashCard(page, 'Фігура').locator('.amount')).toHaveCount(1);
     // 40 000 − 1 500 UAH at 40 UAH for a dollar.
-    await expect(card(page, 'Фігура').locator('.amount')).toContainText(money('962,50'));
-    await expect(card(page, 'Фігура').locator('.amount')).toContainText('$');
-    await expect(card(page, 'Підсумок').locator('.dash-flow')).not.toContainText('₴');
+    await expect(dashCard(page, 'Фігура').locator('.amount')).toContainText(money('962,50'));
+    await expect(dashCard(page, 'Фігура').locator('.amount')).toContainText('$');
+    await expect(dashCard(page, 'Підсумок').locator('.dash-flow')).not.toContainText('₴');
     await expect(
-      card(page, 'Графік').locator('.dash-chart-value .dash-figure .amount'),
+      dashCard(page, 'Графік').locator('.dash-chart-value .dash-figure .amount'),
     ).toContainText(money('962,50'));
   };
   await inDollars();
@@ -226,7 +210,7 @@ test('Whole dashboard in dollars, reloaded', async ({ page }, info) => {
 
 test('Setting up a card to keep its period, the choice made by the keyboard', async ({ page }) => {
   await moneyBooks(page);
-  await dashboard(page, 'Огляд', [netWorthTrend('Графік'), flows('Підсумок')]);
+  await createDashboard(page, 'Огляд', [netWorthTrend('Графік'), flows('Підсумок')]);
   await page.goto('/home');
   await page.getByRole('button', { name: 'Дії з дашбордом «Огляд»' }).click();
   await page.getByRole('menuitem', { name: 'Редагувати' }).click();
@@ -242,7 +226,7 @@ test('Setting up a card to keep its period, the choice made by the keyboard', as
   await page.keyboard.press('Space');
   await expect(keep).toBeChecked();
   await editor.getByRole('button', { name: 'Готово' }).click();
-  await save(page);
+  await saveDashboard(page);
 
   await trigger(page).focus();
   await page.keyboard.press('Enter');
@@ -261,7 +245,7 @@ test('Setting up a card to keep its period, the choice made by the keyboard', as
 
   const check = async () => {
     await expect(periodOf(page, 'Графік')).toHaveText('12 місяців');
-    await expect(card(page, 'Графік').locator('.dash-period')).toContainText('власний період');
+    await expect(dashCard(page, 'Графік').locator('.dash-period')).toContainText('власний період');
     await expect(periodOf(page, 'Підсумок')).toHaveText('Минулий місяць');
   };
   await check();

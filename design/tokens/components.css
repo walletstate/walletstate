@@ -816,7 +816,7 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
       padding-block: 6px; font-size: 13px; color: var(--text-2);
     }
     .page-list .tree-worth { grid-column: value / actions; grid-row: 1; justify-self: end; text-align: end; }
-    .page-list .tree-item > .tree-action { grid-column: actions / end; grid-row: 1; justify-self: end; }
+    .page-list .tree-item .tree-action { grid-column: actions / end; grid-row: 1; justify-self: end; }
     /* A text button before the «⋯» (a disabled wallet asset's «Увімкнути») takes the value column, which assets leave empty. */
     .page-list .tree-item > .btn { grid-column: value / actions; grid-row: 1; justify-self: end; }
     /* Flat rows pick the same columns for the fields they show. */

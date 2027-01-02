@@ -5,20 +5,16 @@ import {
   createFolder,
   createSpending,
   createSubject,
+  money,
   monthStarts,
   registerWithWallet,
   seedBooks,
+  totalsCard,
 } from './helpers';
 
-/** A pattern for amounts as the page shows them: thousands are separated by a non-breaking space. */
-const money = (text: string): RegExp =>
-  new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*'));
-
-const card = (page: Page, title: string) =>
-  page.locator('main .totals-card').filter({ has: page.getByRole('heading', { name: title }) });
 const row = (page: Page, title: string, name: string) =>
-  card(page, title).locator('tbody tr').filter({ hasText: name });
-const total = (page: Page, title: string) => card(page, title).locator('tfoot td').first();
+  totalsCard(page, title).locator('tbody tr').filter({ hasText: name });
+const total = (page: Page, title: string) => totalsCard(page, title).locator('tfoot td').first();
 const choice = (page: Page, name: string) => page.getByRole('radio', { name, exact: true });
 
 interface Ledger extends Books {
@@ -70,7 +66,7 @@ test('spending by account: the folder holds its accounts, the shared sum follows
   await registerWithWallet(page);
   await seedLedger(page);
   await page.goto('/analytics?compare=none');
-  await expect(card(page, 'Витрати')).toBeVisible();
+  await expect(totalsCard(page, 'Витрати')).toBeVisible();
   await expect(choice(page, 'Категорії')).toHaveAttribute('aria-checked', 'true');
   await expect(total(page, 'Витрати')).toContainText(money('2 200,00 ₴'));
   const summary = await page.locator('main .totals-summary').innerText();
@@ -80,7 +76,7 @@ test('spending by account: the folder holds its accounts, the shared sum follows
   await expect(page.locator('main .totals-group .form-note')).toHaveText(
     'Сума належить рахунку, з якого її сплачено або на який вона надійшла.',
   );
-  await expect(card(page, 'Витрати').locator('thead th').first()).toHaveText('Рахунок');
+  await expect(totalsCard(page, 'Витрати').locator('thead th').first()).toHaveText('Рахунок');
   await expect(row(page, 'Витрати', 'Банки').locator('td').first()).toContainText(
     money('1 900,00 ₴'),
   );
@@ -134,7 +130,7 @@ test('a value of the grouping the page does not know is dropped from the address
   await registerWithWallet(page);
   await seedLedger(page);
   await page.goto('/analytics?groupBy=assets&compare=none');
-  await expect(card(page, 'Витрати')).toBeVisible();
+  await expect(totalsCard(page, 'Витрати')).toBeVisible();
   await expect(page).not.toHaveURL(/groupBy/);
   await expect(page).toHaveURL(/compare=none/);
   await expect(choice(page, 'Категорії')).toHaveAttribute('aria-checked', 'true');

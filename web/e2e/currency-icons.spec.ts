@@ -1,6 +1,15 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
-import { makeAdmin, registerWithWallet, treeRow } from './helpers';
+import {
+  assetMenu,
+  closePicker,
+  makeAdmin,
+  openDialog,
+  pickerPanel,
+  registerWithWallet,
+  treeRow,
+  uniqueSuffix,
+} from './helpers';
 
 /** A valid 1×1 PNG with trailing bytes no other test uses, so every upload is a new picture. */
 function png(): string {
@@ -11,30 +20,9 @@ function png(): string {
   return Buffer.concat([base, Buffer.from(`${Date.now()}-${Math.random()}`)]).toString('base64');
 }
 
-const unique = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
-
-const dialogOf = (page: Page): Locator => page.locator('.cdk-dialog-container');
-const panelOf = (page: Page): Locator => page.locator('.pic-panel');
-
 async function openPicker(page: Page): Promise<void> {
-  await dialogOf(page).locator('.pic-field .pic-cell').click();
-  await expect(panelOf(page)).toBeVisible();
-}
-
-/** On a phone the panel stays open after a choice: «Готово» closes it. */
-async function closePicker(page: Page): Promise<void> {
-  const done = panelOf(page).getByRole('button', { name: 'Готово' });
-  await expect
-    .poll(async () => (await done.isVisible()) || (await panelOf(page).isHidden()))
-    .toBe(true);
-  if (await done.isVisible()) await done.click();
-  await expect(panelOf(page)).toBeHidden();
-}
-
-async function itemMenu(page: Page, name: string, item: string): Promise<void> {
-  await treeRow(page, name).hover();
-  await page.getByRole('button', { name: `Дії з активом ${name}` }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await openDialog(page).locator('.pic-field .pic-cell').click();
+  await expect(pickerPanel(page)).toBeVisible();
 }
 
 /** The picture of a row, once it has loaded. */
@@ -51,7 +39,7 @@ test('a seeded currency enabled from the catalogue shows its icon in «Акти�
   page,
 }) => {
   await registerWithWallet(page);
-  const u = unique();
+  const u = uniqueSuffix();
   const keyword = `моя-${u}`;
   const uploaded = await page.request.post('/api/icons', {
     data: { contentType: 'image/png', content: png(), purposes: ['Assets'], keywords: [keyword] },
@@ -74,23 +62,23 @@ test('a seeded currency enabled from the catalogue shows its icon in «Акти�
   await expect(row.locator('.chip')).toHaveCount(0);
   expect(await picture(row)).toBe(currencyIcon);
 
-  await itemMenu(page, 'Hryvnia', 'Налаштувати');
+  await assetMenu(page, 'Hryvnia', 'Налаштувати');
   await openPicker(page);
-  await panelOf(page).getByRole('radio', { name: keyword }).click();
+  await pickerPanel(page).getByRole('radio', { name: keyword }).click();
   await closePicker(page);
-  await dialogOf(page).getByRole('button', { name: 'Зберегти' }).click();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await openDialog(page).getByRole('button', { name: 'Зберегти' }).click();
+  await expect(openDialog(page)).toHaveCount(0);
   await expect(row.locator('img.ent-icon')).toHaveAttribute('src', new RegExp(own));
 
-  await itemMenu(page, 'Hryvnia', 'Налаштувати');
+  await assetMenu(page, 'Hryvnia', 'Налаштувати');
   await openPicker(page);
-  await panelOf(page).getByRole('radio', { name: 'Без іконки' }).click();
+  await pickerPanel(page).getByRole('radio', { name: 'Без іконки' }).click();
   await closePicker(page);
-  await dialogOf(page).getByRole('button', { name: 'Зберегти' }).click();
-  await expect(dialogOf(page)).toHaveCount(0);
+  await openDialog(page).getByRole('button', { name: 'Зберегти' }).click();
+  await expect(openDialog(page)).toHaveCount(0);
   await expect(row.locator('img.ent-icon')).toHaveAttribute('src', currencyIcon);
 
-  await itemMenu(page, 'Hryvnia', 'Відкрити в каталозі');
+  await assetMenu(page, 'Hryvnia', 'Відкрити в каталозі');
   await expect(page.locator('main img.ent-icon').first()).toHaveAttribute('src', currencyIcon);
 });
 
@@ -126,12 +114,12 @@ test('an administrator gives a seeded currency another global icon and sees it o
 
     await row.getByRole('button', { name: `Редагувати ${code}` }).click();
     await openPicker(page);
-    await expect(panelOf(page).getByRole('radio', { name: 'Без іконки' })).toBeVisible();
-    await panelOf(page).getByLabel('Пошук іконки').fill('USD');
-    await panelOf(page).getByRole('radio', { name: 'USD', exact: true }).click();
+    await expect(pickerPanel(page).getByRole('radio', { name: 'Без іконки' })).toBeVisible();
+    await pickerPanel(page).getByLabel('Пошук іконки').fill('USD');
+    await pickerPanel(page).getByRole('radio', { name: 'USD', exact: true }).click();
     await closePicker(page);
-    await dialogOf(page).getByRole('button', { name: 'Зберегти' }).click();
-    await expect(dialogOf(page)).toHaveCount(0);
+    await openDialog(page).getByRole('button', { name: 'Зберегти' }).click();
+    await expect(openDialog(page)).toHaveCount(0);
     await expect(row.locator('img.ent-icon')).toHaveAttribute('src', new RegExp(other));
 
     await page.goto('/assets');
