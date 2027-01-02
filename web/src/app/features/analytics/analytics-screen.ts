@@ -13,6 +13,7 @@ import { SessionStore } from '../../core/auth/session';
 import { EntryLookups } from '../../core/entries/entry-lookups';
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
 import { watchWidth } from '../../core/page/breakpoints';
+import { startAfterChange } from '../../core/page/start-after-change';
 import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { LedgerScreen } from '../../ui/ledger-filter/ledger-screen';
@@ -82,6 +83,7 @@ export class AnalyticsScreen {
     effect(() => {
       if (column()) this.ledger.closeSheet();
     });
+    startAfterChange(page, column, this.ledger.filter);
     return column;
   }
 

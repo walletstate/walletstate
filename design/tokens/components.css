@@ -197,7 +197,7 @@
 }
 .switch.on::after { transform: translateX(17px); }
 
-.row-check { display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; font-size: 13.5px; color: var(--text-2); user-select: none; }
+.row-check { position: relative; display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; font-size: 13.5px; color: var(--text-2); user-select: none; }
 .checkbox {
   width: 19px; height: 19px; border-radius: 6px; border: 1.5px solid var(--border-hi);
   display: grid; place-items: center; background: var(--surface); transition: background 0.13s, border-color 0.13s;
@@ -870,6 +870,32 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
 .filter-panel-head { display: flex; align-items: center; gap: var(--sp-2); justify-content: space-between; min-height: 32px; padding-bottom: var(--sp-3); }
 .filter-panel-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .filter-panel-search { padding-bottom: var(--sp-3); }
+/* The column keeps its place while the list scrolls with the page, and its sections scroll inside it under the head. It is as
+   high as the scroll area without the margins of the page; the page ends with the same margin, or its end would push the column up. */
+@container page (min-width: 1176px) {
+  .has-filter-column .filter-panel {
+    position: sticky; top: var(--sp-7); max-height: calc(100cqh - 2 * var(--sp-7) - var(--above-column, 0px));
+    overflow: hidden auto; scrollbar-gutter: stable; scroll-padding-block: 80px 20px; padding-top: 0; padding-inline-end: var(--sp-1);
+  }
+  /* Only while something scrolls inside: over a column that fits, the wheel still moves the list. */
+  .has-filter-column .filter-panel.is-scrolling { overscroll-behavior: contain; }
+  .has-filter-column .filter-panel > * { flex: none; }
+  /* One height with and without «Скинути», or the rows would jump under the pointer. */
+  .has-filter-column .filter-panel-head { position: sticky; top: 0; z-index: 1; background: var(--surface); padding-top: var(--sp-4); min-height: 60px; }
+  /* A quiet scroll bar against the border of the column: thin and pale until the pointer is over the column, from under the head to the rounded corner. Its colour
+     is a variable of the column: Chromium does not repaint the bar for a `:hover` rule of the bar itself. */
+  .has-filter-column .filter-panel { --bar: var(--border); }
+  .has-filter-column .filter-panel:hover { --bar: var(--border-hi); }
+  .has-filter-column .filter-panel::-webkit-scrollbar-track { margin-block: 60px var(--r-lg); }
+  .has-filter-column .filter-panel::-webkit-scrollbar-thumb { border-width: 4px 0 4px 8px; border-radius: 11px 0 0 11px / 7px 0 0 7px; background-color: var(--bar); }
+  .has-filter-column .filter-panel::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklch, var(--border-hi), var(--text-3)); }
+}
+@supports not selector(::-webkit-scrollbar) {
+  .has-filter-column .filter-panel { scrollbar-width: thin; scrollbar-color: var(--bar, var(--border)) transparent; }
+}
+.page:has(> .has-filter-column) { padding-bottom: var(--sp-7); }
+/* Tabs stand above the column: their height (a 42 px tab and the line under it) and the gap under them. */
+.page:has(> .tabs, > * > .tabs) > .has-filter-column { --above-column: calc(43px + var(--sp-4)); }
 .filter-panel-search .search-box, .filter-section-body .search-box { max-width: none; flex: none; }
 .filter-panel-search .input, .filter-section-body .search-box .input { height: 36px; }
 
@@ -891,6 +917,7 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
 }
 .filter-section-body { display: flex; flex-direction: column; gap: 6px; padding-top: var(--sp-2); }
 .filter-chosen { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-chosen .filter-chip { min-width: 0; max-width: 100%; box-sizing: border-box; height: auto; padding-block: 3px; padding-inline-end: 6px; overflow-wrap: anywhere; }
 .filter-section-body .btn { align-self: flex-start; }
 
 /* Period: preset buttons and, for «Свій період», two date fields. */
@@ -911,9 +938,10 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
 /* A check tree: a checkbox per item and folder; a checked folder shows what it holds as checked and not selectable. */
 .check-tree { display: flex; flex-direction: column; }
 .check-row {
-  display: flex; align-items: center; gap: var(--sp-2); min-height: 30px; padding-inline-start: calc(var(--depth, 0) * 18px);
+  position: relative; display: flex; align-items: center; gap: var(--sp-2); min-height: 30px; padding-inline-start: calc(var(--depth, 0) * 18px);
   font-size: 13.5px; color: var(--text); cursor: pointer;
 }
+.check-row > span:not(.checkbox, .muted) { min-width: 0; overflow-wrap: anywhere; }
 .check-row .checkbox { width: 17px; height: 17px; flex: none; }
 .check-row:has(input:focus-visible) .checkbox { box-shadow: var(--ring); }
 .check-row.is-folder { font-weight: 600; }

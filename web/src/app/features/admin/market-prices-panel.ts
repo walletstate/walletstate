@@ -14,6 +14,7 @@ import { PhoneWidth } from '../../core/page/breakpoints';
 import { Button, IconButton } from '../../ui/button/button';
 import { DIALOG_DATA, DialogRef, Dialogs } from '../../ui/dialog/dialog';
 import { Input } from '../../ui/field/field';
+import { OwnScroll } from '../../ui/own-scroll/own-scroll';
 import { Icon } from '../../ui/icon/icon';
 import { CheckTree } from '../../ui/ledger-filter/check-tree';
 import { FilterSection } from '../../ui/ledger-filter/filter-section';
@@ -38,9 +39,14 @@ let nextId = 0;
  */
 @Component({
   selector: 'ws-market-prices-filter',
-  imports: [Button, CheckTree, FilterSection, Input],
+  imports: [Button, CheckTree, FilterSection, Input, OwnScroll],
   template: `
-    <aside class="filter-panel" i18n-aria-label="@@ledgerFilter.title" aria-label="Filters">
+    <aside
+      wsOwnScroll
+      class="filter-panel"
+      i18n-aria-label="@@ledgerFilter.title"
+      aria-label="Filters"
+    >
       @if (head()) {
         <div class="filter-panel-head">
           <h2 i18n="@@ledgerFilter.title">Filters</h2>

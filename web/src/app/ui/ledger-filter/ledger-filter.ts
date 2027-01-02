@@ -18,6 +18,7 @@ import {
 import type { TagFilterValue, TagKind } from '../../core/tags/tag-filter';
 import { Button } from '../button/button';
 import { Icon } from '../icon/icon';
+import { OwnScroll } from '../own-scroll/own-scroll';
 import { Input } from '../field/field';
 import { AmountRange, type AmountBounds } from './amount-range';
 import { type CheckSelection, CheckTree } from './check-tree';
@@ -50,9 +51,19 @@ const idDimensions: readonly IdDimension[] = ['accounts', 'categories', 'assets'
  */
 @Component({
   selector: 'ws-ledger-filter',
-  imports: [AmountRange, Button, CheckTree, FilterSection, Icon, Input, PeriodChoice, TagChoice],
+  imports: [
+    AmountRange,
+    Button,
+    CheckTree,
+    FilterSection,
+    Icon,
+    Input,
+    OwnScroll,
+    PeriodChoice,
+    TagChoice,
+  ],
   template: `
-    <aside class="filter-panel" [attr.aria-label]="label() ?? title">
+    <aside wsOwnScroll class="filter-panel" [attr.aria-label]="label() ?? title">
       @if (head()) {
         <div class="filter-panel-head">
           <h2 i18n="@@ledgerFilter.title">Filters</h2>
