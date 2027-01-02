@@ -14,6 +14,7 @@ import {
   toasts,
 } from '../../../testing/entries-fixture';
 import { cleanUp, settle, startApp } from '../../../testing/test-app';
+import { WalletAssetsStore } from '../wallet-assets/wallet-assets-store';
 import { EntryLookups } from './entry-lookups';
 
 const open = async (state: ReturnType<typeof ledger>['state'], url = '/entries') => {
@@ -299,6 +300,58 @@ describe('entry dialog', () => {
       'Витрата',
     );
     expect($<HTMLInputElement>('#entry-amount').value).toBe('10');
+  });
+
+  /** Empties the wallet's assets, as while they load; the function returned brings them. */
+  const lateAssets = () => {
+    const assets = TestBed.inject(WalletAssetsStore);
+    const list = assets.list();
+    vi.spyOn(assets, 'reload').mockResolvedValue();
+    assets.list.set([]);
+    return async () => {
+      assets.list.set(list);
+      await settle();
+    };
+  };
+
+  it('fills in the asset of a chosen account when the assets arrive after it', async () => {
+    const l = ledger();
+    await startApp(l.state, '/entries');
+    const arrive = lateAssets();
+    $<HTMLButtonElement>('.topbar .new-entry').click();
+    await settle();
+    await choose($('#entry-account'), 'Банки › Bank USD');
+    await choose($('#entry-category'), 'Їжа › Продукти');
+    await fill('#entry-amount', '5');
+    await arrive();
+    await submitDialog();
+    expect(saved(l.state)).toEqual([
+      `${l.bankUsd.id} ${l.usd.id} -5`,
+      `${l.groceries.id} ${l.usd.id} 5`,
+    ]);
+  });
+
+  it('keeps the asset of an edited entry when the assets arrive late', async () => {
+    const l = ledger((f) => [
+      entry(
+        [
+          [f.monoBlack, f.usd.id, '-5'],
+          [f.groceries, f.usd.id, '5'],
+        ],
+        { kind: 'Spending', description: 'Кава' },
+      ),
+    ]);
+    await startApp(l.state, `/entries/${l.state.entries[0]!.id}`);
+    const arrive = lateAssets();
+    $<HTMLButtonElement>('.scroll-area .btn-soft').click();
+    await settle();
+    await arrive();
+    await fill('#entry-description', 'Кава з собою');
+    await submitDialog();
+    expect(saved(l.state)).toEqual([
+      `${l.monoBlack.id} ${l.usd.id} -5`,
+      `${l.groceries.id} ${l.usd.id} 5`,
+    ]);
   });
 
   it('keeps the tags of postings when an entry is edited on the advanced form', async () => {
