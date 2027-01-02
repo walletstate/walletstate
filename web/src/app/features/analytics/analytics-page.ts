@@ -20,7 +20,6 @@ import {
   type FolderKind,
   type SeriesStep,
 } from '../../api/generated';
-import { SessionStore } from '../../core/auth/session';
 import { EntriesStore } from '../../core/entries/entries-store';
 import { EntryLookups } from '../../core/entries/entry-lookups';
 import { signOf } from '../../core/entries/decimal';
@@ -33,8 +32,6 @@ import {
 } from '../../core/ledger-filter/ledger-filter';
 import { LedgerFilterRoute } from '../../core/ledger-filter/ledger-filter-route';
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
-import { watchWidth } from '../../core/page/breakpoints';
-import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { Amount } from '../../ui/amount/amount';
 import { BarChart, type BarPoint } from '../../ui/chart/bar-chart';
@@ -54,7 +51,6 @@ import { type Compare, compareQuery } from '../../core/analytics/compare';
 import { CompareRoute } from './compare-route';
 import { AnalyticsTabs } from './analytics-tabs';
 import { CurrencySelect, StepSelect } from './chart-controls';
-import { currencyOptions } from '../../core/analytics/currency-options';
 import { type UnpricedItem, flowUnpriced } from '../../core/analytics/unpriced';
 import { ChartUnpriced } from '../../ui/chart/chart-unpriced';
 import { SeriesLoader } from './series-loader';
@@ -77,6 +73,7 @@ import { SubjectsStore } from '../../core/subjects/subjects-store';
 import { GroupedStore, type GroupedGrouping } from './grouped-store';
 import { Segmented, type SegmentOption } from '../../ui/segmented/segmented';
 import type { CheckNode } from '../../core/ledger-filter/check-nodes';
+import { AnalyticsScreen } from './analytics-screen';
 
 type CompareMode = 'previous' | 'dates' | 'none';
 
@@ -157,6 +154,7 @@ interface ShownSummary {
   providers: [
     LedgerFilterRoute,
     LedgerScreen,
+    AnalyticsScreen,
     CompareRoute,
     ViewRoute,
     { provide: LedgerDefaultPeriod, useValue: 'this-month' },
@@ -169,20 +167,18 @@ export class AnalyticsPage {
   private readonly walletAssets = inject(WalletAssetsStore);
   private readonly ledgerLookups = inject(LedgerLookups);
   private readonly entries = inject(EntriesStore);
-  private readonly session = inject(SessionStore);
   private readonly compareRoute = inject(CompareRoute);
   private readonly viewRoute = inject(ViewRoute);
-  private readonly wallets = inject(Wallets);
   private readonly api = inject(AnalyticsApi);
   private readonly grouped = inject(GroupedStore);
   private readonly subjects = inject(SubjectsStore);
   protected readonly screen = inject(LedgerScreen);
+  private readonly shared = inject(AnalyticsScreen);
   /** The filter the page works with: the address with «Цей місяць» where it holds no period. */
   protected readonly filter = this.screen.shown;
 
   private readonly page = viewChild<ElementRef<HTMLElement>>('page');
-  /** The filter column needs a page of 1176 px (272 px column, the gap and 880 px for tabular rows). */
-  protected readonly withColumn = watchWidth(() => this.page(), 1176);
+  protected readonly column = this.shared.filterColumn(() => this.page());
 
   protected readonly compare = this.compareRoute.compare;
 
@@ -200,16 +196,11 @@ export class AnalyticsPage {
     const grouping = this.grouping();
     return grouping === 'categories' ? null : grouping;
   });
-  protected readonly reporting = this.wallets.displayAsset;
+  protected readonly reporting = this.shared.reporting;
   /** The asset the sums are converted into; null shows each asset on its own. */
   protected readonly currency = computed(() => currencyOf(this.choice(), this.reporting()));
-  protected readonly currencies = computed(() =>
-    currencyOptions(this.walletAssets.active(), this.reporting()),
-  );
-  protected readonly reportingTicker = computed(() => {
-    const id = this.reporting();
-    return id ? this.lookups.assetOf(id).ticker : '';
-  });
+  protected readonly currencies = this.shared.currencies;
+  protected readonly reportingTicker = this.shared.reportingTicker;
   /** «Свої дати» is chosen and the two dates are not both typed yet: no comparison is asked for meanwhile. */
   private readonly datesPicked = linkedSignal<unknown, boolean>({
     source: () => [this.screen.filter(), this.compareRoute.compare()],
@@ -237,27 +228,13 @@ export class AnalyticsPage {
   );
 
   protected readonly status = computed(() => {
-    const parts = [this.lookups.status(), this.walletAssets.status(), this.ledgerLookups.status()];
-    if (parts.includes('failed')) return 'failed';
-    if (parts.includes('loading')) return 'loading';
-    return this.store.status();
+    const status = this.shared.status();
+    return status === 'ready' ? this.store.status() : status;
   });
-  protected readonly failure = computed(
-    () =>
-      this.lookups.failure() ??
-      this.walletAssets.failure() ??
-      this.ledgerLookups.failure() ??
-      this.store.failure(),
-  );
-  /** The toolbar, chips and panel wait for the lookups they name things with; a failed total keeps them. */
-  protected readonly showFilters = computed(
-    () =>
-      this.lookups.status() === 'ready' &&
-      this.walletAssets.status() === 'ready' &&
-      this.ledgerLookups.status() === 'ready',
-  );
-  protected readonly column = computed(() => this.showFilters() && this.withColumn());
-  protected readonly chips = computed(() => (this.showFilters() ? this.screen.chips() : []));
+  protected readonly failure = computed(() => this.shared.failure() ?? this.store.failure());
+  /** A failed total keeps the toolbar, chips and panel. */
+  protected readonly showFilters = this.shared.showFilters;
+  protected readonly chips = this.shared.chips;
 
   protected readonly periodText = computed(() => {
     const totals = this.totals();
@@ -591,44 +568,27 @@ export class AnalyticsPage {
 
   constructor() {
     effect(() => {
-      const wallet = this.session.session()?.walletId ?? null;
+      const wallet = this.shared.wallet();
       const query = this.query();
       this.entries.written();
       untracked(() => this.store.enter(wallet, query));
     });
     effect(() => {
-      const wallet = this.session.session()?.walletId ?? null;
+      const wallet = this.shared.wallet();
       const grouping = this.groupedOf();
       const query = this.query();
       this.entries.written();
       untracked(() => this.grouped.enter(wallet, grouping, query));
     });
     effect(() => {
-      const wallet = this.session.session()?.walletId ?? null;
+      const wallet = this.shared.wallet();
       const query = this.flowQuery();
       this.entries.written();
       untracked(() => this.flows.enter(wallet, query));
     });
     effect(() => {
-      const choice = this.choice();
-      if (
-        choice.kind === 'asset' &&
-        this.walletAssets.status() === 'ready' &&
-        !this.currencies().some((c) => c.id === choice.asset)
-      )
-        untracked(() => this.viewRoute.dropCurrency());
-    });
-    effect(() => {
-      const wallet = this.session.session()?.walletId ?? null;
-      untracked(() => {
-        this.lookups.enter(wallet);
-        this.walletAssets.enter(wallet);
-        this.ledgerLookups.enter(wallet);
-        this.collapsed.set(new Set());
-      });
-    });
-    effect(() => {
-      if (this.column()) this.screen.closeSheet();
+      this.shared.wallet();
+      untracked(() => this.collapsed.set(new Set()));
     });
     effect(() => {
       const unknown = this.unknown();
@@ -714,9 +674,7 @@ export class AnalyticsPage {
   }
 
   protected reload(): void {
-    void this.lookups.load();
-    void this.walletAssets.load();
-    void this.ledgerLookups.reload();
+    this.shared.reload();
     void this.store.retry();
   }
 

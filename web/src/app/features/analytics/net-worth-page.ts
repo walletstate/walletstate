@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 
 import { AnalyticsApi, type AssetId, type SeriesStep } from '../../api/generated';
-import { currencyOptions } from '../../core/analytics/currency-options';
 import { type OwnPriced, ownPricedItems } from '../../core/analytics/own-priced';
 import { stepsFor } from '../../core/analytics/series-points';
 import { type UnpricedItem, pointUnpriced } from '../../core/analytics/unpriced';
@@ -20,7 +19,6 @@ import {
   currencyDefault,
   currencyOf,
 } from '../../core/analytics/view-address';
-import { SessionStore } from '../../core/auth/session';
 import { EntriesStore } from '../../core/entries/entries-store';
 import { EntryLookups } from '../../core/entries/entry-lookups';
 import { dayKey } from '../../core/entries/entry-time';
@@ -28,7 +26,6 @@ import { errorText } from '../../core/errors/error-text';
 import { ledgerFilterQuery } from '../../core/ledger-filter/ledger-filter';
 import { LedgerFilterRoute } from '../../core/ledger-filter/ledger-filter-route';
 import { LedgerLookups } from '../../core/ledger-filter/ledger-lookups';
-import { watchWidth } from '../../core/page/breakpoints';
 import { Wallets } from '../../core/wallet/wallets';
 import { WalletAssetsStore } from '../../core/wallet-assets/wallet-assets-store';
 import { Amount } from '../../ui/amount/amount';
@@ -51,6 +48,7 @@ import { AnalyticsTabs } from './analytics-tabs';
 import { CurrencySelect, PricesSelect, StepSelect } from './chart-controls';
 import { SeriesLoader } from './series-loader';
 import { ViewRoute } from './view-route';
+import { AnalyticsScreen } from './analytics-screen';
 
 type NetQuery = Parameters<AnalyticsApi['getNetWorth']>[0];
 
@@ -76,6 +74,7 @@ type NetQuery = Parameters<AnalyticsApi['getNetWorth']>[0];
   providers: [
     LedgerFilterRoute,
     LedgerScreen,
+    AnalyticsScreen,
     ViewRoute,
     { provide: LedgerDefaultPeriod, useValue: 'this-year' },
     { provide: LedgerScope, useValue: ['period', 'accounts'] },
@@ -87,44 +86,28 @@ export class NetWorthPage {
   private readonly walletAssets = inject(WalletAssetsStore);
   private readonly ledgerLookups = inject(LedgerLookups);
   private readonly entries = inject(EntriesStore);
-  private readonly session = inject(SessionStore);
   private readonly wallets = inject(Wallets);
   private readonly api = inject(AnalyticsApi);
   private readonly viewRoute = inject(ViewRoute);
   protected readonly screen = inject(LedgerScreen);
+  private readonly shared = inject(AnalyticsScreen);
 
   private readonly page = viewChild<ElementRef<HTMLElement>>('page');
-  /** The filter column needs a page of 1176 px, as in «Доходи й витрати». */
-  protected readonly withColumn = watchWidth(() => this.page(), 1176);
+  protected readonly column = this.shared.filterColumn(() => this.page());
 
   protected readonly choice = this.viewRoute.currency;
   protected readonly stepChoice = this.viewRoute.step;
-  protected readonly reporting = this.wallets.displayAsset;
+  protected readonly reporting = this.shared.reporting;
   protected readonly market = this.viewRoute.market;
   /** One line needs one currency: «Кожна окремо» of the other tab reads as the reporting currency here. */
   protected readonly currency = computed(() =>
     currencyOf(this.choice().kind === 'own' ? currencyDefault : this.choice(), this.reporting()),
   );
-  protected readonly currencies = computed(() =>
-    currencyOptions(this.walletAssets.active(), this.reporting()),
-  );
-  protected readonly reportingTicker = computed(() => {
-    const id = this.reporting();
-    return id ? this.lookups.assetOf(id).ticker : '';
-  });
+  protected readonly currencies = this.shared.currencies;
 
-  protected readonly lookupStatus = computed(() => {
-    const parts = [this.lookups.status(), this.walletAssets.status(), this.ledgerLookups.status()];
-    if (parts.includes('failed')) return 'failed';
-    if (parts.includes('loading')) return 'loading';
-    return 'ready';
-  });
-  protected readonly lookupFailure = computed(
-    () => this.lookups.failure() ?? this.walletAssets.failure() ?? this.ledgerLookups.failure(),
-  );
-  protected readonly showFilters = computed(() => this.lookupStatus() === 'ready');
-  protected readonly column = computed(() => this.showFilters() && this.withColumn());
-  protected readonly chips = computed(() => (this.showFilters() ? this.screen.chips() : []));
+  protected readonly lookupStatus = this.shared.status;
+  protected readonly lookupFailure = this.shared.failure;
+  protected readonly chips = this.shared.chips;
 
   /** Accounts or folders were chosen and the wallet has none of them any more. */
   protected readonly gone = computed(() => {
@@ -144,7 +127,7 @@ export class NetWorthPage {
   protected readonly series = this.loader.data;
   private readonly query = computed<NetQuery | null>(() => {
     const currency = this.currency();
-    if (!currency || this.gone() || !this.showFilters()) return null;
+    if (!currency || this.gone() || !this.shared.showFilters()) return null;
     const step = this.stepChoice();
     return {
       ...ledgerFilterQuery(this.screen.scoped()),
@@ -231,33 +214,13 @@ export class NetWorthPage {
 
   constructor() {
     effect(() => {
-      const wallet = this.session.session()?.walletId ?? null;
+      const wallet = this.shared.wallet();
       const query = this.query();
       this.entries.written();
       untracked(() => {
         this.loader.enter(wallet, query);
         this.marked.set(null);
       });
-    });
-    effect(() => {
-      const choice = this.choice();
-      if (
-        choice.kind === 'asset' &&
-        this.walletAssets.status() === 'ready' &&
-        !this.currencies().some((c) => c.id === choice.asset)
-      )
-        untracked(() => this.viewRoute.dropCurrency());
-    });
-    effect(() => {
-      const wallet = this.session.session()?.walletId ?? null;
-      untracked(() => {
-        this.lookups.enter(wallet);
-        this.walletAssets.enter(wallet);
-        this.ledgerLookups.enter(wallet);
-      });
-    });
-    effect(() => {
-      if (this.column()) this.screen.closeSheet();
     });
   }
 
@@ -283,8 +246,6 @@ export class NetWorthPage {
   }
 
   protected reload(): void {
-    void this.lookups.load();
-    void this.walletAssets.load();
-    void this.ledgerLookups.reload();
+    this.shared.reload();
   }
 }
