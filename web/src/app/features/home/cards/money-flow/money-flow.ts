@@ -7,25 +7,25 @@ import { periodDays } from '../../../../core/analytics/period-span';
 import { dayKey } from '../../../../core/entries/entry-time';
 import { periodName, periodText } from '../../../../core/ledger-filter/ledger-chips';
 import { type LedgerFilter, ledgerFilterQuery } from '../../../../core/ledger-filter/ledger-filter';
-import type { CardData, Need, TotalsQuery } from '../../card-data';
+import type { CardData, Need } from '../../card-data';
 import type { CardResult, FilterHead } from '../card-result';
-import { failedWith, filterHead, narrowingText, readFilter, readTotals } from '../filter';
+import {
+  failedWith,
+  filterHead,
+  narrowingText,
+  readFilter,
+  readTotals,
+  sumsCurrency,
+  totalsQuery,
+} from '../filter';
 import { type FlowTarget, flowFigures } from './figures';
-
-const currencyOf = (content: MoneyFlow, data: CardData): AssetId | null =>
-  content.currency ?? data.reporting() ?? null;
-
-const queryOf = (filter: LedgerFilter, currency: AssetId): TotalsQuery => ({
-  ...ledgerFilterQuery(filter),
-  in: currency,
-});
 
 export function moneyFlowNeeds(content: MoneyFlow, data: CardData): readonly Need[] {
   const filter = readFilter(content.filter);
   if (!filter) return [];
-  const currency = currencyOf(content, data);
+  const currency = sumsCurrency(content, data);
   if (!currency) return [{ kind: 'ledger' }];
-  const query = queryOf(filter, currency);
+  const query = totalsQuery(filter, currency);
   return [
     { kind: 'totals', query },
     { kind: 'placements', query },
@@ -74,14 +74,14 @@ function linkOf(
 export function presentMoneyFlow(content: MoneyFlow, data: CardData): CardResult {
   const filter = readFilter(content.filter);
   if (!filter) return { kind: 'filterGone' };
-  const currency = currencyOf(content, data);
+  const currency = sumsCurrency(content, data);
   if (!currency) {
     const status = data.status(['assets', 'accounts', 'ledger']);
     if (status === 'failed') return { kind: 'failed', failure: null };
     if (status === 'loading') return { kind: 'loading' };
     return { kind: 'chooseCurrency', head: headWithoutSums(filter, data) };
   }
-  const placed = data.placements(queryOf(filter, currency));
+  const placed = data.placements(totalsQuery(filter, currency));
   if (placed?.status === 'failed')
     return failedWith(placed.failure, 'AssetNotFound')
       ? { kind: 'currencyGone' }

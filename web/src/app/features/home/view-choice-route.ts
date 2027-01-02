@@ -7,7 +7,7 @@ import { periodDays } from '../../core/analytics/period-span';
 import { stepsFor } from '../../core/analytics/series-points';
 import { parseView } from '../../core/analytics/view-address';
 import { dayKey } from '../../core/entries/entry-time';
-import { parseLedgerFilter } from '../../core/ledger-filter/ledger-filter';
+import { hasPeriod, parseLedgerFilter } from '../../core/ledger-filter/ledger-filter';
 import type { PeriodValue } from '../../ui/ledger-filter/period-choice';
 import { CardData } from './card-data';
 import { type ViewChoice, isChosen } from './dashboard-view';
@@ -56,7 +56,7 @@ export class ViewChoiceRoute {
 
   /** A period that does not allow the chosen step leaves the step to the server. */
   choosePeriod(value: PeriodValue): void {
-    const period = value.period || value.from || value.to ? value : null;
+    const period = hasPeriod(value) ? value : null;
     const days = period && periodDays(period, dayKey(Date.now(), this.data.zone()));
     const { step } = this.choice();
     this.write({

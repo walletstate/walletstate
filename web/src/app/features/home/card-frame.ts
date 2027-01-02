@@ -1,5 +1,6 @@
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   ElementRef,
@@ -74,6 +75,7 @@ export type ResizeStep = 'wider' | 'narrower' | 'taller' | 'shorter';
     Icon,
     IconButton,
     LineChart,
+    NgTemplateOutlet,
     RouterLink,
     ScrollRegion,
   ],

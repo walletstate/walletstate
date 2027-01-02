@@ -1,0 +1,227 @@
+<div class="field">
+  <span class="field-label">{{ setsLabel }}</span>
+  <div class="dash-types" role="group" [attr.aria-label]="setsLabel">
+    @for (set of ratioSets; track set.set) {
+      <button type="button" class="dash-type" (click)="chooseSet(set)">
+        <b>{{ set.name }}</b>
+        <span>{{ set.summary }}</span>
+      </button>
+    }
+  </div>
+  <p class="field-hint" i18n="@@dash.ratio.setsHint">
+    A set fills in both sums, then everything can be changed.
+  </p>
+</div>
+<div role="status">
+  @if (asksSubjects()) {
+    <div class="field">
+      <p class="form-note" i18n="@@dash.ratio.wholeWallet">
+        The result of the whole wallet is counted for now.
+      </p>
+      <button
+        type="button"
+        wsButton="soft"
+        size="sm"
+        (click)="askSubjects()"
+        i18n="@@dash.ratio.chooseSubjects"
+      >
+        Choose the subjects of the income
+      </button>
+    </div>
+  }
+</div>
+<div class="field">
+  <span class="field-label" i18n="@@dash.ratio.period">Period of both sums</span>
+  <ws-period-choice
+    [period]="model().filter.period"
+    [from]="model().filter.from"
+    [to]="model().filter.to"
+    (changed)="setPeriod($event)"
+  />
+</div>
+@if (model().unreadable) {
+  <p class="field-hint" role="status" i18n="@@dash.ratio.unreadable">
+    The saved filter of a sum could not be read and was cleared.
+  </p>
+}
+@for (sum of sums; track sum) {
+  @let view = sumViews()[sum];
+  <section class="ratio-sum" [attr.aria-label]="sumTexts[sum].title">
+    <button
+      type="button"
+      class="ratio-sum-head"
+      [attr.aria-expanded]="openSums()[sum]"
+      (click)="toggleSum(sum)"
+    >
+      <b>{{ sumTexts[sum].title }}</b>
+      <span>{{ view.head }}</span>
+      <ws-icon name="caret" [size]="16" />
+    </button>
+    @if (openSums()[sum] || foldedSums()[sum]) {
+      <div class="ratio-sum-body" [hidden]="!openSums()[sum]">
+        <div class="field dash-show">
+          <span class="field-label" i18n="@@dash.side">What to count</span>
+          <ws-segmented
+            [options]="sumShows[sum]"
+            [value]="view.show"
+            [label]="sumTexts[sum].show"
+            (valueChange)="setSumShow(sum, $event)"
+          />
+          @if (view.show === 'Result') {
+            <p class="field-hint" i18n="@@dash.ratio.resultHint">
+              The result is the income minus the expenses.
+            </p>
+          }
+          <div role="status">
+            @switch (view.note) {
+              @case ('noExpenses') {
+                <p class="form-note" i18n="@@dash.ratio.noExpensesCounted">
+                  Because of the chosen categories, expenses are not counted in this sum.
+                </p>
+              }
+              @case ('noIncome') {
+                <p class="form-note" i18n="@@dash.ratio.noIncomeCounted">
+                  Because of the chosen categories, income is not counted in this sum.
+                </p>
+              }
+              @case ('onlyExpenses') {
+                <p class="form-note" i18n="@@dash.ratio.onlyExpenseCategories">
+                  Only expense categories are chosen, so this sum of income is empty.
+                </p>
+              }
+              @case ('onlyIncome') {
+                <p class="form-note" i18n="@@dash.ratio.onlyIncomeCategories">
+                  Only income categories are chosen, so this sum of expenses is empty.
+                </p>
+              }
+            }
+          </div>
+        </div>
+        @if (sum === 'whole' && canLeaveOwn()) {
+          <div class="field">
+            <label class="check-row">
+              <input
+                type="checkbox"
+                class="visually-hidden"
+                [attr.aria-describedby]="ownSubtracted() ? 'card-without-own-hint' : null"
+                [checked]="model().withoutOwn"
+                (change)="setWithoutOwn($any($event.target).checked)"
+              />
+              <span class="checkbox" [class.on]="model().withoutOwn">
+                @if (model().withoutOwn) {
+                  <ws-icon name="check" [size]="12" [stroke]="3" />
+                }
+              </span>
+              <span i18n="@@dash.ratio.withoutOwn"
+                >Without the expenses of the first sum's subjects</span
+              >
+            </label>
+            @if (ownSubtracted()) {
+              <p class="form-note" id="card-without-own-hint" i18n="@@dash.ratio.withoutOwnHint">
+                The net income already has them subtracted, so they are not counted twice.
+              </p>
+            }
+          </div>
+        }
+        @if (sum === 'part') {
+          <ws-field
+            i18n-label="@@dash.ratio.sumName"
+            label="Name of the sum"
+            for="card-part-name"
+            optional
+            [field]="form().partName"
+          >
+            <input
+              wsInput
+              id="card-part-name"
+              autocomplete="off"
+              [placeholder]="view.defaultName"
+              [formField]="form().partName"
+              [wsInvalid]="form().partName().touched() && form().partName().invalid()"
+            />
+          </ws-field>
+        } @else {
+          <ws-field
+            i18n-label="@@dash.ratio.sumName"
+            label="Name of the sum"
+            for="card-whole-name"
+            optional
+            [field]="form().wholeName"
+          >
+            <input
+              wsInput
+              id="card-whole-name"
+              autocomplete="off"
+              [placeholder]="view.defaultName"
+              [formField]="form().wholeName"
+              [wsInvalid]="form().wholeName().touched() && form().wholeName().invalid()"
+            />
+          </ws-field>
+        }
+        @if (ledgerReady()) {
+          @if (view.missing.length) {
+            <div class="field">
+              <span class="field-label" i18n="@@dash.missing">No longer in the wallet</span>
+              <ws-active-filters
+                [filters]="view.missing"
+                (remove)="removeSumMissing(sum, $event)"
+                (resetAll)="removeSumMissing(sum)"
+              />
+            </div>
+          }
+          <ws-ledger-filter
+            [filter]="view.filter"
+            [dimensions]="sumDimensions"
+            [trees]="trees()"
+            [label]="sumTexts[sum].panel"
+            [reveal]="sum === 'part' ? revealed() : null"
+            (filterChange)="setSumFilter(sum, $event)"
+          />
+        } @else {
+          <div class="skeleton skeleton-sub"></div>
+        }
+      </div>
+    }
+  </section>
+}
+@if (refused() && rangeInvalid()) {
+  <span class="field-error" role="alert" i18n="@@dash.rangeInvalid"
+    >Correct the dates or the amounts of the filter first.</span
+  >
+}
+<div class="form-grid">
+  <ws-field i18n-label="@@dash.ratio.goal" label="Goal" for="card-goal">
+    <select wsSelect id="card-goal" [formField]="form().goalKind">
+      <option value="" i18n="@@dash.ratio.noGoal">No goal</option>
+      <option value="AtMost" i18n="@@dash.ratio.atMost">At most</option>
+      <option value="AtLeast" i18n="@@dash.ratio.atLeast">At least</option>
+    </select>
+  </ws-field>
+  @if (model().goalKind) {
+    <ws-field
+      i18n-label="@@dash.ratio.goalPercent"
+      label="Percentage of the goal"
+      for="card-goal-percent"
+      [field]="form().goalPercent"
+    >
+      <input
+        wsInput
+        id="card-goal-percent"
+        inputmode="numeric"
+        autocomplete="off"
+        [formField]="form().goalPercent"
+        [wsInvalid]="form().goalPercent().touched() && form().goalPercent().invalid()"
+      />
+    </ws-field>
+  }
+</div>
+<ws-field
+  i18n-label="@@dash.currency"
+  label="Currency"
+  for="card-currency"
+  i18n-hint="@@dash.currencyHint"
+  hint="Sums are converted at the prices of the day of each entry"
+>
+  <ng-content />
+</ws-field>
+<p class="form-note" i18n="@@dash.ratio.editorNote">Unsorted entries are in neither sum.</p>

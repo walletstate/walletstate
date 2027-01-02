@@ -23,6 +23,7 @@ import {
   ledgerFilterCount,
   mergeScoped,
   scopedFilter,
+  hasPeriod,
 } from '../../core/ledger-filter/ledger-filter';
 import type { TagKind } from '../../core/tags/tag-filter';
 import { AllDimensions } from './ledger-filter';
@@ -45,9 +46,6 @@ export const LedgerDefaultPeriod = new InjectionToken<PeriodPreset | null>('Ledg
 export const LedgerScope = new InjectionToken<FilterScope>('LedgerScope', {
   factory: () => AllDimensions,
 });
-
-const hasPeriod = (f: LedgerFilter): boolean =>
-  f.period !== null || f.from !== null || f.to !== null;
 
 /**
  * What a screen that filters the ledger holds together: the filter in its address, the chips, the panel's trees and the

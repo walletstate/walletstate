@@ -1,3 +1,10 @@
+<ng-template #setUp>
+  @if (!previewing()) {
+    <button type="button" wsButton="ghost" size="sm" (click)="configure.emit()" i18n="@@dash.setUp">
+      Set up
+    </button>
+  }
+</ng-template>
 <div class="dash-card-head">
   @if (editing() && kind()) {
     <span class="dash-grip" cdkDragHandle aria-hidden="true"
@@ -120,34 +127,14 @@
   } @else if (r.kind === 'gone') {
     <div class="dash-message">
       <p i18n="@@dash.gone">The chosen accounts and folders no longer exist.</p>
-      @if (!previewing()) {
-        <button
-          type="button"
-          wsButton="ghost"
-          size="sm"
-          (click)="configure.emit()"
-          i18n="@@dash.setUp"
-        >
-          Set up
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="setUp" />
     </div>
   } @else if (r.kind === 'filterGone') {
     <div class="dash-message">
       <p i18n="@@dash.filterGone">
         A part of the filter no longer exists, so the card shows no sums.
       </p>
-      @if (!previewing()) {
-        <button
-          type="button"
-          wsButton="ghost"
-          size="sm"
-          (click)="configure.emit()"
-          i18n="@@dash.setUp"
-        >
-          Set up
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="setUp" />
     </div>
   } @else if (r.kind === 'noSums') {
     <ws-dash-filter [head]="r.head" [own]="ownMark()" [links]="!previewing()">
@@ -308,17 +295,7 @@
   } @else if (r.kind === 'currencyGone') {
     <div class="dash-message">
       <p i18n="@@dash.currencyGone">The currency of this card is no longer in the wallet.</p>
-      @if (!previewing()) {
-        <button
-          type="button"
-          wsButton="ghost"
-          size="sm"
-          (click)="configure.emit()"
-          i18n="@@dash.setUp"
-        >
-          Set up
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="setUp" />
     </div>
   } @else if (r.kind === 'noChartCurrency') {
     <div class="dash-message">
@@ -326,17 +303,7 @@
         A chart needs one currency. Choose it for the card or set
         <a [routerLink]="previewing() ? null : '/settings'">the reporting currency in Settings</a>.
       </p>
-      @if (!previewing()) {
-        <button
-          type="button"
-          wsButton="ghost"
-          size="sm"
-          (click)="configure.emit()"
-          i18n="@@dash.setUp"
-        >
-          Set up
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="setUp" />
     </div>
   } @else if (r.kind === 'stepTooSmall' && dashboardStep()) {
     <div class="dash-message">
@@ -350,17 +317,7 @@
       <p i18n="@@dash.stepTooSmall">
         The step “{{ r.step }}” is too small for this period: it would give more than 400 points.
       </p>
-      @if (!previewing()) {
-        <button
-          type="button"
-          wsButton="ghost"
-          size="sm"
-          (click)="configure.emit()"
-          i18n="@@dash.setUp"
-        >
-          Set up
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="setUp" />
     </div>
   } @else if (r.kind === 'noEntries') {
     @if (r.head; as head) {
@@ -413,17 +370,7 @@
   } @else if (r.kind === 'subjectsGone') {
     <div class="dash-message">
       <p i18n="@@dash.subjectsGone">The chosen subjects and folders no longer exist.</p>
-      @if (!previewing()) {
-        <button
-          type="button"
-          wsButton="ghost"
-          size="sm"
-          (click)="configure.emit()"
-          i18n="@@dash.setUp"
-        >
-          Set up
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="setUp" />
     </div>
   } @else if (r.kind === 'noInstruments') {
     <div class="dash-message">
@@ -434,17 +381,7 @@
       } @else {
         <p i18n="@@dash.noInstruments">There are no deposits, bonds, funds or stocks yet.</p>
       }
-      @if (!previewing()) {
-        <button
-          type="button"
-          wsButton="ghost"
-          size="sm"
-          (click)="configure.emit()"
-          i18n="@@dash.setUp"
-        >
-          Set up
-        </button>
-      }
+      <ng-container *ngTemplateOutlet="setUp" />
     </div>
   } @else if (r.kind === 'nothingSoon') {
     <ws-dash-payments [head]="r.head" [links]="!previewing()">

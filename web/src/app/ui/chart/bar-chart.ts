@@ -4,11 +4,8 @@ import {
   ElementRef,
   booleanAttribute,
   computed,
-  effect,
   input,
   model,
-  signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -18,7 +15,7 @@ import type { AmountAsset } from '../../core/format/amount';
 import { Amount } from '../amount/amount';
 import { Button, IconButton } from '../button/button';
 import { Icon } from '../icon/icon';
-import { DefaultCardHeight, DefaultWidth, measuredBox, movedMark, plotX } from './chart-support';
+import { DefaultCardHeight, DefaultWidth, PointMarks, measuredBox, plotX } from './chart-support';
 import { axisText, byStep, manyYears, rowText, stepName, whenText } from './chart-text';
 import { barsLayout, position } from './scale';
 import { spanText } from '../../core/analytics/span-text';
@@ -69,7 +66,6 @@ export class BarChart {
 
   private readonly plot = viewChild<ElementRef<HTMLElement>>('plot');
   private readonly measured = measuredBox(() => this.plot());
-  private readonly pinned = signal<number | null>(null);
   /** Shows the figures as a table; the screen may hold the choice, so it stays when the data is reloaded. */
   readonly table = model(false);
   /** Nothing to draw yet or any more: the projected `[chartBlank]` takes the place of the figures, the head stays. */
@@ -154,48 +150,14 @@ export class BarChart {
       : $localize`:@@chart.showTable:Show as table`,
   );
 
-  constructor() {
-    effect(() => {
-      const count = this.points().length;
-      untracked(() => {
-        if ((this.marked() ?? -1) >= count) this.setMark(null, true);
-      });
-    });
-  }
+  protected readonly marks = new PointMarks(
+    this.marked,
+    computed(() => this.points().map((_, i) => i)),
+    (event) => this.layout().at(this.at(event)),
+  );
 
   protected toggleTable(): void {
     this.table.update((shown) => !shown);
-  }
-
-  protected setMark(index: number | null, pin = false): void {
-    if (pin) this.pinned.set(index);
-    this.marked.set(index);
-  }
-
-  protected press(event: KeyboardEvent): void {
-    const next = movedMark(event.key, this.marked(), this.points().length);
-    if (next === undefined) return;
-    event.preventDefault();
-    this.setMark(next, true);
-  }
-
-  protected focusPlot(): void {
-    const count = this.points().length;
-    if (this.marked() === null && count > 0) this.setMark(count - 1, true);
-  }
-
-  protected hover(event: PointerEvent): void {
-    if (event.pointerType === 'touch' || this.points().length === 0) return;
-    this.setMark(this.layout().at(this.at(event)));
-  }
-
-  protected leave(): void {
-    this.marked.set(this.pinned());
-  }
-
-  protected tap(event: MouseEvent): void {
-    if (this.points().length === 0) return;
-    this.setMark(this.layout().at(this.at(event)), true);
   }
 
   private at(event: MouseEvent): number {
