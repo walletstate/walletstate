@@ -882,9 +882,9 @@ ws-tree, .list-box { display: block; container: list / inline-size; }
 }
 .filter-section-head::after { content: ""; position: absolute; inset: -6px 0; }
 .filter-section-head:focus-visible { outline: none; box-shadow: var(--ring); }
-.filter-section-head > svg { margin-inline-start: auto; color: var(--text-3); transition: transform 0.15s; }
-.filter-section-head[aria-expanded="false"] > svg { transform: rotate(-90deg); }
-.filter-section-head .filter-count + svg { margin-inline-start: 0; }
+.filter-section-head > svg, .filter-section-head > ws-icon > svg { margin-inline-start: auto; color: var(--text-3); transition: transform 0.15s; }
+.filter-section-head[aria-expanded="false"] > svg, .filter-section-head[aria-expanded="false"] > ws-icon > svg { transform: rotate(-90deg); }
+.filter-section-head > .filter-count + svg, .filter-section-head > .filter-count + ws-icon > svg { margin-inline-start: 0; }
 .filter-count {
   margin-inline-start: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; box-sizing: border-box;
   background: var(--accent-soft); color: var(--accent-2); font-size: 12px; font-weight: 600; display: grid; place-items: center;
